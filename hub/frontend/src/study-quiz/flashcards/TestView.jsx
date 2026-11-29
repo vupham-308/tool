@@ -1,0 +1,326 @@
+import { useEffect, useRef, useState } from 'react';
+import EmptyState from './EmptyState.jsx';
+import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, norm, shuffle } from './utils.js';
+
+const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm' };
+
+export default function TestView({ set, commit, onTab, studyCards }) {
+  const [TS, setTS] = useState({ count: null, types: { mc: true, tf: true, written: true }, dir: 'mix' });
+  const [T, setT] = useState(null);
+  const resultRef = useRef(null);
+
+  if (!set.cards.length) return <EmptyState message="Bộ thẻ đang trống" onTab={onTab} />;
+
+  const flashPool = set.cards.filter(isFlash);
+
+  const startTest = (types, count, dir, onlyKeys) => {
+    let pool = set.cards;
+    if (onlyKeys) pool = pool.filter((c) => onlyKeys.includes(c.key));
+    const picked = shuffle(pool).slice(0, count);
+    const typeSeq = shuffle(picked.map((_, i) => types[i % types.length]));
+    const qs = picked.map((c, i) => {
+      // Custom multiple-choice questions: always asked with their own options
+      if (isChoice(c)) {
+        return { card: c, type: 'choice', dir: 'k2a', prompt: c.k, answer: answerText(c), opts: shuffle(c.options), user: [], ok: null };
+      }
+      let type = typeSeq[i];
+      if (type === 'mc' && flashPool.length < 2) type = 'written';
+      const d = dir === 'mix' ? (Math.random() < 0.5 ? 'k2a' : 'a2k') : dir;
+      const pf = d === 'k2a' ? 'k' : 'a';
+      const af = d === 'k2a' ? 'a' : 'k';
+      const q = { card: c, type, dir: d, prompt: c[pf], answer: c[af], user: null, ok: null };
+      if (type === 'mc') q.opts = buildOptions(c, af, set.cards);
+      if (type === 'tf') {
+        const others = flashPool.filter((x) => x.key !== c.key && norm(x[af]) !== norm(c[af]) && norm(x[pf]) !== norm(c[pf]));
+        q.truth = !others.length || Math.random() < 0.5;
+        q.shown = q.truth ? c[af] : others[Math.floor(Math.random() * others.length)][af];
+      }
+      return q;
+    });
+    setT({ qs, submitted: false, started: Date.now(), types, dir, confirm: false });
+    window.scrollTo({ top: 0 });
+  };
+
+  if (!T) return <TestSetup set={set} TS={TS} setTS={setTS} onStart={startTest} />;
+
+  const N = T.qs.length;
+  const isAnswered = (q) => (q.type === 'choice' ? q.user.length > 0 : q.user !== null && String(q.user).trim() !== '');
+  const answered = T.qs.filter(isAnswered).length;
+  const setAnswer = (i, user) => setT((t) => ({ ...t, qs: t.qs.map((q, j) => (j === i ? { ...q, user } : q)) }));
+
+  const submit = () => {
+    const qs = T.qs.map((q) => {
+      let ok, near;
+      if (q.type === 'choice') {
+        ok = gradeChoice(q.card, q.user);
+        q.card.selected = q.user;
+        q.card.known = ok;
+        return { ...q, ok };
+      }
+      if (q.type === 'mc') ok = q.user === q.card.key;
+      else if (q.type === 'tf') ok = q.user === q.truth;
+      else ({ ok, near } = gradeWritten(q, set.cards));
+      if (!ok) q.card.known = false;
+      return { ...q, ok, near };
+    });
+    commit();
+    setT({ ...T, qs, submitted: true, ended: Date.now(), confirm: false });
+    setTimeout(() => resultRef.current?.scrollIntoView({ block: 'start' }), 0);
+  };
+
+  const focusNext = (i) => {
+    const nx = document.getElementById('fcq' + (i + 1));
+    if (!nx) return;
+    nx.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    nx.querySelector('input,button')?.focus({ preventScroll: true });
+  };
+
+  let top;
+  if (T.submitted) {
+    const right = T.qs.filter((q) => q.ok).length;
+    const p = Math.round((right / N) * 100);
+    const wrongKeys = T.qs.filter((q) => !q.ok).map((q) => q.card.key);
+    top = (
+      <div className="panel result" ref={resultRef}>
+        <div className="score" style={{ '--p': p }}>
+          <div><strong className="mono">{p}%</strong><span className="muted" style={{ fontSize: 12 }}>{right}/{N} câu</span></div>
+        </div>
+        <div className="stats">
+          <p className="eyebrow">Kết quả</p>
+          <h2 style={{ fontSize: 22 }}>
+            {p >= 90 ? 'Xuất sắc, bạn nắm rất chắc' : p >= 70 ? 'Khá tốt, ôn thêm vài thẻ nữa' : p >= 50 ? 'Đạt, nhưng cần ôn thêm' : 'Cần ôn lại bộ thẻ này'}
+          </h2>
+          <div className="line">
+            {Object.keys(TYPE_LABEL).map((t) => {
+              const qs = T.qs.filter((q) => q.type === t);
+              return qs.length ? <span key={t}>{TYPE_LABEL[t]}: <b className="mono">{qs.filter((q) => q.ok).length}/{qs.length}</b></span> : null;
+            })}
+            <span>Thời gian: <b className="mono">{fmtTime(T.ended - T.started)}</b></span>
+          </div>
+          <div className="actions">
+            {wrongKeys.length > 0 && (
+              <>
+                <button className="btn primary" type="button" onClick={() => startTest(T.types, wrongKeys.length, T.dir, wrongKeys)}>
+                  Làm lại {wrongKeys.length} câu sai
+                </button>
+                <button className="btn" type="button" onClick={() => studyCards([...new Set(wrongKeys)])}>Ôn câu sai bằng thẻ</button>
+              </>
+            )}
+            <button className="btn" type="button" onClick={() => setT(null)}>Tạo bài mới</button>
+          </div>
+        </div>
+      </div>
+    );
+  } else {
+    top = (
+      <div className="learn-head">
+        <div><p className="eyebrow">Đang làm bài</p><h2 style={{ fontSize: 20, marginTop: 2 }}>{N} câu hỏi</h2></div>
+        <button className="btn ghost sm" type="button" onClick={() => setT(null)}>Hủy và tạo lại</button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {top}
+      <div className="qlist">
+        {T.qs.map((q, i) => (
+          <Question
+            key={i}
+            q={q}
+            i={i}
+            N={N}
+            submitted={T.submitted}
+            onAnswer={(v) => setAnswer(i, v)}
+            onEnter={() => focusNext(i)}
+            onOverride={() => setT((t) => ({ ...t, qs: t.qs.map((x, j) => (j === i ? { ...x, ok: true, near: null } : x)) }))}
+          />
+        ))}
+      </div>
+      {!T.submitted && (
+        <div className="submitbar">
+          <span><b className="mono">{answered}/{N}</b> câu đã trả lời</span>
+          {T.confirm ? (
+            <span className="inline-confirm">
+              Còn {N - answered} câu chưa làm.
+              <button className="btn primary sm" type="button" onClick={submit}>Vẫn nộp bài</button>
+              <button className="btn sm" type="button" onClick={() => setT({ ...T, confirm: false })}>Làm tiếp</button>
+            </span>
+          ) : (
+            <button className="btn primary" type="button" onClick={() => (answered < N ? setT({ ...T, confirm: true }) : submit())}>
+              Nộp bài
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TestSetup({ set, TS, setTS, onStart }) {
+  const n = set.cards.length;
+  const choices = set.cards.filter(isChoice).length;
+  const [count, setCount] = useState(String(Math.min(TS.count || n, n)));
+  const [types, setTypes] = useState(TS.types);
+  const [dir, setDir] = useState(TS.dir);
+  const [err, setErr] = useState('');
+
+  useEffect(() => { setCount(String(Math.min(TS.count || n, n))); }, [n]);
+
+  const begin = () => {
+    const c = Math.max(1, Math.min(n, parseInt(count, 10) || n));
+    const list = Object.keys(types).filter((k) => types[k]);
+    if (!list.length && choices < n) { setErr('Chọn ít nhất một loại câu hỏi.'); return; }
+    setTS({ count: c, types, dir });
+    onStart(list.length ? list : ['mc'], c, dir);
+  };
+  const check = (key) => (e) => setTypes((t) => ({ ...t, [key]: e.target.checked }));
+
+  return (
+    <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div><p className="eyebrow">Bài kiểm tra</p><h2 style={{ fontSize: 22, marginTop: 4 }}>Kiểm tra toàn bộ {n} câu</h2></div>
+      <div className="setup">
+        <div className="field">
+          <label className="lbl" htmlFor="tCount">Số câu hỏi (tối đa {n})</label>
+          <input id="tCount" type="number" min="1" max={n} value={count} onChange={(e) => setCount(e.target.value)} />
+          <span className="muted" style={{ fontSize: 13 }}>Mặc định lấy tất cả, mỗi thẻ / câu một câu hỏi.</span>
+        </div>
+        <div className="field">
+          <span className="lbl">Loại câu hỏi (thẻ Key - Đáp án)</span>
+          <div className="checks">
+            <label><input type="checkbox" checked={types.mc} onChange={check('mc')} /> Trắc nghiệm 4 đáp án</label>
+            <label><input type="checkbox" checked={types.tf} onChange={check('tf')} /> Đúng / Sai</label>
+            <label><input type="checkbox" checked={types.written} onChange={check('written')} /> Tự luận (gõ đáp án)</label>
+          </div>
+          {choices > 0 && <span className="muted" style={{ fontSize: 13 }}>{choices} câu trắc nghiệm tự soạn luôn hỏi theo đáp án đã soạn.</span>}
+        </div>
+        <div className="field">
+          <label className="lbl" htmlFor="tDir">Chiều hỏi</label>
+          <select id="tDir" value={dir} onChange={(e) => setDir(e.target.value)}>
+            <option value="k2a">Hỏi Key, trả lời đáp án</option>
+            <option value="a2k">Hỏi đáp án, trả lời Key</option>
+            <option value="mix">Trộn cả hai chiều</option>
+          </select>
+        </div>
+      </div>
+      <p className="status err" role="status">{err}</p>
+      <div className="actions"><button className="btn primary" type="button" onClick={begin}>Bắt đầu kiểm tra</button></div>
+    </div>
+  );
+}
+
+function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride }) {
+  const fieldLbl = q.type === 'choice' ? 'Câu hỏi' : q.dir === 'k2a' ? 'Key' : 'Đáp án';
+  const ansLbl = q.dir === 'k2a' ? 'đáp án' : 'Key';
+  const st = submitted ? (q.ok ? ' is-right' : ' is-wrong') : '';
+  const verdict = submitted
+    ? <span className={'chip ' + (q.ok ? 'good' : 'bad')}>{q.ok ? 'Đúng' : 'Sai'}</span>
+    : <span className="chip">{TYPE_LABEL[q.type]}</span>;
+
+  let body;
+  if (q.type === 'choice') {
+    const c = q.card;
+    const toggle = (id) => {
+      if (submitted) return;
+      if (!c.multi) onAnswer([id]);
+      else onAnswer(q.user.includes(id) ? q.user.filter((x) => x !== id) : [...q.user, id]);
+    };
+    body = (
+      <>
+        <p className="eyebrow">{c.multi ? 'Chọn tất cả đáp án đúng' : 'Chọn đáp án đúng'}</p>
+        <div className="opts">
+          {q.opts.map((o, j) => {
+            const mine = q.user.includes(o.id);
+            let cls = '';
+            if (submitted) { if (c.correct.includes(o.id)) cls = ' right'; else if (mine) cls = ' wrong'; }
+            else if (mine) cls = ' picked';
+            return (
+              <button key={o.id} className={'opt' + cls} type="button" disabled={submitted} aria-pressed={mine} onClick={() => toggle(o.id)}>
+                <span className="k">{j < 26 ? String.fromCharCode(65 + j) : j + 1}</span><span className="t">{o.text}</span>
+              </button>
+            );
+          })}
+        </div>
+      </>
+    );
+  } else if (q.type === 'mc') {
+    body = (
+      <>
+        <p className="eyebrow">Chọn {ansLbl} đúng</p>
+        <div className="opts">
+          {q.opts.map((o, j) => {
+            let cls = '';
+            if (submitted) { if (o.id === q.card.key) cls = ' right'; else if (o.id === q.user) cls = ' wrong'; }
+            else if (o.id === q.user) cls = ' picked';
+            return (
+              <button key={o.id} className={'opt' + cls} type="button" disabled={submitted} aria-pressed={o.id === q.user} onClick={() => onAnswer(o.id)}>
+                <span className="k">{'ABCD'[j]}</span><span className="t">{o.text}</span>
+              </button>
+            );
+          })}
+        </div>
+      </>
+    );
+  } else if (q.type === 'tf') {
+    const btn = (val, label) => {
+      let cls = '';
+      if (submitted) { if (val === q.truth) cls = ' right'; else if (q.user === val) cls = ' wrong'; }
+      else if (q.user === val) cls = ' picked';
+      return (
+        <button className={'opt' + cls} type="button" disabled={submitted} aria-pressed={q.user === val} onClick={() => onAnswer(val)}>
+          {label}
+        </button>
+      );
+    };
+    body = (
+      <>
+        <div className="tf-statement"><span className="eyebrow">{ansLbl}</span><span>{q.shown}</span></div>
+        <p className="eyebrow">{ansLbl[0].toUpperCase() + ansLbl.slice(1)} này có khớp không?</p>
+        <div className="tf-btns">{btn(true, 'Đúng')}{btn(false, 'Sai')}</div>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <label className="eyebrow" htmlFor={'fcw' + i}>Gõ {ansLbl}</label>
+        <div className="written">
+          <input
+            type="text"
+            id={'fcw' + i}
+            value={q.user || ''}
+            disabled={submitted}
+            autoComplete="off"
+            placeholder="Nhập câu trả lời"
+            onChange={(e) => onAnswer(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } }}
+          />
+        </div>
+      </>
+    );
+  }
+
+  let reveal = null;
+  if (submitted && !q.ok) {
+    reveal = (
+      <div className="reveal">
+        <span>Đáp án đúng: <b>{q.answer}</b></span>
+        {q.near && <span className="chip">{q.near}</span>}
+        {q.type === 'written' && q.user && <button className="btn sm" type="button" onClick={onOverride}>Tính là đúng</button>}
+      </div>
+    );
+  } else if (submitted && q.type === 'tf' && !q.truth) {
+    reveal = <div className="reveal muted"><span>{q.prompt} → <b>{q.answer}</b></span></div>;
+  }
+  const explain = submitted && q.type === 'choice' && q.card.explain
+    ? <p className="explain" style={{ margin: 0 }}>{q.card.explain}</p> : null;
+
+  return (
+    <article className={'q' + st} id={'fcq' + i}>
+      <div className="q-head"><span className="mono">Câu {i + 1}/{N}</span>{verdict}</div>
+      <div><p className="eyebrow">{fieldLbl}</p><div className="prompt" style={{ marginTop: 4 }}>{q.prompt}</div></div>
+      {body}
+      {reveal}
+      {explain}
+    </article>
+  );
+}

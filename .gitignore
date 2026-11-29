@@ -1,0 +1,15 @@
+**/node_modules/
+**/target/
+**/dist/
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+.env
+**/data/
+.qodo/
+# Build packages from GitHub Actions when run locally
+release/
+*-release.tgz
+*.dump

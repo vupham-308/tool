@@ -1,0 +1,243 @@
+// Toolbox: shared parts for the home page, the admin page and every tool (all in the hub/frontend build).
+// Imports no packages, only defines 2 HTML elements:
+//   <tb-topbar current="pdf|cards|send" home="/" auth-url="/user-service">
+//   <tb-art name="pdf|cards|send">   illustration of each tool
+// Sign-in is stored in sessionStorage['tb-auth'] (same format as src/file-transfer/auth.js, src/study-quiz/auth.js).
+// Every sign-in state change: window fires the 'tb-auth' event.
+
+const KEY = 'tb-auth';
+const ROLE = { ADMIN: 'Quản trị', VERIFIED_USER: 'Đã xác minh', USER: 'Chưa xác minh' };
+
+export const TOOLS = [
+  { id: 'pdf', path: 'answer-sheet/', name: 'Khung viết đáp án' },
+  { id: 'cards', path: 'study-quiz/', name: 'Thẻ ôn tập' },
+  { id: 'send', path: 'file-transfer/', name: 'Chuyển file' },
+];
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export function readAuth() {
+  try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; }
+}
+
+function writeAuth(state) {
+  try {
+    if (state) sessionStorage.setItem(KEY, JSON.stringify(state));
+    else sessionStorage.removeItem(KEY);
+  } catch { /* storage blocked by the browser */ }
+  window.dispatchEvent(new CustomEvent('tb-auth', { detail: { source: 'topbar' } }));
+}
+
+function deviceName(ua = navigator.userAgent || '') {
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux|CrOS/.test(ua) ? 'Linux' : 'Thiết bị';
+  const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\/|FxiOS/.test(ua) ? 'Firefox'
+    : /Chrome\/|CriOS/.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  return (br ? `${os} · ${br}` : os) + ' · Hộp đồ nghề';
+}
+
+/* ---------------- illustrations ---------------- */
+const ART = {
+  pdf: `<svg viewBox="0 0 160 116" aria-hidden="true">
+    <rect x="30" y="8" width="96" height="100" rx="4" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+    <path d="M40 24h32M40 34h28M40 44h32M40 54h24M40 64h30M40 74h32M40 84h20M40 94h28" stroke="var(--line)" stroke-width="3.2" stroke-linecap="round" opacity=".25"/>
+    <rect x="80" y="16" width="38" height="84" rx="3" fill="var(--frame)" stroke="var(--line)" stroke-width="2.4"/>
+    <path d="M84 32h30M84 46h30M84 60h30M84 74h30M84 88h30" stroke="var(--line)" stroke-width="1.4" opacity=".4"/>
+    <path d="M86 29q3-6 6 0t6 0t6 0M86 43q3-6 6 0t6 0" fill="none" stroke="var(--pen)" stroke-width="2.6" stroke-linecap="round"/>
+    <g transform="rotate(32 132 72)">
+      <rect x="126" y="40" width="12" height="44" rx="2" fill="var(--pencil)" stroke="var(--line)" stroke-width="2.6"/>
+      <path d="M126 84l6 12l6-12z" fill="var(--paper)" stroke="var(--line)" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M130 92l2 4l2-4z" fill="var(--line)"/>
+    </g></svg>`,
+  cards: `<svg viewBox="0 0 160 116" aria-hidden="true">
+    <g transform="rotate(9 92 46)">
+      <rect x="46" y="14" width="92" height="62" rx="7" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+      <path d="M58 34h50M58 46h62M58 58h40" stroke="var(--line)" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+    </g>
+    <g transform="rotate(-7 68 70)">
+      <rect x="22" y="38" width="92" height="64" rx="7" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+      <path d="M58 61q0-11 11-11t11 10q0 7-8 10q-3 1-3 6v2" fill="none" stroke="var(--line)" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="69" cy="88" r="3.2" fill="var(--line)"/>
+    </g>
+    <path d="M126 92q14-4 16-20M136 74l6-3l3 7" fill="none" stroke="var(--pen)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  send: `<svg viewBox="0 0 160 116" aria-hidden="true">
+    <rect x="10" y="36" width="70" height="46" rx="5" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+    <path d="M4 88h82l-6 8h-70z" fill="var(--paper)" stroke="var(--line)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M22 50h30M22 60h44M22 70h22" stroke="var(--line)" stroke-width="2.6" stroke-linecap="round" opacity=".3"/>
+    <rect x="114" y="34" width="36" height="64" rx="7" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+    <path d="M127 41h10" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
+    <rect x="121" y="58" width="22" height="22" rx="3" fill="none" stroke="var(--line)" stroke-width="2.4" opacity=".45"/>
+    <path d="M50 30q34-34 78-2" fill="none" stroke="var(--line)" stroke-width="2.6" stroke-dasharray="3 7" stroke-linecap="round"/>
+    <g transform="rotate(-10 89 18)">
+      <path d="M80 6h13l6 6v18h-19z" fill="var(--pen)" stroke="var(--line)" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M93 6v6h6" fill="none" stroke="var(--line)" stroke-width="2.6" stroke-linejoin="round"/>
+    </g></svg>`,
+};
+
+const BOX = `<svg class="tb-box" viewBox="0 0 32 32" aria-hidden="true">
+  <path d="M11 9V6.5A1.5 1.5 0 0 1 12.5 5h7A1.5 1.5 0 0 1 21 6.5V9" fill="none" stroke="#E9ECF7" stroke-width="2.4"/>
+  <rect x="3.5" y="9" width="25" height="18" rx="3.5" fill="#F7D58B" stroke="#E9ECF7" stroke-width="2.4"/>
+  <path d="M3.5 16h25" stroke="#1A1F35" stroke-width="2.2"/>
+  <rect x="13" y="13.5" width="6" height="5" rx="1.2" fill="#fff" stroke="#1A1F35" stroke-width="1.8"/></svg>`;
+
+const CHECK = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.6 8.2l2.2 2.2l4.6-4.8" fill="none" stroke="#1A1F35" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CHEV = `<svg class="tb-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4l4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+class TbArt extends HTMLElement {
+  static observedAttributes = ['name'];
+  connectedCallback() { this.innerHTML = ART[this.getAttribute('name')] || ''; }
+  attributeChangedCallback() { if (this.isConnected) this.connectedCallback(); }
+}
+
+/* ---------------- top bar ---------------- */
+class TbTopbar extends HTMLElement {
+  static observedAttributes = ['current', 'home', 'auth-url'];
+
+  connectedCallback() {
+    this.open = null; // 'menu' | 'login' | null
+    this.error = '';
+    this.busy = false;
+    this.email = '';
+    this.onAuth = () => this.render();
+    this.onDocClick = (e) => { if (this.open && !this.contains(e.target)) this.setOpen(null); };
+    this.onKey = (e) => {
+      if (e.key === 'Escape' && this.open) {
+        this.setOpen(null);
+        this.querySelector('[data-act="toggle"]')?.focus();
+      }
+    };
+    this.onClick = this.onClick.bind(this);
+    this.onSubmit = this.onSubmit.bind(this);
+    window.addEventListener('tb-auth', this.onAuth);
+    document.addEventListener('click', this.onDocClick);
+    document.addEventListener('keydown', this.onKey);
+    this.addEventListener('click', this.onClick);
+    this.addEventListener('submit', this.onSubmit);
+    this.render();
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener('tb-auth', this.onAuth);
+    document.removeEventListener('click', this.onDocClick);
+    document.removeEventListener('keydown', this.onKey);
+    this.removeEventListener('click', this.onClick);
+    this.removeEventListener('submit', this.onSubmit);
+  }
+
+  attributeChangedCallback() { if (this.isConnected) this.render(); }
+
+  setOpen(which) {
+    const email = this.querySelector('input[name=email]');
+    if (email) this.email = email.value;
+    this.open = which;
+    if (!which) this.error = '';
+    this.render();
+    if (which === 'login') this.querySelector(this.email ? 'input[name=password]' : 'input[name=email]')?.focus();
+  }
+
+  onClick(e) {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'toggle') { e.stopPropagation(); this.setOpen(this.open ? null : (readAuth()?.user ? 'menu' : 'login')); }
+    if (act === 'logout') this.logout();
+  }
+
+  async onSubmit(e) {
+    e.preventDefault();
+    const f = e.target;
+    this.email = f.email.value.trim();
+    this.busy = true;
+    this.error = '';
+    this.render();
+    try {
+      const resp = await fetch(this.authUrl + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: this.email, password: f.password.value, deviceName: deviceName() }),
+      });
+      if (!resp.ok) {
+        let msg = null;
+        try { msg = (await resp.json()).message; } catch { /* not JSON */ }
+        throw new Error(msg || `Đăng nhập không thành công (mã ${resp.status}).`);
+      }
+      const t = await resp.json();
+      this.busy = false;
+      this.open = null;
+      writeAuth({
+        access: t.accessToken,
+        refresh: t.refreshToken,
+        accessExp: Date.now() + (Number(t.expiresIn) || 900) * 1000,
+        user: t.user,
+      });
+    } catch (err) {
+      this.busy = false;
+      this.error = err instanceof TypeError ? 'Không kết nối được máy chủ đăng nhập. Thử lại sau ít phút.' : err.message;
+      this.render();
+      this.querySelector('input[name=password]')?.focus();
+    }
+  }
+
+  logout() {
+    const refresh = readAuth()?.refresh;
+    this.open = null;
+    writeAuth(null);
+    if (refresh) {
+      fetch(this.authUrl + '/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: refresh }),
+      }).catch(() => {});
+    }
+  }
+
+  get authUrl() { return (this.getAttribute('auth-url') || '').replace(/\/+$/, ''); }
+
+  render() {
+    const home = this.getAttribute('home') || '/';
+    const base = home.endsWith('/') ? home : home + '/';
+    const current = this.getAttribute('current');
+    const user = readAuth()?.user || null;
+
+    const nav = TOOLS.map((t) => `<a class="tb-tool" data-tool="${t.id}" href="${base + t.path}"${t.id === current ? ' aria-current="page"' : ''}>${t.name}</a>`).join('');
+
+    let account = '';
+    if (this.hasAttribute('auth-url')) {
+      if (user) {
+        const name = user.displayName || user.email;
+        const ok = user.role === 'VERIFIED_USER' || user.role === 'ADMIN';
+        account = `
+          <button class="tb-acct-btn" type="button" data-act="toggle" aria-haspopup="true" aria-expanded="${this.open === 'menu'}">
+            <span class="tb-avatar" aria-hidden="true">${esc(name.trim().charAt(0).toUpperCase())}</span>
+            <span class="tb-acct-name"><b>${esc(name)}</b><small class="${ok ? 'ok' : ''}">${ok ? CHECK : ''}${esc(ROLE[user.role] || user.role)}</small></span>
+            ${CHEV}
+          </button>
+          <div class="tb-pop tb-menu" ${this.open === 'menu' ? '' : 'hidden'}>
+            <div class="tb-who">${esc(user.email)}</div>
+            ${user.role === 'ADMIN' ? `<a class="tb-item" href="${base}admin/">Trang quản trị</a>` : ''}
+            <button type="button" class="tb-item" data-act="logout">Đăng xuất</button>
+          </div>`;
+      } else {
+        account = `
+          <button class="tb-signin" type="button" data-act="toggle" aria-haspopup="true" aria-expanded="${this.open === 'login'}">Đăng nhập</button>
+          <div class="tb-pop tb-login" ${this.open === 'login' ? '' : 'hidden'}>
+            <form>
+              <label>Email<input type="email" name="email" required autocomplete="username" value="${esc(this.email)}"></label>
+              <label>Mật khẩu<input type="password" name="password" required autocomplete="current-password"></label>
+              ${this.error ? `<p class="tb-err" role="alert">${esc(this.error)}</p>` : ''}
+              <button class="tb-submit" type="submit" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+              <p class="tb-hint">Không bắt buộc. Tài khoản đã xác minh được gửi file lớn và lưu file trên mây.</p>
+            </form>
+          </div>`;
+      }
+    }
+
+    this.innerHTML = `
+      <div class="tb-bar">
+        <a class="tb-brand" href="${home}">${BOX}<span>Hộp đồ nghề</span></a>
+        <nav class="tb-tools" aria-label="Công cụ">${nav}</nav>
+        <div class="tb-acct">${account}</div>
+      </div>`;
+  }
+}
+
+if (!customElements.get('tb-art')) customElements.define('tb-art', TbArt);
+if (!customElements.get('tb-topbar')) customElements.define('tb-topbar', TbTopbar);

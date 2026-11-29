@@ -1,0 +1,34 @@
+# Shared PostgreSQL for every service of the toolbox (one database + one role per service).
+# Set up once by hand on the VPS with the commands in README.md.
+#
+#   container "postgres" on the Docker network "lumive": services connect to jdbc:postgresql://postgres:5432/<db>
+#   127.0.0.1:5432 on the VPS: only for local tools (DBeaver through an SSH tunnel), never open to the Internet
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      # Superuser password: only used on the very first start (empty data volume); not needed afterwards
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    networks: [lumive]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    shm_size: 128mb
+    mem_limit: 768m
+
+volumes:
+  pgdata:
+
+networks:
+  lumive:
+    external: true

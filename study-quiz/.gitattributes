@@ -1,0 +1,6 @@
+# Scripts / config that run on the Linux VPS: always LF line endings (commits from Windows are not turned into CRLF)
+*.sh text eol=lf
+*.yml text eol=lf
+*.conf text eol=lf
+# Markdown always UTF-8 + LF
+*.md text eol=lf

@@ -1,0 +1,24 @@
+package com.kai.gateway.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/** Settings read from application.properties (prefix "app"), overridable with environment variables. */
+@ConfigurationProperties("app")
+public record AppProperties(Auth auth, Targets targets, RateLimit rateLimit) {
+
+    /** Verifying user-service access tokens: JWKS URL (public keys) and the expected iss claim. */
+    public record Auth(String jwksUrl, String issuer) {
+    }
+
+    /** Base URL of each service (the gateway uses the host network, so 127.0.0.1:port). */
+    public record Targets(String answerSheet, String studyQuizApi, String userService,
+                          String fileTransfer) {
+    }
+
+    /**
+     * "Token bucket" rate limit: each key (signed-in user, or IP) holds at most capacity requests,
+     * refilled refillPerSecond per second. maxKeys: maximum number of keys kept in memory.
+     */
+    public record RateLimit(boolean enabled, int capacity, double refillPerSecond, int maxKeys) {
+    }
+}

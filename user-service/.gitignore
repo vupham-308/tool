@@ -1,0 +1,11 @@
+target/
+data/
+.env
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# Build package from GitHub Actions when run locally
+/release/
+/user-service-release.tgz

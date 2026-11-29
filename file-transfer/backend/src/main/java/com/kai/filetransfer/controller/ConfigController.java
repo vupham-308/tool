@@ -1,0 +1,58 @@
+package com.kai.filetransfer.controller;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.kai.filetransfer.config.AppProperties;
+import com.kai.filetransfer.service.FileService;
+
+/** Settings for the browser: limits, STUN/TURN for WebRTC, sign-in, storage. */
+@RestController
+public class ConfigController {
+
+    private final AppProperties props;
+    private final FileService files;
+
+    public ConfigController(AppProperties props, FileService files) {
+        this.props = props;
+        this.files = files;
+    }
+
+    @GetMapping("/api/config")
+    public Map<String, Object> config() {
+        List<Map<String, Object>> ice = new ArrayList<>();
+        AppProperties.Ice cfg = props.ice();
+        if (cfg != null && cfg.stun() != null && !cfg.stun().isEmpty()) {
+            ice.add(Map.of("urls", cfg.stun()));
+        }
+        if (cfg != null && cfg.turnUrl() != null && !cfg.turnUrl().isBlank()) {
+            Map<String, Object> turn = new LinkedHashMap<>();
+            turn.put("urls", List.of(cfg.turnUrl().split(",")));
+            turn.put("username", cfg.turnUsername() == null ? "" : cfg.turnUsername());
+            turn.put("credential", cfg.turnCredential() == null ? "" : cfg.turnCredential());
+            ice.add(turn);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        // Direct send limit for guests / plain USER
+        out.put("maxTransfer", props.maxTransfer().toBytes());
+        out.put("maxFiles", props.maxFiles());
+        out.put("roomTtlSeconds", props.roomTtl().toSeconds());
+        out.put("iceServers", ice);
+        out.put("authUrl", props.auth() == null ? null : props.auth().publicUrl());
+        AppProperties.Storage s = props.storage();
+        Map<String, Object> storage = new LinkedHashMap<>();
+        storage.put("enabled", files.enabled());
+        // VERIFIED_USER sends directly up to this size; larger goes through R2
+        storage.put("verifiedDirectMax", s.verifiedDirectMax().toBytes());
+        storage.put("tempTtlSeconds", s.tempTtl().toSeconds());
+        storage.put("maxRetentionMinutes", s.maxRetention().toMinutes());
+        storage.put("quotaBytes", s.userQuota().toBytes());
+        out.put("storage", storage);
+        return out;
+    }
+}

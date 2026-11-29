@@ -1,0 +1,11 @@
+**/node_modules
+**/target
+**/dist
+**/data
+**/.env
+**/.idea
+**/*.iml
+**/.vscode
+.git
+.github
+release

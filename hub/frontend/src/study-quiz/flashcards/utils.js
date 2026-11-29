@@ -1,0 +1,122 @@
+export const uid = () => Math.random().toString(36).slice(2, 10);
+
+export const shuffle = (arr) => {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+export const norm = (s) =>
+  String(s).normalize('NFC').toLowerCase()
+    .replace(/[“”"'‘’`]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[\s.,;:!?…]+$/g, '')
+    .trim();
+
+export const noMarks = (s) => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+
+export const sizeClass = (t) => {
+  const n = String(t).length;
+  return n <= 24 ? 'sz-xl' : n <= 80 ? 'sz-lg' : n <= 220 ? 'sz-md' : 'sz-sm';
+};
+
+export const fmtTime = (ms) => {
+  const s = Math.round(ms / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+};
+
+export const fmtDateTime = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' '
+    + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+};
+
+/* ---------------- question types ----------------
+ * Each card: { key, id, type: 'FLASHCARD' | 'CHOICE', k, a, options, correct, multi, explain, known, selected }
+ *   key: stable id in the browser (React key, study order); id: server id (new cards have a temporary id until saved).
+ *   FLASHCARD: k = Key, a = answer. CHOICE: k = question, options [{id,text}], correct [id...], multi.
+ *   known: currently right / learned; selected: the latest choice (CHOICE). */
+export const isChoice = (c) => c.type === 'CHOICE';
+export const isFlash = (c) => !isChoice(c);
+
+/** Correct answer text to display (CHOICE: the correct options joined). */
+export const answerText = (c) => (isChoice(c)
+  ? c.options.filter((o) => c.correct.includes(o.id)).map((o) => o.text).join(' · ')
+  : c.a);
+
+/** Correct when every correct option is chosen and nothing extra (same as the server). */
+export const gradeChoice = (c, selected) => {
+  const s = new Set(selected || []);
+  return s.size === c.correct.length && c.correct.every((id) => s.has(id));
+};
+
+export const nextOptionId = (c) => {
+  const ids = new Set(c.options.map((o) => o.id));
+  let n = 1;
+  while (ids.has('o' + n)) n++;
+  return 'o' + n;
+};
+
+export const newFlashcard = (k = '', a = '') => {
+  const id = uid();
+  return { key: id, id, type: 'FLASHCARD', k, a, known: false, selected: null };
+};
+
+export const newChoice = () => {
+  const id = uid();
+  return {
+    key: id, id, type: 'CHOICE', k: '', a: '', options: [{ id: 'o1', text: '' }, { id: 'o2', text: '' }],
+    correct: [], multi: false, explain: '', known: false, selected: null,
+  };
+};
+
+/** Input error of one question (same rules as the server), null if valid. i: position (0..). */
+export function cardProblem(c, i) {
+  const at = 'Câu ' + (i + 1) + ': ';
+  if (!String(c.k || '').trim()) return at + (isChoice(c) ? 'chưa nhập câu hỏi.' : 'chưa nhập Key.');
+  if (!isChoice(c)) return String(c.a || '').trim() ? null : at + 'chưa nhập đáp án.';
+  if (c.options.length < 2) return at + 'cần ít nhất 2 đáp án.';
+  if (c.options.some((o) => !String(o.text || '').trim())) return at + 'có đáp án đang để trống.';
+  const texts = c.options.map((o) => norm(o.text));
+  if (new Set(texts).size !== texts.length) return at + 'có 2 đáp án trùng nhau.';
+  if (!c.correct.length) return at + 'chưa chọn đáp án đúng.';
+  if (!c.multi && c.correct.length > 1) return at + 'có nhiều đáp án đúng thì cần bật "Cho chọn nhiều".';
+  return null;
+}
+
+/** 1 correct answer + up to 3 taken from other cards (FLASHCARD cards only). field: 'a' (answer) or 'k' (key). */
+export function buildOptions(card, field, pool) {
+  const seen = new Set([norm(card[field])]);
+  const pf = field === 'a' ? 'k' : 'a';
+  const others = [];
+  for (const c of shuffle(pool.filter(isFlash))) {
+    if (c.key === card.key || norm(c[pf]) === norm(card[pf])) continue;
+    const t = norm(c[field]);
+    if (!t || seen.has(t)) continue;
+    seen.add(t);
+    others.push(c);
+    if (others.length === 3) break;
+  }
+  return shuffle([card, ...others]).map((c) => ({ id: c.key, text: c[field] }));
+}
+
+/** Grades a written answer: accepts every spelling from cards with the same prompt, split on , ; / "hoặc" ("or"). */
+export function gradeWritten(q, cards) {
+  const u = norm(q.user || '');
+  if (!u) return { ok: false };
+  const pf = q.dir === 'k2a' ? 'k' : 'a';
+  const af = q.dir === 'k2a' ? 'a' : 'k';
+  const targets = cards.filter(isFlash).filter((c) => c.key === q.card.key || norm(c[pf]) === norm(q.prompt)).map((c) => c[af]);
+  const alts = targets.flatMap((t) => [t, ...String(t).split(/[,;/]| hoặc /)]).map(norm).filter(Boolean);
+  if (alts.includes(u)) return { ok: true };
+  const um = noMarks(u);
+  if (alts.some((a) => noMarks(a) === um)) return { ok: false, near: 'Gần đúng: sai hoặc thiếu dấu' };
+  return { ok: false };
+}
+
+/** Ignore shortcuts while typing in an input. */
+export const isTyping = (e) => !!e.target.closest?.('input,textarea,select,[contenteditable]');

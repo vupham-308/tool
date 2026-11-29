@@ -1,0 +1,36 @@
+# Running without Docker: systemd + Java 21
+# 1) sudo apt install -y openjdk-21-jre-headless   (+ PostgreSQL: create user filetransfer ... create database filetransfer owner filetransfer)
+# 2) sudo useradd --system --home /opt/file-transfer --shell /usr/sbin/nologin filetransfer
+# 3) sudo mkdir -p /opt/file-transfer && sudo cp file-transfer.jar /opt/file-transfer/ && sudo chown -R filetransfer: /opt/file-transfer
+# 4) sudo cp file-transfer.service /etc/systemd/system/
+# 5) sudo systemctl daemon-reload && sudo systemctl enable --now file-transfer
+#    Logs: journalctl -u file-transfer -f
+
+[Unit]
+Description=Chuyen File giua cac may (Spring Boot)
+After=network.target
+
+[Service]
+User=filetransfer
+WorkingDirectory=/opt/file-transfer
+Environment=PORT=8084
+Environment=MAX_TRANSFER=100MB
+Environment=RELAY_QUOTA=2GB
+# PostgreSQL (stored_files table) and sign-in through user-service
+Environment=DB_HOST=127.0.0.1
+Environment=DB_PASSWORD=PASSWORD
+Environment=AUTH_JWKS_URL=http://127.0.0.1:8002/.well-known/jwks.json
+Environment=AUTH_PUBLIC_URL=/user-service
+# Cloudflare R2 (leave empty = storage disabled)
+Environment=R2_ACCOUNT_ID=
+Environment=R2_BUCKET=
+Environment=R2_ACCESS_KEY_ID=
+Environment=R2_SECRET_ACCESS_KEY=
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=60 -jar /opt/file-transfer/file-transfer.jar --server.address=127.0.0.1
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,61 @@
+package com.kai.filetransfer.config;
+
+import java.time.Duration;
+import java.util.List;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.unit.DataSize;
+
+/** Settings read from application.properties (prefix "app"), overridable with environment variables. */
+@ConfigurationProperties("app")
+public record AppProperties(
+        /* Limit per direct send for guests / plain USER */
+        DataSize maxTransfer,
+        int maxFiles,
+        Duration roomTtl,
+        Duration roomMaxAge,
+        int maxRooms,
+        int maxRoomsPerIp,
+        int maxJoinFails,
+        Duration joinFailWindow,
+        DataSize relayQuota,
+        List<String> allowedOrigins,
+        Ice ice,
+        Auth auth,
+        Storage storage) {
+
+    public record Ice(List<String> stun, String turnUrl, String turnUsername, String turnCredential) {
+    }
+
+    /**
+     * Sign-in through user-service.
+     * jwksUrl: the server fetches token verification keys here; issuer: expected iss claim;
+     * publicUrl: the browser calls this to sign in / refresh tokens (e.g. /user-service or https://id.example.com).
+     */
+    public record Auth(String jwksUrl, String issuer, String publicUrl) {
+    }
+
+    /**
+     * Cloudflare R2. Leaving accountId/endpoint or the keys empty disables storage.
+     * verifiedDirectMax: VERIFIED_USER sends directly up to this size, larger goes through R2 (temporary file);
+     * tempTtl: temporary files are deleted after this long unless extended; maxRetention: maximum retention;
+     * userQuota: total stored size per user; partSize: size of each upload part.
+     */
+    public record Storage(String accountId, String endpoint, String bucket, String accessKeyId, String secretAccessKey,
+                          DataSize verifiedDirectMax, Duration tempTtl, Duration maxRetention, DataSize userQuota,
+                          DataSize partSize) {
+
+        public boolean enabled() {
+            return notBlank(bucket) && notBlank(accessKeyId) && notBlank(secretAccessKey)
+                    && (notBlank(endpoint) || notBlank(accountId));
+        }
+
+        public String resolvedEndpoint() {
+            return notBlank(endpoint) ? endpoint : "https://" + accountId + ".r2.cloudflarestorage.com";
+        }
+
+        private static boolean notBlank(String s) {
+            return s != null && !s.isBlank();
+        }
+    }
+}

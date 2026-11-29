@@ -1,0 +1,37 @@
+# First time on the VPS:  docker network create lumive   (network shared with the other tools, create once)
+# Database: the shared PostgreSQL (postgres folder, set up once, see postgres/README.md), container "postgres" on the
+# "lumive" network. Set it up first; DB_PASSWORD = password of the "users" role created there.
+# Run in this folder:  cp .env.example .env  (set passwords)  then  docker compose up -d --build
+services:
+  user-service:
+    build: .
+    image: user-service:latest
+    container_name: user-service
+    restart: unless-stopped
+    # Only exposed on 127.0.0.1: called by the gateway (answer-sheet 8080, study-quiz 8010, file-transfer 8084, gateway 8000)
+    ports:
+      - "127.0.0.1:8002:8080"
+    # Shared network so file-transfer (and other tools) can call http://user-service:8080 (create once: docker network create lumive)
+    networks: [default, lumive]
+    environment:
+      PORT: 8080
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (password of this service's role in the shared PostgreSQL)}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      JWT_ACCESS_TTL: 15m        # access token
+      SESSION_IDLE_TTL: 30d      # refresh token: expires if unused for 30 days
+      SESSION_MAX_AGE: 90d       # even with refreshes, sign in again after at most 90 days
+      JWT_KEY_FILE: /data/jwt-private.pem
+      JAVA_OPTS: "-XX:MaxRAMPercentage=75"
+    volumes:
+      - jwtkeys:/data          # JWT signing key: kept across rebuilds
+    mem_limit: 512m
+
+volumes:
+  jwtkeys:
+    name: user-service-jwtkeys      # same volume as the automated deploy (JWT signing key)
+
+networks:
+  lumive:
+    external: true

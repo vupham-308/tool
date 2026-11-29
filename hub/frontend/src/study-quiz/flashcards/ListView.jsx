@@ -1,0 +1,242 @@
+import { useRef, useState } from 'react';
+import SharePanel from './SharePanel.jsx';
+import { isOwner } from './store.js';
+import { answerText, isChoice, newChoice, newFlashcard, nextOptionId, noMarks } from './utils.js';
+
+const autoGrow = (t) => { if (!t) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+const MAX_OPTIONS = 20;
+
+export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDeleted, editable, confirm }) {
+  const [filter, setFilter] = useState('');
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [copyText, setCopyText] = useState(null);
+  const [focusKey, setFocusKey] = useState(null);
+  // Stable ref: select the content only once when the copy box appears
+  const selectAll = useRef((el) => { if (el) { el.focus(); el.select(); } }).current;
+  const server = ctrl.mode === 'server';
+  const owner = isOwner(set);
+
+  const f = noMarks(filter);
+  const rows = set.cards.map((c, i) => ({ c, i }))
+    .filter(({ c }) => !f || noMarks(c.k).includes(f) || noMarks(answerText(c)).includes(f));
+
+  const changed = () => { commit(); resetModes(true); };
+  const edit = (e, c, field) => { c[field] = e.target.value; autoGrow(e.target); changed(); };
+
+  const remove = (c) => {
+    const idx = set.cards.indexOf(c);
+    const [removed] = set.cards.splice(idx, 1);
+    commit(); resetModes();
+    toast('Đã xóa “' + (removed.k || 'câu trống') + '”', 'Hoàn tác', () => {
+      set.cards.splice(idx, 0, removed); commit(); resetModes();
+    });
+  };
+
+  const add = (choice) => {
+    const c = choice ? newChoice() : newFlashcard();
+    set.cards.push(c);
+    setFilter('');
+    setFocusKey(c.key);
+    commit(); resetModes();
+  };
+
+  const copy = () => {
+    const txt = set.cards.filter((c) => c.k).map((c) => c.k + ' - ' + answerText(c)).join('\n');
+    const fallback = () => { setCopyText(txt); toast('Đã chọn sẵn nội dung, nhấn Ctrl+C để sao chép'); };
+    try {
+      navigator.clipboard.writeText(txt).then(() => toast('Đã sao chép ' + set.cards.length + ' câu'), fallback);
+    } catch { fallback(); }
+  };
+
+  const deleteSet = async () => {
+    setConfirmDel(false);
+    try {
+      await ctrl.deleteSet(set);
+      onSetDeleted();
+      toast('Đã xóa bộ thẻ “' + set.name + '”');
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+
+  const leave = async () => {
+    const ok = await confirm({
+      title: 'Rời bộ “' + set.name + '”?',
+      message: 'Bạn sẽ không xem được bộ này nữa. Toàn bộ tiến độ và lịch sử học của bạn với bộ này sẽ bị xoá vĩnh viễn '
+        + 'và không khôi phục được. Muốn học lại phải nhờ chủ bộ chia sẻ lần nữa.',
+      confirmLabel: 'Rời bộ và xoá dữ liệu',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await ctrl.leaveSet(set);
+      onSetDeleted();
+      toast('Đã rời bộ “' + set.name + '”');
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="panel" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div className="field" style={{ flex: '1 1 260px' }}>
+          <label className="lbl" htmlFor="setNameInput">Tên bộ thẻ</label>
+          <input
+            type="text"
+            id="setNameInput"
+            defaultValue={set.name}
+            readOnly={!editable}
+            onChange={(e) => { set.name = e.target.value.trim() || 'Bộ thẻ chưa đặt tên'; commit(); }}
+          />
+        </div>
+        <div className="actions">
+          <button className="btn" type="button" onClick={copy}>Sao chép dạng Key - Đáp án</button>
+          {owner && (confirmDel ? (
+            <span className="inline-confirm">
+              Xóa bộ “{set.name}”{server ? ' cho cả những người được chia sẻ' : ''}?
+              <button className="btn danger solid sm" type="button" onClick={deleteSet}>Xóa vĩnh viễn</button>
+              <button className="btn sm" type="button" onClick={() => setConfirmDel(false)}>Hủy</button>
+            </span>
+          ) : (
+            <button className="btn danger" type="button" onClick={() => setConfirmDel(true)}>Xóa bộ thẻ</button>
+          ))}
+          {server && !owner && <button className="btn danger" type="button" onClick={leave}>Rời bộ này</button>}
+        </div>
+      </div>
+
+      {server && owner && <SharePanel set={set} api={ctrl.api} toast={toast} confirm={confirm} />}
+      {!editable && (
+        <p className="notice" style={{ margin: 0 }}>
+          Bạn chỉ được xem bộ này{set.ownerEmail ? ' (chủ bộ: ' + set.ownerEmail + ')' : ''}. Nhờ chủ bộ cấp quyền “được sửa” nếu cần thay đổi.
+        </p>
+      )}
+
+      <div className="list-tools">
+        <label className="sr" htmlFor="listSearch">Tìm câu</label>
+        <input type="text" id="listSearch" placeholder={'Tìm trong ' + set.cards.length + ' câu…'} value={filter} onChange={(e) => setFilter(e.target.value)} />
+        {editable && (
+          <div className="actions">
+            <button className="btn primary" type="button" onClick={() => add(false)}>Thêm thẻ</button>
+            <button className="btn" type="button" onClick={() => add(true)}>Thêm câu trắc nghiệm</button>
+          </div>
+        )}
+      </div>
+
+      <div className="rows">
+        {rows.length ? rows.map(({ c, i }) => (isChoice(c) ? (
+          <ChoiceRow key={c.key} c={c} i={i} editable={editable} focus={focusKey === c.key} onFocused={() => setFocusKey(null)} onChange={changed} onRemove={() => remove(c)} />
+        ) : (
+          <div className="row-card" key={c.key}>
+            <span className="n mono">{i + 1}</span>
+            <textarea
+              rows={1}
+              aria-label={'Key thẻ ' + (i + 1)}
+              placeholder="Key"
+              value={c.k}
+              readOnly={!editable}
+              ref={(el) => { autoGrow(el); if (el && focusKey === c.key) { el.focus(); setFocusKey(null); } }}
+              onChange={(e) => edit(e, c, 'k')}
+            />
+            <textarea
+              rows={1}
+              aria-label={'Đáp án thẻ ' + (i + 1)}
+              placeholder="Đáp án"
+              value={c.a}
+              readOnly={!editable}
+              ref={autoGrow}
+              onChange={(e) => edit(e, c, 'a')}
+            />
+            {editable ? <button className="del" type="button" aria-label={'Xóa thẻ ' + (i + 1)} onClick={() => remove(c)}>×</button> : <span />}
+          </div>
+        ))) : <p className="muted">{set.cards.length ? 'Không có câu nào khớp.' : 'Bộ này chưa có câu nào.'}</p>}
+      </div>
+
+      {copyText !== null && (
+        <textarea rows={6} readOnly value={copyText} ref={selectAll} />
+      )}
+    </div>
+  );
+}
+
+/** One multiple-choice question: question, options (tick the correct ones), multi-select, explanation. */
+function ChoiceRow({ c, i, editable, focus, onFocused, onChange, onRemove }) {
+  const toggleCorrect = (id) => {
+    if (c.multi) c.correct = c.correct.includes(id) ? c.correct.filter((x) => x !== id) : [...c.correct, id];
+    else c.correct = [id];
+    onChange();
+  };
+  const toggleMulti = () => {
+    c.multi = !c.multi;
+    if (!c.multi && c.correct.length > 1) c.correct = [c.correct[0]];
+    onChange();
+  };
+  const addOption = () => { c.options = [...c.options, { id: nextOptionId(c), text: '' }]; onChange(); };
+  const removeOption = (id) => {
+    c.options = c.options.filter((o) => o.id !== id);
+    c.correct = c.correct.filter((x) => x !== id);
+    onChange();
+  };
+
+  return (
+    <div className="row-card choice-row">
+      <span className="n mono">{i + 1}</span>
+      <div className="choice-edit">
+        <span className="chip" style={{ alignSelf: 'flex-start' }}>Câu trắc nghiệm{c.multi ? ' · chọn nhiều' : ''}</span>
+        <textarea
+          rows={1}
+          aria-label={'Câu hỏi ' + (i + 1)}
+          placeholder="Câu hỏi"
+          value={c.k}
+          readOnly={!editable}
+          ref={(el) => { autoGrow(el); if (el && focus) { el.focus(); onFocused(); } }}
+          onChange={(e) => { c.k = e.target.value; autoGrow(e.target); onChange(); }}
+        />
+        <div className="choice-opts">
+          {c.options.map((o, j) => (
+            <div className="choice-opt" key={o.id}>
+              <input
+                type={c.multi ? 'checkbox' : 'radio'}
+                name={'ok-' + c.key}
+                checked={c.correct.includes(o.id)}
+                disabled={!editable}
+                aria-label={'Đáp án ' + (j + 1) + ' là đáp án đúng'}
+                onChange={() => toggleCorrect(o.id)}
+              />
+              <input
+                type="text"
+                value={o.text}
+                placeholder={'Đáp án ' + (j + 1)}
+                readOnly={!editable}
+                aria-label={'Nội dung đáp án ' + (j + 1)}
+                onChange={(e) => { o.text = e.target.value; onChange(); }}
+              />
+              {editable && c.options.length > 2
+                ? <button className="del sm" type="button" aria-label={'Xóa đáp án ' + (j + 1)} onClick={() => removeOption(o.id)}>×</button>
+                : <span />}
+            </div>
+          ))}
+        </div>
+        {editable && (
+          <div className="choice-tools">
+            <button className="btn sm" type="button" disabled={c.options.length >= MAX_OPTIONS} onClick={addOption}>+ Đáp án</button>
+            <label className="check"><input type="checkbox" checked={!!c.multi} onChange={toggleMulti} /> Cho chọn nhiều đáp án đúng</label>
+            <span className="muted" style={{ fontSize: 13 }}>Tick ô bên trái đáp án đúng.</span>
+          </div>
+        )}
+        {(editable || c.explain) && (
+          <textarea
+            rows={1}
+            aria-label={'Giải thích câu ' + (i + 1)}
+            placeholder="Giải thích (không bắt buộc)"
+            value={c.explain || ''}
+            readOnly={!editable}
+            ref={autoGrow}
+            onChange={(e) => { c.explain = e.target.value; autoGrow(e.target); onChange(); }}
+          />
+        )}
+      </div>
+      {editable ? <button className="del" type="button" aria-label={'Xóa câu ' + (i + 1)} onClick={onRemove}>×</button> : <span />}
+    </div>
+  );
+}

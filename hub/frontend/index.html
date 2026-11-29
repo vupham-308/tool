@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#1A1F35" />
+    <title>Hộp đồ nghề</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231A1F35'/%3E%3Cpath d='M12 10V8h8v2' fill='none' stroke='%23E9ECF7' stroke-width='2'/%3E%3Crect x='5' y='10' width='22' height='15' rx='3' fill='%23F7D58B'/%3E%3Cpath d='M5 16h22' stroke='%231A1F35' stroke-width='2'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
+  </head>
+  <body>
+    <tb-topbar home="./" auth-url="/user-service"></tb-topbar>
+
+    <main class="home">
+      <section class="hello">
+        <h1 id="greet">Chào bạn.</h1>
+        <p><span id="today"></span><span class="keys"> Bấm <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> để mở nhanh công cụ.</span></p>
+      </section>
+
+      <ul class="tools">
+        <li><a class="tool" href="answer-sheet/" data-key="1" style="--tile: var(--amber)">
+          <span class="art"><tb-art name="pdf"></tb-art><kbd aria-hidden="true">1</kbd></span>
+          <span class="body">
+            <h2>Khung viết đáp án</h2>
+            <span class="desc">Thêm khung kẻ dòng bên phải mỗi trang PDF giáo trình để viết đáp án.</span>
+            <span class="meta"><span class="chip">PDF</span><span class="chip">Chọn nhiều file một lúc</span></span>
+          </span>
+        </a></li>
+        <li><a class="tool" href="study-quiz/" data-key="2" style="--tile: var(--rose)">
+          <span class="art"><tb-art name="cards"></tb-art><kbd aria-hidden="true">2</kbd></span>
+          <span class="body">
+            <h2>Thẻ ôn tập</h2>
+            <span class="desc">Học bộ thẻ Key và đáp án: lật thẻ, trắc nghiệm, tự kiểm tra.</span>
+            <span class="meta"><span class="chip">Word</span><span class="chip">Quizlet</span></span>
+          </span>
+        </a></li>
+        <li><a class="tool" href="file-transfer/" data-key="3" style="--tile: var(--sky)">
+          <span class="art"><tb-art name="send"></tb-art><kbd aria-hidden="true">3</kbd></span>
+          <span class="body">
+            <h2>Chuyển file</h2>
+            <span class="desc">Gửi nhiều file giữa máy tính và điện thoại bằng QR, link hoặc mã 6 số.</span>
+            <span class="meta"><span class="chip">Mã hoá đầu cuối</span><span class="chip" id="send-limit">Tối đa 100 MB</span></span>
+          </span>
+        </a></li>
+      </ul>
+    </main>
+
+    <footer class="foot">
+      <span>Hộp đồ nghề của Kai.</span>
+      <span>File chuyển trực tiếp không đi qua máy chủ.</span>
+    </footer>
+
+    <script type="module" src="./src/home/main.js"></script>
+  </body>
+</html>

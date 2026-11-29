@@ -1,0 +1,5 @@
+# Scripts / config that run on the Linux VPS: always LF line endings
+*.sh text eol=lf
+*.yml text eol=lf
+*.conf text eol=lf
+*.md text eol=lf

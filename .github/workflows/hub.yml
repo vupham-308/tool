@@ -1,0 +1,133 @@
+name: Deploy Web UI (hub) to Oracle VPS
+
+# Monorepo (tool): builds the hub folder, which holds the WHOLE UI (home, /admin/, /answer-sheet/, /study-quiz/,
+# /file-transfer/); runs only when hub/ (or this file) changes. Builds + tests on GitHub, copies the static files to the VPS into <WEB_ROOT>/releases/<release>, then
+# points the <WEB_ROOT>/current link at it (nginx serves the current folder; the switch is instant, no reload needed).
+# If the new release is missing a page nothing is switched and the running one stays. Keeps the 5 latest for manual rollback.
+#
+# Variables loaded from GitHub (Settings > Secrets and variables > Actions):
+#   Secrets  (required): ORACLE_HOST, ORACLE_SSH_KEY
+#   Secrets  (optional): ORACLE_USER (default ubuntu), ORACLE_PORT (default 22)
+#   Variables (optional): WEB_ROOT (default /var/www/toolbox)
+# The UI has no other environment variables: every API address is a relative path on the same domain.
+#
+# One-time VPS setup: sudo mkdir -p /var/www/toolbox && sudo chown ubuntu: /var/www/toolbox
+# and configure nginx per gateway/deploy/nginx-host.conf (root /var/www/toolbox/current).
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "hub/**"
+      - "!hub/**/*.md"
+      - ".github/workflows/hub.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+env:
+  WEB_ROOT: ${{ vars.WEB_ROOT || '/var/www/toolbox' }}
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy Web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hub/frontend
+
+    steps:
+      - name: Validate deployment secrets
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+        run: |
+          missing=""
+          for k in ORACLE_HOST ORACLE_SSH_KEY; do
+            if [ -z "${!k:-}" ]; then missing="$missing $k"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "Missing GitHub Actions secret(s):$missing" >&2
+            exit 1
+          fi
+        working-directory: .
+
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: hub/frontend/package-lock.json
+
+      - name: Install, test & build
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+
+      - name: Package release
+        run: |
+          set -eu
+          for p in index.html admin/index.html answer-sheet/index.html study-quiz/index.html file-transfer/index.html; do
+            test -s "dist/$p" || { echo "Thieu trang dist/$p" >&2; exit 1; }
+          done
+          echo "${GITHUB_SHA::7} $(date -u +%Y-%m-%dT%H:%MZ)" > dist/VERSION
+          tar czf "$GITHUB_WORKSPACE/web-release.tgz" -C dist .
+          ls -lh "$GITHUB_WORKSPACE/web-release.tgz"
+
+      - name: Copy release to Oracle VPS via SSH Key
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.ORACLE_HOST }}
+          username: ${{ secrets.ORACLE_USER || 'ubuntu' }}
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          port: ${{ secrets.ORACLE_PORT || 22 }}
+          source: "web-release.tgz"
+          target: ${{ env.WEB_ROOT }}
+          overwrite: true
+
+      - name: Switch to new release via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          WEB_ROOT: ${{ env.WEB_ROOT }}
+          RELEASE: ${{ github.run_number }}-${{ github.sha }}
+        with:
+          envs: WEB_ROOT,RELEASE
+          host: ${{ secrets.ORACLE_HOST }}
+          username: ${{ secrets.ORACLE_USER || 'ubuntu' }}
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          port: ${{ secrets.ORACLE_PORT || 22 }}
+          script: |
+            set -eu
+            cd "$WEB_ROOT"
+            REL="releases/${RELEASE:0:16}"
+
+            echo "1. Giai nen ban moi vao $REL ..."
+            rm -rf "$REL" && mkdir -p "$REL"
+            tar xzf web-release.tgz -C "$REL"
+            rm -f web-release.tgz
+            chmod -R a+rX "$REL"                         # readable by nginx (www-data)
+
+            echo "2. Kiem tra du trang..."
+            for p in index.html admin/index.html answer-sheet/index.html study-quiz/index.html file-transfer/index.html; do
+              if [ ! -s "$REL/$p" ]; then
+                echo "Ban moi thieu $p, giu nguyen ban dang chay." >&2
+                rm -rf "$REL"
+                exit 1
+              fi
+            done
+
+            echo "3. Doi lien ket current sang ban moi (nguyen tu)..."
+            ln -sfn "$REL" current.tmp
+            mv -T current.tmp current
+
+            echo "4. Xoa ban cu, giu 5 ban gan nhat..."
+            ls -1dt releases/*/ | tail -n +6 | xargs -r rm -rf
+
+            echo "Trien khai giao dien hoan tat: $(cat current/VERSION)"
+            echo "Quay ve ban truoc (bang tay): cd $WEB_ROOT && ln -sfn releases/<ban> current.tmp && mv -T current.tmp current"

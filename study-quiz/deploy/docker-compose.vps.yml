@@ -1,0 +1,46 @@
+# Runs Study quiz on the VPS from a prebuilt release (GitHub Actions: .github/workflows/study-quiz.yml at the tool repo root).
+# No image build on the VPS: the backend runs as a jar - only stock images are pulled (works on ARM too).
+# API only: the Study quiz UI lives in hub/frontend (static files served by nginx on the VPS).
+# The workflow extracts the release into <APP_DIR>/current/ (this file is current/docker-compose.yml) then runs deploy-runtime.sh.
+# Environment variables (DB_PASSWORD, AUTH_*, MAX_*...) come from the deploy session: the workflow loads them from GitHub
+# Secrets / Variables (no .env file needed on the VPS). For manual runs set them first or use <APP_DIR>/.env (optional).
+#
+#   backend (API) 127.0.0.1:8010 — the gateway forwards /study-quiz/api/** here
+#   database: the shared PostgreSQL (postgres folder, set up once, see postgres/README.md), container "postgres" on the
+#             "lumive" network, database "flashcard". DB_PASSWORD = password of the "flashcard" role.
+services:
+  study-quiz:
+    image: eclipse-temurin:21-jre
+    container_name: study-quiz
+    restart: unless-stopped
+    user: "65534:65534"                 # nobody: do not run Java as root
+    working_dir: /tmp
+    command: ["sh", "-c", "exec java $$JAVA_OPTS -jar /app/app.jar"]
+    volumes:
+      - ./backend/study-quiz.jar:/app/app.jar:ro
+    ports:
+      - "127.0.0.1:8010:8080"
+    networks: [default, lumive]
+    environment:
+      PORT: 8080
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_PASSWORD: ${DB_PASSWORD:?Set the DB_PASSWORD secret on GitHub}
+      # Sign-in: user-service token verification keys. Default: the user-service container on the same "lumive" network.
+      AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://user-service:8080/.well-known/jwks.json}
+      AUTH_ISSUER: ${AUTH_ISSUER:-user-service}
+      AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-/user-service}
+      # Limits (GitHub Variables, empty = the application's defaults)
+      MAX_SETS_PER_USER: ${MAX_SETS_PER_USER:-500}
+      MAX_QUESTIONS_PER_SET: ${MAX_QUESTIONS_PER_SET:-2000}
+      MAX_OPTIONS: ${MAX_OPTIONS:-20}
+      MAX_PROGRESS_BATCH: ${MAX_PROGRESS_BATCH:-500}
+      MAX_ROUNDS_PER_SET: ${MAX_ROUNDS_PER_SET:-50}
+      MAX_SHARES_PER_SET: ${MAX_SHARES_PER_SET:-100}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp}
+    mem_limit: 512m
+
+
+networks:
+  lumive:
+    external: true

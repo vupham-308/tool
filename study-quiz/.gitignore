@@ -1,0 +1,13 @@
+node_modules/
+target/
+dist/
+data/
+.env
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# Build package from GitHub Actions when run locally
+/release/
+/study-quiz-release.tgz

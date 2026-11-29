@@ -1,0 +1,43 @@
+# First time on the VPS:  docker network create lumive   (network shared with user-service, create once)
+# Database: the shared PostgreSQL (postgres folder, set up once, see postgres/README.md), container "postgres" on the
+# "lumive" network. Set it up first; DB_PASSWORD = password of the "filetransfer" role created there.
+# Run in this folder:  cp .env.example .env  (edit)  then  docker compose up -d --build
+services:
+  file-transfer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: file-transfer:latest
+    container_name: file-transfer
+    restart: unless-stopped
+    # Only exposed on localhost for the gateway; change to "8084:8080" for direct access
+    ports:
+      - "127.0.0.1:8084:8080"
+    networks: [default, lumive]
+    environment:
+      PORT: 8080
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (password of this service's role in the shared PostgreSQL)}
+      MAX_TRANSFER: 100MB    # guests / plain USER: maximum direct transfer per send
+      MAX_FILES: 200
+      RELAY_QUOTA: 2GB       # how much each room may relay through the server (when P2P fails)
+      # Sign-in: verify tokens with user-service's key (same "lumive" network)
+      AUTH_JWKS_URL: http://user-service:8080/.well-known/jwks.json
+      AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-/user-service}
+      # Cloudflare R2 storage (empty = disabled; VERIFIED_USER still sends directly up to VERIFIED_DIRECT_MAX)
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      VERIFIED_DIRECT_MAX: ${VERIFIED_DIRECT_MAX:-500MB}
+      TEMP_TTL: ${TEMP_TTL:-5m}
+      MAX_RETENTION: ${MAX_RETENTION:-90d}
+      USER_QUOTA: ${USER_QUOTA:-20GB}
+      # ALLOWED_ORIGINS: https://your-domain.example   # only needed if opening the WebSocket fails with 403
+      # TURN_URL: turn:turn.your-domain.example:3478   # optional, see README
+      JAVA_OPTS: "-XX:MaxRAMPercentage=75"
+    mem_limit: 512m
+
+
+networks:
+  lumive:
+    external: true

@@ -1,0 +1,24 @@
+# Running without Docker: systemd + Java 21
+# 1) sudo apt install -y openjdk-21-jre-headless
+# 2) sudo useradd --system --home /opt/study-quiz --shell /usr/sbin/nologin flashcard
+# 3) sudo mkdir -p /opt/study-quiz && sudo cp study-quiz.jar /opt/study-quiz/ && sudo chown -R flashcard: /opt/study-quiz
+# 4) sudo cp study-quiz.service /etc/systemd/system/
+# 5) sudo systemctl daemon-reload && sudo systemctl enable --now study-quiz
+#    Logs: journalctl -u study-quiz -f
+
+[Unit]
+Description=The On Tap - backend API (Spring Boot, cong 8010; frontend phuc vu rieng)
+After=network.target
+
+[Service]
+User=flashcard
+WorkingDirectory=/opt/study-quiz
+Environment=PORT=8010
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=40 -jar /opt/study-quiz/study-quiz.jar --server.address=127.0.0.1
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

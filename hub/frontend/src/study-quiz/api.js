@@ -1,0 +1,71 @@
+// Calls the Spring Boot backend (study-quiz/backend).
+
+/** Server error: message to show the user as is, status for handling (401, 403, 404, 409...). */
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function parse(resp) {
+  let data = null;
+  try { data = await resp.json(); } catch { /* not JSON / 204 */ }
+  if (!resp.ok) {
+    let message = data && data.message;
+    if (!message && resp.status === 413) message = 'Nội dung quá dài so với giới hạn của máy chủ.';
+    throw new ApiError(resp.status, message || `Máy chủ báo lỗi (${resp.status}).`);
+  }
+  return data;
+}
+
+async function send(doFetch, url, init) {
+  let resp;
+  try {
+    resp = await doFetch(url, init);
+  } catch {
+    throw new ApiError(0, 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
+  }
+  return parse(resp);
+}
+
+const json = (method, body, extra) => ({
+  method,
+  headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+  body: body === undefined ? undefined : JSON.stringify(body),
+  ...extra,
+});
+
+/**
+ * Sends text the user pasted (including Quizlet page text, tables copied from Word / Excel) for the server to split into cards.
+ * Returns { name, cards: [{k,a}], skipped, warn, source }. No sign-in needed.
+ */
+export function parseCardsText(text, sep) {
+  return send(fetch, 'api/flashcards/parse', json('POST', { text, sep }));
+}
+
+/** Public settings: { authUrl } (user-service address used to sign in). */
+export function fetchConfig() {
+  return send(fetch, 'api/config', { method: 'GET' });
+}
+
+/** API for the signed-in user's sets / progress / history / sharing (every request carries the access token). */
+export function createApi(auth) {
+  const call = (method, path, body, extra) => send((u, i) => auth.fetch(u, i), 'api/sets' + path, json(method, body, extra));
+  return {
+    listSets: () => call('GET', ''),
+    getSet: (id) => call('GET', `/${id}`),
+    createSet: (name, questions) => call('POST', '', { name, questions }),
+    updateSet: (id, version, name, questions) => call('PUT', `/${id}`, { name, version, questions }),
+    deleteSet: (id) => call('DELETE', `/${id}`),
+    saveProgress: (id, entries, keepalive = false) => call('PUT', `/${id}/progress`, entries, keepalive ? { keepalive: true } : undefined),
+    resetProgress: (id) => call('DELETE', `/${id}/progress`),
+    rounds: (id) => call('GET', `/${id}/rounds`),
+    round: (id, roundId) => call('GET', `/${id}/rounds/${roundId}`),
+    shares: (id) => call('GET', `/${id}/shares`),
+    share: (id, email, permission) => call('POST', `/${id}/shares`, { email, permission }),
+    changeShare: (id, shareId, permission) => call('PATCH', `/${id}/shares/${shareId}`, { permission }),
+    revokeShare: (id, shareId) => call('DELETE', `/${id}/shares/${shareId}`),
+    leaveSet: (id) => call('DELETE', `/${id}/shares/me`),
+  };
+}

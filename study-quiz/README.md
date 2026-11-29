@@ -1,0 +1,115 @@
+# Thẻ Ôn Tập (study-quiz)
+
+> Thuộc bộ **Hộp đồ nghề** — kiến trúc chung, thứ tự cài đặt, secrets: [README gốc](../README.md)
+
+Công cụ học bộ thẻ trong bộ **Hộp đồ nghề**: thẻ "Key – Đáp án" và câu trắc nghiệm tự soạn, học bằng lật thẻ,
+trắc nghiệm, bài kiểm tra. Đăng nhập (qua user-service) để lưu bộ thẻ và tiến độ lên tài khoản, xem lịch sử các lượt
+học và chia sẻ bộ cho tài khoản khác.
+
+- **Backend** (`backend/`): Spring Boot 3.5, Java 21, PostgreSQL — API bộ câu hỏi, tiến độ, lịch sử, chia sẻ; tách văn bản dán vào thành thẻ.
+- **Giao diện** không nằm ở thư mục này: React 19 + Vite trong frontend chung của bộ công cụ
+  (`hub/frontend/src/study-quiz/`, trang `/study-quiz/`), nginx phục vụ file tĩnh.
+- Repo này chỉ là **API**, cổng **8010**; gateway chuyển `/study-quiz/api/**` vào đây.
+
+Chi tiết API, bảng dữ liệu, biến môi trường: [backend/README.md](backend/README.md).
+
+## Tính năng
+
+| | Chưa đăng nhập | Đã đăng nhập |
+|---|---|---|
+| Nhập dữ liệu: dán văn bản "Key - Đáp án", bảng chép từ Word / Excel, lấy từ Quizlet | ✓ | ✓ |
+| Học: thẻ ghi nhớ, trắc nghiệm, bài kiểm tra (trắc nghiệm / đúng-sai / tự luận) | ✓ | ✓ |
+| Câu trắc nghiệm tự soạn: 2–20 đáp án, một hoặc nhiều đáp án đúng, giải thích | ✓ | ✓ |
+| Nơi lưu bộ thẻ + tiến độ | Trình duyệt (localStorage) | Tài khoản (PostgreSQL), học trên nhiều máy |
+| Lịch sử: mỗi lần đặt lại tiến độ lưu thành một lượt, xem lại từng câu | | ✓ |
+| Chia sẻ bộ cho tài khoản khác theo email, quyền **Chỉ xem** / **Được sửa** | | ✓ |
+| Đưa các bộ đang lưu trên máy lên tài khoản (lần đầu đăng nhập) | | ✓ |
+
+Quy tắc chính:
+
+- Mỗi người chỉ thấy bộ của mình và bộ được chia sẻ; bộ khác trả 404. Tiến độ và lịch sử luôn là của riêng mỗi người,
+  chủ bộ không xem được tiến độ của người được chia sẻ.
+- Sửa bộ tự lưu sau ~1 giây ngừng gõ; hai người cùng sửa thì người lưu sau nhận thông báo và tải lại bản mới nhất (409),
+  không ghi đè lẫn nhau.
+- Tiến độ được giữ trong hàng đợi của trình duyệt rồi gửi gộp (mỗi 30 giây, đủ 50 câu, hoặc khi rời tab): mất mạng
+  hay tải lại trang không mất kết quả.
+- Thu hồi quyền / rời bộ **xoá vĩnh viễn** tiến độ và lịch sử của người đó với bộ (giao diện hỏi xác nhận trước).
+- Câu trắc nghiệm chọn nhiều chỉ tính đúng khi chọn đủ mọi đáp án đúng và không chọn thừa (máy chủ tự chấm lại).
+
+## Kiến trúc
+
+```
+Trình duyệt
+  │  /study-quiz/            ──► nginx: file tĩnh của hub/frontend (giao diện chung của bộ công cụ)
+  │  /study-quiz/api/…       ──► gateway :8000 ──► backend (Spring Boot, thư mục này) 127.0.0.1:8010 ──► PostgreSQL
+  │  /user-service/…         ──► gateway :8000 ──► user-service (đăng nhập, cấp JWT) 127.0.0.1:8002
+  │
+  └─ token JWT của user-service gửi kèm mỗi request /api/sets/**; backend tự kiểm tra chữ ký bằng
+     khoá công khai (GET /.well-known/jwks.json của user-service), không gọi user-service mỗi request.
+```
+
+Cấu hình nginx cho cả bộ công cụ: `gateway/deploy/nginx-host.conf`.
+
+## Cấu trúc thư mục
+
+```
+study-quiz/
+├── backend/                          Spring Boot (API), kiến trúc MVC
+│   ├── src/main/java/com/kai/flashcard/
+│   │   ├── controller/               SetController (/api/sets), FlashcardImportController (/api/flashcards/parse), ConfigController
+│   │   ├── service/                  SetService, ProgressService, ShareService, SetAccessService (quyền), QuestionRules, CardParser
+│   │   ├── repository/               Spring Data JPA
+│   │   ├── model/                    QuestionSet, Question, QuestionProgress, ProgressRound, ProgressHistory, SetShare
+│   │   ├── dto/request, dto/response/   JSON vào / ra
+│   │   ├── exception/, config/, util/
+│   ├── src/test/                     test đơn vị + test tích hợp (H2 trong bộ nhớ)
+│   ├── Dockerfile, docker-compose.yml  build từ mã nguồn (backend; database là PostgreSQL chung)
+│   ├── deploy/                       systemd
+│   └── README.md                     API, dữ liệu, biến môi trường
+└── deploy/                           chạy trên VPS từ bản build sẵn (GitHub Actions)
+    ├── docker-compose.vps.yml, deploy-runtime.sh
+    └── .env.example
+```
+
+## Chạy trên máy
+
+Cần JDK 21, Maven, Node 22. Đăng nhập cần **user-service** (thư mục `user-service` của bộ công cụ) chạy ở `:8002`
+(chưa có thì vẫn dùng được chế độ khách).
+
+```bash
+# 1. user-service (cửa sổ 1, trong thư mục user-service/backend; đặt ADMIN_EMAIL / ADMIN_PASSWORD lần đầu)
+mvn spring-boot:run
+
+# 2. backend (cửa sổ 2): http://localhost:8010, H2 lưu ở ./data
+cd backend && mvn spring-boot:run
+
+# 3. giao diện (cửa sổ 3, trong thư mục hub/frontend): mở http://localhost:5170/study-quiz/
+npm install && npm run dev
+```
+
+Tài khoản mới do ADMIN tạo qua API của user-service (không có đăng ký).
+
+## Kiểm thử
+
+```bash
+cd backend && mvn test        # test đơn vị + tích hợp (quyền, chia sẻ, tiến độ, lịch sử)
+```
+
+## Deploy
+
+| Cách | Dùng khi | Hướng dẫn |
+|---|---|---|
+| **GitHub Actions** (khuyên dùng) | Push lên `main` (trừ khi chỉ sửa file `.md`), hoặc bấm *Run workflow* | Workflow [`.github/workflows/study-quiz.yml`](../.github/workflows/study-quiz.yml) ở gốc repo `tool` (chạy khi `study-quiz/` thay đổi): test + build trên GitHub, chép lên VPS, chạy `deploy/docker-compose.vps.yml`, lỗi thì tự quay về bản trước. Chuẩn bị VPS một lần: [backend/README.md](backend/README.md#tự-deploy-bằng-github-actions-oracle-vps) |
+| Docker compose từ mã nguồn | Deploy tay, đưa thư mục này lên VPS | `cd backend && docker compose up -d --build` |
+| Không Docker | VPS không có Docker | Backend bằng systemd (`backend/deploy/study-quiz.service`) |
+
+Không chạy cùng lúc hai cách Docker trên một VPS (trùng tên container và cổng).
+
+Cổng trên VPS (chỉ mở trên 127.0.0.1, gateway gọi vào):
+
+| Dịch vụ | Cổng |
+|---|---|
+| Thẻ ôn tập — backend (API) | 8010 |
+| user-service | 8002 |
+| answer-sheet (pdf-add-blank-space) | 8080 |
+| chuyển file (file-transfer) | 8084 |

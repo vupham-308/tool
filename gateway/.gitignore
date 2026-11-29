@@ -1,0 +1,10 @@
+target/
+.env
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# Build package from GitHub Actions when run locally
+/release/
+/gateway-release.tgz

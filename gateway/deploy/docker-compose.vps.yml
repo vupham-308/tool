@@ -1,0 +1,32 @@
+# Runs the gateway on the VPS from a prebuilt release (GitHub Actions: .github/workflows/gateway.yml at the tool repo root).
+# No image build on the VPS: the jar runs on a stock Java image (works on ARM too).
+# Host network: the gateway reaches every service at 127.0.0.1:<port> (including services not running in Docker)
+# and listens on 127.0.0.1:8000 (nginx on the VPS forwards here), /actuator/health on 127.0.0.1:8001.
+# Environment variables come from the deploy session (the workflow loads them from GitHub Secrets / Variables).
+services:
+  gateway:
+    image: eclipse-temurin:21-jre
+    container_name: gateway
+    restart: unless-stopped
+    network_mode: host
+    user: "65534:65534"                 # nobody: do not run Java as root
+    working_dir: /tmp
+    command: ["sh", "-c", "exec java $$JAVA_OPTS -jar /app/app.jar"]
+    volumes:
+      - ./gateway.jar:/app/app.jar:ro
+    environment:
+      PORT: ${PORT:-8000}
+      ADDRESS: 127.0.0.1
+      MANAGEMENT_PORT: ${MANAGEMENT_PORT:-8001}
+      AUTH_ISSUER: ${AUTH_ISSUER:-user-service}
+      # Port of each service on 127.0.0.1 (user-service also serves the JWKS)
+      ANSWER_SHEET_PORT: ${ANSWER_SHEET_PORT:-8080}
+      STUDY_QUIZ_PORT: ${STUDY_QUIZ_PORT:-8010}
+      USER_SERVICE_PORT: ${USER_SERVICE_PORT:-8002}
+      FILE_TRANSFER_PORT: ${FILE_TRANSFER_PORT:-8084}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-60}
+      RATE_LIMIT_PER_SECOND: ${RATE_LIMIT_PER_SECOND:-10}
+      # Log every request (access log) to stdout: docker logs gateway
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=60 -Dreactor.netty.http.server.accessLogEnabled=true}
+    mem_limit: 384m

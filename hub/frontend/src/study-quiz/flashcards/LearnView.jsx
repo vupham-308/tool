@@ -1,0 +1,186 @@
+import { useEffect, useRef, useState } from 'react';
+import EmptyState from './EmptyState.jsx';
+import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, shuffle } from './utils.js';
+
+/**
+ * Quiz: Key - Answer cards get 4 generated options from other cards; CHOICE questions use their own options
+ * (multi-select: tick then press Check). A wrong answer goes back to the end of the queue.
+ */
+export default function LearnView({ set, commit, active, onTab }) {
+  const [L, setL] = useState(null);
+  const nextBtn = useRef(null);
+  const byKey = (key) => set.cards.find((c) => c.key === key);
+
+  const withOpts = (state) => {
+    const head = state.queue.length ? byKey(state.queue[0]) : null;
+    let opts = [];
+    if (head) opts = isChoice(head) ? shuffle(head.options) : buildOptions(head, state.dir === 'k2a' ? 'a' : 'k', set.cards);
+    return { ...state, answered: false, pick: null, picks: [], opts };
+  };
+  const start = (dir) => {
+    const ids = shuffle(set.cards.map((c) => c.key));
+    setL(withOpts({ dir: dir || (L && L.dir) || 'k2a', queue: ids, total: ids.length, mastered: [], missed: {}, started: Date.now() }));
+  };
+
+  // Start when the tab is first opened (so the timer counts from when studying really starts)
+  useEffect(() => { if (active && !L && set.cards.length >= 2) start(); });
+
+  const finish = (c, ok, picked) => {
+    const next = { ...L, answered: true, pick: picked, missed: { ...L.missed }, queue: L.queue.slice() };
+    if (ok) {
+      if (!next.mastered.includes(c.key)) next.mastered = [...next.mastered, c.key];
+    } else {
+      next.missed[c.key] = (next.missed[c.key] || 0) + 1;
+      next.queue.push(c.key);
+    }
+    if (isChoice(c)) {
+      c.selected = picked;
+      c.known = ok;
+    } else if (ok) {
+      if (!L.missed[c.key]) c.known = true;
+    } else {
+      c.known = false;
+    }
+    commit();
+    setL(next);
+  };
+
+  const choose = (i) => {
+    if (!L || L.answered || !L.queue.length || !L.opts[i]) return;
+    const c = byKey(L.queue[0]);
+    const o = L.opts[i];
+    if (!isChoice(c)) { finish(c, o.id === c.key, o.id); return; }
+    if (!c.multi) { finish(c, gradeChoice(c, [o.id]), [o.id]); return; }
+    setL({ ...L, picks: L.picks.includes(o.id) ? L.picks.filter((x) => x !== o.id) : [...L.picks, o.id] });
+  };
+  const check = () => {
+    const c = byKey(L.queue[0]);
+    if (L.answered || !L.picks.length) return;
+    finish(c, gradeChoice(c, L.picks), L.picks);
+  };
+  const advance = () => setL((s) => withOpts({ ...s, queue: s.queue.slice(1) }));
+
+  useEffect(() => { if (L && L.answered) nextBtn.current?.focus({ preventScroll: true }); }, [L]);
+
+  // Keys 1–9 pick an option, Enter checks / goes to the next question
+  useEffect(() => {
+    if (!active || !L) return undefined;
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
+      if (/^[1-9]$/.test(e.key)) choose(+e.key - 1);
+      else if (e.key === 'Enter' && !e.target.closest('button')) {
+        e.preventDefault();
+        if (L.answered) advance(); else check();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  if (!set.cards.length) return <EmptyState message="Bộ thẻ đang trống" onTab={onTab} />;
+  if (set.cards.length < 2) return <EmptyState message="Cần ít nhất 2 thẻ để làm trắc nghiệm" onTab={onTab} />;
+  if (!L) return null;
+
+  const pct = L.total ? (L.mastered.length / L.total) * 100 : 0;
+  const head = (
+    <>
+      <div className="learn-head">
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn sm toggle" aria-pressed={L.dir === 'k2a'} type="button" onClick={() => start('k2a')}>Hỏi Key, chọn đáp án</button>
+          <button className="btn sm toggle" aria-pressed={L.dir === 'a2k'} type="button" onClick={() => start('a2k')}>Hỏi đáp án, chọn Key</button>
+        </div>
+        <span className="mono muted" style={{ fontSize: 13 }}>{L.mastered.length} / {L.total} đã đúng</span>
+      </div>
+      <div className="bar"><i style={{ width: pct + '%' }} /></div>
+    </>
+  );
+
+  if (!L.queue.length) {
+    const hard = Object.entries(L.missed).sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([key, n]) => ({ c: byKey(key), n })).filter((x) => x.c);
+    const firstTry = L.total - Object.keys(L.missed).length;
+    return (
+      <div className="learn">
+        {head}
+        <div className="qcard">
+          <p className="eyebrow">Hoàn thành</p>
+          <h2 style={{ fontSize: 24 }}>Bạn đã trả lời đúng cả {L.total} câu</h2>
+          <p style={{ margin: 0 }}>
+            Đúng ngay lần đầu: <b className="mono">{firstTry}/{L.total}</b> · Thời gian: <span className="mono">{fmtTime(Date.now() - L.started)}</span>
+          </p>
+          {hard.length > 0 && (
+            <div>
+              <p className="eyebrow" style={{ marginBottom: 6 }}>Câu hay nhầm</p>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {hard.map((x) => <li key={x.c.key}><b>{x.c.k}</b> – {answerText(x.c)} <span className="muted">(sai {x.n} lần)</span></li>)}
+              </ul>
+            </div>
+          )}
+          <div className="actions">
+            <button className="btn primary" type="button" onClick={() => start()}>Học lại</button>
+            <button className="btn" type="button" onClick={() => onTab('test')}>Làm bài kiểm tra</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const c = byKey(L.queue[0]);
+  if (!c) return null;
+  const choice = isChoice(c);
+  const prompt = choice || L.dir === 'k2a' ? c.k : c.a;
+  const correctTxt = choice ? answerText(c) : L.dir === 'k2a' ? c.a : c.k;
+  const isRight = (o) => (choice ? c.correct.includes(o.id) : o.id === c.key);
+  const picked = (o) => (choice ? (L.answered ? (L.pick || []) : L.picks).includes(o.id) : o.id === L.pick);
+  const ok = L.answered && (choice ? gradeChoice(c, L.pick) : L.pick === c.key);
+
+  return (
+    <div className="learn">
+      {head}
+      <div className="qcard">
+        <div className="q-head">
+          <span className="eyebrow">{choice ? (c.multi ? 'Chọn tất cả đáp án đúng' : 'Câu hỏi') : L.dir === 'k2a' ? 'Key' : 'Đáp án'}</span>
+          <span className="mono">Còn {L.queue.length} lượt</span>
+        </div>
+        <div className="prompt">{prompt}</div>
+        <p className="eyebrow">
+          {choice && c.multi ? 'Chọn rồi bấm Kiểm tra' : 'Chọn ' + (choice ? 'đáp án' : L.dir === 'k2a' ? 'đáp án' : 'Key') + ' đúng'}
+          {' · phím '}<kbd>1</kbd>–<kbd>{Math.min(9, L.opts.length)}</kbd>
+        </p>
+        <div className="opts">
+          {L.opts.map((o, i) => {
+            let cls = '';
+            if (L.answered) { if (isRight(o)) cls = ' right'; else if (picked(o)) cls = ' wrong'; }
+            else if (picked(o)) cls = ' picked';
+            return (
+              <button key={o.id} className={'opt' + cls} type="button" disabled={L.answered} aria-pressed={choice && c.multi ? picked(o) : undefined} onClick={() => choose(i)}>
+                <span className="k">{i + 1}</span><span className="t">{o.text}</span>
+              </button>
+            );
+          })}
+        </div>
+        {!choice && L.opts.length < 4 && (
+          <p className="notice" style={{ margin: 0 }}>Bộ thẻ chưa đủ 4 đáp án khác nhau nên chỉ có {L.opts.length} lựa chọn.</p>
+        )}
+        {choice && c.multi && !L.answered && (
+          <div className="actions">
+            <button className="btn primary" type="button" disabled={!L.picks.length} onClick={check}>
+              Kiểm tra <kbd style={{ background: 'transparent', color: 'inherit', borderColor: 'currentColor' }}>Enter</kbd>
+            </button>
+          </div>
+        )}
+        {L.answered && (
+          <div className={'feedback ' + (ok ? 'good' : 'bad')}>
+            <span>
+              {ok ? 'Chính xác!' : 'Chưa đúng. Đáp án: ' + correctTxt}
+              {choice && c.explain && <span className="explain">{c.explain}</span>}
+            </span>
+            <button ref={nextBtn} className="btn primary" type="button" onClick={advance}>
+              Tiếp tục <kbd style={{ background: 'transparent', color: 'inherit', borderColor: 'currentColor' }}>Enter</kbd>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

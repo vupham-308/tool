@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#1A1F35" />
+    <meta name="robots" content="noindex" />
+    <title>Quản trị · Hộp đồ nghề</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231A1F35'/%3E%3Cpath d='M12 10V8h8v2' fill='none' stroke='%23E9ECF7' stroke-width='2'/%3E%3Crect x='5' y='10' width='22' height='15' rx='3' fill='%2393DDB8'/%3E%3Cpath d='M5 16h22' stroke='%231A1F35' stroke-width='2'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
+  </head>
+  <body>
+    <tb-topbar home="../" auth-url="/user-service"></tb-topbar>
+
+    <main class="tb-page">
+      <header class="adm-head">
+        <div>
+          <h1>Quản trị</h1>
+          <p>Tài khoản, phiên đăng nhập và số liệu của các công cụ. Không hiển thị nội dung riêng của người dùng.</p>
+        </div>
+      </header>
+
+      <section id="gate" class="adm-gate" hidden></section>
+
+      <div id="app" hidden>
+        <nav class="adm-tabs" role="tablist" aria-label="Mục quản trị">
+          <a role="tab" href="#overview" data-tab="overview">Tổng quan</a>
+          <a role="tab" href="#users" data-tab="users">Người dùng</a>
+          <a role="tab" href="#sessions" data-tab="sessions">Phiên đăng nhập</a>
+          <a role="tab" href="#files" data-tab="files">Kho file</a>
+        </nav>
+        <section id="view" class="adm-view" aria-live="polite"></section>
+      </div>
+    </main>
+
+    <dialog id="dlg" class="adm-dlg"></dialog>
+    <div id="toast" class="adm-toast" role="status" hidden></div>
+
+    <script type="module" src="../src/admin/main.js"></script>
+  </body>
+</html>

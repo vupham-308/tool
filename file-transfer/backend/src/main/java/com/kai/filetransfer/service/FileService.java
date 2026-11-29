@@ -1,0 +1,349 @@
+package com.kai.filetransfer.service;
+
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalLong;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.kai.filetransfer.client.R2Client;
+import com.kai.filetransfer.config.AppProperties;
+import com.kai.filetransfer.exception.ApiException;
+import com.kai.filetransfer.model.StoredFile;
+import com.kai.filetransfer.repository.StoredFileRepository;
+import com.kai.filetransfer.util.UuidV8;
+
+/**
+ * Files stored on R2 for VERIFIED_USER / ADMIN.
+ *
+ * <ul>
+ *   <li>TEMP: created automatically when a send exceeds the direct limit; deleted after {@code tempTtl} (5 minutes)
+ *       unless extended. Every time someone starts a download the expiry is pushed out long enough to finish.</li>
+ *   <li>KEEP: the user picks how long to keep it (up to {@code maxRetention}, 90 days).</li>
+ * </ul>
+ *
+ * The stored_files table is the source of truth; {@link #sweep()} runs every minute and deletes expired files on R2.
+ * Download links check the expiry at call time, so an expired file cannot be downloaded even before it is deleted.
+ * The bucket lifecycle rule (delete after 91 days) is the last safety net.
+ */
+@Service
+@Transactional
+public class FileService {
+
+    private static final Logger log = LoggerFactory.getLogger(FileService.class);
+    private static final EnumSet<StoredFile.Status> ACTIVE = EnumSet.of(StoredFile.Status.UPLOADING, StoredFile.Status.READY);
+    /** Uploading: expires if no new URLs are requested for 1 hour (tab closed / connection lost). */
+    static final Duration UPLOAD_WINDOW = Duration.ofHours(1);
+    /** Presigned URLs for each part / download link. */
+    static final Duration PART_URL_TTL = Duration.ofHours(1);
+    static final Duration DOWNLOAD_URL_TTL = Duration.ofMinutes(10);
+    /** Slowest download speed assumed when extending a temporary file (2 MB/s). */
+    static final long SLOW_DOWNLOAD_BYTES_PER_SEC = 2L * 1024 * 1024;
+    static final int MAX_PARTS = 10_000;
+    static final int MAX_URLS_PER_CALL = 100;
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy/MM").withZone(ZoneOffset.UTC);
+
+    /** The caller (from the user-service JWT). */
+    public record Caller(UUID id, String email, boolean admin) {
+    }
+
+    public record Started(StoredFile file, Map<Integer, String> firstUrls) {
+    }
+
+    public record Usage(long usedBytes, long quotaBytes) {
+    }
+
+    private final StoredFileRepository repo;
+    private final AppProperties.Storage cfg;
+    private final R2Client r2;
+    private final Clock clock;
+    private final SecureRandom random = new SecureRandom();
+
+    @Autowired
+    public FileService(StoredFileRepository repo, AppProperties props) {
+        this(repo, props, props.storage() != null && props.storage().enabled()
+                ? new R2Client(props.storage().resolvedEndpoint(), props.storage().bucket(),
+                        props.storage().accessKeyId(), props.storage().secretAccessKey())
+                : null, Clock.systemUTC());
+    }
+
+    FileService(StoredFileRepository repo, AppProperties props, R2Client r2, Clock clock) {
+        this.repo = repo;
+        this.cfg = props.storage();
+        this.r2 = r2;
+        this.clock = clock;
+    }
+
+    public boolean enabled() {
+        return r2 != null;
+    }
+
+    // ---------- upload ----------
+
+    /**
+     * Starts a (multipart) upload. For kind TEMP retentionMinutes is ignored. Returns URLs for the first parts.
+     */
+    public Started start(Caller c, String name, long size, String contentType, StoredFile.Kind kind, Long retentionMinutes) {
+        requireEnabled();
+        if (size < 0) throw bad("Invalid file size.");
+        String fileName = cleanName(name);
+        if (kind == StoredFile.Kind.KEEP) checkRetention(retentionMinutes);
+        if (!c.admin()) {
+            long used = repo.usedBytes(c.id(), StoredFile.Status.DELETED);
+            long quota = cfg.userQuota().toBytes();
+            if (used + size > quota) {
+                throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "Storage quota exceeded: using "
+                        + human(used) + " / " + human(quota) + ". Delete some files or wait for them to expire.");
+            }
+        }
+        long partSize = partSizeFor(size, cfg.partSize().toBytes());
+        int partCount = (int) Math.max(1, (size + partSize - 1) / partSize);
+
+        Instant now = clock.instant();
+        UUID id = UuidV8.next();
+        String key = "files/" + MONTH.format(now) + "/" + id;
+        String type = cleanType(contentType);
+        String uploadId = r2.createMultipartUpload(key, type);
+        StoredFile f = new StoredFile(id, c.id(), c.email(), key, fileName, type, size, kind,
+                kind == StoredFile.Kind.KEEP ? retentionMinutes : null, partSize, partCount, uploadId,
+                newToken(), now, now.plus(UPLOAD_WINDOW));
+        repo.save(f);
+        List<Integer> first = new ArrayList<>();
+        for (int i = 1; i <= Math.min(partCount, 10); i++) first.add(i);
+        return new Started(f, urlsFor(f, first));
+    }
+
+    /** Presigned URLs for the requested parts (at most 100 per call). Also extends the upload deadline. */
+    public Map<Integer, String> partUrls(Caller c, UUID id, List<Integer> partNumbers) {
+        requireEnabled();
+        StoredFile f = owned(c, id);
+        if (f.getStatus() != StoredFile.Status.UPLOADING) throw conflict("The file is no longer being uploaded.");
+        if (partNumbers == null || partNumbers.isEmpty() || partNumbers.size() > MAX_URLS_PER_CALL) {
+            throw bad("Request 1–" + MAX_URLS_PER_CALL + " parts at a time.");
+        }
+        for (int n : partNumbers) if (n < 1 || n > f.getPartCount()) throw bad("Invalid part number: " + n);
+        f.setExpiresAt(clock.instant().plus(UPLOAD_WINDOW));
+        return urlsFor(f, partNumbers);
+    }
+
+    /** Joins the parts. Checks the real size on R2 matches the declared one (stops under-declaring to dodge the quota). */
+    @Transactional(noRollbackFor = ApiException.class)
+    public StoredFile complete(Caller c, UUID id, List<R2Client.Part> parts) {
+        requireEnabled();
+        StoredFile f = owned(c, id);
+        if (f.getStatus() != StoredFile.Status.UPLOADING) throw conflict("The file is no longer being uploaded.");
+        if (parts == null || parts.size() != f.getPartCount()) {
+            throw bad("Expected " + f.getPartCount() + " parts, got " + (parts == null ? 0 : parts.size()) + ".");
+        }
+        List<R2Client.Part> sorted = new ArrayList<>(parts);
+        sorted.sort((a, b) -> Integer.compare(a.partNumber(), b.partNumber()));
+        for (int i = 0; i < sorted.size(); i++) {
+            R2Client.Part p = sorted.get(i);
+            if (p.partNumber() != i + 1 || p.etag() == null || p.etag().isBlank() || p.etag().length() > 200) {
+                throw bad("Invalid parts list.");
+            }
+        }
+        r2.completeMultipartUpload(f.getObjectKey(), f.getUploadId(), sorted);
+        Instant now = clock.instant();
+        OptionalLong actual = r2.size(f.getObjectKey());
+        if (actual.isEmpty() || actual.getAsLong() != f.getSizeBytes()) {
+            safeDelete(f.getObjectKey());
+            f.markDeleted(now);
+            throw bad("The stored file size does not match, please upload again.");
+        }
+        f.ready(f.getKind() == StoredFile.Kind.TEMP
+                ? now.plus(cfg.tempTtl())
+                : now.plus(Duration.ofMinutes(f.getRetentionMinutes())));
+        return f;
+    }
+
+    // ---------- management ----------
+
+    @Transactional(readOnly = true)
+    public List<StoredFile> mine(Caller c) {
+        return repo.findByOwnerIdAndStatusInOrderByCreatedAtDesc(c.id(), ACTIVE);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<StoredFile> all(Pageable pageable) {
+        return repo.findByStatusIn(ACTIVE, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Usage usage(Caller c) {
+        return new Usage(repo.usedBytes(c.id(), StoredFile.Status.DELETED), cfg.userQuota().toBytes());
+    }
+
+    /** Extend / turn a temporary file into a kept one: keep for retentionMinutes from now. */
+    public StoredFile extend(Caller c, UUID id, Long retentionMinutes) {
+        StoredFile f = owned(c, id);
+        if (!f.isAvailable(clock.instant())) throw new ApiException(HttpStatus.GONE, "The file has expired or has not finished uploading.");
+        checkRetention(retentionMinutes);
+        f.keep(retentionMinutes, clock.instant().plus(Duration.ofMinutes(retentionMinutes)));
+        return f;
+    }
+
+    /** Delete now. If R2 fails, the sweep job retries. */
+    public void delete(Caller c, UUID id) {
+        remove(owned(c, id));
+    }
+
+    /** ADMIN deletes any file (via /api/admin/files). */
+    public void adminDelete(UUID id) {
+        remove(repo.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "File not found.")));
+    }
+
+    private void remove(StoredFile f) {
+        if (f.getStatus() == StoredFile.Status.DELETED) return;
+        f.setExpiresAt(clock.instant());
+        purge(f);
+    }
+
+    // ---------- share links (public) ----------
+
+    @Transactional(readOnly = true)
+    public StoredFile shared(String token) {
+        StoredFile f = repo.findByShareToken(token == null ? "" : token).orElse(null);
+        if (f == null || !f.isAvailable(clock.instant())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "The link does not exist or the file has expired.");
+        }
+        return f;
+    }
+
+    /** Direct R2 download URL (10 minutes). Temporary files get their expiry extended long enough to finish. */
+    public String downloadUrl(String token) {
+        requireEnabled();
+        StoredFile f = shared(token);
+        Instant now = clock.instant();
+        if (f.getKind() == StoredFile.Kind.TEMP) {
+            Instant needed = now.plus(cfg.tempTtl()).plusSeconds(f.getSizeBytes() / SLOW_DOWNLOAD_BYTES_PER_SEC);
+            if (needed.isAfter(f.getExpiresAt())) f.setExpiresAt(needed);
+        }
+        f.countDownload();
+        return r2.presignDownload(f.getObjectKey(), f.getFileName(), DOWNLOAD_URL_TTL);
+    }
+
+    // ---------- automatic deletion ----------
+
+    /** Every minute: delete every expired file on R2 (including abandoned uploads) and mark it DELETED. */
+    @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
+    public void sweep() {
+        if (!enabled()) return;
+        int deleted = 0;
+        for (int round = 0; round < 50; round++) {
+            List<StoredFile> batch = repo.findExpired(StoredFile.Status.DELETED, clock.instant(), PageRequest.of(0, 100));
+            int before = deleted;
+            for (StoredFile f : batch) if (purge(f)) deleted++;
+            if (batch.size() < 100 || deleted == before) break;
+        }
+        if (deleted > 0) log.info("Deleted {} expired files from R2", deleted);
+    }
+
+    private boolean purge(StoredFile f) {
+        try {
+            if (f.getStatus() == StoredFile.Status.UPLOADING && f.getUploadId() != null) {
+                r2.abortMultipartUpload(f.getObjectKey(), f.getUploadId());
+            }
+            r2.delete(f.getObjectKey());
+            f.markDeleted(clock.instant());
+            return true;
+        } catch (R2Client.R2Exception e) {
+            log.warn("Could not delete {} ({}) yet, will retry: {}", f.getId(), f.getObjectKey(), e.getMessage());
+            return false;
+        }
+    }
+
+    // ---------- checks ----------
+
+    private Map<Integer, String> urlsFor(StoredFile f, List<Integer> parts) {
+        Map<Integer, String> urls = new LinkedHashMap<>();
+        for (int n : parts) urls.put(n, r2.presignUploadPart(f.getObjectKey(), f.getUploadId(), n, PART_URL_TTL));
+        return urls;
+    }
+
+    private StoredFile owned(Caller c, UUID id) {
+        StoredFile f = repo.findById(id).orElse(null);
+        if (f == null || !f.getOwnerId().equals(c.id())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "File not found.");
+        }
+        return f;
+    }
+
+    private void checkRetention(Long minutes) {
+        long max = cfg.maxRetention().toMinutes();
+        if (minutes == null || minutes < 1 || minutes > max) {
+            throw bad("Retention must be between 1 minute and " + (max % 1440 == 0 ? (max / 1440) + " days" : max + " minutes") + ".");
+        }
+    }
+
+    private void requireEnabled() {
+        if (!enabled()) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "R2 storage is not configured.");
+    }
+
+    private void safeDelete(String key) {
+        try {
+            r2.delete(key);
+        } catch (R2Client.R2Exception e) {
+            log.warn("Could not delete {}: {}", key, e.getMessage());
+        }
+    }
+
+    /** Parts are at least 5 MiB (R2/S3); very large files get bigger parts to stay under 10,000 parts. Rounded up to MiB. */
+    static long partSizeFor(long size, long preferred) {
+        long mib = 1024L * 1024;
+        long min = Math.max(5 * mib, preferred);
+        long needed = (size + MAX_PARTS - 1) / MAX_PARTS;
+        long part = Math.max(min, needed);
+        return (part + mib - 1) / mib * mib;
+    }
+
+    static String cleanName(String name) {
+        String s = name == null ? "" : name.replaceAll("[\\p{Cntrl}/\\\\]", "_").strip();
+        if (s.isEmpty()) s = "file";
+        return s.length() > 255 ? s.substring(0, 255) : s;
+    }
+
+    static String cleanType(String t) {
+        return t != null && t.length() < 100 && t.matches("[\\w.+-]+/[\\w.+-]+") ? t : "application/octet-stream";
+    }
+
+    private String newToken() {
+        byte[] b = new byte[32];
+        random.nextBytes(b);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    static String human(long bytes) {
+        double gb = bytes / (1024.0 * 1024 * 1024);
+        if (gb >= 1) return String.format("%.1f GB", gb).replace('.', ',');
+        return String.format("%.0f MB", bytes / (1024.0 * 1024)).replace('.', ',');
+    }
+
+    private static ApiException bad(String m) {
+        return new ApiException(HttpStatus.BAD_REQUEST, m);
+    }
+
+    private static ApiException conflict(String m) {
+        return new ApiException(HttpStatus.CONFLICT, m);
+    }
+}

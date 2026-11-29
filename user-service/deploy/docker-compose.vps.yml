@@ -1,0 +1,50 @@
+# Runs user-service on the VPS from a prebuilt release (GitHub Actions: .github/workflows/user-service.yml at the tool repo root).
+# No image build on the VPS: the jar runs on a stock Java image (works on ARM too).
+# The workflow extracts the release into <APP_DIR>/current/ (this file is current/docker-compose.yml) then runs
+# deploy-runtime.sh. Environment variables come from the deploy session (GitHub Secrets / Variables).
+#
+#   API 127.0.0.1:8002 — the gateway forwards /user-service/** here; other services reach http://user-service:8080
+#   database: the shared PostgreSQL (container "postgres" on the "lumive" network), database + role "users"
+#   JWT signing key: Docker volume "user-service-jwtkeys" (created / migrated by deploy-runtime.sh, never replaced)
+services:
+  user-service:
+    image: eclipse-temurin:21-jre
+    container_name: user-service
+    restart: unless-stopped
+    user: "65534:65534"                 # nobody: do not run Java as root
+    working_dir: /tmp
+    command: ["sh", "-c", "exec java $$JAVA_OPTS -jar /app/app.jar"]
+    volumes:
+      - ./user-service.jar:/app/app.jar:ro
+      - jwtkeys:/data
+    ports:
+      - "127.0.0.1:8002:8080"
+    networks: [lumive]
+    environment:
+      PORT: 8080
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_PASSWORD: ${DB_PASSWORD:?Set the DB_PASSWORD secret on GitHub}
+      JWT_KEY_FILE: /data/jwt-private.pem
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Quản trị viên}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      JWT_ISSUER: ${JWT_ISSUER:-user-service}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      SESSION_IDLE_TTL: ${SESSION_IDLE_TTL:-30d}
+      SESSION_MAX_AGE: ${SESSION_MAX_AGE:-90d}
+      MAX_SESSIONS_PER_USER: ${MAX_SESSIONS_PER_USER:-20}
+      MAX_LOGIN_FAILS: ${MAX_LOGIN_FAILS:-10}
+      LOGIN_FAIL_WINDOW: ${LOGIN_FAIL_WINDOW:-15m}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75}
+    mem_limit: 512m
+
+volumes:
+  jwtkeys:
+    name: user-service-jwtkeys
+    external: true
+
+networks:
+  lumive:
+    external: true

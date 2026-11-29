@@ -1,0 +1,3 @@
+# Scripts that run on the Linux VPS: always LF line endings (commits from Windows are not turned into CRLF)
+*.sh text eol=lf
+*.yml text eol=lf

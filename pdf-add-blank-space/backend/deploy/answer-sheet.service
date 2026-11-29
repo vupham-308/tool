@@ -1,0 +1,26 @@
+# Running without Docker: systemd + Java 21
+# 1) sudo apt install -y openjdk-21-jre-headless
+# 2) sudo useradd --system --home /opt/answer-sheet --shell /usr/sbin/nologin answersheet
+# 3) sudo mkdir -p /opt/answer-sheet && sudo cp answer-sheet.jar /opt/answer-sheet/ && sudo chown -R answersheet: /opt/answer-sheet
+# 4) sudo cp answer-sheet.service /etc/systemd/system/
+# 5) sudo systemctl daemon-reload && sudo systemctl enable --now answer-sheet
+#    Logs: journalctl -u answer-sheet -f
+
+[Unit]
+Description=Khung Viet Dap An (Spring Boot)
+After=network.target
+
+[Service]
+User=answersheet
+WorkingDirectory=/opt/answer-sheet
+Environment=PORT=8080
+Environment=MAX_UPLOAD=100MB
+Environment=MAX_JOBS=2
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=60 -jar /opt/answer-sheet/answer-sheet.jar --server.address=127.0.0.1
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,91 @@
+# Hộp đồ nghề — giao diện (web)
+
+> Thuộc bộ **Hộp đồ nghề** — kiến trúc chung, thứ tự cài đặt, secrets: [README gốc](../README.md)
+
+Toàn bộ giao diện của bộ công cụ nằm ở đây: **một** dự án Vite, **một** lần build, **một** workflow deploy.
+Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùng tên miền.
+
+| Trang | Thư mục | Gọi API |
+|---|---|---|
+| `/` trang chủ | `index.html`, `src/home/` | — |
+| `/admin/` quản trị (chỉ ADMIN) | `admin/`, `src/admin/` | `/*/api/admin/**` của mọi service |
+| `/answer-sheet/` Khung viết đáp án | `answer-sheet/`, `src/answer-sheet/` | `/answer-sheet/api/**` |
+| `/study-quiz/` Thẻ ôn tập | `study-quiz/`, `src/study-quiz/` | `/study-quiz/api/**` |
+| `/file-transfer/` Chuyển file | `file-transfer/`, `src/file-transfer/` | `/file-transfer/api/**`, WebSocket `/file-transfer/ws` |
+| (mọi trang) đăng nhập | `src/shared/` | `/user-service/**` |
+
+Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang chủ và quản trị không dùng React). Code chung:
+`src/shared/toolbox.css` (màu, chữ, thanh trên), `src/shared/toolbox.js` (`<tb-topbar>`, `<tb-art>`, đăng nhập lưu ở
+`sessionStorage["tb-auth"]`). Mọi trang gọi API bằng đường dẫn tương đối (`api/...`) nên không cần cấu hình địa chỉ.
+
+```
+hub/                                   (workflow: .github/workflows/hub.yml ở gốc repo tool)
+└── frontend/
+    ├── index.html, admin/, answer-sheet/, study-quiz/, file-transfer/   trang HTML (điểm vào)
+    ├── src/
+    │   ├── shared/                    thanh trên, màu, đăng nhập dùng chung
+    │   ├── home/  admin/              trang chủ, quản trị (JS thuần)
+    │   └── answer-sheet/  study-quiz/  file-transfer/   React 19 của từng công cụ
+    ├── test/file-transfer.test.js       npm test: giao thức Chuyển file (không cần trình duyệt)
+    └── vite.config.js                 5 trang, proxy API khi chạy thử
+```
+
+## Trang quản trị `/admin/`
+
+Một giao diện cho mọi service. Tài khoản ADMIN mở từ menu tài khoản trên thanh trên (*Trang quản trị*); người khác chỉ
+thấy thông báo không có quyền. Dữ liệu lấy từ API `/api/admin/**` của từng service qua gateway; gateway và service đều
+chặn nếu không phải ADMIN.
+
+| Mục | API | Làm được |
+|---|---|---|
+| Tổng quan | cả 3 service | Số tài khoản theo vai trò, phiên đang hoạt động, số liệu Thẻ ôn tập, số file + dung lượng kho |
+| Người dùng | `/user-service/api/admin/users` | Tìm, lọc vai trò, tạo tài khoản, sửa tên / vai trò, khoá, đặt lại mật khẩu, xem + đăng xuất phiên, xoá |
+| Phiên đăng nhập | `/user-service/api/admin/sessions` | Mọi phiên đang hoạt động, đăng xuất từng phiên |
+| Kho file | `/file-transfer/api/admin/files` | Tên, chủ, dung lượng, hạn của file trên R2; xoá file (không có link tải) |
+
+Không hiển thị nội dung của người dùng. Service nào đang tắt thì chỉ phần của service đó báo lỗi. Thao tác không hoàn
+tác được (xoá tài khoản, xoá file, đăng xuất phiên) đều hỏi xác nhận trước.
+
+## Chạy thử
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5170  (/, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/)
+npm test             # test giao thức Chuyển file
+npm run build        # ra dist/
+```
+
+API khi chạy thử đi thẳng tới backend ở cổng mặc định (answer-sheet 8080, study-quiz 8010, user-service 8002,
+file-transfer 8084) — chỉ cần chạy backend của trang đang thử. Muốn đi qua gateway như trên VPS (kiểm tra token, admin):
+chạy thêm gateway (`gateway/`, cổng 8000) rồi
+
+```bash
+GATEWAY_URL=http://127.0.0.1:8000 npm run dev
+```
+
+## Deploy (GitHub Actions)
+
+Workflow `.github/workflows/hub.yml` (gốc repo `tool`) chạy khi push lên `main` có thay đổi trong `hub/` (trừ `.md`)
+hoặc bấm *Run workflow*:
+`npm ci` + `npm test` + `npm run build` trên GitHub → kiểm tra đủ 5 trang → chép lên VPS vào
+`/var/www/toolbox/releases/<bản>` → đổi liên kết `/var/www/toolbox/current` sang bản mới (nginx phục vụ
+`current`, đổi tức thì, không cần reload). Giữ 5 bản gần nhất; quay về bản trước bằng cách trỏ lại `current`.
+
+| Loại | Tên | Mặc định |
+|---|---|---|
+| Secret (bắt buộc) | `ORACLE_HOST`, `ORACLE_SSH_KEY` | |
+| Secret | `ORACLE_USER`, `ORACLE_PORT` | `ubuntu`, `22` |
+| Variable | `WEB_ROOT` | `/var/www/toolbox` |
+
+Giao diện không có biến môi trường nào khác. Secrets / Variables đặt **một lần cho cả repo `tool`** (Settings → Secrets and variables → Actions); bảng đầy đủ ở [README gốc](../README.md#deploy-tự-động-github-actions).
+
+**Chuẩn bị VPS một lần** (xem đầu file `gateway/deploy/nginx-host.conf`):
+
+```bash
+sudo mkdir -p /var/www/toolbox && sudo chown ubuntu: /var/www/toolbox
+# nginx: root /var/www/toolbox/current, API -> gateway 127.0.0.1:8000
+```
+
+Thứ tự lần đầu chuyển sang cách mới: deploy gateway (chỉ còn định tuyến API) và hub, đổi nginx theo
+`gateway/deploy/nginx-host.conf`, rồi deploy lại study-quiz (tự xoá container giao diện cũ cổng 8082).

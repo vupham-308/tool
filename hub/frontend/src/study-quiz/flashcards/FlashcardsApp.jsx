@@ -1,0 +1,271 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Auth } from '../auth.js';
+import { fetchConfig } from '../api.js';
+import { canEdit, useFlashStore } from './store.js';
+import { useConfirm } from './Confirm.jsx';
+import FlashView from './FlashView.jsx';
+import LearnView from './LearnView.jsx';
+import TestView from './TestView.jsx';
+import ListView from './ListView.jsx';
+import ImportView from './ImportView.jsx';
+import HistoryView from './HistoryView.jsx';
+
+const TABS = [
+  { id: 'flashcard', label: 'Thẻ ghi nhớ' },
+  { id: 'quiz', label: 'Trắc nghiệm' },
+  { id: 'test', label: 'Kiểm tra' },
+  { id: 'cards', label: 'Danh sách thẻ' },
+  { id: 'history', label: 'Lịch sử', signedIn: true },
+  { id: 'import', label: 'Nhập dữ liệu' },
+];
+
+const SAVE_TEXT = {
+  saved: 'Đã lưu',
+  dirty: 'Đang lưu…',
+  saving: 'Đang lưu…',
+};
+
+function roleLine(set) {
+  if (set.sample) return 'Bộ mẫu';
+  if (set.role === 'OWNER' || !set.role) return 'Bộ thẻ';
+  const by = set.ownerEmail ? 'Được chia sẻ bởi ' + set.ownerEmail : 'Được chia sẻ';
+  return by + (set.role === 'EDITOR' ? ' · được sửa' : ' · chỉ xem');
+}
+
+function Header() {
+  return (
+    <header className="tb-head">
+      <div className="tb-tile"><tb-art name="cards" /></div>
+      <div>
+        <h1>Thẻ ôn tập</h1>
+        <p>Học bộ thẻ Key và đáp án, câu trắc nghiệm: lật thẻ, trắc nghiệm, tự kiểm tra.</p>
+      </div>
+    </header>
+  );
+}
+
+export default function FlashcardsApp({ tab, onTab }) {
+  const [auth] = useState(() => new Auth('/user-service'));
+  const [authUrl, setAuthUrl] = useState('/user-service');
+  useEffect(() => {
+    fetchConfig().then((c) => {
+      if (!c?.authUrl) return;
+      auth.base = c.authUrl.replace(/\/+$/, '');
+      setAuthUrl(c.authUrl);
+    }, () => {});
+  }, [auth]);
+
+  const ctrl = useFlashStore(auth);
+  const [confirmNode, confirm] = useConfirm();
+
+  // Change the key to restart a study mode (when switching sets, editing cards, importing more...)
+  const [keys, setKeys] = useState({ flash: 0, lt: 0 });
+  const resetModes = useCallback((keepFlash) => {
+    setKeys((k) => ({ flash: keepFlash ? k.flash : k.flash + 1, lt: k.lt + 1 }));
+  }, []);
+  const [flashPreset, setFlashPreset] = useState(null);
+
+  // ---------- toast ----------
+  const [toastState, setToastState] = useState(null);
+  const toastTimer = useRef(null);
+  const toast = useCallback((msg, actionLabel, action) => {
+    setToastState({ msg, actionLabel, action });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastState(null), 4500);
+  }, []);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+  useEffect(() => { if (ctrl) ctrl.onToast = toast; }, [ctrl, toast]);
+
+  const [uploading, setUploading] = useState(false);
+
+  const topbar = <tb-topbar current="cards" home="../" auth-url={authUrl} />;
+  const frame = (children) => (
+    <>
+      {topbar}
+      <div className="fc">
+        <div className="app tb-page">
+          <Header />
+          {children}
+        </div>
+        {confirmNode}
+        {toastState && (
+          <div className="toast" role="status">
+            <span>{toastState.msg}</span>
+            {toastState.actionLabel && (
+              <button type="button" onClick={() => { toastState.action(); setToastState(null); }}>
+                {toastState.actionLabel}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+
+  if (!ctrl || !ctrl.ready) return frame(<p className="muted">Đang tải bộ thẻ…</p>);
+
+  const server = ctrl.mode === 'server';
+  const commit = () => ctrl.commit();
+  const cur = ctrl.cur;
+  const tabs = TABS.filter((t) => !t.signedIn || server).filter((t) => cur || t.id === 'import');
+  const view = tabs.some((t) => t.id === tab) ? tab : tabs[0].id;
+  const editable = canEdit(cur);
+
+  const selectSet = async (id) => { setFlashPreset(null); resetModes(); await ctrl.select(id); };
+  const studyCards = (ids) => {
+    setFlashPreset(ids);
+    setKeys((k) => ({ ...k, flash: k.flash + 1 }));
+    onTab('flashcard');
+  };
+  const resetProgress = async () => {
+    await ctrl.resetProgress(cur);
+    setFlashPreset(null);
+    resetModes();
+    toast(server ? 'Đã lưu lượt này vào lịch sử và đặt lại tiến độ' : 'Đã đặt lại tiến độ của bộ thẻ');
+  };
+  const createEmpty = async () => {
+    try {
+      await ctrl.createEmptySet();
+      resetModes();
+      onTab('cards');
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+  const uploadLocal = async () => {
+    setUploading(true);
+    try {
+      const n = await ctrl.uploadLocal();
+      resetModes();
+      toast('Đã đưa ' + n + ' bộ thẻ lên tài khoản');
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const known = cur ? cur.cards.filter((c) => c.known).length : 0;
+  const total = cur ? cur.cards.length : 0;
+  const common = { set: cur, commit, onTab, toast, active: false, editable };
+  const save = ctrl.saving;
+
+  let main;
+  if (cur && !cur.loaded) {
+    main = cur.loadError ? (
+      <div className="panel empty">
+        <p className="status err" style={{ margin: 0 }}>{cur.loadError}</p>
+        <button className="btn" type="button" onClick={() => ctrl.load(cur.id)}>Thử lại</button>
+      </div>
+    ) : <p className="muted">Đang tải bộ “{cur.name}”…</p>;
+  } else {
+    main = (
+      <>
+        {/* Views keep their state when switching tabs, like the original artifact */}
+        {cur && (
+          <>
+            <section hidden={view !== 'flashcard'}>
+              <FlashView key={cur.id + ':' + keys.flash} {...common} active={view === 'flashcard'} preset={flashPreset} onReset={resetProgress} />
+            </section>
+            <section hidden={view !== 'quiz'}>
+              <LearnView key={cur.id + ':' + keys.lt} {...common} active={view === 'quiz'} />
+            </section>
+            <section hidden={view !== 'test'}>
+              <TestView key={cur.id + ':' + keys.lt} {...common} active={view === 'test'} studyCards={studyCards} />
+            </section>
+            <section hidden={view !== 'cards'}>
+              <ListView
+                key={cur.id}
+                {...common}
+                ctrl={ctrl}
+                confirm={confirm}
+                resetModes={resetModes}
+                onSetDeleted={() => { setFlashPreset(null); resetModes(); }}
+              />
+            </section>
+            {server && (
+              <section hidden={view !== 'history'}>
+                <HistoryView key={cur.id} set={cur} api={ctrl.api} active={view === 'history'} onReset={resetProgress} toast={toast} />
+              </section>
+            )}
+          </>
+        )}
+        <section hidden={view !== 'import'}>
+          <ImportView
+            {...common}
+            ctrl={ctrl}
+            afterImport={(msg) => { setFlashPreset(null); resetModes(); onTab('flashcard'); toast(msg); }}
+          />
+        </section>
+      </>
+    );
+  }
+
+  return frame(
+    <>
+      {!server && (
+        <p className="notice" style={{ margin: 0 }}>
+          Bộ thẻ đang lưu trên trình duyệt này. Đăng nhập (góc trên bên phải) để lưu vào tài khoản, học trên nhiều máy và chia sẻ cho người khác.
+        </p>
+      )}
+      {server && ctrl.localSets.length > 0 && (
+        <div className="notice upload">
+          <span>Trình duyệt này còn {ctrl.localSets.length} bộ thẻ lưu lúc chưa đăng nhập. Đưa lên tài khoản để không bị mất?</span>
+          <span className="actions">
+            <button className="btn primary sm" type="button" disabled={uploading} onClick={uploadLocal}>{uploading ? 'Đang đưa lên…' : 'Đưa lên tài khoản'}</button>
+            <button className="btn sm" type="button" onClick={() => ctrl.dismissLocal()}>Để sau</button>
+          </span>
+        </div>
+      )}
+      {server && ctrl.error && <p className="status err" role="alert">{ctrl.error}</p>}
+
+      {cur ? (
+        <section className="sethead">
+          <div>
+            <p className="eyebrow">{roleLine(cur) + ', ' + total + ' câu'}</p>
+            <h2>{cur.name}</h2>
+            {server && editable && cur.loaded && (
+              <p className={'save-state ' + save.state} role="status">
+                {save.state === 'invalid' ? 'Chưa lưu: ' + save.msg : save.state === 'error' ? 'Lỗi khi lưu: ' + save.msg : SAVE_TEXT[save.state]}
+              </p>
+            )}
+          </div>
+          <div className="top-actions">
+            <label className="sr" htmlFor="setSelect">Chọn bộ thẻ</label>
+            <select id="setSelect" value={cur.id} onChange={(e) => selectSet(e.target.value)}>
+              {ctrl.store.sets.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}{s.sample ? ' (mẫu)' : ''}{s.role && s.role !== 'OWNER' ? ' · được chia sẻ' : ''}
+                </option>
+              ))}
+            </select>
+            <button className="btn primary" type="button" onClick={() => onTab('import')}>Nhập dữ liệu</button>
+          </div>
+          <div className="mastery">
+            <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
+            <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
+          </div>
+        </section>
+      ) : (
+        <section className="panel empty">
+          <h2 style={{ fontSize: 20 }}>Tài khoản chưa có bộ thẻ nào</h2>
+          <p className="muted" style={{ margin: 0 }}>Dán nội dung dạng “Key - Đáp án”, lấy từ Quizlet, hoặc tạo bộ trống rồi tự thêm thẻ và câu trắc nghiệm.</p>
+          <div className="actions" style={{ justifyContent: 'center' }}>
+            <button className="btn primary" type="button" onClick={() => onTab('import')}>Nhập dữ liệu</button>
+            <button className="btn" type="button" onClick={createEmpty}>Tạo bộ trống</button>
+          </div>
+        </section>
+      )}
+
+      <nav className="tabs" role="tablist" aria-label="Chế độ học">
+        {tabs.map((t) => (
+          <button key={t.id} className="tab" role="tab" type="button" aria-selected={view === t.id} onClick={() => onTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      <main>{main}</main>
+    </>,
+  );
+}
