@@ -166,18 +166,25 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 .row-card .del{width:40px;height:40px;border:0;background:none;border-radius:8px;cursor:pointer;color:var(--muted);font-size:18px}
 .row-card .del:hover{background:var(--bad-soft);color:var(--bad)}
 @media (max-width:620px){.row-card{grid-template-columns:1fr 40px}.row-card .n{display:none}.row-card textarea:nth-of-type(2){grid-column:1}}
-.import-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
-@media (max-width:760px){.import-grid{grid-template-columns:1fr}}
 .import-grid > *{min-width:0}
-.fmt{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;background:var(--paper);border-radius:10px;padding:12px 14px;line-height:1.8;overflow-x:auto;white-space:pre}
-.fmt .sep{color:var(--accent)}
+.custom-sep{width:120px;text-align:center}
+.json-help{font-size:14px}
+.json-help summary{cursor:pointer;font-weight:600}
+.json-help p,.json-help ul{margin:8px 0}
+.json-help ul{padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.json-sample{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:var(--paper);border-radius:10px;padding:10px 12px;margin:0;overflow-x:auto;white-space:pre}
 .preview{display:flex;flex-direction:column;gap:12px}
 .plist{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin:0;padding:0;list-style:none}
 .plist li{display:grid;grid-template-columns:32px minmax(0,1fr) minmax(0,1.4fr);gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}
 .plist li:last-child{border-bottom:0}
 .plist .i{color:var(--muted);font-size:12px;padding-top:2px}
-.plist .kk{font-weight:600;overflow-wrap:anywhere}
-.plist .aa{overflow-wrap:anywhere}
+.plist .kk{font-weight:600;overflow-wrap:anywhere;white-space:pre-line}
+.plist .aa{overflow-wrap:anywhere;white-space:pre-line}
+.plist .plist-opts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.plist .plist-opts li{display:block;border:0;padding:0 0 0 20px;position:relative;color:var(--muted)}
+.plist .plist-opts li::before{content:'○';position:absolute;left:0}
+.plist .plist-opts li.ok{color:var(--good);font-weight:600}
+.plist .plist-opts li.ok::before{content:'✓'}
 details summary{cursor:pointer;color:var(--muted);font-size:14px}
 details ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted);max-height:160px;overflow:auto}
 .status{font-size:14px}

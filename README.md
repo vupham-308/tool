@@ -9,6 +9,7 @@ README riêng; file này là bản đồ chung: kiến trúc, cổng, thứ tự
 | Khung viết đáp án | `/answer-sheet/` | Thêm khung kẻ dòng bên phải mỗi trang PDF |
 | Thẻ ôn tập | `/study-quiz/` | Học thẻ Key – Đáp án, trắc nghiệm; lưu tiến độ, chia sẻ bộ |
 | Chuyển file | `/file-transfer/` | Gửi file giữa các máy (P2P mã hoá đầu cuối), kho lưu trữ R2 |
+| Tài khoản của tôi | `/account/` | Đổi tên hiển thị, đổi mật khẩu, đăng xuất thiết bị khác |
 | Quản trị | `/admin/` | Tài khoản, phiên đăng nhập, số liệu (chỉ ADMIN) |
 
 ## Kiến trúc

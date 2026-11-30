@@ -9,6 +9,7 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 |---|---|---|
 | `/` trang chủ | `index.html`, `src/home/` | — |
 | `/admin/` quản trị (chỉ ADMIN) | `admin/`, `src/admin/` | `/*/api/admin/**` của mọi service |
+| `/account/` tài khoản của tôi (đã đăng nhập) | `account/`, `src/account/` | `/user-service/api/me/**` (tên, mật khẩu, thiết bị) |
 | `/answer-sheet/` Khung viết đáp án | `answer-sheet/`, `src/answer-sheet/` | `/answer-sheet/api/**` |
 | `/study-quiz/` Thẻ ôn tập | `study-quiz/`, `src/study-quiz/` | `/study-quiz/api/**` |
 | `/file-transfer/` Chuyển file | `file-transfer/`, `src/file-transfer/` | `/file-transfer/api/**`, WebSocket `/file-transfer/ws` |

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#1A1F35" />
+    <meta name="robots" content="noindex" />
+    <title>Tài khoản · Hộp đồ nghề</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231A1F35'/%3E%3Ccircle cx='16' cy='12' r='5' fill='%23F5AFC2'/%3E%3Cpath d='M7 26c1.5-5 5-7 9-7s7.5 2 9 7' fill='%23F5AFC2'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
+  </head>
+  <body>
+    <tb-topbar home="../" auth-url="/user-service"></tb-topbar>
+
+    <main class="tb-page">
+      <header class="adm-head">
+        <div>
+          <h1>Tài khoản của tôi</h1>
+          <p>Tên hiển thị, mật khẩu và các thiết bị đang đăng nhập.</p>
+        </div>
+      </header>
+
+      <section id="gate" class="adm-gate" hidden></section>
+
+      <div id="app" class="acc" hidden>
+        <article class="adm-card acc-card" style="--svc: var(--rose)">
+          <h2>Thông tin</h2>
+          <dl class="acc-facts" id="facts"></dl>
+          <form id="profile" class="adm-form acc-form" novalidate>
+            <label>Tên hiển thị<input name="displayName" required maxlength="100" autocomplete="name"></label>
+            <p class="adm-err" role="alert" hidden></p>
+            <div class="acc-actions"><button type="submit" class="adm-btn primary">Lưu tên</button></div>
+          </form>
+        </article>
+
+        <article class="adm-card acc-card" style="--svc: var(--amber)">
+          <h2>Đổi mật khẩu</h2>
+          <form id="password" class="adm-form acc-form" novalidate>
+            <input type="text" name="username" autocomplete="username" hidden>
+            <label>Mật khẩu hiện tại<input name="current" type="password" required autocomplete="current-password"></label>
+            <label>Mật khẩu mới<input name="next" type="password" required minlength="8" autocomplete="new-password">
+              <small>Ít nhất 8 ký tự.</small></label>
+            <label>Nhập lại mật khẩu mới<input name="again" type="password" required minlength="8" autocomplete="new-password"></label>
+            <p class="adm-note">Đổi xong, các thiết bị khác sẽ bị đăng xuất; thiết bị này vẫn giữ đăng nhập.</p>
+            <p class="adm-err" role="alert" hidden></p>
+            <div class="acc-actions"><button type="submit" class="adm-btn primary">Đổi mật khẩu</button></div>
+          </form>
+        </article>
+
+        <article class="adm-card acc-card acc-wide" style="--svc: var(--sky)">
+          <h2>Thiết bị đang đăng nhập <button type="button" class="adm-btn ghost sm danger" id="revokeOthers" hidden>Đăng xuất mọi thiết bị khác</button></h2>
+          <div id="sessions"></div>
+        </article>
+      </div>
+    </main>
+
+    <dialog id="dlg" class="adm-dlg"></dialog>
+    <div id="toast" class="adm-toast" role="status" hidden></div>
+
+    <script type="module" src="../src/account/main.js"></script>
+  </body>
+</html>

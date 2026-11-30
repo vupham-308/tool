@@ -1,0 +1,23 @@
+/* "My account" page. Builds on src/admin/admin.css (cards, buttons, forms, dialogs); accent = rose. */
+:root { --accent: var(--rose); }
+
+.acc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.acc[hidden] { display: none; }
+.acc-wide { grid-column: 1 / -1; }
+.acc-card h2 { flex-wrap: wrap; }
+.acc-form { padding: 0; gap: 12px; }
+.acc-form input { width: 100%; }
+.acc-actions { display: flex; justify-content: flex-end; }
+.acc-actions .adm-btn.primary { background: var(--rose); }
+
+.acc-facts { margin: 0 0 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; }
+.acc-facts div { min-width: 0; }
+.acc-facts dt { font-size: 12.5px; color: var(--muted); }
+.acc-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+
+.acc-sessions { max-height: none; }
+
+@media (max-width: 760px) {
+  .acc { grid-template-columns: 1fr; }
+  .acc-facts { grid-template-columns: 1fr; }
+}

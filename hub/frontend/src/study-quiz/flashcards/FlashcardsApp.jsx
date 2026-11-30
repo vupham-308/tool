@@ -22,26 +22,68 @@ const TABS = [
 /** Pages allowed to send data from the "Lấy thẻ Quizlet" bookmarklet. */
 const QZ_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*quizlet\.com$/i;
 
+/** Name of the study-quiz tab: the bookmarklet sends the cards to this tab when Quizlet was opened from it. */
+const TAB_NAME = 'tb-study-quiz';
+const CHANNEL = 'tb-study-quiz';
+const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+/** Checks the bookmarklet message: { text, cards: [[term, definition]], name, total, empty } or null. */
+function readQuizletMessage(d) {
+  if (typeof d?.text !== 'string') return null;
+  const cards = Array.isArray(d.cards)
+    ? d.cards.slice(0, 10_000).filter((c) => Array.isArray(c) && c[0] && c[1]).map((c) => [str(c[0], 20_000), str(c[1], 20_000)])
+    : null;   // old bookmarklet: page text only
+  return { text: d.text, cards, name: str(d.name, 200), total: Number(d.total) || 0, empty: Number(d.empty) || 0 };
+}
+
 /**
- * Text sent by the Quizlet bookmarklet. Listens at app level so the message is not lost while the new tab is still
- * signed out (the bookmarklet opens a new tab, which does not inherit the sign-in kept in sessionStorage).
+ * Data sent by the Quizlet bookmarklet. Listens at app level so the message is not lost while this tab is still
+ * signed out. A signed-out tab (opened by the bookmarklet, sign-in is per tab) first offers the data to another open,
+ * signed-in study-quiz tab; if one takes it, this tab says so, otherwise the data waits here until sign-in.
  * Accepts the old message type too (bookmarks made by older versions).
  */
-function useQuizletText() {
-  const [text, setText] = useState(null);
+function useQuizlet(signedIn) {
+  const [data, setData] = useState(null);
+  const [handedOff, setHandedOff] = useState(false);
+  const signedInRef = useRef(signedIn);
+  signedInRef.current = signedIn;
+
   useEffect(() => {
+    try { window.name = TAB_NAME; } catch { /* ignore */ }
+    const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null;
+    let offerId = null;
+    if (bc) {
+      bc.onmessage = (e) => {
+        const m = e.data;
+        if (m?.type === 'quizlet-offer' && signedInRef.current) {
+          const d = readQuizletMessage(m.data);
+          if (!d) return;
+          bc.postMessage({ type: 'quizlet-taken', id: m.id });
+          setData(d);
+        } else if (m?.type === 'quizlet-taken' && m.id === offerId) {
+          setHandedOff(true);
+        }
+      };
+    }
     const onMsg = (e) => {
       if (!QZ_ORIGIN.test(e.origin)) return;
       const d = e.data;
       const ack = d && { 'study-quiz:quizlet': 'study-quiz:ack', 'kvda-quizlet': 'kvda-ack' }[d.type];
-      if (!ack || typeof d.text !== 'string') return;
+      const q = ack && readQuizletMessage(d);
+      if (!q) return;
       try { e.source?.postMessage(ack, e.origin); } catch { /* ignore */ }
-      setText(d.text);
+      setData(q);
+      setHandedOff(false);
+      if (!signedInRef.current && bc) {
+        offerId = Math.random().toString(36).slice(2);
+        bc.postMessage({ type: 'quizlet-offer', id: offerId, data: d });
+      }
     };
     window.addEventListener('message', onMsg);
-    return () => window.removeEventListener('message', onMsg);
+    return () => { window.removeEventListener('message', onMsg); bc?.close(); };
   }, []);
-  return text;
+  const clear = useCallback(() => setData(null), []);
+  return [data, handedOff, clear];
 }
 
 const SAVE_TEXT = {
@@ -80,7 +122,11 @@ export default function FlashcardsApp({ tab, onTab }) {
   }, [auth]);
 
   const ctrl = useFlashStore(auth);
-  const quizletText = useQuizletText();
+  const [quizlet, quizletHandedOff, clearQuizlet] = useQuizlet(!!auth.user);
+  // Cards from Quizlet (also when handed over by another tab): show the import tab
+  const onTabRef = useRef(onTab);
+  onTabRef.current = onTab;
+  useEffect(() => { if (quizlet) onTabRef.current('import'); }, [quizlet]);
   const [confirmNode, confirm] = useConfirm();
 
   // Change the key to restart a study mode (when switching sets, editing cards, importing more...)
@@ -135,7 +181,9 @@ export default function FlashcardsApp({ tab, onTab }) {
     return frame(
       <section className="panel empty">
         <h2 style={{ fontSize: 20 }}>Đăng nhập để dùng Thẻ ôn tập</h2>
-        {quizletText && <p className="notice" style={{ margin: 0 }}>Đã nhận nội dung từ Quizlet. Đăng nhập để tiếp tục tạo bộ thẻ.</p>}
+        {quizlet && (quizletHandedOff
+          ? <p className="notice" style={{ margin: 0 }}>Đã chuyển danh sách thẻ sang tab Thẻ ôn tập đang đăng nhập. Chuyển sang tab đó để tạo bộ, có thể đóng tab này.</p>
+          : <p className="notice" style={{ margin: 0 }}>Đã nhận nội dung từ Quizlet. Đăng nhập để tiếp tục tạo bộ thẻ.</p>)}
         <p className="muted" style={{ margin: 0 }}>Bộ thẻ, tiến độ và lịch sử học được lưu vào tài khoản: học trên nhiều máy và chia sẻ cho người khác.</p>
         <div className="actions" style={{ justifyContent: 'center' }}>
           <button className="btn primary" type="button" onClick={openSignIn}>Đăng nhập</button>
@@ -234,7 +282,8 @@ export default function FlashcardsApp({ tab, onTab }) {
           <ImportView
             {...common}
             ctrl={ctrl}
-            incoming={quizletText}
+            incoming={quizlet}
+            onIncomingUsed={clearQuizlet}
             afterImport={(msg) => { setFlashPreset(null); resetModes(); onTab('flashcard'); toast(msg); }}
           />
         </section>

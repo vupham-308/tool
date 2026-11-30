@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 // The whole toolbox UI: one build, several static pages. nginx serves the files; every API call goes through the gateway.
 //   /                home page              index.html                src/home/
 //   /admin/          admin page             admin/index.html          src/admin/
+//   /account/        my account             account/index.html        src/account/
 //   /answer-sheet/   Answer sheet           answer-sheet/index.html   src/answer-sheet/   API: /answer-sheet/api/**
 //   /study-quiz/     Study quiz             study-quiz/index.html     src/study-quiz/     API: /study-quiz/api/**
 //   /file-transfer/  File transfer          file-transfer/index.html  src/file-transfer/  API: /file-transfer/api/**, /file-transfer/ws
@@ -12,7 +13,7 @@ import react from '@vitejs/plugin-react';
 //
 // Local run (npm run dev, http://localhost:5170): API calls are proxied straight to each backend on its default port.
 // GATEWAY_URL=http://127.0.0.1:8000 npm run dev  -> API calls go through the gateway like on the VPS.
-const PAGES = ['admin', 'answer-sheet', 'study-quiz', 'file-transfer'];
+const PAGES = ['admin', 'account', 'answer-sheet', 'study-quiz', 'file-transfer'];
 const page = (p) => fileURLToPath(new URL(p, import.meta.url));
 
 const gateway = process.env.GATEWAY_URL;

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseCardsText } from '../api.js';
 import { mkCards } from './store.js';
-import { norm } from './utils.js';
+import { answerText, isChoice, norm } from './utils.js';
+import { looksLikeJson, parseQuestionsJson } from './jsonImport.js';
 
 const QZ_HEAD = /^\s*(?:Terms in this set|Thuật ngữ trong học phần này|Thuật ngữ trong bộ này)\s*\(\d+\)\s*$/im;
 
@@ -16,13 +17,78 @@ function quizletGrabber(appUrl, appOrigin) {
     alert('Hãy mở một bộ thẻ trên quizlet.com rồi bấm lại dấu trang này.');
     return;
   }
+  function clean(s) {
+    return String(s || '').replace(/ /g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function textOf(el) { return clean(el.innerText || el.textContent); }
+  function after(a, b) { return !a || (a.compareDocumentPosition(b) & 4) !== 0; }
+
+  // "Terms in this set (N)": cards are read only below this heading (the flashcard preview above repeats some cards)
+  var head = null, total = 0;
+  var walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    if (!/Terms in this set|Thuật ngữ trong/i.test(walk.currentNode.nodeValue)) continue;
+    var hEl = walk.currentNode.parentElement;
+    while (hEl && hEl.parentElement && !/\(\d+\)/.test(hEl.textContent)) hEl = hEl.parentElement;
+    var hm = hEl && /\((\d+)\)/.exec(hEl.textContent);
+    if (hm && hEl.textContent.length < 120) { head = hEl; total = +hm[1]; break; }
+  }
+
+  // Each card is read as 2 blocks (term, definition), so multi-line terms such as
+  // "question + A. B. C. D." stay in one card
+  var cards = [], seen = {}, empty = 0;
+  function add(k, a) {
+    if (!k || !a) { empty++; return; }
+    var key = k + '\u0000' + a;
+    if (!seen[key]) { seen[key] = 1; cards.push([k, a]); }
+  }
+  // 1. Quizlet marks the text of each side with .TermText (term first, then definition)
+  var sides = document.querySelectorAll('.TermText');
+  var boxes = [];
+  for (var i = 0; i < sides.length; i++) {
+    var box = sides[i].parentElement;
+    while (box && box.querySelectorAll('.TermText').length < 2) box = box.parentElement;
+    if (!box || boxes.indexOf(box) >= 0 || !after(head, box)) continue;
+    var two = box.querySelectorAll('.TermText');
+    if (two.length !== 2) continue;
+    boxes.push(box);
+    add(textOf(two[0]), textOf(two[1]));
+  }
+  // 2. Class names changed: the most repeated element below the heading that has exactly 2 children with text
+  if (!cards.length) {
+    var groups = {}, best = null, all = document.body.querySelectorAll('*');
+    for (var j = 0; j < all.length; j++) {
+      var el = all[j], kids = [];
+      for (var c = 0; c < el.children.length; c++) {
+        if ((el.children[c].textContent || '').trim()) kids.push(el.children[c]);
+      }
+      if (kids.length !== 2 || el.children.length > 4 || !after(head, el)) continue;
+      var sig = el.tagName + '.' + el.className;
+      var grp = groups[sig] = groups[sig] || [];
+      grp.push({ el: el, kids: kids });
+      var top = best && groups[best];
+      // Same count as the best group but nested inside it (card > [icons, term+definition row]): take the inner one
+      if (!top || grp.length > top.length || (grp.length === top.length && top[0].el.contains(grp[0].el))) best = sig;
+    }
+    if (best && groups[best].length >= 2) {
+      for (var g = 0; g < groups[best].length; g++) add(textOf(groups[best][g].kids[0]), textOf(groups[best][g].kids[1]));
+    }
+  }
+
+  var name = document.title.replace(/\s*(?:Flashcards|Thẻ ghi nhớ)?\s*\|\s*Quizlet\s*$/i, '').trim();
   var text = 'Title: ' + document.title + '\n' + document.body.innerText;
-  // Fallback: copy to the clipboard so it can be pasted by hand if the new tab does not get the data
-  try { navigator.clipboard.writeText(text); } catch (e) { /* ignore */ }
-  var w = window.open(appUrl, '_blank');
+  // Fallback: copy to the clipboard so it can be pasted by hand if the app tab does not get the data
+  try {
+    navigator.clipboard.writeText(cards.length
+      ? cards.map(function (p) { return p[0].replace(/\s*\n\s*/g, ' ') + '\t' + p[1].replace(/\s*\n\s*/g, ' '); }).join('\n')
+      : text);
+  } catch (e) { /* ignore */ }
+  // Named tab: reuses the Thẻ ôn tập tab that opened this Quizlet page (it keeps its sign-in), otherwise opens a new one
+  var w = window.open(appUrl, 'tb-study-quiz');
+  var msg = { type: 'study-quiz:quizlet', v: 2, text: cards.length ? '' : text, cards: cards, name: name, total: total, empty: empty };
   var n = 0;
   var timer = setInterval(function () {
-    try { if (w) w.postMessage({ type: 'study-quiz:quizlet', text: text }, appOrigin); } catch (e) { /* ignore */ }
+    try { if (w) w.postMessage(msg, appOrigin); } catch (e) { /* ignore */ }
     if (++n > 60) clearInterval(timer);
   }, 500);
   window.addEventListener('message', function onAck(e) {
@@ -33,6 +99,20 @@ function quizletGrabber(appUrl, appOrigin) {
   });
 }
 
+const JSON_SAMPLE = `[
+  {
+    "question": "Which React feature allows writing HTML-like syntax inside JavaScript?",
+    "choices": ["DOM Script", "JSX", "TypeScript", "HTML Parser"],
+    "answer": "JSX",
+    "explain": "JSX is compiled to React.createElement calls."
+  },
+  {
+    "question": "Which hooks can hold state?",
+    "choices": ["useState", "useReducer", "useEffect", "useMemo"],
+    "answer": ["A", "B"]
+  }
+]`;
+
 const SEPARATORS = [
   ['auto', 'Tự động (gạch ngang, Tab, =)'],
   ['dash', 'Gạch ngang  -  –  —'],
@@ -40,10 +120,12 @@ const SEPARATORS = [
   ['colon', 'Dấu hai chấm :'],
   ['equals', 'Dấu bằng ='],
   ['semicolon', 'Dấu chấm phẩy ;'],
+  ['custom', 'Ký tự khác…'],
 ];
 
-export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable, incoming }) {
+export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable, incoming, onIncomingUsed }) {
   const [sep, setSep] = useState('auto');
+  const [custom, setCustom] = useState('');   // separator typed by the user when sep = 'custom'
   const [source, setSource] = useState(null); // text already sent for detection (re-detected when the separator changes)
   const [status, setStatus] = useState({ msg: '', err: false });
   const [parsed, setParsed] = useState(null);
@@ -55,17 +137,38 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   const bookmarkRef = useRef(null);
   const previewRef = useRef(null);
   const lastQuizletText = useRef(null);
+  const [oldBookmark, setOldBookmark] = useState(false);
 
   const say = (msg, err = false) => setStatus({ msg, err });
 
-  async function run(text, separator) {
+  async function run(text, separator, customSep = custom) {
     const id = ++reqId.current;
     setSource(text);
+    // JSON (multiple-choice questions and/or Key - Answer cards): parsed here, the separator does not apply
+    if (looksLikeJson(text)) {
+      const r = parseQuestionsJson(text);
+      if (!r.cards.length) {
+        setParsed(null);
+        say(r.error || 'Không có câu hợp lệ nào. ' + (r.skipped[0] || ''), true);
+        return;
+      }
+      const nChoice = r.cards.filter(isChoice).length;
+      setParsed({ cards: r.cards, skipped: r.skipped, warn: '', skippedLabel: 'câu bị bỏ qua' });
+      setNewName(r.name || 'Bộ câu hỏi mới');
+      say('Đọc được ' + r.cards.length + ' câu từ JSON' + (nChoice ? ' (' + nChoice + ' câu trắc nghiệm)' : '') + '.');
+      setTimeout(() => previewRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+      return;
+    }
+    if (separator === 'custom' && !customSep.trim()) {
+      setParsed(null);
+      say('Gõ ký tự phân cách vào ô bên cạnh trước.', true);
+      return;
+    }
     say('Đang nhận diện nội dung…');
     try {
-      const r = await parseCardsText(text, separator);
+      const r = await parseCardsText(text, separator, separator === 'custom' ? customSep.trim() : undefined);
       if (id !== reqId.current) return;
-      const cards = (r.cards || []).map((c) => [c.k, c.a]);
+      const cards = mkCards((r.cards || []).map((c) => [c.k, c.a]));
       const fromQuizlet = r.source === 'quizlet';
       if (!cards.length) {
         setParsed(null);
@@ -86,13 +189,31 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     }
   }
 
-  // Text received from the Quizlet bookmarklet (FlashcardsApp listens, even before sign-in): detect it once
+  // Data received from the Quizlet bookmarklet (FlashcardsApp listens, even before sign-in): handled once.
+  // New bookmarklet: cards already split on the Quizlet page. Old bookmarklet: page text, split by the server.
   useEffect(() => {
     if (!incoming || lastQuizletText.current === incoming) return;
     lastQuizletText.current = incoming;
+    setOldBookmark(!incoming.cards);
+    onIncomingUsed?.();   // used once: not imported again when this view is shown later
     onTab('import');
     setPaste('');
-    run(incoming, 'auto');
+    if (!incoming.cards?.length) {
+      run(incoming.text, 'auto');
+      return;
+    }
+    reqId.current++;
+    const cards = mkCards(incoming.cards);
+    const warn = [
+      incoming.total > cards.length
+        && `Quizlet ghi ${incoming.total} thẻ nhưng chỉ đọc được ${cards.length}. Bộ dài: cuộn Quizlet xuống cuối danh sách rồi bấm lại dấu trang.`,
+      incoming.empty > 0 && `Bỏ qua ${incoming.empty} thẻ thiếu chữ ở một mặt (thẻ chỉ có hình ảnh).`,
+    ].filter(Boolean).join(' ');
+    setSource(null);
+    setParsed({ cards, skipped: [], warn });
+    setNewName(incoming.name || 'Bộ thẻ Quizlet');
+    say('Đã lấy ' + cards.length + ' thẻ từ Quizlet. Kiểm tra danh sách bên dưới rồi bấm Tạo bộ.');
+    setTimeout(() => previewRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
 
@@ -110,7 +231,9 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     let host = '';
     try { host = new URL(url).hostname; } catch { /* invalid link */ }
     if (!/(^|\.)quizlet\.com$/i.test(host)) { setQzMsg({ msg: 'Link chưa đúng. Hãy dán link dạng quizlet.com/…', err: true }); return; }
-    window.open(url, '_blank', 'noopener');
+    // No 'noopener': the bookmarklet on that Quizlet tab can then send the cards back to this tab (window name
+    // 'tb-study-quiz'), which keeps its sign-in instead of opening a new, signed-out tab
+    window.open(url, '_blank');
     setQzMsg({ msg: 'Đã mở Quizlet ở tab mới. Đợi danh sách thẻ hiện ra rồi bấm dấu trang “Lấy thẻ Quizlet”.', err: false });
   };
 
@@ -128,7 +251,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   const createSet = async () => {
     setCreating(true);
     try {
-      const s = await ctrl.createSet(newName.trim() || 'Bộ thẻ mới', mkCards(parsed.cards));
+      const s = await ctrl.createSet(newName.trim() || 'Bộ thẻ mới', parsed.cards);
       reset();
       afterImport('Đã tạo bộ “' + s.name + '” với ' + s.cards.length + ' thẻ');
     } catch (e) {
@@ -139,9 +262,10 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   };
 
   const appendToCurrent = () => {
-    const have = new Set(set.cards.map((x) => norm(x.k) + '\u0000' + norm(x.a)));
-    const add = parsed.cards.filter(([k, a]) => !have.has(norm(k) + '\u0000' + norm(a)));
-    set.cards.push(...mkCards(add));
+    const sig = (x) => norm(x.k) + '\u0000' + norm(answerText(x));
+    const have = new Set(set.cards.map(sig));
+    const add = parsed.cards.filter((x) => !have.has(sig(x)));
+    set.cards.push(...add);
     commit();
     reset();
     afterImport('Đã thêm ' + add.length + ' thẻ vào “' + set.name + '”');
@@ -166,8 +290,13 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             </a>
           </li>
           <li>Mở bộ thẻ trên quizlet.com, đợi phần “Terms in this set” hiện đủ (bộ dài thì cuộn xuống cuối).</li>
-          <li>Bấm dấu trang “Lấy thẻ Quizlet”. Trang này sẽ mở ở tab mới với danh sách thẻ sẵn sàng.</li>
+          <li>Bấm dấu trang “Lấy thẻ Quizlet”. Danh sách thẻ hiện ở tab Thẻ ôn tập này (nếu mở Quizlet bằng nút bên dưới) hoặc ở tab mới.</li>
         </ol>
+        {oldBookmark && (
+          <p className="notice" style={{ margin: 0 }}>
+            Dấu trang của bạn là bản cũ (đọc sai thẻ nhiều dòng). Xoá dấu trang cũ rồi kéo lại nút “Lấy thẻ Quizlet” ở trên.
+          </p>
+        )}
         <div className="qz-row">
           <label className="sr" htmlFor="qzUrl">Link bộ thẻ Quizlet</label>
           <input
@@ -184,7 +313,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
         </div>
         <p className={'status' + (qzMsg.err ? ' err' : '')} role="status" style={{ margin: 0 }}>{qzMsg.msg}</p>
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          Nếu tab mới không tự hiện thẻ, nội dung trang Quizlet đã được chép sẵn: dán (<kbd>Ctrl</kbd>+<kbd>V</kbd>) vào ô “Dán nội dung” bên dưới.
+          Nếu tab Thẻ ôn tập không tự hiện thẻ, danh sách đã được chép sẵn: dán (<kbd>Ctrl</kbd>+<kbd>V</kbd>) vào ô “Dán nội dung” bên dưới.
         </p>
       </div>
 
@@ -195,13 +324,13 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             <textarea
               id="pasteBox"
               rows={10}
-              placeholder={'Deadline - Hạn chót hoàn thành công việc\nBudget - Ngân sách'}
+              placeholder={'Deadline - Hạn chót hoàn thành công việc\nBudget - Ngân sách\n\nhoặc JSON câu trắc nghiệm: [{ "question": "...", "choices": [...], "answer": "..." }]'}
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
               onPaste={(e) => {
                 // A pasted Quizlet page is detected right away
                 const t = e.clipboardData?.getData('text') || '';
-                if (QZ_HEAD.test(t)) setTimeout(() => parsePaste(t), 0);
+                if (QZ_HEAD.test(t) || looksLikeJson(t)) setTimeout(() => parsePaste(t), 0);
               }}
             />
           </div>
@@ -210,32 +339,55 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             <select
               id="sepSelect"
               value={sep}
-              onChange={(e) => { setSep(e.target.value); if (source) run(source, e.target.value); }}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSep(v);
+                if (v === 'custom') setTimeout(() => document.getElementById('customSep')?.focus(), 0);
+                if (source && (v !== 'custom' || custom.trim())) run(source, v);
+              }}
             >
               {SEPARATORS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
+            {sep === 'custom' && (
+              <>
+                <label className="sr" htmlFor="customSep">Ký tự phân cách</label>
+                <input
+                  type="text"
+                  id="customSep"
+                  className="custom-sep mono"
+                  maxLength={10}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="vd: | hoặc =>"
+                  value={custom}
+                  onChange={(e) => setCustom(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault();
+                    const t = source || paste;
+                    if (t.trim()) run(t, 'custom', e.currentTarget.value);
+                    else say('Hãy dán nội dung vào ô trên trước.', true);
+                  }}
+                  onBlur={(e) => { if (source && e.currentTarget.value.trim()) run(source, 'custom', e.currentTarget.value); }}
+                />
+              </>
+            )}
             <button className="btn" type="button" onClick={() => parsePaste(paste)}>Nhận diện nội dung dán</button>
           </div>
           <p className={'status' + (status.err ? ' err' : '')} role="status">{status.msg}</p>
-        </div>
-
-        <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h3 style={{ fontSize: 16 }}>Định dạng nội dung</h3>
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-            Mở file Word / Excel, chọn toàn bộ (<kbd>Ctrl</kbd>+<kbd>A</kbd>), sao chép (<kbd>Ctrl</kbd>+<kbd>C</kbd>) rồi dán vào ô bên cạnh.
-            Mỗi dòng là một thẻ: Key đứng trước, đáp án đứng sau dấu phân cách.
-          </p>
-          <div className="fmt">
-            Deadline <span className="sep">-</span> Hạn chót hoàn thành công việc{'\n'}
-            Budget   <span className="sep">-</span> Ngân sách{'\n'}
-            Contract <span className="sep">-</span> Hợp đồng
-          </div>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <li>Bảng 2 cột chép từ Word / Excel cũng được: cột 1 là Key, cột 2 là đáp án (dòng tiêu đề, cột STT tự bỏ qua).</li>
-            <li>Dòng có <b>Tên bộ: …</b> sẽ thành tên bộ thẻ.</li>
-            <li>Tiêu đề, ghi chú không có dấu phân cách sẽ tự bỏ qua.</li>
-            <li>Cần ít nhất 4 thẻ để có đủ 4 đáp án trắc nghiệm.</li>
-          </ul>
+          <details className="json-help">
+            <summary>Nhập câu trắc nghiệm bằng JSON</summary>
+            <p className="muted">
+              Dán một mảng JSON vào ô trên (app tự nhận ra, không cần chọn dấu phân cách). Mỗi phần tử là một câu:
+            </p>
+            <pre className="json-sample">{JSON_SAMPLE}</pre>
+            <ul className="muted">
+              <li><code>answer</code>: nội dung đáp án đúng, chữ cái (<code>"B"</code>) hoặc mảng nếu có nhiều đáp án đúng (<code>["A", "C"]</code>).</li>
+              <li>Không có <code>choices</code> thì thành thẻ Key – Đáp án: <code>{'{ "question": "Deadline", "answer": "Hạn chót" }'}</code>.</li>
+              <li><code>explain</code> (giải thích) không bắt buộc. Muốn đặt tên bộ: <code>{'{ "name": "...", "questions": [ ... ] }'}</code>.</li>
+            </ul>
+            <button className="btn sm" type="button" onClick={() => { setPaste(JSON_SAMPLE); run(JSON_SAMPLE, sep); }}>Thử với mẫu này</button>
+          </details>
         </div>
       </div>
 
@@ -254,19 +406,36 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
               {set && editable && <button className="btn" type="button" onClick={appendToCurrent}>Thêm vào bộ “{shortName}”</button>}
             </div>
           </div>
-          {parsed.cards.length < 4 && (
-            <p className="notice" style={{ margin: 0 }}>
-              Mới có {parsed.cards.length} thẻ. Cần ít nhất 4 thẻ để trắc nghiệm có đủ 4 đáp án.
-            </p>
-          )}
+          {(() => {
+            // Key - Answer cards borrow wrong options from each other; multiple-choice questions have their own
+            const n = parsed.cards.filter((c) => !isChoice(c)).length;
+            return n > 0 && n < 4 && (
+              <p className="notice" style={{ margin: 0 }}>
+                Mới có {n} thẻ Key – Đáp án. Cần ít nhất 4 thẻ để trắc nghiệm có đủ 4 đáp án.
+              </p>
+            );
+          })()}
           <ol className="plist">
-            {parsed.cards.map(([k, a], i) => (
-              <li key={i}><span className="i mono">{i + 1}</span><span className="kk">{k}</span><span className="aa">{a}</span></li>
+            {parsed.cards.map((c, i) => (
+              <li key={c.key}>
+                <span className="i mono">{i + 1}</span>
+                <span className="kk">{c.k}</span>
+                {isChoice(c) ? (
+                  <span className="aa">
+                    <ul className="plist-opts">
+                      {c.options.map((o) => (
+                        <li key={o.id} className={c.correct.includes(o.id) ? 'ok' : ''}>{o.text}</li>
+                      ))}
+                    </ul>
+                    {c.explain && <small className="muted">{c.explain}</small>}
+                  </span>
+                ) : <span className="aa">{c.a}</span>}
+              </li>
             ))}
           </ol>
           {parsed.skipped.length > 0 && (
             <details>
-              <summary>Đã bỏ qua {parsed.skipped.length} dòng không có dấu phân cách</summary>
+              <summary>Đã bỏ qua {parsed.skipped.length} {parsed.skippedLabel || 'dòng không có dấu phân cách'}</summary>
               <ul>{parsed.skipped.slice(0, 200).map((t, i) => <li key={i}>{t}</li>)}</ul>
             </details>
           )}

@@ -212,6 +212,7 @@ class TbTopbar extends HTMLElement {
           </button>
           <div class="tb-pop tb-menu" ${this.open === 'menu' ? '' : 'hidden'}>
             <div class="tb-who">${esc(user.email)}</div>
+            <a class="tb-item" href="${base}account/">Tài khoản của tôi</a>
             ${user.role === 'ADMIN' ? `<a class="tb-item" href="${base}admin/">Trang quản trị</a>` : ''}
             <button type="button" class="tb-item" data-act="logout">Đăng xuất</button>
           </div>`;

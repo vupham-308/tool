@@ -40,8 +40,8 @@ const json = (method, body, extra) => ({
  * Sends text the user pasted (including Quizlet page text, tables copied from Word / Excel) for the server to split into cards.
  * Returns { name, cards: [{k,a}], skipped, warn, source }. No sign-in needed.
  */
-export function parseCardsText(text, sep) {
-  return send(fetch, 'api/flashcards/parse', json('POST', { text, sep }));
+export function parseCardsText(text, sep, custom) {
+  return send(fetch, 'api/flashcards/parse', json('POST', { text, sep, custom }));
 }
 
 /** Public settings: { authUrl } (user-service address used to sign in). */
