@@ -224,7 +224,7 @@ class TbTopbar extends HTMLElement {
               <label>Mật khẩu<input type="password" name="password" required autocomplete="current-password"></label>
               ${this.error ? `<p class="tb-err" role="alert">${esc(this.error)}</p>` : ''}
               <button class="tb-submit" type="submit" ${this.busy ? 'disabled' : ''}>${this.busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
-              <p class="tb-hint">Không bắt buộc. Tài khoản đã xác minh được gửi file lớn và lưu file trên mây.</p>
+              <p class="tb-hint">Thẻ ôn tập cần đăng nhập để lưu bộ thẻ và tiến độ. Tài khoản đã xác minh được gửi file lớn và lưu file trên mây.</p>
             </form>
           </div>`;
       }

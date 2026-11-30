@@ -3,7 +3,6 @@ import { parseCardsText } from '../api.js';
 import { mkCards } from './store.js';
 import { norm } from './utils.js';
 
-const QZ_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*quizlet\.com$/i;
 const QZ_HEAD = /^\s*(?:Terms in this set|Thuật ngữ trong học phần này|Thuật ngữ trong bộ này)\s*\(\d+\)\s*$/im;
 
 /**
@@ -43,7 +42,7 @@ const SEPARATORS = [
   ['semicolon', 'Dấu chấm phẩy ;'],
 ];
 
-export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable }) {
+export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable, incoming }) {
   const [sep, setSep] = useState('auto');
   const [source, setSource] = useState(null); // text already sent for detection (re-detected when the separator changes)
   const [status, setStatus] = useState({ msg: '', err: false });
@@ -87,23 +86,15 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     }
   }
 
-  // Receive data from the bookmarklet on the Quizlet page
-  const onQuizletText = useRef(null);
-  onQuizletText.current = (text) => { onTab('import'); setPaste(''); run(text, 'auto'); };
+  // Text received from the Quizlet bookmarklet (FlashcardsApp listens, even before sign-in): detect it once
   useEffect(() => {
-    const onMsg = (e) => {
-      if (!QZ_ORIGIN.test(e.origin)) return;
-      const d = e.data;
-      const ack = d && { 'study-quiz:quizlet': 'study-quiz:ack', 'kvda-quizlet': 'kvda-ack' }[d.type];
-      if (!ack || typeof d.text !== 'string') return;
-      try { e.source?.postMessage(ack, e.origin); } catch { /* ignore */ }
-      if (lastQuizletText.current === d.text) return;
-      lastQuizletText.current = d.text;
-      onQuizletText.current(d.text);
-    };
-    window.addEventListener('message', onMsg);
-    return () => window.removeEventListener('message', onMsg);
-  }, []);
+    if (!incoming || lastQuizletText.current === incoming) return;
+    lastQuizletText.current = incoming;
+    onTab('import');
+    setPaste('');
+    run(incoming, 'auto');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
 
   // React blocks "javascript:" hrefs in JSX, so it is set directly
   useEffect(() => {

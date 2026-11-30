@@ -4,8 +4,7 @@ import { gradeChoice, isChoice, cardProblem, newFlashcard, uid } from './utils.j
 
 /*
  * "Edit in place then commit()" data store: views mutate card / set objects then call commit() to re-render and save.
- *   - Signed out (LocalStore): saved in the browser's localStorage as before.
- *   - Signed in (ServerStore): sets + progress on the server (/api/sets). commit() compares with the last sync:
+ * Sign-in is required: sets + progress live on the server (/api/sets). commit() compares with the last sync:
  *       set content changed -> save the whole set ~1 second after editing stops (PUT with version; 409 = edited elsewhere -> reload);
  *       known / selected    -> added to the "pending" queue (localStorage, survives reloads / connection drops),
  *                              sent in batches every 30 seconds, at 50 answers, or when leaving the tab (fetch keepalive).
@@ -15,7 +14,7 @@ const LS = 'study-quiz.v1';
 const PENDING = 'study-quiz.pending.v1';
 const CURRENT = 'study-quiz.current.';
 
-// Versions before the rename stored data under "theontap.*": move it once so guests keep their sets and progress.
+// Versions before the rename stored data under "theontap.*": move it once so sets saved by guests can still be uploaded.
 (function migrateLegacyKeys() {
   try {
     const old = [];
@@ -35,15 +34,7 @@ const FLUSH_EVERY = 30_000;
 const FLUSH_AT = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const SAMPLE = [
-  ['Deadline', 'Hạn chót hoàn thành công việc'], ['Agenda', 'Chương trình nghị sự của cuộc họp'], ['Invoice', 'Hóa đơn thanh toán'],
-  ['Colleague', 'Đồng nghiệp'], ['Negotiate', 'Đàm phán, thương lượng'], ['Promotion', 'Sự thăng chức'], ['Resign', 'Từ chức, xin nghỉ việc'],
-  ['Budget', 'Ngân sách'], ['Feedback', 'Ý kiến phản hồi'], ['Contract', 'Hợp đồng'], ['Revenue', 'Doanh thu'], ['Shareholder', 'Cổ đông'],
-  ['Recruit', 'Tuyển dụng'], ['Overtime', 'Làm thêm giờ'], ['Proposal', 'Bản đề xuất'],
-];
-
 export const mkCards = (pairs) => pairs.map(([k, a]) => newFlashcard(k, a));
-export const sampleSet = () => ({ id: 'mau', name: 'Từ vựng tiếng Anh công sở', sample: true, cards: mkCards(SAMPLE), created: Date.now() });
 
 export const canEdit = (set) => !!set && (set.role === 'OWNER' || set.role === 'EDITOR');
 export const isOwner = (set) => !!set && set.role === 'OWNER';
@@ -75,80 +66,19 @@ const BLANK = progKey({ known: false, selected: null });
 /** Local set -> list of questions to send to the server (invalid ones are dropped). */
 const uploadable = (cards) => cards.filter((c, i) => !cardProblem(c, i)).map(toServer);
 
-function loadLocal() {
+/** Sets left in this browser by the old guest mode (before sign-in was required), offered for upload. */
+function loadLocalSets() {
   let store = null;
   try { store = JSON.parse(localStorage.getItem(LS) || 'null'); } catch { store = null; }
-  if (!store || !Array.isArray(store.sets) || !store.sets.length) store = { sets: [sampleSet()], current: 'mau' };
-  for (const s of store.sets) {
-    s.role = 'OWNER';
-    s.loaded = true;
+  const sets = Array.isArray(store?.sets) ? store.sets : [];
+  return sets.filter((s) => !s.sample && Array.isArray(s.cards) && s.cards.length).map((s) => {
     for (const c of s.cards) { c.key = c.key || c.id; c.type = c.type || 'FLASHCARD'; }
-  }
-  return store;
+    return s;
+  });
 }
 
 const readPending = () => { try { return JSON.parse(localStorage.getItem(PENDING) || '[]'); } catch { return []; } };
 const writePending = (list) => { try { localStorage.setItem(PENDING, JSON.stringify(list)); } catch { /* out of space / blocked */ } };
-
-/* ---------------- signed out ---------------- */
-
-class LocalStore {
-  constructor(bump) {
-    this.mode = 'local';
-    this.userId = null;
-    this.ready = true;
-    this.bump = bump;
-    this.store = loadLocal();
-    this.saving = { state: 'saved' };
-    this.timer = null;
-    this.onToast = () => {};
-    this.persist = this.persist.bind(this);
-  }
-
-  start() { window.addEventListener('pagehide', this.persist); }
-
-  dispose() {
-    if (this.timer) { clearTimeout(this.timer); this.persist(); }
-    window.removeEventListener('pagehide', this.persist);
-  }
-
-  get cur() { return this.store.sets.find((s) => s.id === this.store.current) || this.store.sets[0] || null; }
-
-  persist() {
-    this.timer = null;
-    try { localStorage.setItem(LS, JSON.stringify(this.store)); } catch { /* out of space / blocked */ }
-  }
-
-  commit() {
-    this.bump();
-    clearTimeout(this.timer);
-    this.timer = setTimeout(this.persist, 150);
-  }
-
-  async select(id) { this.store.current = id; this.commit(); }
-
-  async createSet(name, cards) {
-    const s = { id: uid(), name, cards, created: Date.now(), role: 'OWNER', loaded: true };
-    this.store.sets.push(s);
-    this.store.current = s.id;
-    this.commit();
-    return s;
-  }
-
-  async createEmptySet() { return this.createSet('Bộ thẻ mới', []); }
-
-  async deleteSet(set) {
-    this.store.sets = this.store.sets.filter((x) => x.id !== set.id);
-    if (!this.store.sets.length) this.store.sets.push(Object.assign(sampleSet(), { role: 'OWNER', loaded: true }));
-    this.store.current = this.store.sets[0].id;
-    this.commit();
-  }
-
-  async resetProgress(set) {
-    set.cards.forEach((c) => { c.known = false; c.selected = null; });
-    this.commit();
-  }
-}
 
 /* ---------------- signed in ---------------- */
 
@@ -170,7 +100,7 @@ class ServerStore {
     this.pending = readPending();
     this.onToast = () => {};
     // Sets saved on this device (while signed out), offered for upload to the account
-    this.localSets = loadLocal().sets.filter((s) => !s.sample && s.cards.length);
+    this.localSets = loadLocalSets();
     this.onHide = () => { if (document.visibilityState === 'hidden') { this.saveNow(); this.flush(true); } };
     this.onPageHide = () => this.flush(true);
   }
@@ -469,11 +399,7 @@ class ServerStore {
       this.diffProgress(s);
       done++;
     }
-    const left = loadLocal();
-    left.sets = left.sets.filter((s) => s.sample);
-    if (!left.sets.length) left.sets.push(sampleSet());
-    left.current = left.sets[0].id;
-    try { localStorage.setItem(LS, JSON.stringify(left)); } catch { /* ignore */ }
+    try { localStorage.removeItem(LS); } catch { /* ignore */ }
     this.localSets = [];
     this.flush();
     this.bump();
@@ -483,9 +409,12 @@ class ServerStore {
   dismissLocal() { this.localSets = []; this.bump(); }
 }
 
+/** Placeholder while signed out: the UI shows the sign-in screen. */
+const SIGNED_OUT = { mode: 'signedOut', userId: null, ready: true, onToast: () => {} };
+
 /**
- * Store based on the sign-in state: a new store is created when the account changes / on sign-in / sign-out.
- * Returns null while initializing.
+ * Store of the signed-in account: a new store is created when the account changes / on sign-in.
+ * Returns SIGNED_OUT when nobody is signed in, null while initializing.
  */
 export function useFlashStore(auth) {
   const [userId, setUserId] = useState(() => auth.user?.id || null);
@@ -493,10 +422,12 @@ export function useFlashStore(auth) {
   const [, bump] = useReducer((x) => x + 1, 0);
   const [ctrl, setCtrl] = useState(null);
   useEffect(() => {
-    const c = userId ? new ServerStore(auth, bump) : new LocalStore(bump);
+    if (!userId) { setCtrl(SIGNED_OUT); return undefined; }
+    const c = new ServerStore(auth, bump);
     setCtrl(c);
     c.start();
     return () => c.dispose();
   }, [auth, userId]);
+  if (!userId) return SIGNED_OUT;
   return ctrl && ctrl.userId === userId ? ctrl : null;
 }

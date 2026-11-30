@@ -13,7 +13,7 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
   const [focusKey, setFocusKey] = useState(null);
   // Stable ref: select the content only once when the copy box appears
   const selectAll = useRef((el) => { if (el) { el.focus(); el.select(); } }).current;
-  const server = ctrl.mode === 'server';
+  const server = true;   // sign-in is required
   const owner = isOwner(set);
 
   const f = noMarks(filter);

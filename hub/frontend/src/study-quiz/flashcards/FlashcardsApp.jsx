@@ -19,6 +19,31 @@ const TABS = [
   { id: 'import', label: 'Nhập dữ liệu' },
 ];
 
+/** Pages allowed to send data from the "Lấy thẻ Quizlet" bookmarklet. */
+const QZ_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*quizlet\.com$/i;
+
+/**
+ * Text sent by the Quizlet bookmarklet. Listens at app level so the message is not lost while the new tab is still
+ * signed out (the bookmarklet opens a new tab, which does not inherit the sign-in kept in sessionStorage).
+ * Accepts the old message type too (bookmarks made by older versions).
+ */
+function useQuizletText() {
+  const [text, setText] = useState(null);
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (!QZ_ORIGIN.test(e.origin)) return;
+      const d = e.data;
+      const ack = d && { 'study-quiz:quizlet': 'study-quiz:ack', 'kvda-quizlet': 'kvda-ack' }[d.type];
+      if (!ack || typeof d.text !== 'string') return;
+      try { e.source?.postMessage(ack, e.origin); } catch { /* ignore */ }
+      setText(d.text);
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+  return text;
+}
+
 const SAVE_TEXT = {
   saved: 'Đã lưu',
   dirty: 'Đang lưu…',
@@ -26,7 +51,6 @@ const SAVE_TEXT = {
 };
 
 function roleLine(set) {
-  if (set.sample) return 'Bộ mẫu';
   if (set.role === 'OWNER' || !set.role) return 'Bộ thẻ';
   const by = set.ownerEmail ? 'Được chia sẻ bởi ' + set.ownerEmail : 'Được chia sẻ';
   return by + (set.role === 'EDITOR' ? ' · được sửa' : ' · chỉ xem');
@@ -56,6 +80,7 @@ export default function FlashcardsApp({ tab, onTab }) {
   }, [auth]);
 
   const ctrl = useFlashStore(auth);
+  const quizletText = useQuizletText();
   const [confirmNode, confirm] = useConfirm();
 
   // Change the key to restart a study mode (when switching sets, editing cards, importing more...)
@@ -104,7 +129,22 @@ export default function FlashcardsApp({ tab, onTab }) {
 
   if (!ctrl || !ctrl.ready) return frame(<p className="muted">Đang tải bộ thẻ…</p>);
 
-  const server = ctrl.mode === 'server';
+  if (ctrl.mode === 'signedOut') {
+    // Opens the sign-in box of the top bar (after this click finishes, so the top bar does not close it again)
+    const openSignIn = () => setTimeout(() => document.querySelector('tb-topbar .tb-signin')?.click(), 0);
+    return frame(
+      <section className="panel empty">
+        <h2 style={{ fontSize: 20 }}>Đăng nhập để dùng Thẻ ôn tập</h2>
+        {quizletText && <p className="notice" style={{ margin: 0 }}>Đã nhận nội dung từ Quizlet. Đăng nhập để tiếp tục tạo bộ thẻ.</p>}
+        <p className="muted" style={{ margin: 0 }}>Bộ thẻ, tiến độ và lịch sử học được lưu vào tài khoản: học trên nhiều máy và chia sẻ cho người khác.</p>
+        <div className="actions" style={{ justifyContent: 'center' }}>
+          <button className="btn primary" type="button" onClick={openSignIn}>Đăng nhập</button>
+        </div>
+      </section>,
+    );
+  }
+
+  const server = true;
   const commit = () => ctrl.commit();
   const cur = ctrl.cur;
   const tabs = TABS.filter((t) => !t.signedIn || server).filter((t) => cur || t.id === 'import');
@@ -121,7 +161,7 @@ export default function FlashcardsApp({ tab, onTab }) {
     await ctrl.resetProgress(cur);
     setFlashPreset(null);
     resetModes();
-    toast(server ? 'Đã lưu lượt này vào lịch sử và đặt lại tiến độ' : 'Đã đặt lại tiến độ của bộ thẻ');
+    toast('Đã lưu lượt này vào lịch sử và đặt lại tiến độ');
   };
   const createEmpty = async () => {
     try {
@@ -194,6 +234,7 @@ export default function FlashcardsApp({ tab, onTab }) {
           <ImportView
             {...common}
             ctrl={ctrl}
+            incoming={quizletText}
             afterImport={(msg) => { setFlashPreset(null); resetModes(); onTab('flashcard'); toast(msg); }}
           />
         </section>
@@ -203,11 +244,6 @@ export default function FlashcardsApp({ tab, onTab }) {
 
   return frame(
     <>
-      {!server && (
-        <p className="notice" style={{ margin: 0 }}>
-          Bộ thẻ đang lưu trên trình duyệt này. Đăng nhập (góc trên bên phải) để lưu vào tài khoản, học trên nhiều máy và chia sẻ cho người khác.
-        </p>
-      )}
       {server && ctrl.localSets.length > 0 && (
         <div className="notice upload">
           <span>Trình duyệt này còn {ctrl.localSets.length} bộ thẻ lưu lúc chưa đăng nhập. Đưa lên tài khoản để không bị mất?</span>
@@ -235,7 +271,7 @@ export default function FlashcardsApp({ tab, onTab }) {
             <select id="setSelect" value={cur.id} onChange={(e) => selectSet(e.target.value)}>
               {ctrl.store.sets.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name}{s.sample ? ' (mẫu)' : ''}{s.role && s.role !== 'OWNER' ? ' · được chia sẻ' : ''}
+                  {s.name}{s.role && s.role !== 'OWNER' ? ' · được chia sẻ' : ''}
                 </option>
               ))}
             </select>
@@ -248,7 +284,7 @@ export default function FlashcardsApp({ tab, onTab }) {
         </section>
       ) : (
         <section className="panel empty">
-          <h2 style={{ fontSize: 20 }}>Tài khoản chưa có bộ thẻ nào</h2>
+          <h2 style={{ fontSize: 20 }}>Chưa có bộ thẻ nào</h2>
           <p className="muted" style={{ margin: 0 }}>Dán nội dung dạng “Key - Đáp án”, lấy từ Quizlet, hoặc tạo bộ trống rồi tự thêm thẻ và câu trắc nghiệm.</p>
           <div className="actions" style={{ justifyContent: 'center' }}>
             <button className="btn primary" type="button" onClick={() => onTab('import')}>Nhập dữ liệu</button>
