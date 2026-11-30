@@ -5,7 +5,7 @@ import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice,
 
 const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm' };
 
-export default function TestView({ set, commit, onTab, studyCards }) {
+export default function TestView({ set, commit, onTab, studyCards, kind }) {
   const [TS, setTS] = useState({ count: null, types: { mc: true, tf: true, written: true }, dir: 'mix' });
   const [T, setT] = useState(null);
   const resultRef = useRef(null);
@@ -42,7 +42,7 @@ export default function TestView({ set, commit, onTab, studyCards }) {
     window.scrollTo({ top: 0 });
   };
 
-  if (!T) return <TestSetup set={set} TS={TS} setTS={setTS} onStart={startTest} />;
+  if (!T) return <TestSetup set={set} TS={TS} setTS={setTS} onStart={startTest} kind={kind} />;
 
   const N = T.qs.length;
   const isAnswered = (q) => (q.type === 'choice' ? q.user.length > 0 : q.user !== null && String(q.user).trim() !== '');
@@ -158,7 +158,7 @@ export default function TestView({ set, commit, onTab, studyCards }) {
   );
 }
 
-function TestSetup({ set, TS, setTS, onStart }) {
+function TestSetup({ set, TS, setTS, onStart, kind }) {
   const n = set.cards.length;
   const choices = set.cards.filter(isChoice).length;
   const [count, setCount] = useState(String(Math.min(TS.count || n, n)));
@@ -187,7 +187,7 @@ function TestSetup({ set, TS, setTS, onStart }) {
           <span className="muted" style={{ fontSize: 13 }}>Mặc định lấy tất cả, mỗi thẻ / câu một câu hỏi.</span>
         </div>
         {/* Question types and direction only apply to Key - Answer cards */}
-        {choices < set.cards.length && (<>
+        {kind !== 'QUIZ' && choices < set.cards.length && (<>
         <div className="field">
           <span className="lbl">Loại câu hỏi (thẻ Key - Đáp án)</span>
           <div className="checks">

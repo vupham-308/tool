@@ -7,7 +7,7 @@ import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, shu
  * Quiz: Key - Answer cards get 4 generated options from other cards; CHOICE questions use their own options
  * (multi-select: tick then press Check). A wrong answer goes back to the end of the queue.
  */
-export default function LearnView({ set, commit, active, onTab }) {
+export default function LearnView({ set, commit, active, onTab, kind }) {
   const [L, setL] = useState(null);
   const nextBtn = useRef(null);
   const byKey = (key) => set.cards.find((c) => c.key === key);
@@ -89,7 +89,7 @@ export default function LearnView({ set, commit, active, onTab }) {
     <>
       <div className="learn-head">
         {/* Direction only matters for Key - Answer cards (hidden for a set of multiple-choice questions only) */}
-        {set.cards.some((x) => !isChoice(x)) ? (
+        {kind !== 'QUIZ' && set.cards.some((x) => !isChoice(x)) ? (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn sm toggle" aria-pressed={L.dir === 'k2a'} type="button" onClick={() => start('k2a')}>Hỏi Key, chọn đáp án</button>
             <button className="btn sm toggle" aria-pressed={L.dir === 'a2k'} type="button" onClick={() => start('a2k')}>Hỏi đáp án, chọn Key</button>

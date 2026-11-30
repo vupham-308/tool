@@ -106,7 +106,7 @@ function useQuizlet(signedIn) {
 
 const SAVE_TEXT = {
   saved: 'Đã lưu',
-  dirty: 'Đang lưu…',
+  dirty: 'Có thay đổi chưa lưu',
   saving: 'Đang lưu…',
 };
 
@@ -180,6 +180,19 @@ export default function FlashcardsApp({ tab, onTab }) {
 
   const [uploading, setUploading] = useState(false);
 
+  // Ctrl+S / Cmd+S: save the current set (instead of the browser's "save page")
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's' && ctrl?.save) {
+        e.preventDefault();
+        ctrl.save();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ctrl]);
+
+  let saveBar = null;   // set below once the current set is known
   const topbar = <tb-topbar current="cards" home="../" auth-url={authUrl} />;
   const frame = (children) => (
     <>
@@ -190,6 +203,7 @@ export default function FlashcardsApp({ tab, onTab }) {
           {children}
         </div>
         {confirmNode}
+        {saveBar}
         {toastState && (
           <div className="toast" role="status">
             <span>{toastState.msg}</span>
@@ -272,6 +286,23 @@ export default function FlashcardsApp({ tab, onTab }) {
   const total = cur ? cur.cards.length : 0;
   const common = { set: cur, commit, onTab, toast, active: false, editable, kind };
   const save = ctrl.saving;
+  // Content is saved only with this button / Ctrl+S (not on every edit)
+  const canSave = server && editable && cur?.loaded && (save.state === 'dirty' || save.state === 'error');
+  const showSaveBar = server && editable && cur?.loaded && save.state !== 'saved';
+  if (showSaveBar) {
+    saveBar = (
+      <div className={'save-bar ' + save.state} role="status">
+        <span>
+          {save.state === 'invalid' ? 'Chưa lưu được: ' + save.msg
+            : save.state === 'error' ? 'Lỗi khi lưu: ' + save.msg
+              : save.state === 'saving' ? 'Đang lưu…' : 'Có thay đổi chưa lưu'}
+        </span>
+        <button className="btn primary sm" type="button" disabled={!canSave} onClick={() => ctrl.save()}>
+          {save.state === 'saving' ? 'Đang lưu…' : 'Lưu'} <kbd>Ctrl+S</kbd>
+        </button>
+      </div>
+    );
+  }
 
   let main;
   if (cur && !cur.loaded) {
@@ -296,7 +327,8 @@ export default function FlashcardsApp({ tab, onTab }) {
             <section hidden={view !== 'test'}>
               <TestView key={cur.id + ':' + keys.lt} {...common} active={view === 'test'} studyCards={studyCards} />
             </section>
-            <section hidden={view !== 'cards'}>
+            {/* Drawn only while open: a big set (hundreds of editable rows) would otherwise be redrawn on every answer */}
+            {view === 'cards' && <section>
               <ListView
                 key={cur.id}
                 {...common}
@@ -305,7 +337,7 @@ export default function FlashcardsApp({ tab, onTab }) {
                 resetModes={resetModes}
                 onSetDeleted={() => { setFlashPreset(null); resetModes(); }}
               />
-            </section>
+            </section>}
             {server && (
               <section hidden={view !== 'history'}>
                 <HistoryView key={cur.id} set={cur} api={ctrl.api} active={view === 'history'} onReset={resetProgress} toast={toast} />

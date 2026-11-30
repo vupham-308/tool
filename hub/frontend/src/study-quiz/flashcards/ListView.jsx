@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import SharePanel from './SharePanel.jsx';
 import { isOwner } from './store.js';
 import { answerText, isChoice, newChoice, newFlashcard, nextOptionId, noMarks } from './utils.js';
 
 const autoGrow = (t) => { if (!t) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
 const MAX_OPTIONS = 20;
+/** Rows drawn per page (more are added while scrolling). */
+const PAGE = 40;
 
 export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDeleted, editable, confirm, kind }) {
   const [filter, setFilter] = useState('');
@@ -21,7 +23,19 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
     .filter(({ c }) => !f || noMarks(c.k).includes(f) || noMarks(answerText(c)).includes(f));
 
   const changed = () => { commit(); resetModes(true); };
-  const edit = (e, c, field) => { c[field] = e.target.value; autoGrow(e.target); changed(); };
+
+  // Paging: draw PAGE rows, add PAGE more when the marker below the list scrolls into view
+  const [shown, setShown] = useState(PAGE);
+  const showMore = useCallback(() => setShown((n) => n + PAGE), []);
+  const observer = useRef(null);
+  const moreRef = useCallback((el) => {
+    observer.current?.disconnect();
+    if (!el || typeof IntersectionObserver !== 'function') return;
+    observer.current = new IntersectionObserver((entries) => { if (entries.some((x) => x.isIntersecting)) showMore(); },
+      { rootMargin: '600px 0px' });
+    observer.current.observe(el);
+  }, [showMore]);
+  useEffect(() => () => observer.current?.disconnect(), []);
 
   const remove = (c) => {
     const idx = set.cards.indexOf(c);
@@ -36,9 +50,19 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
     const c = choice ? newChoice() : newFlashcard();
     set.cards.push(c);
     setFilter('');
+    setShown(set.cards.length);   // the new card is the last one: draw down to it
     setFocusKey(c.key);
     commit(); resetModes();
   };
+
+  // Stable callbacks for the memoized rows (always calling the latest versions)
+  const latest = useRef({});
+  latest.current = { changed, remove };
+  const api = useRef({
+    changed: () => latest.current.changed(),
+    remove: (c) => latest.current.remove(c),
+    focused: () => setFocusKey(null),
+  }).current;
 
   const copy = () => {
     const txt = set.cards.filter((c) => c.k).map((c) => c.k + ' - ' + answerText(c)).join('\n');
@@ -114,7 +138,7 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
 
       <div className="list-tools">
         <label className="sr" htmlFor="listSearch">Tìm câu</label>
-        <input type="text" id="listSearch" placeholder={'Tìm trong ' + set.cards.length + ' câu…'} value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input type="text" id="listSearch" placeholder={'Tìm trong ' + set.cards.length + ' câu…'} value={filter} onChange={(e) => { setFilter(e.target.value); setShown(PAGE); }} />
         {editable && (
           <div className="actions">
             {kind === 'QUIZ'
@@ -125,32 +149,17 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
       </div>
 
       <div className="rows">
-        {rows.length ? rows.map(({ c, i }) => (isChoice(c) ? (
-          <ChoiceRow key={c.key} c={c} i={i} editable={editable} focus={focusKey === c.key} onFocused={() => setFocusKey(null)} onChange={changed} onRemove={() => remove(c)} />
+        {rows.length ? rows.slice(0, shown).map(({ c, i }) => (isChoice(c) ? (
+          <ChoiceRow key={c.key} c={c} i={i} editable={editable} focus={focusKey === c.key} api={api} />
         ) : (
-          <div className="row-card" key={c.key}>
-            <span className="n mono">{i + 1}</span>
-            <textarea
-              rows={1}
-              aria-label={'Key thẻ ' + (i + 1)}
-              placeholder="Key"
-              value={c.k}
-              readOnly={!editable}
-              ref={(el) => { autoGrow(el); if (el && focusKey === c.key) { el.focus(); setFocusKey(null); } }}
-              onChange={(e) => edit(e, c, 'k')}
-            />
-            <textarea
-              rows={1}
-              aria-label={'Đáp án thẻ ' + (i + 1)}
-              placeholder="Đáp án"
-              value={c.a}
-              readOnly={!editable}
-              ref={autoGrow}
-              onChange={(e) => edit(e, c, 'a')}
-            />
-            {editable ? <button className="del" type="button" aria-label={'Xóa thẻ ' + (i + 1)} onClick={() => remove(c)}>×</button> : <span />}
-          </div>
+          <FlashRow key={c.key} c={c} i={i} editable={editable} focus={focusKey === c.key} api={api} />
         ))) : <p className="muted">{set.cards.length ? 'Không có câu nào khớp.' : 'Bộ này chưa có câu nào.'}</p>}
+        {/* Long lists are drawn in pages: the next page is added when this marker scrolls into view */}
+        {shown < rows.length && (
+          <div ref={moreRef} className="rows-more">
+            <button className="btn sm" type="button" onClick={showMore}>Hiện thêm ({rows.length - shown} câu nữa)</button>
+          </div>
+        )}
       </div>
 
       {copyText !== null && (
@@ -160,8 +169,44 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
   );
 }
 
+/**
+ * Textarea that grows with its content. Height is measured only when the text changes (measuring every textarea on
+ * every render forced thousands of layouts on big sets).
+ */
+function AutoText({ value, focus, onFocused, onText, ...rest }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => { autoGrow(ref.current); }, [value]);
+  useEffect(() => {
+    if (focus && ref.current) { ref.current.focus(); onFocused?.(); }
+  }, [focus, onFocused]);
+  return <textarea ref={ref} rows={1} value={value} onChange={(e) => onText(e.target.value)} {...rest} />;
+}
+
+/**
+ * Rows edit the card object in place, then redraw themselves and tell the list (api.changed). They are memoized on the
+ * card / position / permissions, so editing one row (or answering in another tab) does not redraw the others.
+ */
+const sameRow = (a, b) => a.c === b.c && a.i === b.i && a.editable === b.editable && a.focus === b.focus;
+
+/** One Key - Answer card. */
+const FlashRow = memo(function FlashRow({ c, i, editable, focus, api }) {
+  const [, redraw] = useReducer((x) => x + 1, 0);
+  const set = (field) => (v) => { c[field] = v; redraw(); api.changed(); };
+  return (
+    <div className="row-card">
+      <span className="n mono">{i + 1}</span>
+      <AutoText aria-label={'Key thẻ ' + (i + 1)} placeholder="Key" value={c.k} readOnly={!editable}
+        focus={focus} onFocused={api.focused} onText={set('k')} />
+      <AutoText aria-label={'Đáp án thẻ ' + (i + 1)} placeholder="Đáp án" value={c.a} readOnly={!editable} onText={set('a')} />
+      {editable ? <button className="del" type="button" aria-label={'Xóa thẻ ' + (i + 1)} onClick={() => api.remove(c)}>×</button> : <span />}
+    </div>
+  );
+}, sameRow);
+
 /** One multiple-choice question: question, options (tick the correct ones), multi-select, explanation, theory. */
-function ChoiceRow({ c, i, editable, focus, onFocused, onChange, onRemove }) {
+const ChoiceRow = memo(function ChoiceRow({ c, i, editable, focus, api }) {
+  const [, redraw] = useReducer((x) => x + 1, 0);
+  const onChange = () => { redraw(); api.changed(); };
   const toggleCorrect = (id) => {
     if (c.multi) c.correct = c.correct.includes(id) ? c.correct.filter((x) => x !== id) : [...c.correct, id];
     else c.correct = [id];
@@ -184,15 +229,8 @@ function ChoiceRow({ c, i, editable, focus, onFocused, onChange, onRemove }) {
       <span className="n mono">{i + 1}</span>
       <div className="choice-edit">
         <span className="chip" style={{ alignSelf: 'flex-start' }}>Câu trắc nghiệm{c.multi ? ' · chọn nhiều' : ''}</span>
-        <textarea
-          rows={1}
-          aria-label={'Câu hỏi ' + (i + 1)}
-          placeholder="Câu hỏi"
-          value={c.k}
-          readOnly={!editable}
-          ref={(el) => { autoGrow(el); if (el && focus) { el.focus(); onFocused(); } }}
-          onChange={(e) => { c.k = e.target.value; autoGrow(e.target); onChange(); }}
-        />
+        <AutoText aria-label={'Câu hỏi ' + (i + 1)} placeholder="Câu hỏi" value={c.k} readOnly={!editable}
+          focus={focus} onFocused={api.focused} onText={(v) => { c.k = v; onChange(); }} />
         <div className="choice-opts">
           {c.options.map((o, j) => (
             <div className="choice-opt" key={o.id}>
@@ -231,19 +269,12 @@ function ChoiceRow({ c, i, editable, focus, onFocused, onChange, onRemove }) {
           .map(([f, label, hint]) => (
             <label className="extra-field" key={f}>
               <span>{label} <span className="muted">(không bắt buộc)</span></span>
-              <textarea
-                rows={1}
-                aria-label={label + ' câu ' + (i + 1)}
-                placeholder={hint}
-                value={c[f] || ''}
-                readOnly={!editable}
-                ref={autoGrow}
-                onChange={(e) => { c[f] = e.target.value; autoGrow(e.target); onChange(); }}
-              />
+              <AutoText aria-label={label + ' câu ' + (i + 1)} placeholder={hint} value={c[f] || ''} readOnly={!editable}
+                onText={(v) => { c[f] = v; onChange(); }} />
             </label>
           ))}
       </div>
-      {editable ? <button className="del" type="button" aria-label={'Xóa câu ' + (i + 1)} onClick={onRemove}>×</button> : <span />}
+      {editable ? <button className="del" type="button" aria-label={'Xóa câu ' + (i + 1)} onClick={() => api.remove(c)}>×</button> : <span />}
     </div>
   );
-}
+}, sameRow);

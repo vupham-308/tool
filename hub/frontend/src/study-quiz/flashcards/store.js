@@ -5,7 +5,8 @@ import { gradeChoice, isChoice, cardProblem, newFlashcard, uid } from './utils.j
 /*
  * "Edit in place then commit()" data store: views mutate card / set objects then call commit() to re-render and save.
  * Sign-in is required: sets + progress live on the server (/api/sets). commit() compares with the last sync:
- *       set content changed -> save the whole set ~1 second after editing stops (PUT with version; 409 = edited elsewhere -> reload);
+ *       set content changed -> marked "Chưa lưu"; sent only when the user presses "Lưu" / Ctrl+S (save(): one PUT of
+ *                              the whole set with version; 409 = edited elsewhere -> reload). Closing the page warns first;
  *       known / selected    -> added to the "pending" queue (localStorage, survives reloads / connection drops),
  *                              sent in batches every 30 seconds, at 50 answers, or when leaving the tab (fetch keepalive).
  */
@@ -29,7 +30,6 @@ const CURRENT = 'study-quiz.current.';
     }
   } catch { /* storage blocked or full */ }
 })();
-const SAVE_DELAY = 900;
 const FLUSH_EVERY = 30_000;
 const FLUSH_AT = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -102,13 +102,17 @@ class ServerStore {
     this.onToast = () => {};
     // Sets saved on this device (while signed out), offered for upload to the account
     this.localSets = loadLocalSets();
-    this.onHide = () => { if (document.visibilityState === 'hidden') { this.saveNow(); this.flush(true); } };
+    // Leaving the tab only sends study progress; set content is saved with the "Lưu" button
+    this.onHide = () => { if (document.visibilityState === 'hidden') this.flush(true); };
     this.onPageHide = () => this.flush(true);
+    // Closing / reloading the page with unsaved edits: the browser asks for confirmation
+    this.onBeforeUnload = (e) => { if (this.hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } };
   }
 
   async start() {
     document.addEventListener('visibilitychange', this.onHide);
     window.addEventListener('pagehide', this.onPageHide);
+    window.addEventListener('beforeunload', this.onBeforeUnload);
     this.interval = setInterval(() => this.flush(), FLUSH_EVERY);
     await this.reloadList();
     this.flush();
@@ -120,6 +124,7 @@ class ServerStore {
     clearTimeout(this.saveTimer);
     document.removeEventListener('visibilitychange', this.onHide);
     window.removeEventListener('pagehide', this.onPageHide);
+    window.removeEventListener('beforeunload', this.onBeforeUnload);
   }
 
   get cur() { return this.store.sets.find((s) => s.id === this.store.current) || null; }
@@ -202,13 +207,19 @@ class ServerStore {
   }
 
   async select(id) {
-    if (this.saveTimer) this.saveNow();
+    // Unsaved edits of the previous set stay in memory (shown again as "Chưa lưu" when coming back)
     this.store.current = id;
     try { localStorage.setItem(CURRENT + this.userId, id); } catch { /* ignore */ }
     this.saving = { state: 'saved', msg: '' };
-    this.bump();
     const s = this.cur;
+    if (s?.loaded) this.diffContent(s);
+    this.bump();
     if (s && !s.loaded) await this.load(id);
+  }
+
+  /** True when a set has edits not sent to the server yet (warns before leaving the page). */
+  hasUnsaved() {
+    return this.store.sets.some((s) => s.loaded && canEdit(s) && contentKey(s.name, s.cards) !== this.contentSnap.get(s.id));
   }
 
   /* ---------- commit: compare and sync ---------- */
@@ -222,27 +233,30 @@ class ServerStore {
     this.bump();
   }
 
+  /**
+   * Compares the set with the last save and updates the save state. Nothing is sent here: content is saved only
+   * when the user presses "Lưu" (save()), so editing does not call the API on every keystroke.
+   */
   diffContent(s) {
     if (!canEdit(s)) return;
     if (contentKey(s.name, s.cards) === this.contentSnap.get(s.id)) {
       if (this.saving.state !== 'saving' && this.saving.state !== 'error') this.saving = { state: 'saved', msg: '' };
       return;
     }
-    clearTimeout(this.saveTimer);
-    this.saveTimer = null;
+    if (this.saving.state === 'saving') return;
     const problem = s.cards.map(cardProblem).find(Boolean);
-    if (problem) { this.saving = { state: 'invalid', msg: problem }; return; }
-    if (this.saving.state !== 'saving') this.saving = { state: 'dirty', msg: '' };
-    this.saveTimer = setTimeout(() => this.saveSet(s), SAVE_DELAY);
+    this.saving = problem ? { state: 'invalid', msg: problem } : { state: 'dirty', msg: '' };
   }
 
-  /** Save right away (e.g. before switching sets / leaving the tab) if a save is pending. */
-  saveNow() {
-    if (!this.saveTimer) return;
+  /** "Lưu" button / Ctrl+S: sends the current set (the whole set, one request) if it has valid unsaved edits. */
+  save() {
+    const s = this.cur;
+    if (!s?.loaded || !canEdit(s) || this.inFlight) return;
     clearTimeout(this.saveTimer);
     this.saveTimer = null;
-    const s = this.cur;
-    if (s) this.saveSet(s);
+    this.diffContent(s);
+    if (this.saving.state === 'dirty' || this.saving.state === 'error') this.saveSet(s);
+    else this.bump();
   }
 
   async saveSet(s) {
