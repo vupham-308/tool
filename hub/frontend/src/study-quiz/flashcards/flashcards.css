@@ -168,6 +168,15 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 @media (max-width:620px){.row-card{grid-template-columns:1fr 40px}.row-card .n{display:none}.row-card textarea:nth-of-type(2){grid-column:1}}
 .import-grid > *{min-width:0}
 .custom-sep{width:120px;text-align:center}
+/* Flashcard / Quiz switch (small tabs at the top) */
+.kind-switch{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--surface);align-self:flex-start}
+.kind-switch button{border:0;background:none;color:var(--muted);font:inherit;font-weight:600;font-size:14px;padding:7px 16px;border-radius:999px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.kind-switch button[aria-selected=true]{background:var(--accent);color:var(--ink-dark,#1A1F35)}
+.kind-switch .n{font-size:12px;opacity:.75;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* "Thêm mới" screen */
+.import-view{display:flex;flex-direction:column;gap:18px}
+.import-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.import-head h2{font-size:clamp(20px,3vw,24px);font-weight:700}
 .json-help{font-size:14px}
 .json-help summary{cursor:pointer;font-weight:600}
 .json-help p,.json-help ul{margin:8px 0}

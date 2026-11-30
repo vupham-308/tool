@@ -23,7 +23,9 @@ export default function LearnView({ set, commit, active, onTab }) {
   };
 
   // Start when the tab is first opened (so the timer counts from when studying really starts)
-  useEffect(() => { if (active && !L && set.cards.length >= 2) start(); });
+  // Key - Answer cards borrow wrong options from each other (need 2+); multiple-choice questions have their own
+  const canStart = set.cards.length >= 2 || (set.cards.length === 1 && isChoice(set.cards[0]));
+  useEffect(() => { if (active && !L && canStart) start(); });
 
   const finish = (c, ok, picked) => {
     const next = { ...L, answered: true, pick: picked, missed: { ...L.missed }, queue: L.queue.slice() };
@@ -78,17 +80,22 @@ export default function LearnView({ set, commit, active, onTab }) {
   });
 
   if (!set.cards.length) return <EmptyState message="Bộ thẻ đang trống" onTab={onTab} />;
-  if (set.cards.length < 2) return <EmptyState message="Cần ít nhất 2 thẻ để làm trắc nghiệm" onTab={onTab} />;
+  if (!canStart) return <EmptyState message="Cần ít nhất 2 thẻ để làm trắc nghiệm" onTab={onTab} />;
   if (!L) return null;
 
   const pct = L.total ? (L.mastered.length / L.total) * 100 : 0;
   const head = (
     <>
       <div className="learn-head">
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn sm toggle" aria-pressed={L.dir === 'k2a'} type="button" onClick={() => start('k2a')}>Hỏi Key, chọn đáp án</button>
-          <button className="btn sm toggle" aria-pressed={L.dir === 'a2k'} type="button" onClick={() => start('a2k')}>Hỏi đáp án, chọn Key</button>
-        </div>
+        {/* Direction only matters for Key - Answer cards (hidden for a set of multiple-choice questions only) */}
+        {set.cards.some((x) => !isChoice(x)) ? (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn sm toggle" aria-pressed={L.dir === 'k2a'} type="button" onClick={() => start('k2a')}>Hỏi Key, chọn đáp án</button>
+            <button className="btn sm toggle" aria-pressed={L.dir === 'a2k'} type="button" onClick={() => start('a2k')}>Hỏi đáp án, chọn Key</button>
+          </div>
+        ) : (
+          <button className="btn sm" type="button" onClick={() => start()}>Làm lại từ đầu</button>
+        )}
         <span className="mono muted" style={{ fontSize: 13 }}>{L.mastered.length} / {L.total} đã đúng</span>
       </div>
       <div className="bar"><i style={{ width: pct + '%' }} /></div>

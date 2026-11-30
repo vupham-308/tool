@@ -6,7 +6,7 @@ import { answerText, isChoice, newChoice, newFlashcard, nextOptionId, noMarks } 
 const autoGrow = (t) => { if (!t) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
 const MAX_OPTIONS = 20;
 
-export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDeleted, editable, confirm }) {
+export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDeleted, editable, confirm, kind }) {
   const [filter, setFilter] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   const [copyText, setCopyText] = useState(null);
@@ -81,7 +81,7 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="panel" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div className="field" style={{ flex: '1 1 260px' }}>
-          <label className="lbl" htmlFor="setNameInput">Tên bộ thẻ</label>
+          <label className="lbl" htmlFor="setNameInput">{kind === 'QUIZ' ? 'Tên bộ câu hỏi' : 'Tên bộ thẻ'}</label>
           <input
             type="text"
             id="setNameInput"
@@ -117,8 +117,9 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
         <input type="text" id="listSearch" placeholder={'Tìm trong ' + set.cards.length + ' câu…'} value={filter} onChange={(e) => setFilter(e.target.value)} />
         {editable && (
           <div className="actions">
-            <button className="btn primary" type="button" onClick={() => add(false)}>Thêm thẻ</button>
-            <button className="btn" type="button" onClick={() => add(true)}>Thêm câu trắc nghiệm</button>
+            {kind === 'QUIZ'
+              ? <button className="btn primary" type="button" onClick={() => add(true)}>Thêm câu hỏi</button>
+              : <button className="btn primary" type="button" onClick={() => add(false)}>Thêm thẻ</button>}
           </div>
         )}
       </div>

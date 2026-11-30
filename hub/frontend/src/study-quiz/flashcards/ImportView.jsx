@@ -123,7 +123,8 @@ const SEPARATORS = [
   ['custom', 'Ký tự khác…'],
 ];
 
-export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable, incoming, onIncomingUsed }) {
+export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable, incoming, onIncomingUsed, kind = 'FLASHCARD', onBack, onCreateEmpty }) {
+  const quiz = kind === 'QUIZ';
   const [sep, setSep] = useState('auto');
   const [custom, setCustom] = useState('');   // separator typed by the user when sep = 'custom'
   const [source, setSource] = useState(null); // text already sent for detection (re-detected when the separator changes)
@@ -145,6 +146,11 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     const id = ++reqId.current;
     setSource(text);
     // JSON (multiple-choice questions and/or Key - Answer cards): parsed here, the separator does not apply
+    if (quiz && !looksLikeJson(text)) {
+      setParsed(null);
+      say('Bộ câu hỏi nhập bằng JSON: nội dung cần bắt đầu bằng [ hoặc {. Xem mẫu bên dưới.', true);
+      return;
+    }
     if (looksLikeJson(text)) {
       const r = parseQuestionsJson(text);
       if (!r.cards.length) {
@@ -251,9 +257,9 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   const createSet = async () => {
     setCreating(true);
     try {
-      const s = await ctrl.createSet(newName.trim() || 'Bộ thẻ mới', parsed.cards);
+      const s = await ctrl.createSet(newName.trim() || (quiz ? 'Bộ câu hỏi mới' : 'Bộ thẻ mới'), parsed.cards, { kind });
       reset();
-      afterImport('Đã tạo bộ “' + s.name + '” với ' + s.cards.length + ' thẻ');
+      afterImport('Đã tạo bộ “' + s.name + '” với ' + s.cards.length + (quiz ? ' câu' : ' thẻ'));
     } catch (e) {
       say(e.message, true);
     } finally {
@@ -268,14 +274,22 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     set.cards.push(...add);
     commit();
     reset();
-    afterImport('Đã thêm ' + add.length + ' thẻ vào “' + set.name + '”');
+    afterImport('Đã thêm ' + add.length + (quiz ? ' câu' : ' thẻ') + ' vào “' + set.name + '”');
   };
 
   const shortName = set ? (set.name.length > 28 ? set.name.slice(0, 28) + '…' : set.name) : '';
 
   return (
-    <div>
-      <div className="panel qz">
+    <div className="import-view">
+      <div className="import-head">
+        <h2>{quiz ? 'Thêm bộ câu hỏi' : 'Thêm bộ thẻ'}</h2>
+        <div className="actions">
+          <button className="btn" type="button" onClick={onCreateEmpty}>Tạo bộ trống</button>
+          <button className="btn" type="button" onClick={() => { reset(); onBack?.(); }}>Quay lại</button>
+        </div>
+      </div>
+
+      {!quiz && (<div className="panel qz">
         <h3 style={{ fontSize: 16 }}>Lấy bộ thẻ từ Quizlet</h3>
         <ol className="qz-steps">
           <li>
@@ -315,16 +329,18 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>
           Nếu tab Thẻ ôn tập không tự hiện thẻ, danh sách đã được chép sẵn: dán (<kbd>Ctrl</kbd>+<kbd>V</kbd>) vào ô “Dán nội dung” bên dưới.
         </p>
-      </div>
+      </div>)}
 
       <div className="import-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="field">
-            <label className="lbl" htmlFor="pasteBox">Dán nội dung</label>
+            <label className="lbl" htmlFor="pasteBox">{quiz ? 'Dán JSON câu hỏi' : 'Dán nội dung'}</label>
             <textarea
               id="pasteBox"
               rows={10}
-              placeholder={'Deadline - Hạn chót hoàn thành công việc\nBudget - Ngân sách\n\nhoặc JSON câu trắc nghiệm: [{ "question": "...", "choices": [...], "answer": "..." }]'}
+              placeholder={quiz
+                ? '[{ "question": "...", "choices": ["...", "..."], "answer": "..." }]'
+                : 'Deadline - Hạn chót hoàn thành công việc\nBudget - Ngân sách'}
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
               onPaste={(e) => {
@@ -335,6 +351,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             />
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {!quiz && (<>
             <label htmlFor="sepSelect" className="muted" style={{ fontSize: 14 }}>Dấu phân cách</label>
             <select
               id="sepSelect"
@@ -372,14 +389,13 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
                 />
               </>
             )}
-            <button className="btn" type="button" onClick={() => parsePaste(paste)}>Nhận diện nội dung dán</button>
+            </>)}
+            <button className="btn" type="button" onClick={() => parsePaste(paste)}>{quiz ? 'Đọc JSON' : 'Nhận diện nội dung dán'}</button>
           </div>
           <p className={'status' + (status.err ? ' err' : '')} role="status">{status.msg}</p>
-          <details className="json-help">
-            <summary>Nhập câu trắc nghiệm bằng JSON</summary>
-            <p className="muted">
-              Dán một mảng JSON vào ô trên (app tự nhận ra, không cần chọn dấu phân cách). Mỗi phần tử là một câu:
-            </p>
+          {quiz && (<details className="json-help">
+            <summary>Định dạng JSON</summary>
+            <p className="muted">Dán một mảng JSON vào ô trên. Mỗi phần tử là một câu:</p>
             <pre className="json-sample">{JSON_SAMPLE}</pre>
             <ul className="muted">
               <li><code>answer</code>: nội dung đáp án đúng, chữ cái (<code>"B"</code>) hoặc mảng nếu có nhiều đáp án đúng (<code>["A", "C"]</code>).</li>
@@ -387,7 +403,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
               <li><code>explain</code> (giải thích) không bắt buộc. Muốn đặt tên bộ: <code>{'{ "name": "...", "questions": [ ... ] }'}</code>.</li>
             </ul>
             <button className="btn sm" type="button" onClick={() => { setPaste(JSON_SAMPLE); run(JSON_SAMPLE, sep); }}>Thử với mẫu này</button>
-          </details>
+          </details>)}
         </div>
       </div>
 

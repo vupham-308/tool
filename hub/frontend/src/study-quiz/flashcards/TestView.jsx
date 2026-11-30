@@ -185,6 +185,8 @@ function TestSetup({ set, TS, setTS, onStart }) {
           <input id="tCount" type="number" min="1" max={n} value={count} onChange={(e) => setCount(e.target.value)} />
           <span className="muted" style={{ fontSize: 13 }}>Mặc định lấy tất cả, mỗi thẻ / câu một câu hỏi.</span>
         </div>
+        {/* Question types and direction only apply to Key - Answer cards */}
+        {choices < set.cards.length && (<>
         <div className="field">
           <span className="lbl">Loại câu hỏi (thẻ Key - Đáp án)</span>
           <div className="checks">
@@ -202,6 +204,7 @@ function TestSetup({ set, TS, setTS, onStart }) {
             <option value="mix">Trộn cả hai chiều</option>
           </select>
         </div>
+        </>)}
       </div>
       <p className="status err" role="status">{err}</p>
       <div className="actions"><button className="btn primary" type="button" onClick={begin}>Bắt đầu kiểm tra</button></div>

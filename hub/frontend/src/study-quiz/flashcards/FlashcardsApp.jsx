@@ -10,14 +10,32 @@ import ListView from './ListView.jsx';
 import ImportView from './ImportView.jsx';
 import HistoryView from './HistoryView.jsx';
 
-const TABS = [
-  { id: 'flashcard', label: 'Thẻ ghi nhớ' },
-  { id: 'quiz', label: 'Trắc nghiệm' },
-  { id: 'test', label: 'Kiểm tra' },
-  { id: 'cards', label: 'Danh sách thẻ' },
-  { id: 'history', label: 'Lịch sử', signedIn: true },
-  { id: 'import', label: 'Nhập dữ liệu' },
+/**
+ * Two kinds of sets, each in its own small tab: Flashcard (Key - Answer cards) and Quiz (multiple-choice questions).
+ * Study tabs of each kind. "import" (#import) is not a tab: it opens with the "+ Thêm mới" button.
+ */
+const KINDS = [
+  { id: 'FLASHCARD', label: 'Flashcard', unit: 'thẻ', setWord: 'bộ thẻ' },
+  { id: 'QUIZ', label: 'Quiz', unit: 'câu', setWord: 'bộ câu hỏi' },
 ];
+const TABS = {
+  FLASHCARD: [
+    { id: 'flashcard', label: 'Thẻ ghi nhớ' },
+    { id: 'quiz', label: 'Trắc nghiệm' },
+    { id: 'test', label: 'Kiểm tra' },
+    { id: 'cards', label: 'Danh sách thẻ' },
+    { id: 'history', label: 'Lịch sử' },
+  ],
+  QUIZ: [
+    { id: 'quiz', label: 'Làm bài' },
+    { id: 'test', label: 'Kiểm tra' },
+    { id: 'cards', label: 'Danh sách câu hỏi' },
+    { id: 'history', label: 'Lịch sử' },
+  ],
+};
+const KIND_KEY = 'study-quiz.kind';
+const kindOf = (set) => (set?.kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD');
+const readKind = () => { try { return localStorage.getItem(KIND_KEY) === 'QUIZ' ? 'QUIZ' : 'FLASHCARD'; } catch { return 'FLASHCARD'; } };
 
 /** Pages allowed to send data from the "Lấy thẻ Quizlet" bookmarklet. */
 const QZ_ORIGIN = /^https:\/\/([a-z0-9-]+\.)*quizlet\.com$/i;
@@ -93,7 +111,7 @@ const SAVE_TEXT = {
 };
 
 function roleLine(set) {
-  if (set.role === 'OWNER' || !set.role) return 'Bộ thẻ';
+  if (set.role === 'OWNER' || !set.role) return set.kind === 'QUIZ' ? 'Bộ câu hỏi' : 'Bộ thẻ';
   const by = set.ownerEmail ? 'Được chia sẻ bởi ' + set.ownerEmail : 'Được chia sẻ';
   return by + (set.role === 'EDITOR' ? ' · được sửa' : ' · chỉ xem');
 }
@@ -126,7 +144,20 @@ export default function FlashcardsApp({ tab, onTab }) {
   // Cards from Quizlet (also when handed over by another tab): show the import tab
   const onTabRef = useRef(onTab);
   onTabRef.current = onTab;
-  useEffect(() => { if (quizlet) onTabRef.current('import'); }, [quizlet]);
+  useEffect(() => { if (quizlet) { setKind('FLASHCARD'); onTabRef.current('import'); } }, [quizlet]);
+
+  // Flashcard / Quiz tab (remembered in this browser)
+  const [kind, setKindState] = useState(readKind);
+  const setKind = useCallback((k) => {
+    setKindState(k);
+    try { localStorage.setItem(KIND_KEY, k); } catch { /* ignore */ }
+  }, []);
+  // The selected set must belong to the shown kind: otherwise switch to the first set of that kind (or none)
+  useEffect(() => {
+    if (!ctrl?.ready || !ctrl.store || (ctrl.cur && kindOf(ctrl.cur) === kind)) return;
+    const first = ctrl.store.sets.find((s) => kindOf(s) === kind);
+    if (first) ctrl.select(first.id);
+  }, [ctrl, kind, ctrl?.ready, ctrl?.cur]);
   const [confirmNode, confirm] = useConfirm();
 
   // Change the key to restart a study mode (when switching sets, editing cards, importing more...)
@@ -194,9 +225,13 @@ export default function FlashcardsApp({ tab, onTab }) {
 
   const server = true;
   const commit = () => ctrl.commit();
-  const cur = ctrl.cur;
-  const tabs = TABS.filter((t) => !t.signedIn || server).filter((t) => cur || t.id === 'import');
-  const view = tabs.some((t) => t.id === tab) ? tab : tabs[0].id;
+  const K = KINDS.find((k) => k.id === kind);
+  const sets = ctrl.store.sets.filter((s) => kindOf(s) === kind);
+  const cur = ctrl.cur && kindOf(ctrl.cur) === kind ? ctrl.cur : null;
+  const tabs = cur ? TABS[kind] : [];
+  // 'import' = the "Thêm mới" screen; 'none' = no set of this kind yet
+  const view = tab === 'import' ? 'import' : tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id || 'none';
+  const firstTab = TABS[kind][0].id;
   const editable = canEdit(cur);
 
   const selectSet = async (id) => { setFlashPreset(null); resetModes(); await ctrl.select(id); };
@@ -213,7 +248,7 @@ export default function FlashcardsApp({ tab, onTab }) {
   };
   const createEmpty = async () => {
     try {
-      await ctrl.createEmptySet();
+      await ctrl.createEmptySet(kind);
       resetModes();
       onTab('cards');
     } catch (e) {
@@ -235,7 +270,7 @@ export default function FlashcardsApp({ tab, onTab }) {
 
   const known = cur ? cur.cards.filter((c) => c.known).length : 0;
   const total = cur ? cur.cards.length : 0;
-  const common = { set: cur, commit, onTab, toast, active: false, editable };
+  const common = { set: cur, commit, onTab, toast, active: false, editable, kind };
   const save = ctrl.saving;
 
   let main;
@@ -278,13 +313,17 @@ export default function FlashcardsApp({ tab, onTab }) {
             )}
           </>
         )}
+        {/* Kept mounted (Quizlet data arrives here); shown only after "+ Thêm mới" */}
         <section hidden={view !== 'import'}>
           <ImportView
+            key={kind}
             {...common}
             ctrl={ctrl}
-            incoming={quizlet}
+            incoming={kind === 'FLASHCARD' ? quizlet : null}
             onIncomingUsed={clearQuizlet}
-            afterImport={(msg) => { setFlashPreset(null); resetModes(); onTab('flashcard'); toast(msg); }}
+            onBack={() => onTab(firstTab)}
+            onCreateEmpty={createEmpty}
+            afterImport={(msg) => { setFlashPreset(null); resetModes(); onTab(firstTab); toast(msg); }}
           />
         </section>
       </>
@@ -304,10 +343,25 @@ export default function FlashcardsApp({ tab, onTab }) {
       )}
       {server && ctrl.error && <p className="status err" role="alert">{ctrl.error}</p>}
 
-      {cur ? (
+      <div className="kind-switch" role="tablist" aria-label="Loại bộ">
+        {KINDS.map((k) => (
+          <button
+            key={k.id}
+            type="button"
+            role="tab"
+            aria-selected={kind === k.id}
+            onClick={() => { if (kind !== k.id) { setKind(k.id); setFlashPreset(null); resetModes(); onTab(TABS[k.id][0].id); } }}
+          >
+            {k.label}
+            <span className="n">{ctrl.store.sets.filter((s) => kindOf(s) === k.id).length}</span>
+          </button>
+        ))}
+      </div>
+
+      {view === 'import' ? null : cur ? (
         <section className="sethead">
           <div>
-            <p className="eyebrow">{roleLine(cur) + ', ' + total + ' câu'}</p>
+            <p className="eyebrow">{roleLine(cur) + ', ' + total + ' ' + K.unit}</p>
             <h2>{cur.name}</h2>
             {server && editable && cur.loaded && (
               <p className={'save-state ' + save.state} role="status">
@@ -316,15 +370,15 @@ export default function FlashcardsApp({ tab, onTab }) {
             )}
           </div>
           <div className="top-actions">
-            <label className="sr" htmlFor="setSelect">Chọn bộ thẻ</label>
+            <label className="sr" htmlFor="setSelect">Chọn {K.setWord}</label>
             <select id="setSelect" value={cur.id} onChange={(e) => selectSet(e.target.value)}>
-              {ctrl.store.sets.map((s) => (
+              {sets.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}{s.role && s.role !== 'OWNER' ? ' · được chia sẻ' : ''}
                 </option>
               ))}
             </select>
-            <button className="btn primary" type="button" onClick={() => onTab('import')}>Nhập dữ liệu</button>
+            <button className="btn primary" type="button" onClick={() => onTab('import')}>+ Thêm mới</button>
           </div>
           <div className="mastery">
             <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
@@ -333,22 +387,22 @@ export default function FlashcardsApp({ tab, onTab }) {
         </section>
       ) : (
         <section className="panel empty">
-          <h2 style={{ fontSize: 20 }}>Chưa có bộ thẻ nào</h2>
-          <p className="muted" style={{ margin: 0 }}>Dán nội dung dạng “Key - Đáp án”, lấy từ Quizlet, hoặc tạo bộ trống rồi tự thêm thẻ và câu trắc nghiệm.</p>
+          <h2 style={{ fontSize: 20 }}>Chưa có {K.setWord} nào</h2>
           <div className="actions" style={{ justifyContent: 'center' }}>
-            <button className="btn primary" type="button" onClick={() => onTab('import')}>Nhập dữ liệu</button>
-            <button className="btn" type="button" onClick={createEmpty}>Tạo bộ trống</button>
+            <button className="btn primary" type="button" onClick={() => onTab('import')}>+ Thêm mới</button>
           </div>
         </section>
       )}
 
-      <nav className="tabs" role="tablist" aria-label="Chế độ học">
-        {tabs.map((t) => (
-          <button key={t.id} className="tab" role="tab" type="button" aria-selected={view === t.id} onClick={() => onTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      {view !== 'import' && tabs.length > 0 && (
+        <nav className="tabs" role="tablist" aria-label="Chế độ học">
+          {tabs.map((t) => (
+            <button key={t.id} className="tab" role="tab" type="button" aria-selected={view === t.id} onClick={() => onTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       <main>{main}</main>
     </>,

@@ -55,7 +55,7 @@ export function createApi(auth) {
   return {
     listSets: () => call('GET', ''),
     getSet: (id) => call('GET', `/${id}`),
-    createSet: (name, questions) => call('POST', '', { name, questions }),
+    createSet: (name, questions, kind) => call('POST', '', { name, kind, questions }),
     updateSet: (id, version, name, questions) => call('PUT', `/${id}`, { name, version, questions }),
     deleteSet: (id) => call('DELETE', `/${id}`),
     saveProgress: (id, entries, keepalive = false) => call('PUT', `/${id}/progress`, entries, keepalive ? { keepalive: true } : undefined),

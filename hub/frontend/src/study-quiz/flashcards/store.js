@@ -139,6 +139,7 @@ class ServerStore {
     this.store.sets = list.map((x) => {
       const s = old.get(x.id) || { id: x.id, cards: [], loaded: false };
       s.role = x.role;
+      s.kind = x.kind || 'FLASHCARD';
       s.ownerEmail = x.ownerEmail;
       s.questionCount = x.questionCount;
       s.correctCount = x.correctCount;
@@ -164,6 +165,7 @@ class ServerStore {
       const d = await this.api.getSet(id);
       s.name = d.name;
       s.role = d.role;
+      s.kind = d.kind || s.kind || 'FLASHCARD';
       s.ownerEmail = d.ownerEmail;
       s.version = d.version;
       s.cards = d.questions.map((q) => fromServer(q, d.progress[q.id]));
@@ -346,9 +348,10 @@ class ServerStore {
 
   /* ---------- actions ---------- */
 
-  async createSet(name, cards, { select = true } = {}) {
-    const d = await this.api.createSet(name, uploadable(cards));
-    const s = { id: d.id, name: d.name, role: d.role, ownerEmail: d.ownerEmail, version: d.version, loaded: true, cards: [] };
+  /** kind: 'FLASHCARD' | 'QUIZ' (fixed after creation). */
+  async createSet(name, cards, { select = true, kind = 'FLASHCARD' } = {}) {
+    const d = await this.api.createSet(name, uploadable(cards), kind);
+    const s = { id: d.id, name: d.name, kind: d.kind || kind, role: d.role, ownerEmail: d.ownerEmail, version: d.version, loaded: true, cards: [] };
     s.cards = d.questions.map((q) => fromServer(q, null));
     s.cards.forEach((c) => this.cardSnap.set(c, progKey(c)));
     this.contentSnap.set(s.id, contentKey(s.name, s.cards));
@@ -362,7 +365,7 @@ class ServerStore {
     return s;
   }
 
-  createEmptySet() { return this.createSet('Bộ thẻ mới', []); }
+  createEmptySet(kind = 'FLASHCARD') { return this.createSet(kind === 'QUIZ' ? 'Bộ câu hỏi mới' : 'Bộ thẻ mới', [], { kind }); }
 
   async deleteSet(set) {
     await this.api.deleteSet(set.id);
