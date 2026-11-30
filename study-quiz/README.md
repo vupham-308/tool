@@ -15,15 +15,23 @@ Chi tiết API, bảng dữ liệu, biến môi trường: [backend/README.md](b
 
 ## Tính năng
 
-| | Chưa đăng nhập | Đã đăng nhập |
-|---|---|---|
-| Nhập dữ liệu: dán văn bản "Key - Đáp án", bảng chép từ Word / Excel, lấy từ Quizlet | ✓ | ✓ |
-| Học: thẻ ghi nhớ, trắc nghiệm, bài kiểm tra (trắc nghiệm / đúng-sai / tự luận) | ✓ | ✓ |
-| Câu trắc nghiệm tự soạn: 2–20 đáp án, một hoặc nhiều đáp án đúng, giải thích | ✓ | ✓ |
-| Nơi lưu bộ thẻ + tiến độ | Trình duyệt (localStorage) | Tài khoản (PostgreSQL), học trên nhiều máy |
-| Lịch sử: mỗi lần đặt lại tiến độ lưu thành một lượt, xem lại từng câu | | ✓ |
-| Chia sẻ bộ cho tài khoản khác theo email, quyền **Chỉ xem** / **Được sửa** | | ✓ |
-| Đưa các bộ đang lưu trên máy lên tài khoản (lần đầu đăng nhập) | | ✓ |
+**Bắt buộc đăng nhập** (chưa đăng nhập thì trang chỉ hiện yêu cầu đăng nhập; không có bộ mẫu, không lưu trên trình duyệt).
+Mọi bộ thẻ và tiến độ nằm trong tài khoản (PostgreSQL), học được trên nhiều máy.
+
+- Hai tab nhỏ **Flashcard** / **Quiz** ở đầu trang: mỗi bộ thuộc một loại (chọn khi tạo), mỗi tab chỉ liệt kê bộ của loại đó.
+  - Flashcard: thẻ ghi nhớ, trắc nghiệm (đáp án lấy từ thẻ khác), kiểm tra (trắc nghiệm / đúng-sai / tự luận), danh sách thẻ, lịch sử.
+  - Quiz: làm bài, kiểm tra, danh sách câu hỏi, lịch sử.
+- Phần nhập chỉ hiện khi bấm **+ Thêm mới** (kèm Tạo bộ trống / Quay lại):
+  - Flashcard: dán văn bản "Key - Đáp án" (dấu phân cách có sẵn hoặc tự gõ), bảng chép từ Word / Excel, lấy từ Quizlet.
+  - Quiz: JSON `[{ "question": "...", "choices": [...], "answer": "..." }]` (answer: nội dung, chữ cái hoặc mảng nếu
+    nhiều đáp án đúng; không có `choices` thì thành thẻ Key – Đáp án). JSON được đọc ngay trên trình duyệt
+    (`hub/frontend/src/study-quiz/flashcards/jsonImport.js`).
+- Câu trắc nghiệm tự soạn: 2–20 đáp án, một hoặc nhiều đáp án đúng; **giải thích** và **lý thuyết** (đều không bắt buộc),
+  hiện sau khi trả lời (lý thuyết là mục thu gọn "Xem lý thuyết").
+- Lịch sử: mỗi lần đặt lại tiến độ lưu thành một lượt, xem lại từng câu.
+- Chia sẻ bộ cho tài khoản khác theo email, quyền **Chỉ xem** / **Được sửa**.
+- Chưa có bộ nào ở tab đang xem: hiện "Chưa có bộ thẻ nào" / "Chưa có bộ câu hỏi nào" kèm nút + Thêm mới.
+- Bộ thẻ còn sót trên trình duyệt từ phiên bản cũ (chế độ khách trước đây): sau khi đăng nhập có nút đưa lên tài khoản.
 
 Quy tắc chính:
 
@@ -74,7 +82,7 @@ study-quiz/
 ## Chạy trên máy
 
 Cần JDK 21, Maven, Node 22. Đăng nhập cần **user-service** (thư mục `user-service` của bộ công cụ) chạy ở `:8002`
-(chưa có thì vẫn dùng được chế độ khách).
+(bắt buộc: chưa đăng nhập thì không dùng được).
 
 ```bash
 # 1. user-service (cửa sổ 1, trong thư mục user-service/backend; đặt ADMIN_EMAIL / ADMIN_PASSWORD lần đầu)
@@ -111,5 +119,5 @@ Cổng trên VPS (chỉ mở trên 127.0.0.1, gateway gọi vào):
 |---|---|
 | Thẻ ôn tập — backend (API) | 8010 |
 | user-service | 8002 |
-| answer-sheet (pdf-add-blank-space) | 8080 |
-| chuyển file (file-transfer) | 8084 |
+| answer-sheet (pdf-add-blank-space) | 8020 |
+| chuyển file (file-transfer) | 8030 |

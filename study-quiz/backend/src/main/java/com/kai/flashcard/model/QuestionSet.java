@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -31,6 +33,11 @@ public class QuestionSet {
     @Column(name = "question_count", nullable = false)
     private int questionCount;
 
+    /** Flashcard or quiz set. Sets created before this column: null, read as FLASHCARD. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 16)
+    private SetKind kind;
+
     /** Optimistic lock: bumped on every edit; sent with edits so another tab / device's changes are not overwritten. */
     @Version
     @Column(nullable = false)
@@ -45,11 +52,12 @@ public class QuestionSet {
     protected QuestionSet() {
     }
 
-    public QuestionSet(UUID id, UUID ownerId, String ownerEmail, String name, Instant now) {
+    public QuestionSet(UUID id, UUID ownerId, String ownerEmail, String name, SetKind kind, Instant now) {
         this.id = id;
         this.ownerId = ownerId;
         this.ownerEmail = ownerEmail;
         this.name = name;
+        this.kind = kind;
         this.createdAt = now;
         this.updatedAt = now;
     }
@@ -59,6 +67,7 @@ public class QuestionSet {
     public String getOwnerEmail() { return ownerEmail; }
     public String getName() { return name; }
     public int getQuestionCount() { return questionCount; }
+    public SetKind getKind() { return kind == null ? SetKind.FLASHCARD : kind; }
     public long getVersion() { return version; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

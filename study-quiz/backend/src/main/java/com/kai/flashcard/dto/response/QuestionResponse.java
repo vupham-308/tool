@@ -13,11 +13,11 @@ import com.kai.flashcard.model.QuestionType;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record QuestionResponse(UUID id, QuestionType type, String prompt, String answer,
                                List<QuestionContent.Option> options, List<String> correct, Boolean multi,
-                               String explain) {
+                               String explain, String theory) {
 
     public static QuestionResponse from(Question q) {
         QuestionContent c = q.getContent();
         return new QuestionResponse(q.getId(), q.getType(), q.getPrompt(), c.answer(), c.options(), c.correct(),
-                c.multi(), c.explain());
+                c.multi(), c.explain(), c.theory());
     }
 }

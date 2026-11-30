@@ -156,6 +156,30 @@ class SetApiIntegrationTest {
         call(post("/api/sets"), ALICE, Map.of("name", "  ", "questions", List.of()), 400);
         call(post("/api/sets"), ALICE, Map.of("name", "B", "questions", List.of(Map.of("type", "ESSAY", "prompt", "?"))), 400);
 
+        // ---- kind: chosen at creation (default FLASHCARD), kept on edit, shown in the list ----
+        assertThat(created.get("kind").asText()).isEqualTo("FLASHCARD");
+        Map<String, Object> withTheory = choice(null, "Q?", List.of("o1"));
+        withTheory.put("explain", "  Vì o1 đúng. ");
+        withTheory.put("theory", "Lý thuyết:\nĐịnh nghĩa ...");
+        JsonNode quiz = call(post("/api/sets"), ALICE, Map.of("name", "Quiz", "kind", "quiz",
+                "questions", List.of(withTheory, choice(null, "Q2?", List.of("o2")))), 201);
+        assertThat(quiz.get("kind").asText()).isEqualTo("QUIZ");
+        // explain / theory are optional: trimmed when given, left out of the JSON when not
+        assertThat(quiz.at("/questions/0/explain").asText()).isEqualTo("Vì o1 đúng.");
+        assertThat(quiz.at("/questions/0/theory").asText()).isEqualTo("Lý thuyết:\nĐịnh nghĩa ...");
+        assertThat(quiz.at("/questions/1/theory").isMissingNode()).isTrue();
+        assertThat(call(get("/api/sets/" + quiz.get("id").asText()), ALICE, null, 200).at("/questions/0/theory").asText())
+                .startsWith("Lý thuyết:");
+        Map<String, Object> tooLong = choice(null, "Q?", List.of("o1"));
+        tooLong.put("theory", "x".repeat(10_001));
+        call(post("/api/sets"), ALICE, Map.of("name", "Q", "kind", "QUIZ", "questions", List.of(tooLong)), 400);
+        JsonNode quizEdited = call(put("/api/sets/" + quiz.get("id").asText()), ALICE, Map.of("name", "Quiz 2",
+                "version", quiz.get("version").asLong(), "questions", List.of()), 200);
+        assertThat(quizEdited.get("kind").asText()).isEqualTo("QUIZ");
+        JsonNode listed = call(get("/api/sets"), ALICE, null, 200);
+        assertThat(listed.findValuesAsText("kind")).contains("QUIZ", "FLASHCARD");
+        call(delete("/api/sets/" + quiz.get("id").asText()), ALICE, null, 204);
+
         // ---- reset progress: current round goes to history, a new round starts ----
         String rounds = "/api/sets/" + setId + "/rounds";
         assertThat(call(get(rounds), ALICE, null, 200).size()).isZero();

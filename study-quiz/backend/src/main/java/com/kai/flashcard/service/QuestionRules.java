@@ -23,6 +23,7 @@ public final class QuestionRules {
     public static final int MAX_PROMPT = 2000;
     public static final int MAX_ANSWER = 2000;
     public static final int MAX_EXPLAIN = 2000;
+    public static final int MAX_THEORY = 10000;
     public static final int MAX_OPTION_TEXT = 500;
     public static final int MIN_OPTIONS = 2;
 
@@ -53,19 +54,21 @@ public final class QuestionRules {
         if (prompt.length() > MAX_PROMPT) throw bad(at + "question must be at most " + MAX_PROMPT + " characters.");
         String explain = clean(in.explain());
         if (explain != null && explain.length() > MAX_EXPLAIN) throw bad(at + "explanation must be at most " + MAX_EXPLAIN + " characters.");
+        String theory = clean(in.theory());
+        if (theory != null && theory.length() > MAX_THEORY) throw bad(at + "theory must be at most " + MAX_THEORY + " characters.");
 
         return switch (in.type()) {
             case FLASHCARD -> {
                 String answer = clean(in.answer());
                 if (answer == null) throw bad(at + "answer is required.");
                 if (answer.length() > MAX_ANSWER) throw bad(at + "answer must be at most " + MAX_ANSWER + " characters.");
-                yield new Normalized(QuestionType.FLASHCARD, prompt, new QuestionContent(answer, null, null, null, explain));
+                yield new Normalized(QuestionType.FLASHCARD, prompt, new QuestionContent(answer, null, null, null, explain, theory));
             }
-            case CHOICE -> new Normalized(QuestionType.CHOICE, prompt, choice(in, at, maxOptions, explain));
+            case CHOICE -> new Normalized(QuestionType.CHOICE, prompt, choice(in, at, maxOptions, explain, theory));
         };
     }
 
-    private static QuestionContent choice(QuestionRequest in, String at, int maxOptions, String explain) {
+    private static QuestionContent choice(QuestionRequest in, String at, int maxOptions, String explain, String theory) {
         List<QuestionContent.Option> raw = in.options() == null ? List.of() : in.options();
         if (raw.size() < MIN_OPTIONS) throw bad(at + "needs at least " + MIN_OPTIONS + " options.");
         if (raw.size() > maxOptions) throw bad(at + "allows at most " + maxOptions + " options.");
@@ -93,7 +96,7 @@ public final class QuestionRules {
 
         // Keep correct answers in option order for stable comparison / display
         List<String> correct = options.stream().map(QuestionContent.Option::id).filter(picked::contains).toList();
-        return new QuestionContent(null, List.copyOf(options), correct, multi, explain);
+        return new QuestionContent(null, List.copyOf(options), correct, multi, explain, theory);
     }
 
     /** Normalizes the user's selection (CHOICE): drops duplicates, checks ids. */

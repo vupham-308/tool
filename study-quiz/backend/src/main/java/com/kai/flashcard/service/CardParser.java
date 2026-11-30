@@ -17,7 +17,8 @@ import com.kai.flashcard.dto.response.ParseResponse;
  */
 public final class CardParser {
 
-    public enum Separator { AUTO, DASH, TAB, COLON, EQUALS, SEMICOLON;
+    /** CUSTOM: the separator typed by the user (see {@link #parseText(String, Separator, String)}). */
+    public enum Separator { AUTO, DASH, TAB, COLON, EQUALS, SEMICOLON, CUSTOM;
         public static Separator of(String s) {
             if (s == null || s.isBlank()) return AUTO;
             try { return valueOf(s.strip().toUpperCase(Locale.ROOT)); }
@@ -60,6 +61,19 @@ public final class CardParser {
 
     /** Tries the Quizlet format first, otherwise splits line by line. */
     public static ParseResponse parseText(String text, Separator sep) {
+        return parseText(text, sep, null);
+    }
+
+    /**
+     * Same, with the separator typed by the user when sep is CUSTOM (split at its first occurrence on each line,
+     * spaces around it trimmed). A blank custom separator falls back to AUTO.
+     */
+    public static ParseResponse parseText(String text, Separator sep, String custom) {
+        Pattern customSep = null;
+        if (sep == Separator.CUSTOM) {
+            if (custom == null || custom.isBlank()) sep = Separator.AUTO;
+            else customSep = Pattern.compile("\\s*" + Pattern.quote(custom.strip()) + "\\s*");
+        }
         ParseResponse qz = parseQuizlet(text);
         if (qz != null && !qz.cards().isEmpty()) return qz;
 
@@ -75,7 +89,9 @@ public final class CardParser {
             if (COMMENT.matcher(line).find()) { skipped.add(line); continue; }
             Matcher nm = SET_NAME.matcher(line);
             if (nm.matches()) { name = nm.group(1).strip(); continue; }
-            String[] r = splitLine(TABLE_INDEX.matcher(line).replaceFirst(""), sep);
+            String[] r = customSep != null
+                    ? splitLine(TABLE_INDEX.matcher(line).replaceFirst(""), customSep)
+                    : splitLine(TABLE_INDEX.matcher(line).replaceFirst(""), sep);
             if (r == null) { skipped.add(line); continue; }
             // Only treated as a header when pasted from a table (has a Tab), to avoid dropping a first card like "Ham so - Dinh nghia ..."
             boolean header = first && line.indexOf('\t') >= 0
@@ -126,9 +142,19 @@ public final class CardParser {
                 case COLON -> COLON;
                 case EQUALS -> EQUALS;
                 case SEMICOLON -> SEMICOLON;
-                case AUTO -> throw new IllegalStateException();
+                case AUTO, CUSTOM -> throw new IllegalStateException();
             }, line);
         }
+        return finish(m);
+    }
+
+    /** Splits a line at the first match of a custom separator pattern. */
+    static String[] splitLine(String line, Pattern custom) {
+        line = LIST_PREFIX.matcher(line).replaceFirst("").strip();
+        return finish(trySplit(custom, line));
+    }
+
+    private static String[] finish(String[] m) {
         if (m == null) return null;
         String k = m[0].strip();
         String a = m[1].replaceAll("\\t+", " ").strip();

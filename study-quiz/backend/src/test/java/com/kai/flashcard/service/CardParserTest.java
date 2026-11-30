@@ -72,4 +72,27 @@ class CardParserTest {
         assertEquals(List.of(new ParseResponse.Card("食べる", "ăn"), new ParseResponse.Card("飲む", "uống")), r.cards());
         assertEquals("", r.warn());
     }
+
+    @Test
+    void splitsAtCustomSeparatorTypedByUser() {
+        String text = """
+                Deadline | Hạn chót - không đổi
+                Budget|Ngân sách | chi tiêu
+                a.b => x
+                Không có dấu
+                """;
+        ParseResponse r = CardParser.parseText(text, CardParser.Separator.CUSTOM, " | ");
+        assertEquals(List.of(
+                new ParseResponse.Card("Deadline", "Hạn chót - không đổi"),
+                new ParseResponse.Card("Budget", "Ngân sách | chi tiêu")), r.cards());
+        assertEquals(2, r.skipped().size());
+
+        // Regex characters are taken literally
+        ParseResponse arrow = CardParser.parseText("a.b => x\n", CardParser.Separator.CUSTOM, "=>");
+        assertEquals(List.of(new ParseResponse.Card("a.b", "x")), arrow.cards());
+
+        // Blank custom separator: auto
+        ParseResponse blank = CardParser.parseText("Deadline - Hạn chót\n", CardParser.Separator.CUSTOM, "  ");
+        assertEquals(List.of(new ParseResponse.Card("Deadline", "Hạn chót")), blank.cards());
+    }
 }

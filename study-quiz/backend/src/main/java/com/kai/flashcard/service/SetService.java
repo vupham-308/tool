@@ -32,6 +32,7 @@ import com.kai.flashcard.exception.ApiException;
 import com.kai.flashcard.model.Question;
 import com.kai.flashcard.model.QuestionProgress;
 import com.kai.flashcard.model.QuestionSet;
+import com.kai.flashcard.model.SetKind;
 import com.kai.flashcard.model.SetRole;
 import com.kai.flashcard.model.SetShare;
 import com.kai.flashcard.repository.CorrectCount;
@@ -95,7 +96,7 @@ public class SetService {
         }
         all.sort(Comparator.comparing(QuestionSet::getUpdatedAt).reversed());
         return all.stream()
-                .map(s -> new SetSummaryResponse(s.getId(), s.getName(), roles.get(s.getId()), s.getOwnerEmail(),
+                .map(s -> new SetSummaryResponse(s.getId(), s.getName(), s.getKind(), roles.get(s.getId()), s.getOwnerEmail(),
                         s.getQuestionCount(), correct.getOrDefault(s.getId(), 0L), s.getVersion(), s.getCreatedAt(),
                         s.getUpdatedAt()))
                 .toList();
@@ -111,7 +112,7 @@ public class SetService {
         }
 
         Instant now = clock.instant();
-        QuestionSet set = new QuestionSet(UuidV8.next(), caller.userId(), caller.email(), name, now);
+        QuestionSet set = new QuestionSet(UuidV8.next(), caller.userId(), caller.email(), name, SetKind.of(req.kind()), now);
         set.setQuestionCount(items.size());
         sets.saveAndFlush(set);
 
@@ -237,7 +238,7 @@ public class SetService {
             QuestionProgress p = mine.get(q.getId());
             if (p != null) prog.put(q.getId(), ProgressResponse.from(p));
         }
-        return new SetDetailResponse(set.getId(), set.getName(), role, set.getOwnerEmail(), set.getVersion(),
+        return new SetDetailResponse(set.getId(), set.getName(), set.getKind(), role, set.getOwnerEmail(), set.getVersion(),
                 set.getCreatedAt(), set.getUpdatedAt(), views, prog);
     }
 }

@@ -9,9 +9,16 @@ import com.kai.flashcard.model.QuestionType;
 /**
  * One question sent when creating / editing a set.
  * id: empty = new question; id of an existing question = edit it (progress kept unless the correct answer changes).
+ * explain / theory: optional explanation and background theory, any type.
  * FLASHCARD uses answer; CHOICE uses options (ids chosen by the client, e.g. "o1"), correct, multi.
  */
 public record QuestionRequest(UUID id, QuestionType type, String prompt, String answer,
                               List<QuestionContent.Option> options, List<String> correct, Boolean multi,
-                              String explain) {
+                              String explain, String theory) {
+
+    /** Without theory. */
+    public QuestionRequest(UUID id, QuestionType type, String prompt, String answer,
+                           List<QuestionContent.Option> options, List<String> correct, Boolean multi, String explain) {
+        this(id, type, prompt, answer, options, correct, multi, explain, null);
+    }
 }

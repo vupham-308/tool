@@ -6,7 +6,7 @@ Học bộ thẻ "Key - Đáp án" với 5 chế độ: **Thẻ ghi nhớ**, **T
 
 - **Backend** (thư mục này): Spring Boot 3.5, Java 21 — tách văn bản người dùng dán vào thành thẻ (công khai); lưu **bộ câu hỏi + tiến độ** của người đã đăng nhập (user-service) vào PostgreSQL.
 - **Giao diện**: React 19 + Vite trong frontend chung của bộ công cụ (`hub/frontend/src/study-quiz/`), không nằm ở thư mục này.
-  - Chưa đăng nhập: bộ thẻ + tiến độ lưu localStorage của trình duyệt như trước.
+  - Bắt buộc đăng nhập: chưa đăng nhập thì giao diện chỉ hiện yêu cầu đăng nhập (không còn chế độ khách / bộ mẫu).
   - Đăng nhập (thanh trên, user-service): bộ, tiến độ, lịch sử, chia sẻ qua `/api/sets`. Sửa bộ tự lưu sau ~1 giây
     ngừng gõ (kèm `version`, 409 thì tải lại bản mới nhất); tiến độ vào hàng đợi localStorage rồi gửi gộp mỗi 30 giây,
     đủ 50 câu hoặc khi rời tab. Lần đầu đăng nhập có nút đưa các bộ đang lưu trên máy lên tài khoản.
@@ -55,7 +55,7 @@ Gửi `Authorization: Bearer <accessToken của user-service>`. Mỗi người c
 | Endpoint | Ghi chú |
 |---|---|
 | `GET /api/sets` | Bộ của mình + bộ được chia sẻ: `id, name, role, ownerEmail, questionCount, correctCount, version, createdAt, updatedAt` |
-| `POST /api/sets` | `{name, questions: [...]}` → 201, cả bộ |
+| `POST /api/sets` | `{name, kind, questions: [...]}` → 201, cả bộ. `kind`: `FLASHCARD` (mặc định) \| `QUIZ`, cố định sau khi tạo, trả về trong danh sách và chi tiết bộ (bộ tạo trước khi có cột này: `FLASHCARD`). `kind` chỉ quyết định bộ hiện ở tab nào trên app, không giới hạn loại câu |
 | `GET /api/sets/{id}` | Cả bộ: `questions` (kèm đáp án đúng) + `progress` của người đang đăng nhập, theo id câu hỏi |
 | `PUT /api/sets/{id}` | Ghi đè cả bộ: `{name, version, questions}`. Sai `version` → 409 (bộ vừa bị sửa ở tab/máy khác) |
 | `DELETE /api/sets/{id}` | Xoá bộ, câu hỏi và tiến độ |
@@ -71,12 +71,13 @@ Gửi `Authorization: Bearer <accessToken của user-service>`. Mỗi người c
 
 { "type": "CHOICE", "prompt": "Budget nghĩa là gì?",
   "options": [ {"id": "o1", "text": "Hạn chót"}, {"id": "o2", "text": "Ngân sách"}, {"id": "o3", "text": "Kế hoạch chi tiêu"} ],
-  "correct": ["o2", "o3"], "multi": true, "explain": "tuỳ chọn" }
+  "correct": ["o2", "o3"], "multi": true, "explain": "tuỳ chọn", "theory": "tuỳ chọn" }
 ```
 
 - `CHOICE`: 2–20 đáp án (`MAX_OPTIONS`), id đáp án do FE đặt (chữ, số, `-`, `_`, ≤ 20 ký tự), không trùng nội dung,
   ít nhất 1 đáp án đúng; nhiều đáp án đúng thì phải bật `multi`. Đúng = chọn đủ mọi đáp án đúng, không chọn thừa.
-- Sửa bộ: chỉ sửa chữ (câu hỏi, nội dung đáp án, giải thích) → **giữ** tiến độ; đổi loại câu, thêm/bớt đáp án hoặc
+- `explain` (≤ 2000 ký tự) và `theory` (lý thuyết, ≤ 10000 ký tự): không bắt buộc, mọi loại câu; lưu trong cột JSON `content` nên không cần đổi bảng.
+- Sửa bộ: chỉ sửa chữ (câu hỏi, nội dung đáp án, giải thích, lý thuyết) → **giữ** tiến độ; đổi loại câu, thêm/bớt đáp án hoặc
   đổi đáp án đúng → **xoá** tiến độ câu đó; câu bị bỏ khỏi bộ → xoá luôn tiến độ.
 
 **Tiến độ** chỉ giữ lần trả lời gần nhất của mỗi câu (ghi đè, không lưu lịch sử):
@@ -154,10 +155,13 @@ duy nhất, `grantee_user_id` gắn ở lần mở đầu). `question_sets.owner
 Máy chủ **không tự tải trang Quizlet**. Quizlet không mở API công khai cho bên ngoài, trang bộ thẻ có lớp chống bot ("Press & Hold") nên yêu cầu gửi từ IP máy chủ thường bị chặn, và điều khoản của Quizlet không cho phép thu thập tự động. Vì vậy app lấy dữ liệu **bằng chính trình duyệt của người dùng**:
 
 1. Vào tab **Nhập dữ liệu**, kéo nút **"Lấy thẻ Quizlet"** lên thanh dấu trang (làm một lần).
-2. Mở bộ thẻ trên quizlet.com (hoặc dán link vào ô "Mở trên Quizlet"), đợi danh sách "Terms in this set" hiện đủ.
-3. Bấm dấu trang. App mở tab mới, nhận nội dung trang qua `postMessage` (chỉ chấp nhận từ `*.quizlet.com`), gửi lên `/api/flashcards/parse`, rồi hiện danh sách để kiểm tra trước khi lưu.
+2. Mở bộ thẻ trên quizlet.com, đợi danh sách "Terms in this set" hiện đủ.
+3. Bấm dấu trang. Dấu trang đọc từng thẻ ngay trên trang Quizlet (2 khối chữ `.TermText` của mỗi thẻ, nên thuật ngữ nhiều dòng như "câu hỏi + A. B. C. D." vẫn là một thẻ), rồi gửi danh sách qua `postMessage` (app chỉ chấp nhận từ `*.quizlet.com`) và app hiện danh sách để kiểm tra trước khi lưu.
+   - Dấu trang gửi về tab tên `tb-study-quiz` nếu trình duyệt cho phép nhắm tới tab đó (thường chỉ khi chính tab đó đã mở trang Quizlet), tab này vẫn giữ đăng nhập.
+   - Thường thì app mở tab mới. Tab mới chưa đăng nhập (đăng nhập lưu theo từng tab) thì chuyển danh sách sang một tab Thẻ ôn tập khác đang đăng nhập (`BroadcastChannel`); không có tab nào thì giữ lại đến khi đăng nhập.
+   - Dấu trang bản cũ chỉ gửi chữ của cả trang, máy chủ tách bằng `/api/flashcards/parse` (sai với thẻ nhiều dòng): app nhắc kéo lại dấu trang.
 
-Nếu tab mới không tự hiện thẻ, dấu trang đã chép sẵn nội dung vào bộ nhớ tạm: dán vào ô "Hoặc dán nội dung" là app tự nhận diện. Bộ thẻ riêng tư cần đăng nhập Quizlet trước. Trên điện thoại khó dùng dấu trang: chọn toàn bộ trang Quizlet, sao chép rồi dán.
+Nếu tab không tự hiện thẻ, dấu trang đã chép sẵn danh sách vào bộ nhớ tạm (mỗi thẻ một dòng, Tab ngăn cách): dán vào ô "Dán nội dung". Bộ thẻ riêng tư cần đăng nhập Quizlet trước. Trên điện thoại khó dùng dấu trang: chọn toàn bộ trang Quizlet, sao chép rồi dán.
 
 ## Chạy trên máy (dev)
 
