@@ -14,13 +14,13 @@ README riêng; file này là bản đồ chung: kiến trúc, cổng, thứ tự
 ## Kiến trúc
 
 ```
-Trình duyệt ─HTTPS─► nginx trên VPS (certbot)
+Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùng tên miền), api.kaidz.xyz (chỉ API)
                       ├─ /, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/ ─► file tĩnh /var/www/toolbox/current  (hub)
                       └─ API ─► gateway 127.0.0.1:8000  (kiểm tra JWT, chặn API admin, giới hạn request)
-                                 ├─ /answer-sheet/api/**          ─► answer-sheet   127.0.0.1:8080
+                                 ├─ /answer-sheet/api/**          ─► answer-sheet   127.0.0.1:8020
                                  ├─ /study-quiz/api/**            ─► study-quiz     127.0.0.1:8010 ─┐
                                  ├─ /user-service/**              ─► user-service   127.0.0.1:8002 ─┼─► postgres (lumive)
-                                 └─ /file-transfer/api/**, /ws    ─► file-transfer  127.0.0.1:8084 ─┘
+                                 └─ /file-transfer/api/**, /ws    ─► file-transfer  127.0.0.1:8030 ─┘
 ```
 
 - **Giao diện** là một dự án Vite duy nhất (`hub/frontend`), build ra file tĩnh; nginx phục vụ thẳng, không qua gateway.
@@ -38,8 +38,8 @@ Trình duyệt ─HTTPS─► nginx trên VPS (certbot)
 | `gateway/` | Cổng vào chung cho API | Spring Cloud Gateway | 8000, 8001 (health) | GitHub Actions `gateway.yml` | [gateway/README.md](gateway/README.md) |
 | `user-service/` | Tài khoản, đăng nhập, phiên, JWT | Spring Boot 3.5 | 8002 | GitHub Actions `user-service.yml` | [user-service/README.md](user-service/README.md) |
 | `study-quiz/` | API Thẻ ôn tập | Spring Boot 3.5 | 8010 | GitHub Actions `study-quiz.yml` | [study-quiz/README.md](study-quiz/README.md) |
-| `file-transfer/` | API + WebSocket Chuyển file, kho R2 | Spring Boot 3.5 | 8084 | Tay (`docker compose`) | [file-transfer/README.md](file-transfer/README.md) |
-| `pdf-add-blank-space/` | API Khung viết đáp án | Spring Boot 3.5, PDFBox | 8080 | Tay (`docker compose`) | [pdf-add-blank-space/README.md](pdf-add-blank-space/README.md) |
+| `file-transfer/` | API + WebSocket Chuyển file, kho R2 | Spring Boot 3.5 | 8030 | Tay (`docker compose`) | [file-transfer/README.md](file-transfer/README.md) |
+| `pdf-add-blank-space/` | API Khung viết đáp án | Spring Boot 3.5, PDFBox | 8020 | Tay (`docker compose`) | [pdf-add-blank-space/README.md](pdf-add-blank-space/README.md) |
 | `postgres/` | PostgreSQL 17 dùng chung | Docker | 5432 (127.0.0.1) | Tay, một lần | [postgres/README.md](postgres/README.md) |
 | `.github/workflows/` | 4 workflow deploy | GitHub Actions | | | mục [Deploy tự động](#deploy-tự-động-github-actions) |
 
@@ -66,8 +66,8 @@ Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository
    (xem README của chúng).
 7. **gateway** — *Run workflow* `gateway.yml`.
 8. **Giao diện + nginx** — `sudo mkdir -p /var/www/toolbox && sudo chown ubuntu: /var/www/toolbox`, *Run workflow*
-   `hub.yml`, rồi cấu hình nginx theo đầu file [gateway/deploy/nginx-host.conf](gateway/deploy/nginx-host.conf)
-   và `sudo certbot --nginx`.
+   `hub.yml`, rồi thêm 2 khối `kaidz.xyz` và `api.kaidz.xyz` trong [gateway/deploy/nginx-host.conf](gateway/deploy/nginx-host.conf)
+   vào cấu hình nginx của VPS (chứng chỉ `/etc/nginx/ssl/kaidz.crt` có sẵn).
 9. Mở trang chủ, đăng nhập ADMIN, vào `/admin/`. Xoá secret `ADMIN_PASSWORD`.
 
 Lần sau chỉ cần push: workflow nào có thư mục thay đổi thì chạy workflow đó.
@@ -109,7 +109,7 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `MAX_LOGIN_FAILS`, `LOGIN_FAIL_WINDOW`, `ADMIN_NAME`, `CORS_ORIGINS` | `10`, `15m`, Quản trị viên, trống | user-service |
 | `AUTH_JWKS_URL`, `AUTH_PUBLIC_URL` | `http://user-service:8080/.well-known/jwks.json`, `/user-service` | study-quiz |
 | `MAX_SETS_PER_USER`, `MAX_QUESTIONS_PER_SET`, `MAX_OPTIONS`, `MAX_PROGRESS_BATCH`, `MAX_ROUNDS_PER_SET`, `MAX_SHARES_PER_SET` | 500, 2000, 20, 500, 50, 100 | study-quiz |
-| `ANSWER_SHEET_PORT`, `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT` | 8080, 8010, 8002, 8084 | gateway |
+| `ANSWER_SHEET_PORT`, `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT` | 8020, 8010, 8002, 8030 | gateway |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND` | `true`, 60, 10 | gateway |
 | `GATEWAY_PORT`, `GATEWAY_MANAGEMENT_PORT` | 8000, 8001 | gateway |
 | `GATEWAY_JAVA_OPTS`, `USER_SERVICE_JAVA_OPTS`, `STUDY_QUIZ_JAVA_OPTS` | (mặc định riêng từng service) | từng service |

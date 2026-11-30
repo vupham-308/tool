@@ -13,7 +13,7 @@ After=network.target
 [Service]
 User=filetransfer
 WorkingDirectory=/opt/file-transfer
-Environment=PORT=8084
+Environment=PORT=8030
 Environment=MAX_TRANSFER=100MB
 Environment=RELAY_QUOTA=2GB
 # PostgreSQL (stored_files table) and sign-in through user-service

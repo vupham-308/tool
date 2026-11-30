@@ -17,7 +17,7 @@ Sau đó gửi/nhận file theo cả hai chiều. Cả hai máy đều thấy **
 - **Backend** (thư mục này): Spring Boot 3.5, Java 21, WebSocket, PostgreSQL. Ghép đôi, chuyển tiếp gói tin đã mã hoá, và quản lý file trên R2 (bảng `stored_files`). File gửi trực tiếp **không bao giờ ghi xuống đĩa VPS**; file lên kho đi thẳng từ trình duyệt lên R2, cũng không qua VPS.
 - **Giao diện**: React 19 + Vite trong frontend chung của bộ công cụ (`hub/frontend/src/file-transfer/`, trang `/file-transfer/`).
   Mã hoá, chia gói, ghép file, tạo .zip đều chạy trong trình duyệt.
-- Thư mục này chỉ là API + WebSocket: file jar `file-transfer.jar`, cổng 8084; gateway chuyển `/file-transfer/api/**` và
+- Thư mục này chỉ là API + WebSocket: file jar `file-transfer.jar`, cổng 8030; gateway chuyển `/file-transfer/api/**` và
   `/file-transfer/ws` vào đây.
 
 ## Kiến trúc
@@ -151,8 +151,8 @@ Thiếu bước 3 thì tải lên báo lỗi "R2 không trả ETag" hoặc lỗi
 
 ```bash
 cd D:\Kai\tool\file-transfer\backend
-mvn spring-boot:run                       # API + WebSocket :8084
-# giao diện: trong hub/frontend chạy npm run dev (proxy /file-transfer/api, /file-transfer/ws sang :8084)
+mvn spring-boot:run                       # API + WebSocket :8030
+# giao diện: trong hub/frontend chạy npm run dev (proxy /file-transfer/api, /file-transfer/ws sang :8030)
 ```
 
 Thử nhanh trên một máy: mở 2 tab `http://localhost:5170/file-transfer/`, tab 1 tạo mã, tab 2 nhập mã.
@@ -174,10 +174,10 @@ cd /opt/tool/file-transfer/backend
 cp .env.example .env && nano .env            # DB_PASSWORD, R2_*
 docker compose up -d --build
 docker compose logs -f file-transfer
-curl http://127.0.0.1:8084/api/config        # "storage":{"enabled":true,...} là R2 đã cấu hình đúng
+curl http://127.0.0.1:8030/api/config        # "storage":{"enabled":true,...} là R2 đã cấu hình đúng
 ```
 
-App nghe ở `127.0.0.1:8084`, chỉ gateway gọi vào (answer-sheet 8080, study-quiz 8010, user-service 8002, gateway 8000). Database dùng **PostgreSQL chung** (thư mục `postgres`, container `postgres` trên mạng `lumive`, database `filetransfer`): cài nó trước (`postgres/README.md`), và `DB_PASSWORD` ở đây là mật khẩu role `filetransfer` tạo lúc cài. Xem / sửa dữ liệu bằng DBeaver: `postgres/README.md`. RAM ~400 MB là đủ: máy chủ không giữ file.
+App nghe ở `127.0.0.1:8030`, chỉ gateway gọi vào (answer-sheet 8020, study-quiz 8010, user-service 8002, gateway 8000). Database dùng **PostgreSQL chung** (thư mục `postgres`, container `postgres` trên mạng `lumive`, database `filetransfer`): cài nó trước (`postgres/README.md`), và `DB_PASSWORD` ở đây là mật khẩu role `filetransfer` tạo lúc cài. Xem / sửa dữ liệu bằng DBeaver: `postgres/README.md`. RAM ~400 MB là đủ: máy chủ không giữ file.
 
 ### Cách B — Không Docker (jar + systemd)
 
@@ -198,7 +198,7 @@ nginx trên VPS phục vụ giao diện (file tĩnh của `hub/frontend`) và ch
 
 | Biến | Mặc định | Ghi chú |
 |---|---|---|
-| `PORT` | 8084 | Cổng HTTP (trong Docker là 8080, map ra 8084) |
+| `PORT` | 8030 | Cổng HTTP (trong Docker là 8080, map ra 8030) |
 | `MAX_TRANSFER` | 100MB | Tổng dung lượng tối đa mỗi lượt gửi |
 | `MAX_FILES` | 200 | Số file tối đa mỗi lượt |
 | `ROOM_TTL` | 10m | Phòng chờ không ai vào thì tự huỷ |

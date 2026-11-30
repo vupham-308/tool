@@ -13,7 +13,7 @@ After=network.target
 [Service]
 User=answersheet
 WorkingDirectory=/opt/answer-sheet
-Environment=PORT=8080
+Environment=PORT=8020
 Environment=MAX_UPLOAD=100MB
 Environment=MAX_JOBS=2
 ExecStart=/usr/bin/java -XX:MaxRAMPercentage=60 -jar /opt/answer-sheet/answer-sheet.jar --server.address=127.0.0.1

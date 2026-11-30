@@ -56,8 +56,8 @@ npm test             # test giao thức Chuyển file
 npm run build        # ra dist/
 ```
 
-API khi chạy thử đi thẳng tới backend ở cổng mặc định (answer-sheet 8080, study-quiz 8010, user-service 8002,
-file-transfer 8084) — chỉ cần chạy backend của trang đang thử. Muốn đi qua gateway như trên VPS (kiểm tra token, admin):
+API khi chạy thử đi thẳng tới backend ở cổng mặc định (answer-sheet 8020, study-quiz 8010, user-service 8002,
+file-transfer 8030) — chỉ cần chạy backend của trang đang thử. Muốn đi qua gateway như trên VPS (kiểm tra token, admin):
 chạy thêm gateway (`gateway/`, cổng 8000) rồi
 
 ```bash
@@ -84,7 +84,7 @@ Giao diện không có biến môi trường nào khác. Secrets / Variables đ�
 
 ```bash
 sudo mkdir -p /var/www/toolbox && sudo chown ubuntu: /var/www/toolbox
-# nginx: root /var/www/toolbox/current, API -> gateway 127.0.0.1:8000
+# nginx: kaidz.xyz -> root /var/www/toolbox/current, API cùng tên miền -> gateway 127.0.0.1:8000
 ```
 
 Thứ tự lần đầu chuyển sang cách mới: deploy gateway (chỉ còn định tuyến API) và hub, đổi nginx theo

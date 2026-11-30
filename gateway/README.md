@@ -15,15 +15,15 @@ Spring Boot 3.5, Spring Cloud Gateway (WebFlux / Reactor Netty), Java 21.
 ## Kiến trúc: kiểm tra hai lớp
 
 ```
-Internet ─HTTPS─► nginx trên VPS (certbot)
+Internet ─HTTPS─► nginx trên VPS (kaidz.xyz: giao diện + API; api.kaidz.xyz: chỉ API)
                     ├─ /, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/  ─► file tĩnh (thư mục hub)
                     └─ API ─► GATEWAY 127.0.0.1:8000
                           lớp 1: kiểm tra JWT (chữ ký, hạn, iss), chặn đường dẫn cần đăng nhập, chặn API admin,
                                  giới hạn request — rồi chuyển NGUYÊN header Authorization vào service
-                          ├─ /answer-sheet/api/**          ─► 127.0.0.1:8080  answer-sheet (pdf-add-blank-space)
+                          ├─ /answer-sheet/api/**          ─► 127.0.0.1:8020  answer-sheet (pdf-add-blank-space)
                           ├─ /study-quiz/api/**          ─► 127.0.0.1:8010  study-quiz
                           ├─ /user-service/**            ─► 127.0.0.1:8002  user-service
-                          └─ /file-transfer/api/**, /ws    ─► 127.0.0.1:8084  file-transfer (WebSocket)
+                          └─ /file-transfer/api/**, /ws    ─► 127.0.0.1:8030  file-transfer (WebSocket)
                                  lớp 2 (ở từng service, không đổi): tự kiểm tra lại chữ ký token + PHÂN QUYỀN
                                  (chủ bộ thẻ, quyền chia sẻ, ...)
 ```
@@ -68,7 +68,7 @@ gateway/
 ├── src/test/                          test với service giả + token ký bằng khoá RSA của test
 ├── deploy/
 │   ├── docker-compose.vps.yml, deploy-runtime.sh   chạy trên VPS (mạng host, 127.0.0.1:8000)
-│   ├── nginx-host.conf                nginx có sẵn trên VPS: HTTPS + giao diện tĩnh, API -> gateway
+│   ├── nginx-host.conf                2 khối server: kaidz.xyz (giao diện tĩnh + API) và api.kaidz.xyz (mọi request -> gateway)
 │   ├── nginx-gateway-proxy.conf       đoạn proxy dùng chung (chép vào /etc/nginx/snippets/toolbox-gateway.conf)
 │   └── .env.example                   danh sách biến môi trường
 (workflow tự deploy: .github/workflows/gateway.yml ở gốc repo tool)
@@ -81,7 +81,7 @@ mvn spring-boot:run        # http://127.0.0.1:8000, health: http://127.0.0.1:800
 mvn test                   # 8 test: định tuyến, token, admin, công khai, lỗi JSON, giới hạn request
 ```
 
-Cần các service đang chạy ở cổng mặc định (8080–8084); service nào tắt thì gateway trả 503 cho đường dẫn đó.
+Cần các service đang chạy ở cổng mặc định (8002, 8010, 8020, 8030); service nào tắt thì gateway trả 503 cho đường dẫn đó.
 
 ## Deploy (GitHub Actions)
 
@@ -98,16 +98,16 @@ kiểm tra `127.0.0.1:8001/actuator/health`; không được thì tự quay về
 | Secret | `ORACLE_USER`, `ORACLE_PORT` | `ubuntu`, `22` |
 | Variable | `GATEWAY_APP_DIR` | `/home/ubuntu/app/gateway` |
 | Variable | `AUTH_ISSUER` | `user-service` (khoá công khai lấy từ user-service ở `USER_SERVICE_PORT`) |
-| Variable | `ANSWER_SHEET_PORT`, `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT` | `8080`, `8010`, `8002`, `8084` (chỉ cổng; địa chỉ luôn là `127.0.0.1`) |
+| Variable | `ANSWER_SHEET_PORT`, `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT` | `8020`, `8010`, `8002`, `8030` (chỉ cổng; địa chỉ luôn là `127.0.0.1`) |
 | Variable | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND` | `true`, `60`, `10` |
 | Variable | `GATEWAY_PORT`, `GATEWAY_MANAGEMENT_PORT`, `GATEWAY_JAVA_OPTS` | `8000`, `8001`, `-XX:MaxRAMPercentage=60 -Dreactor.netty.http.server.accessLogEnabled=true` |
 
 **Chuẩn bị VPS một lần:**
 
 1. User deploy dùng được `docker` (`sudo usermod -aG docker ubuntu`, đăng nhập lại).
-2. nginx trên VPS: làm theo đầu file `deploy/nginx-host.conf` (thư mục `/var/www/toolbox` cho giao diện, chép
-   `deploy/nginx-gateway-proxy.conf` vào `/etc/nginx/snippets/toolbox-gateway.conf`, sửa `server_name`), thay cho mọi cấu
-   hình nginx cũ. Chạy `certbot --nginx` để có HTTPS. Giao diện do workflow `hub.yml` chép lên.
+2. nginx trên VPS: làm theo đầu file `deploy/nginx-host.conf`: tạo thư mục `/var/www/toolbox` cho giao diện, chép
+   `deploy/nginx-gateway-proxy.conf` vào `/etc/nginx/snippets/toolbox-gateway.conf`, dán 2 khối `kaidz.xyz` và `api.kaidz.xyz`
+   vào cấu hình nginx hiện có (thay các khối cũ của 2 tên miền này). Giao diện do workflow `hub.yml` chép lên.
 3. Cổng `127.0.0.1:8000` và `8001` còn trống.
 
 Log từng request: `docker logs -f gateway`.

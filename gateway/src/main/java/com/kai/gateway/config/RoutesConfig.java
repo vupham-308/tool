@@ -9,11 +9,11 @@ import org.springframework.context.annotation.Configuration;
  * Routing table: the gateway only receives API calls. The UI (home, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/)
  * is static files from hub/frontend, served directly by nginx on the VPS, never through here.
  * <pre>
- *   /answer-sheet/api/**    -> answer-sheet (pdf-add-blank-space)  127.0.0.1:8080
+ *   /answer-sheet/api/**    -> answer-sheet (pdf-add-blank-space)  127.0.0.1:8020
  *   /study-quiz/api/**    -> study-quiz                        127.0.0.1:8010
  *   /user-service/**      -> user-service (sign-in, JWKS)      127.0.0.1:8002
- *   /file-transfer/api/**   -> file-transfer                     127.0.0.1:8084
- *   /file-transfer/ws       -> file-transfer (WebSocket)         127.0.0.1:8084
+ *   /file-transfer/api/**   -> file-transfer                     127.0.0.1:8030
+ *   /file-transfer/ws       -> file-transfer (WebSocket)         127.0.0.1:8030
  * </pre>
  * The gateway strips the first prefix (e.g. /study-quiz/api/sets -> /api/sets) and forwards. WebSocket (Upgrade) is
  * switched to ws:// on the same address automatically. Any other path: 404 JSON.

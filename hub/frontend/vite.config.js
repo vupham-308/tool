@@ -26,10 +26,10 @@ const api = gateway
       '/user-service': gateway,
     }
   : {
-      '/answer-sheet/api': { target: 'http://localhost:8080', rewrite: strip('/answer-sheet') },
+      '/answer-sheet/api': { target: 'http://localhost:8020', rewrite: strip('/answer-sheet') },
       '/study-quiz/api': { target: 'http://localhost:8010', rewrite: strip('/study-quiz') },
-      '/file-transfer/api': { target: 'http://localhost:8084', rewrite: strip('/file-transfer') },
-      '/file-transfer/ws': { target: 'ws://localhost:8084', ws: true, rewrite: strip('/file-transfer') },
+      '/file-transfer/api': { target: 'http://localhost:8030', rewrite: strip('/file-transfer') },
+      '/file-transfer/ws': { target: 'ws://localhost:8030', ws: true, rewrite: strip('/file-transfer') },
       '/user-service': { target: 'http://localhost:8002', rewrite: strip('/user-service') },
     };
 

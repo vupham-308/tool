@@ -8,7 +8,7 @@ services:
     image: user-service:latest
     container_name: user-service
     restart: unless-stopped
-    # Only exposed on 127.0.0.1: called by the gateway (answer-sheet 8080, study-quiz 8010, file-transfer 8084, gateway 8000)
+    # Only exposed on 127.0.0.1: called by the gateway (answer-sheet 8020, study-quiz 8010, file-transfer 8030, gateway 8000)
     ports:
       - "127.0.0.1:8002:8080"
     # Shared network so file-transfer (and other tools) can call http://user-service:8080 (create once: docker network create lumive)

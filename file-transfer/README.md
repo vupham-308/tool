@@ -8,7 +8,7 @@ Gửi nhiều file giữa máy tính và điện thoại bằng QR / link / mã 
 | | |
 |---|---|
 | Đường dẫn công khai | giao diện `/file-transfer/` (thư mục `hub`), API `/file-transfer/api/**`, WebSocket `/file-transfer/ws` |
-| Cổng trên VPS | `127.0.0.1:8084` |
+| Cổng trên VPS | `127.0.0.1:8030` |
 | Database | PostgreSQL chung, database + tài khoản `filetransfer` (bảng `stored_files`) |
 | Cần có trước | `postgres`, `user-service` (kiểm tra token), Cloudflare R2 (tuỳ chọn) |
 | Deploy | Tay: `docker compose up -d --build` trong `backend/` (chưa có workflow) |

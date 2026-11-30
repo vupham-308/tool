@@ -8,7 +8,7 @@ Thả file PDF giáo trình vào: mỗi trang được nới rộng 1,5 lần, t
 | | |
 |---|---|
 | Đường dẫn công khai | giao diện `/answer-sheet/` (thư mục `hub`), API `/answer-sheet/api/answer-sheet` |
-| Cổng trên VPS | `127.0.0.1:8080` |
+| Cổng trên VPS | `127.0.0.1:8020` |
 | Database | không có |
 | Cần có trước | không |
 | Deploy | Tay: `docker compose up -d --build` trong `backend/` (chưa có workflow) |

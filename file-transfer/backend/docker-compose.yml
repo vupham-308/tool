@@ -10,9 +10,9 @@ services:
     image: file-transfer:latest
     container_name: file-transfer
     restart: unless-stopped
-    # Only exposed on localhost for the gateway; change to "8084:8080" for direct access
+    # Only exposed on localhost for the gateway; change to "8030:8080" for direct access
     ports:
-      - "127.0.0.1:8084:8080"
+      - "127.0.0.1:8030:8080"
     networks: [default, lumive]
     environment:
       PORT: 8080

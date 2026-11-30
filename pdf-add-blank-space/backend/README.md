@@ -7,7 +7,7 @@ Thả file PDF giáo trình vào, mỗi trang được nới rộng 1,5 lần: t
 - **Backend**: Spring Boot 3.5, Java 21, Apache PDFBox 3 — dựng file PDF trên máy chủ (`POST /api/answer-sheet`).
 - **Giao diện**: React 19 + Vite trong frontend chung của bộ công cụ (`hub/frontend/src/answer-sheet/`, trang `/answer-sheet/`) —
   xem trước trang 1 ngay trong trình duyệt bằng pdf.js (kéo thanh trượt không phải gửi lại file).
-- Thư mục này chỉ là API: file jar `answer-sheet.jar`, cổng 8080; gateway chuyển `/answer-sheet/api/**` vào đây.
+- Thư mục này chỉ là API: file jar `answer-sheet.jar`, cổng 8020; gateway chuyển `/answer-sheet/api/**` vào đây.
 
 ```
 D:\Kai\tool\pdf-add-blank-space\
@@ -36,15 +36,15 @@ D:\Kai\tool\pdf-add-blank-space\
 
 Trả về `application/pdf` kèm header `X-Page-Count`, `X-Page-Width`, `X-Page-Height`. Lỗi trả JSON `{"message": "..."}`.
 
-Ví dụ: `curl -F file=@giao_trinh.pdf -F gap=9.5 http://localhost:8080/api/answer-sheet -o ket_qua.pdf`
+Ví dụ: `curl -F file=@giao_trinh.pdf -F gap=9.5 http://localhost:8020/api/answer-sheet -o ket_qua.pdf`
 
 ## Chạy trên máy (dev)
 
 Cần JDK 21 và Maven (IntelliJ có sẵn).
 
 ```bash
-mvn spring-boot:run           # API :8080 (chạy trong pdf-add-blank-space/backend)
-# giao diện: trong hub/frontend chạy npm run dev, mở http://localhost:5170/answer-sheet/ (proxy /answer-sheet/api sang :8080)
+mvn spring-boot:run           # API :8020 (chạy trong pdf-add-blank-space/backend)
+# giao diện: trong hub/frontend chạy npm run dev, mở http://localhost:5170/answer-sheet/ (proxy /answer-sheet/api sang :8020)
 ```
 
 Build jar: `mvn clean package` → `target/answer-sheet.jar` (chạy: `java -jar target/answer-sheet.jar`).
@@ -68,12 +68,12 @@ docker compose up -d --build
 
 # 3. Kiểm tra
 docker compose logs -f
-curl -F file=@giao_trinh.pdf http://127.0.0.1:8080/api/answer-sheet -o /tmp/thu.pdf   # ra file PDF
+curl -F file=@giao_trinh.pdf http://127.0.0.1:8020/api/answer-sheet -o /tmp/thu.pdf   # ra file PDF
 ```
 
 Cập nhật phiên bản mới: chép/pull code mới rồi chạy lại `docker compose up -d --build` trong thư mục này.
 
-Mặc định app chỉ nghe trên `127.0.0.1:8080`, chỉ gateway gọi vào.
+Mặc định app chỉ nghe trên `127.0.0.1:8020` (8080 trên VPS đã thuộc ứng dụng khác), chỉ gateway gọi vào.
 
 ### Cách B — Không Docker (jar + systemd)
 
@@ -93,7 +93,7 @@ gateway. Cấu hình chung cho cả bộ công cụ: `gateway/deploy/nginx-host.
 
 | Biến | Mặc định | Ghi chú |
 |---|---|---|
-| `PORT` | 8080 | Cổng HTTP |
+| `PORT` | 8020 | Cổng HTTP (trong Docker là 8080, ánh xạ ra 8020) |
 | `MAX_UPLOAD` | 100MB | Kích thước file tối đa — nhớ chỉnh `client_max_body_size` của nginx tương ứng |
 | `MAX_JOBS` | 2 | Số file xử lý cùng lúc; tăng nếu VPS mạnh |
 
