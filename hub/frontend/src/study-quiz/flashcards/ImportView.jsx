@@ -104,7 +104,8 @@ const JSON_SAMPLE = `[
     "question": "Which React feature allows writing HTML-like syntax inside JavaScript?",
     "choices": ["DOM Script", "JSX", "TypeScript", "HTML Parser"],
     "answer": "JSX",
-    "explain": "JSX is compiled to React.createElement calls."
+    "explain": "JSX is compiled to React.createElement calls.",
+    "theory": "JSX is a syntax extension for JavaScript. Babel turns <div /> into React.createElement('div')."
   },
   {
     "question": "Which hooks can hold state?",
@@ -112,6 +113,23 @@ const JSON_SAMPLE = `[
     "answer": ["A", "B"]
   }
 ]`;
+
+/** Added at the end of a request to ChatGPT / Gemini / Claude... so the answer can be pasted here as is. */
+const AI_PROMPT = `Trả lời CHỈ bằng một mảng JSON hợp lệ (không lời dẫn, không markdown, không \`\`\`), đúng định dạng sau:
+[
+  {
+    "question": "Nội dung câu hỏi",
+    "choices": ["Lựa chọn 1", "Lựa chọn 2", "Lựa chọn 3", "Lựa chọn 4"],
+    "answer": "Chép y nguyên lựa chọn đúng trong choices",
+    "explain": "Giải thích ngắn vì sao đáp án đúng",
+    "theory": "Lý thuyết liên quan để ôn lại"
+  }
+]
+Quy tắc:
+- "choices" có 2 đến 6 lựa chọn, không trùng nhau, không ghi "A.", "B." ở đầu.
+- Có nhiều đáp án đúng thì "answer" là mảng, ví dụ ["Lựa chọn 1", "Lựa chọn 3"].
+- "explain" và "theory" có thể bỏ trống hoặc bỏ hẳn nếu không cần.
+- Dùng dấu nháy kép ", không để dấu phẩy thừa ở cuối, giữ nguyên ngôn ngữ của câu hỏi.`;
 
 const SEPARATORS = [
   ['auto', 'Tự động (gạch ngang, Tab, =)'],
@@ -132,13 +150,24 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   const [parsed, setParsed] = useState(null);
   const [newName, setNewName] = useState('');
   const [paste, setPaste] = useState('');
-  const [qzUrl, setQzUrl] = useState('');
   const [qzMsg, setQzMsg] = useState({ msg: '', err: false });
   const reqId = useRef(0);
   const bookmarkRef = useRef(null);
   const previewRef = useRef(null);
   const lastQuizletText = useRef(null);
   const [oldBookmark, setOldBookmark] = useState(false);
+  // Flashcard sets: get from Quizlet or paste by hand (only the chosen one is shown)
+  const [src, setSrc] = useState('quizlet');
+  const [promptCopied, setPromptCopied] = useState(false);
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(AI_PROMPT);
+      setPromptCopied(true);
+      setTimeout(() => setPromptCopied(false), 2500);
+    } catch {
+      say('Không chép tự động được: hãy bôi đen đoạn prompt rồi nhấn Ctrl+C.', true);
+    }
+  };
 
   const say = (msg, err = false) => setStatus({ msg, err });
 
@@ -146,12 +175,13 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     const id = ++reqId.current;
     setSource(text);
     // JSON (multiple-choice questions and/or Key - Answer cards): parsed here, the separator does not apply
-    if (quiz && !looksLikeJson(text)) {
+    // Quiz: always JSON (an AI answer with a sentence around the JSON is fine: jsonImport extracts it)
+    if (quiz && !/[[{]/.test(text)) {
       setParsed(null);
-      say('Bộ câu hỏi nhập bằng JSON: nội dung cần bắt đầu bằng [ hoặc {. Xem mẫu bên dưới.', true);
+      say('Không thấy JSON trong nội dung đã dán. Xem mẫu hoặc dùng prompt cho AI bên dưới.', true);
       return;
     }
-    if (looksLikeJson(text)) {
+    if (quiz || looksLikeJson(text)) {
       const r = parseQuestionsJson(text);
       if (!r.cards.length) {
         setParsed(null);
@@ -200,6 +230,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   useEffect(() => {
     if (!incoming || lastQuizletText.current === incoming) return;
     lastQuizletText.current = incoming;
+    setSrc('quizlet');
     setOldBookmark(!incoming.cards);
     onIncomingUsed?.();   // used once: not imported again when this view is shown later
     onTab('import');
@@ -230,18 +261,6 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     bookmarkRef.current?.setAttribute('href', 'javascript:' + encodeURIComponent(code));
   }, []);
 
-  const openQuizlet = () => {
-    let url = qzUrl.trim();
-    if (!url) { setQzMsg({ msg: 'Dán link bộ thẻ Quizlet vào ô trên trước.', err: true }); return; }
-    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    let host = '';
-    try { host = new URL(url).hostname; } catch { /* invalid link */ }
-    if (!/(^|\.)quizlet\.com$/i.test(host)) { setQzMsg({ msg: 'Link chưa đúng. Hãy dán link dạng quizlet.com/…', err: true }); return; }
-    // No 'noopener': the bookmarklet on that Quizlet tab can then send the cards back to this tab (window name
-    // 'tb-study-quiz'), which keeps its sign-in instead of opening a new, signed-out tab
-    window.open(url, '_blank');
-    setQzMsg({ msg: 'Đã mở Quizlet ở tab mới. Đợi danh sách thẻ hiện ra rồi bấm dấu trang “Lấy thẻ Quizlet”.', err: false });
-  };
 
   const parsePaste = (text) => {
     if (!text.trim()) { say('Hãy dán nội dung vào ô trên trước.', true); return; }
@@ -250,7 +269,15 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
 
   const reset = () => {
     reqId.current++;
-    setParsed(null); setSource(null); setPaste(''); setQzUrl(''); say(''); setQzMsg({ msg: '', err: false });
+    setParsed(null); setSource(null); setPaste(''); say(''); setQzMsg({ msg: '', err: false });
+  };
+
+  /** Switches between "Từ Quizlet" and "Dán thủ công" (clears what the other one had read). */
+  const switchSrc = (v) => {
+    if (v === src) return;
+    reset();
+    setSrc(v);
+    if (v === 'paste') setTimeout(() => document.getElementById('pasteBox')?.focus(), 0);
   };
 
   const [creating, setCreating] = useState(false);
@@ -289,7 +316,15 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
         </div>
       </div>
 
-      {!quiz && (<div className="panel qz">
+      {!quiz && (
+        <div className="kind-switch src-switch" role="tablist" aria-label="Cách nhập">
+          {[['quizlet', 'Từ Quizlet'], ['paste', 'Dán thủ công']].map(([v, l]) => (
+            <button key={v} type="button" role="tab" aria-selected={src === v} onClick={() => switchSrc(v)}>{l}</button>
+          ))}
+        </div>
+      )}
+
+      {!quiz && src === 'quizlet' && (<div className="panel qz">
         <h3 style={{ fontSize: 16 }}>Lấy bộ thẻ từ Quizlet</h3>
         <ol className="qz-steps">
           <li>
@@ -304,34 +339,21 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             </a>
           </li>
           <li>Mở bộ thẻ trên quizlet.com, đợi phần “Terms in this set” hiện đủ (bộ dài thì cuộn xuống cuối).</li>
-          <li>Bấm dấu trang “Lấy thẻ Quizlet”. Danh sách thẻ hiện ở tab Thẻ ôn tập này (nếu mở Quizlet bằng nút bên dưới) hoặc ở tab mới.</li>
+          <li>Bấm dấu trang “Lấy thẻ Quizlet”. Danh sách thẻ hiện ở tab Thẻ ôn tập để kiểm tra rồi tạo bộ.</li>
         </ol>
         {oldBookmark && (
           <p className="notice" style={{ margin: 0 }}>
             Dấu trang của bạn là bản cũ (đọc sai thẻ nhiều dòng). Xoá dấu trang cũ rồi kéo lại nút “Lấy thẻ Quizlet” ở trên.
           </p>
         )}
-        <div className="qz-row">
-          <label className="sr" htmlFor="qzUrl">Link bộ thẻ Quizlet</label>
-          <input
-            type="text"
-            id="qzUrl"
-            inputMode="url"
-            autoComplete="off"
-            placeholder="https://quizlet.com/vn/1141892054/bai-26-...-flash-cards"
-            value={qzUrl}
-            onChange={(e) => setQzUrl(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); openQuizlet(); } }}
-          />
-          <button className="btn" type="button" onClick={openQuizlet}>Mở trên Quizlet</button>
-        </div>
-        <p className={'status' + (qzMsg.err ? ' err' : '')} role="status" style={{ margin: 0 }}>{qzMsg.msg}</p>
+        {qzMsg.msg && <p className={'status' + (qzMsg.err ? ' err' : '')} role="status" style={{ margin: 0 }}>{qzMsg.msg}</p>}
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          Nếu tab Thẻ ôn tập không tự hiện thẻ, danh sách đã được chép sẵn: dán (<kbd>Ctrl</kbd>+<kbd>V</kbd>) vào ô “Dán nội dung” bên dưới.
+          Nếu tab Thẻ ôn tập không tự hiện thẻ, danh sách đã được chép sẵn: chuyển sang{' '}
+          <button type="button" className="linkish" onClick={() => switchSrc('paste')}>Dán thủ công</button> rồi dán (<kbd>Ctrl</kbd>+<kbd>V</kbd>).
         </p>
       </div>)}
 
-      <div className="import-grid">
+      {(quiz || src === 'paste') && <div className="import-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="field">
             <label className="lbl" htmlFor="pasteBox">{quiz ? 'Dán JSON câu hỏi' : 'Dán nội dung'}</label>
@@ -392,7 +414,16 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             </>)}
             <button className="btn" type="button" onClick={() => parsePaste(paste)}>{quiz ? 'Đọc JSON' : 'Nhận diện nội dung dán'}</button>
           </div>
-          <p className={'status' + (status.err ? ' err' : '')} role="status">{status.msg}</p>
+          {quiz && (<details className="json-help">
+            <summary>Tạo câu hỏi bằng AI (ChatGPT, Gemini, Claude…)</summary>
+            <ol className="muted">
+              <li>Viết yêu cầu của bạn, ví dụ: <i>“Tạo 20 câu trắc nghiệm về React hooks từ tài liệu sau: …”</i></li>
+              <li>Chép đoạn prompt bên dưới và dán vào <b>cuối</b> yêu cầu đó, rồi gửi.</li>
+              <li>Chép câu trả lời của AI, dán vào ô trên rồi bấm <b>Đọc JSON</b>.</li>
+            </ol>
+            <pre className="json-sample">{AI_PROMPT}</pre>
+            <button className="btn sm" type="button" onClick={copyPrompt}>{promptCopied ? 'Đã chép ✓' : 'Chép prompt'}</button>
+          </details>)}
           {quiz && (<details className="json-help">
             <summary>Định dạng JSON</summary>
             <p className="muted">Dán một mảng JSON vào ô trên. Mỗi phần tử là một câu:</p>
@@ -400,12 +431,15 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             <ul className="muted">
               <li><code>answer</code>: nội dung đáp án đúng, chữ cái (<code>"B"</code>) hoặc mảng nếu có nhiều đáp án đúng (<code>["A", "C"]</code>).</li>
               <li>Không có <code>choices</code> thì thành thẻ Key – Đáp án: <code>{'{ "question": "Deadline", "answer": "Hạn chót" }'}</code>.</li>
-              <li><code>explain</code> (giải thích) không bắt buộc. Muốn đặt tên bộ: <code>{'{ "name": "...", "questions": [ ... ] }'}</code>.</li>
+              <li><code>explain</code> (giải thích vì sao đúng) và <code>theory</code> (lý thuyết liên quan) không bắt buộc, hiện sau khi trả lời.</li>
+              <li>Muốn đặt tên bộ: <code>{'{ "name": "...", "questions": [ ... ] }'}</code>.</li>
             </ul>
             <button className="btn sm" type="button" onClick={() => { setPaste(JSON_SAMPLE); run(JSON_SAMPLE, sep); }}>Thử với mẫu này</button>
           </details>)}
         </div>
-      </div>
+      </div>}
+
+      {status.msg && <p className={'status' + (status.err ? ' err' : '')} role="status" style={{ margin: 0 }}>{status.msg}</p>}
 
       {parsed && (
         <div className="panel preview" ref={previewRef} style={{ marginTop: 18 }}>
@@ -443,7 +477,8 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
                         <li key={o.id} className={c.correct.includes(o.id) ? 'ok' : ''}>{o.text}</li>
                       ))}
                     </ul>
-                    {c.explain && <small className="muted">{c.explain}</small>}
+                    {c.explain && <small className="muted">Giải thích: {c.explain}</small>}
+                    {c.theory && <small className="muted">Có lý thuyết ({c.theory.length} ký tự)</small>}
                   </span>
                 ) : <span className="aa">{c.a}</span>}
               </li>

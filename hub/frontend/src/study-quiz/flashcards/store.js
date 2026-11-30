@@ -43,7 +43,7 @@ export const isOwner = (set) => !!set && set.role === 'OWNER';
 
 function fromServer(q, p) {
   const c = {
-    key: q.id, id: q.id, type: q.type, k: q.prompt, a: q.answer || '', explain: q.explain || '',
+    key: q.id, id: q.id, type: q.type, k: q.prompt, a: q.answer || '', explain: q.explain || '', theory: q.theory || '',
     options: q.options || [], correct: q.correct || [], multi: !!q.multi, known: !!p?.isCorrect, selected: p?.selected || null,
   };
   if (!isChoice(c)) { delete c.options; delete c.correct; delete c.multi; }
@@ -51,15 +51,16 @@ function fromServer(q, p) {
 }
 
 function toServer(c) {
-  const base = { id: UUID.test(c.id) ? c.id : null, prompt: String(c.k).trim(), explain: String(c.explain || '').trim() || null };
+  const base = { id: UUID.test(c.id) ? c.id : null, prompt: String(c.k).trim(), explain: String(c.explain || '').trim() || null,
+    theory: String(c.theory || '').trim() || null };
   return isChoice(c)
     ? { ...base, type: 'CHOICE', options: c.options.map((o) => ({ id: o.id, text: String(o.text).trim() })), correct: c.correct, multi: !!c.multi }
     : { ...base, type: 'FLASHCARD', answer: String(c.a).trim() };
 }
 
 const contentKey = (name, cards) => JSON.stringify([name, cards.map((c) => (isChoice(c)
-  ? [c.id, 'C', c.k, c.options, c.correct, !!c.multi, c.explain || '']
-  : [c.id, 'F', c.k, c.a, c.explain || '']))]);
+  ? [c.id, 'C', c.k, c.options, c.correct, !!c.multi, c.explain || '', c.theory || '']
+  : [c.id, 'F', c.k, c.a, c.explain || '', c.theory || '']))]);
 const progKey = (c) => JSON.stringify([!!c.known, c.selected || null]);
 const BLANK = progKey({ known: false, selected: null });
 

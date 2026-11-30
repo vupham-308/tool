@@ -173,6 +173,17 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 .kind-switch button{border:0;background:none;color:var(--muted);font:inherit;font-weight:600;font-size:14px;padding:7px 16px;border-radius:999px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
 .kind-switch button[aria-selected=true]{background:var(--accent);color:var(--ink-dark,#1A1F35)}
 .kind-switch .n{font-size:12px;opacity:.75;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* Explanation / theory after answering */
+.extras{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.extras-explain{margin:0;display:flex;flex-direction:column;gap:2px;font-size:14.5px;white-space:pre-wrap}
+.extras-explain b{font-size:12.5px;color:var(--muted);font-weight:600}
+.extras-theory{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14.5px}
+.extras-theory summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.extras-theory > div{margin-top:8px;white-space:pre-wrap;line-height:1.55}
+.extra-field{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.extra-field .muted{font-weight:400}
+.src-switch button{font-size:13.5px;padding:6px 14px}
+.linkish{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
 /* "Thêm mới" screen */
 .import-view{display:flex;flex-direction:column;gap:18px}
 .import-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -189,6 +200,7 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 .plist .i{color:var(--muted);font-size:12px;padding-top:2px}
 .plist .kk{font-weight:600;overflow-wrap:anywhere;white-space:pre-line}
 .plist .aa{overflow-wrap:anywhere;white-space:pre-line}
+.plist .aa small{display:block;margin-top:4px}
 .plist .plist-opts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .plist .plist-opts li{display:block;border:0;padding:0 0 0 20px;position:relative;color:var(--muted)}
 .plist .plist-opts li::before{content:'○';position:absolute;left:0}
@@ -197,8 +209,6 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 details summary{cursor:pointer;color:var(--muted);font-size:14px}
 details ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted);max-height:160px;overflow:auto}
 .status{font-size:14px}
-.qz-row{display:flex;gap:8px;flex-wrap:wrap}
-.qz-row input{flex:1 1 280px}
 .status.busy::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;border:2px solid var(--accent);border-right-color:transparent;animation:spin .8s linear infinite;vertical-align:-1px}
 @media (prefers-reduced-motion:reduce){.status.busy::before{animation:none}}
 .status.err{color:var(--bad)}

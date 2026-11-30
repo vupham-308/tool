@@ -1,7 +1,7 @@
 // JSON import of Study quiz questions:  npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { looksLikeJson, parseQuestionsJson } from '../src/study-quiz/flashcards/jsonImport.js';
+import { extractJson, looksLikeJson, parseQuestionsJson } from '../src/study-quiz/flashcards/jsonImport.js';
 
 const correctTexts = (c) => c.options.filter((o) => c.correct.includes(o.id)).map((o) => o.text);
 
@@ -20,6 +20,9 @@ test('multiple-choice questions: answer by text, letter, index, "B. text" and ar
   assert.ok(r.cards.every((c) => c.type === 'CHOICE'));
   assert.deepEqual(correctTexts(r.cards[0]), ['JSX']);
   assert.equal(r.cards[0].explain, 'why');
+  assert.equal(r.cards[0].theory, '');
+  const t = parseQuestionsJson('[{ "question": "Q", "choices": ["a", "b"], "answer": "a", "theory": " T " }, { "question": "R", "choices": ["a", "b"], "answer": "b", "reference": "Ref" }]');
+  assert.deepEqual(t.cards.map((c) => c.theory), ['T', 'Ref']);
   assert.deepEqual(r.cards[1].options.map((o) => o.text), ['Controllers', 'Templates', 'Components', 'Modules']);
   assert.deepEqual(correctTexts(r.cards[1]), ['Components']);
   assert.deepEqual(correctTexts(r.cards[2]), ['z']);
@@ -53,4 +56,13 @@ test('bad questions are skipped with a reason, bad JSON gives an error', () => {
   assert.match(parseQuestionsJson('{ "x": 1 }').error, /Không thấy danh sách/);
   assert.equal(looksLikeJson('  [ {'), true);
   assert.equal(looksLikeJson('Deadline - Hạn chót'), false);
+  assert.equal(looksLikeJson('```json\n[]\n```'), true);
+});
+
+test('AI answers: JSON inside a ```json block or after a sentence is extracted', () => {
+  const q = '[{ "question": "Q", "choices": ["a", "b"], "answer": "a" }]';
+  assert.equal(parseQuestionsJson('```json\n' + q + '\n```').cards.length, 1);
+  assert.equal(parseQuestionsJson('Đây là 1 câu hỏi:\n\n```\n' + q + '\n```\nChúc bạn học tốt!').cards.length, 1);
+  assert.equal(parseQuestionsJson('Đây là kết quả:\n' + q + '\nHết.').cards.length, 1);
+  assert.equal(extractJson('  ' + q + '  '), q);
 });

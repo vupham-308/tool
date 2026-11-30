@@ -160,7 +160,7 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
   );
 }
 
-/** One multiple-choice question: question, options (tick the correct ones), multi-select, explanation. */
+/** One multiple-choice question: question, options (tick the correct ones), multi-select, explanation, theory. */
 function ChoiceRow({ c, i, editable, focus, onFocused, onChange, onRemove }) {
   const toggleCorrect = (id) => {
     if (c.multi) c.correct = c.correct.includes(id) ? c.correct.filter((x) => x !== id) : [...c.correct, id];
@@ -225,17 +225,23 @@ function ChoiceRow({ c, i, editable, focus, onFocused, onChange, onRemove }) {
             <span className="muted" style={{ fontSize: 13 }}>Tick ô bên trái đáp án đúng.</span>
           </div>
         )}
-        {(editable || c.explain) && (
-          <textarea
-            rows={1}
-            aria-label={'Giải thích câu ' + (i + 1)}
-            placeholder="Giải thích (không bắt buộc)"
-            value={c.explain || ''}
-            readOnly={!editable}
-            ref={autoGrow}
-            onChange={(e) => { c.explain = e.target.value; autoGrow(e.target); onChange(); }}
-          />
-        )}
+        {/* Optional: explanation (why the answer is right) and theory (background), shown after answering */}
+        {[['explain', 'Giải thích', 'Vì sao đáp án này đúng'], ['theory', 'Lý thuyết', 'Kiến thức liên quan để ôn lại']]
+          .filter(([f]) => editable || c[f])
+          .map(([f, label, hint]) => (
+            <label className="extra-field" key={f}>
+              <span>{label} <span className="muted">(không bắt buộc)</span></span>
+              <textarea
+                rows={1}
+                aria-label={label + ' câu ' + (i + 1)}
+                placeholder={hint}
+                value={c[f] || ''}
+                readOnly={!editable}
+                ref={autoGrow}
+                onChange={(e) => { c[f] = e.target.value; autoGrow(e.target); onChange(); }}
+              />
+            </label>
+          ))}
       </div>
       {editable ? <button className="del" type="button" aria-label={'Xóa câu ' + (i + 1)} onClick={onRemove}>×</button> : <span />}
     </div>

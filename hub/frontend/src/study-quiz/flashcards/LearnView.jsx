@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
+import Extras from './Extras.jsx';
 import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, shuffle } from './utils.js';
 
 /**
@@ -180,13 +181,13 @@ export default function LearnView({ set, commit, active, onTab }) {
           <div className={'feedback ' + (ok ? 'good' : 'bad')}>
             <span>
               {ok ? 'Chính xác!' : 'Chưa đúng. Đáp án: ' + correctTxt}
-              {choice && c.explain && <span className="explain">{c.explain}</span>}
             </span>
             <button ref={nextBtn} className="btn primary" type="button" onClick={advance}>
               Tiếp tục <kbd style={{ background: 'transparent', color: 'inherit', borderColor: 'currentColor' }}>Enter</kbd>
             </button>
           </div>
         )}
+        {L.answered && <Extras card={c} />}
       </div>
     </div>
   );

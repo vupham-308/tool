@@ -36,7 +36,7 @@ export const fmtDateTime = (iso) => {
 };
 
 /* ---------------- question types ----------------
- * Each card: { key, id, type: 'FLASHCARD' | 'CHOICE', k, a, options, correct, multi, explain, known, selected }
+ * Each card: { key, id, type: 'FLASHCARD' | 'CHOICE', k, a, options, correct, multi, explain, theory, known, selected }
  *   key: stable id in the browser (React key, study order); id: server id (new cards have a temporary id until saved).
  *   FLASHCARD: k = Key, a = answer. CHOICE: k = question, options [{id,text}], correct [id...], multi.
  *   known: currently right / learned; selected: the latest choice (CHOICE). */
@@ -70,7 +70,7 @@ export const newChoice = () => {
   const id = uid();
   return {
     key: id, id, type: 'CHOICE', k: '', a: '', options: [{ id: 'o1', text: '' }, { id: 'o2', text: '' }],
-    correct: [], multi: false, explain: '', known: false, selected: null,
+    correct: [], multi: false, explain: '', theory: '', known: false, selected: null,
   };
 };
 

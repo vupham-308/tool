@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
+import Extras from './Extras.jsx';
 import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, norm, shuffle } from './utils.js';
 
 const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm' };
@@ -314,8 +315,7 @@ function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride }) {
   } else if (submitted && q.type === 'tf' && !q.truth) {
     reveal = <div className="reveal muted"><span>{q.prompt} → <b>{q.answer}</b></span></div>;
   }
-  const explain = submitted && q.type === 'choice' && q.card.explain
-    ? <p className="explain" style={{ margin: 0 }}>{q.card.explain}</p> : null;
+  const explain = submitted ? <Extras card={q.card} /> : null;
 
   return (
     <article className={'q' + st} id={'fcq' + i}>

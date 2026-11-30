@@ -3,7 +3,8 @@
 // Accepted: an array of questions, or { "name": "...", "questions": [...] } (also "cards" / "items").
 // Multiple-choice question:
 //   { "question": "Which React feature ...?", "choices": ["DOM Script", "JSX", "TypeScript", "HTML Parser"],
-//     "answer": "JSX", "explain": "optional" }
+//     "answer": "JSX", "explain": "optional", "theory": "optional" }
+//   explain: why the answer is right; theory: background to read (both optional, any question type).
 //   answer: the option text, its letter ("B"), its 0-based index (1), or an array of these for several correct answers.
 //   choices may also be objects { "text": "...", "correct": true }, or an object { "A": "...", "B": "..." }.
 // Key - Answer card (no choices): { "question": "Deadline", "answer": "Hạn chót" } (also "term" / "definition").
@@ -21,7 +22,21 @@ const first = (o, keys) => {
 const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '');
 
 /** True when the pasted text looks like JSON (then it is parsed here, not sent to the server). */
-export const looksLikeJson = (s) => /^\s*[[{]/.test(s);
+export const looksLikeJson = (s) => /^\s*(?:[[{]|```)/.test(s);
+
+/**
+ * AI chat answers often wrap the JSON in a ```json ... ``` block or add a sentence before / after it:
+ * returns the JSON part (the first fenced block, else from the first [ or { to the last ] or }).
+ */
+export function extractJson(src) {
+  const s = String(src || '').trim();
+  const fence = /```[a-zA-Z]*\s*\n?([\s\S]*?)```/.exec(s);
+  if (fence) return fence[1].trim();
+  if (/^[[{]/.test(s)) return s;
+  const start = s.search(/[[{]/);
+  const end = Math.max(s.lastIndexOf(']'), s.lastIndexOf('}'));
+  return start >= 0 && end > start ? s.slice(start, end + 1) : s;
+}
 
 /**
  * Parses JSON text into cards. Returns { name, cards, skipped: [reason], error }.
@@ -30,7 +45,7 @@ export const looksLikeJson = (s) => /^\s*[[{]/.test(s);
 export function parseQuestionsJson(src) {
   let data;
   try {
-    data = JSON.parse(src);
+    data = JSON.parse(extractJson(src));
   } catch (e) {
     return { name: '', cards: [], skipped: [], error: 'JSON chưa đúng cú pháp: ' + e.message };
   }
@@ -67,11 +82,14 @@ function toCard(item, i) {
   const rawChoices = first(item, ['choices', 'options', 'answers', 'choice']);
   const answer = first(item, ['answer', 'correct', 'correctAnswer', 'correct_answer', 'correctAnswers', 'answerIndex', 'definition', 'a']);
   const explain = text(first(item, ['explain', 'explanation', 'reason', 'note']));
+  const theory = text(first(item, ['theory', 'lyThuyet', 'background', 'lesson', 'reference']));
 
   if (rawChoices === undefined) {
     // Key - Answer card
     const a = Array.isArray(answer) ? answer.map(text).filter(Boolean).join(', ') : text(answer);
     const c = newFlashcard(q, a);
+    c.explain = explain;
+    c.theory = theory;
     return cardProblem(c, i) || c;
   }
 
@@ -105,6 +123,7 @@ function toCard(item, i) {
   c.correct = c.options.filter((o) => correct.has(o.id)).map((o) => o.id);   // keep option order
   c.multi = c.correct.length > 1 || item.multi === true;
   c.explain = explain;
+  c.theory = theory;
   c.options = c.options.map(({ id, text: t }) => ({ id, text: t }));
   return cardProblem(c, i) || c;
 }
