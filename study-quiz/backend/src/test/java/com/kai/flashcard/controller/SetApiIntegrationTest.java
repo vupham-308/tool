@@ -1,6 +1,7 @@
 package com.kai.flashcard.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,16 +14,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.kai.flashcard.exception.ApiException;
+import com.kai.flashcard.service.UserDirectory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
@@ -42,8 +48,20 @@ class SetApiIntegrationTest {
     private static final String CAROL = UUID.randomUUID().toString();
     /** A different account with the same email as VIV (e.g. VIV deleted then recreated). */
     private static final String VIV_AGAIN = UUID.randomUUID().toString();
-    private static final Map<String, String> EMAILS = Map.of(ALICE, "alice@test.vn", BOB, "bob@test.vn",
+    /** Used by the flags test only. */
+    private static final String FLO = UUID.randomUUID().toString();
+    private static final Map<String, String> EMAILS = Map.of(FLO, "flo@test.vn", ALICE, "alice@test.vn", BOB, "bob@test.vn",
             OWEN, "owen@test.vn", VIV, "viv@test.vn", CAROL, "carol@test.vn", VIV_AGAIN, "viv@test.vn");
+
+    /** user-service is not running in tests: every email has an account except ghost@test.vn. */
+    @MockitoBean
+    UserDirectory directory;
+
+    @BeforeEach
+    void accounts() {
+        doThrow(new ApiException(HttpStatus.BAD_REQUEST, "No account uses this email."))
+                .when(directory).requireAccount("ghost@test.vn");
+    }
 
     @Autowired
     MockMvc mvc;
@@ -230,6 +248,35 @@ class SetApiIntegrationTest {
     }
 
     @Test
+    void flags() throws Exception {
+        String floSet = call(post("/api/sets"), FLO, Map.of("name", "Flo flags", "questions", List.of(
+                card(null, "A", "1"), card(null, "B", "2"), card(null, "C", "3"))), 201).get("id").asText();
+        String url = "/api/sets/" + floSet;
+        JsonNode d = call(get(url), FLO, null, 200);
+        String q1 = d.at("/questions/0/id").asText(), q2 = d.at("/questions/1/id").asText(), q3 = d.at("/questions/2/id").asText();
+        assertThat(d.get("flags").size()).isZero();
+
+        call(put(url + "/flags/" + q1), FLO, null, 204);
+        call(put(url + "/flags/" + q1), FLO, null, 204);   // idempotent
+        call(put(url + "/flags/" + q2), FLO, null, 204);
+        call(put(url + "/flags/" + UUID.randomUUID()), FLO, null, 404);   // not a question of this set
+        call(put(url + "/flags/" + q1), BOB, null, 404);                    // cannot see the set
+        assertThat(json.convertValue(call(get(url), FLO, null, 200).get("flags"), List.class)).containsExactlyInAnyOrder(q1, q2);
+
+        // Resetting progress keeps the flags
+        call(delete(url + "/progress"), FLO, null, 204);
+        assertThat(call(get(url), FLO, null, 200).get("flags").size()).isEqualTo(2);
+
+        // Unflag, and deleting a question removes its flag
+        call(delete(url + "/flags/" + q2), FLO, null, 204);
+        call(delete(url + "/flags/" + q2), FLO, null, 204);   // already gone: fine
+        JsonNode cur = call(get(url), FLO, null, 200);
+        JsonNode saved = call(put(url), FLO, Map.of("name", "Flo flags", "version", cur.get("version").asLong(),
+                "questions", List.of(card(q2, "B", "2"), card(q3, "C", "3"))), 200);
+        assertThat(saved.get("flags").size()).isZero();
+    }
+
+    @Test
     void sharing() throws Exception {
         JsonNode set = call(post("/api/sets"), OWEN, Map.of("name", "Owen set", "questions", List.of(
                 card(null, "Deadline", "Hạn chót"), choice(null, "Budget?", List.of("o2")))), 201);
@@ -250,6 +297,7 @@ class SetApiIntegrationTest {
         call(post(sharesUrl), OWEN, Map.of("email", "not-an-email", "permission", "VIEW"), 400);
         call(post(sharesUrl), OWEN, Map.of("email", "viv@test.vn"), 400);                          // missing permission
         call(post(sharesUrl), OWEN, Map.of("email", "viv@test.vn", "permission", "ADMIN"), 400);
+        call(post(sharesUrl), OWEN, Map.of("email", "ghost@test.vn", "permission", "VIEW"), 400);   // no such account
 
         // ---- share VIEW with Viv (uppercase email + spaces) ----
         JsonNode sh = call(post(sharesUrl), OWEN, Map.of("email", "  Viv@Test.vn ", "permission", "VIEW"), 200);

@@ -61,6 +61,10 @@ Gửi `Authorization: Bearer <accessToken của user-service>`. Mỗi người c
 | `DELETE /api/sets/{id}` | Xoá bộ, câu hỏi và tiến độ |
 | `PUT /api/sets/{id}/progress` | Gửi tiến độ gộp (tối đa 500 câu/lần) → 204 |
 | `DELETE /api/sets/{id}/progress` | Đặt lại tiến độ: lượt đang học được lưu vào lịch sử rồi bắt đầu lượt mới |
+| `GET` / `POST /api/sets/{id}/subsets` `{name, questionIds}` | Bộ con của mình thuộc bộ này / tạo bộ con (ai xem được bộ là tạo được, tối đa 50 bộ con mỗi người mỗi bộ) |
+| `GET` / `PUT` / `DELETE /api/subsets/{id}` | Bộ con: câu của bộ cha dưới **id riêng của bộ con** (`sources`: id đó → id câu ở bộ cha), tiến độ, cờ. `PUT` đổi tên / danh sách (câu giữ lại giữ tiến độ và cờ). Chỉ người tạo; người khác 404 |
+| `PUT` / `DELETE /api/subsets/{id}/progress`, `GET …/rounds`, `GET …/rounds/{roundId}`, `PUT` / `DELETE …/flags/{itemId}` | Tiến độ, lịch sử, cờ **riêng** của bộ con (cùng bảng với bộ, khoá theo id bộ con và id câu của bộ con) |
+| `PUT` / `DELETE /api/sets/{id}/flags/{questionId}` | Gắn / bỏ cờ một câu (của riêng mình, mọi quyền xem được bộ) → 204, gọi lại không lỗi. `GET /api/sets/{id}` trả `flags`: id các câu mình đã gắn cờ. Đặt lại tiến độ **không** xoá cờ; xoá câu, xoá bộ, rời / bị thu hồi bộ thì xoá |
 | `GET /api/sets/{id}/rounds` | Lịch sử các lượt đã kết thúc, mới nhất trước |
 | `GET /api/sets/{id}/rounds/{roundId}` | Một lượt: tóm tắt + đáp án cuối cùng của từng câu |
 
@@ -113,8 +117,9 @@ GET /api/sets/{id}/rounds/{roundId}
 
 ## Chia sẻ bộ cho tài khoản khác
 
-Chủ bộ chia sẻ theo **email** (khớp với claim `email` trong token của người nhận, không gọi sang user-service;
-chia sẻ cho email chưa có tài khoản vẫn được, tài khoản tạo sau sẽ thấy bộ). Lần đầu người nhận mở bộ, tài khoản
+Chủ bộ chia sẻ theo **email** (khớp với claim `email` trong token của người nhận). Khi thêm email mới, backend hỏi
+user-service (`GET /api/users/exists`, gửi kèm token của người chia sẻ; địa chỉ lấy từ `AUTH_JWKS_URL` bỏ
+`/.well-known/jwks.json`): email chưa có tài khoản → 400, user-service không trả lời → 503. Đổi quyền dòng đã có thì không hỏi lại. Lần đầu người nhận mở bộ, tài khoản
 (claim `sub`) được gắn vào dòng chia sẻ: tài khoản tạo lại với cùng email sau đó **không** thừa hưởng quyền.
 
 | Việc | Chủ bộ (`OWNER`) | `EDIT` (`EDITOR`) | `VIEW` (`VIEWER`) |
@@ -126,7 +131,7 @@ chia sẻ cho email chưa có tài khoản vẫn được, tài khoản tạo sa
 
 | Endpoint | Ghi chú |
 |---|---|
-| `POST /api/sets/{id}/shares` `{email, permission: VIEW\|EDIT}` | Chia sẻ; email đã có thì chỉ đổi quyền. Không chia sẻ cho chính mình; tối đa `MAX_SHARES_PER_SET` (100) người/bộ |
+| `POST /api/sets/{id}/shares` `{email, permission: VIEW\|EDIT}` | Chia sẻ; email đã có thì chỉ đổi quyền. Email phải có tài khoản trên user-service. Không chia sẻ cho chính mình; tối đa `MAX_SHARES_PER_SET` (100) người/bộ |
 | `GET /api/sets/{id}/shares` | `[{id, email, permission, opened, createdAt, updatedAt}]` — `opened`: người nhận đã mở bộ |
 | `PATCH /api/sets/{id}/shares/{shareId}` `{permission}` | Đổi quyền |
 | `DELETE /api/sets/{id}/shares/{shareId}` | **Thu hồi: xoá luôn tiến độ + lịch sử của người đó với bộ này** |
@@ -143,11 +148,35 @@ chia sẻ cho email chưa có tài khoản vẫn được, tài khoản tạo sa
 - Hai người cùng sửa một bộ: `version` trả 409 cho người lưu sau, không ghi đè.
 - Xoá bộ: xoá cả câu hỏi, chia sẻ, tiến độ và lịch sử của mọi người.
 
+## Nhóm bộ (collections)
+
+Nhóm gom nhiều bộ cùng loại (vd. "PRM393 – Tất cả đề"). Chỉ là liên kết: **một bộ nằm được trong nhiều nhóm**, xoá nhóm
+hay bỏ bộ khỏi nhóm không xoá bộ; xoá bộ thì bộ tự rời mọi nhóm. Chỉ chủ nhóm đổi tên, chọn bộ, chia sẻ, xoá nhóm.
+
+| Endpoint | Ghi chú |
+|---|---|
+| `GET /api/collections` | Nhóm của mình + nhóm được chia sẻ: `id, name, kind, role, ownerEmail, setIds (theo thứ tự), createdAt, updatedAt` |
+| `POST /api/collections` `{name, kind}` | Tạo nhóm (`kind`: flashcard \| quiz) |
+| `PATCH /api/collections/{id}` `{name}` | Đổi tên |
+| `DELETE /api/collections/{id}` | Xoá nhóm (giữ các bộ) |
+| `PUT /api/collections/{id}/sets` `{setIds: [...]}` | Thay cả danh sách bộ theo thứ tự (bỏ trùng, tối đa 500). Mỗi bộ phải mở được và cùng loại với nhóm |
+| `GET/POST /api/collections/{id}/shares`, `PATCH/DELETE …/shares/{shareId}` | Chia sẻ nhóm theo email, giống chia sẻ bộ |
+| `DELETE /api/collections/{id}/shares/me` | Người nhận rời nhóm |
+
+**Quyền với một bộ** = mức cao nhất trong: là chủ bộ; được chia sẻ trực tiếp; được chia sẻ một nhóm chứa bộ đó **với
+điều kiện chủ nhóm cũng là chủ bộ**. Nghĩa là chia sẻ nhóm chỉ chuyển tiếp các bộ của chính chủ nhóm; bộ người khác
+chia sẻ cho chủ nhóm vẫn nằm trong `setIds` nhưng người nhận không mở được (404), giao diện hiện là "Bộ không mở được".
+Bộ thêm vào nhóm sau sẽ tự mở được cho người nhận; bộ bị bỏ khỏi nhóm thì mất quyền (trừ khi được chia sẻ trực tiếp).
+Bộ chỉ có quyền qua nhóm thì không "rời bộ" được (400): rời nhóm. Thu hồi / rời nhóm **giữ** tiến độ của người nhận.
+
+Học cả nhóm không cần API riêng: giao diện tải từng bộ (`GET /api/sets/{id}`), trộn câu, và gửi tiến độ về từng bộ gốc.
+
 **Bảng** (Hibernate tự tạo / thêm cột khi khởi động, `ddl-auto=update`): `question_sets`, `questions`
 (cột `content` kiểu JSON/jsonb giữ phần riêng theo loại), `question_progress` (lượt đang học, khoá chính
 `user_id + question_id`), `progress_rounds` (mỗi lượt đã kết thúc 1 dòng), `progress_history`
 (đáp án cuối của từng câu trong lượt, khoá chính `round_id + question_id`), `set_shares` (chia sẻ: `set_id + grantee_email`
-duy nhất, `grantee_user_id` gắn ở lần mở đầu). `question_sets.owner_email`: email chủ bộ lúc tạo (bộ tạo trước khi có cột này: null).
+duy nhất, `grantee_user_id` gắn ở lần mở đầu), `collections`, `collection_sets` (`collection_id + set_id` duy nhất,
+`position`), `collection_shares` (giống `set_shares`). `question_flags` (cờ của từng người, khoá chính `user_id + question_id`), `subsets` (bộ con: `parent_id`, `owner_id`, tên), `subset_items` (câu của bộ con: id riêng, `question_id` của bộ cha, `position`). `question_sets.owner_email`: email chủ bộ lúc tạo (bộ tạo trước khi có cột này: null).
 `ddl-auto=update` **không** xoá / đổi tên cột, đổi kiểu hay chuyển dữ liệu — những việc đó phải chạy SQL tay.
 
 ## Lấy dữ liệu từ Quizlet trên VPS

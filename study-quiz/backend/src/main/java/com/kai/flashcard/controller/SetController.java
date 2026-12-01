@@ -30,9 +30,11 @@ import com.kai.flashcard.dto.response.SetSummaryResponse;
 import com.kai.flashcard.dto.response.ShareResponse;
 import com.kai.flashcard.exception.ApiException;
 import com.kai.flashcard.service.Caller;
+import com.kai.flashcard.service.FlagService;
 import com.kai.flashcard.service.ProgressService;
 import com.kai.flashcard.service.SetService;
 import com.kai.flashcard.service.ShareService;
+import com.kai.flashcard.service.StudyScopes;
 
 /**
  * Sets + progress + sharing of the signed-in user. Access: SetAccessService (no access = 404).
@@ -60,8 +62,13 @@ public class SetController {
     private final SetService sets;
     private final ProgressService progress;
     private final ShareService shares;
+    private final FlagService flags;
+    private final StudyScopes scopes;
 
-    public SetController(SetService sets, ProgressService progress, ShareService shares) {
+    public SetController(SetService sets, ProgressService progress, ShareService shares, FlagService flags,
+                         StudyScopes scopes) {
+        this.scopes = scopes;
+        this.flags = flags;
         this.sets = sets;
         this.progress = progress;
         this.shares = shares;
@@ -102,11 +109,12 @@ public class SetController {
     public void saveProgress(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                              @RequestBody List<ProgressRequest> entries) {
         Caller c = caller(jwt);
+        if (entries == null || entries.isEmpty()) return;   // nothing to save (no access check needed)
         try {
-            progress.save(c, id, entries);
+            progress.save(c, scopes.forSet(c, id), entries);
         } catch (DataIntegrityViolationException e) {
             // Two concurrent sends (e.g. 2 tabs) both inserting a new row for a question: retry once, now it is an update
-            progress.save(c, id, entries);
+            progress.save(c, scopes.forSet(c, id), entries);
         }
     }
 
@@ -114,18 +122,36 @@ public class SetController {
     @DeleteMapping("/{id}/progress")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resetProgress(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        progress.reset(caller(jwt), id);
+        Caller c = caller(jwt);
+        progress.reset(c, scopes.forSet(c, id));
+    }
+
+    /** Flag a question for oneself (any role that can see the set). */
+    @PutMapping("/{id}/flags/{questionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void flag(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID questionId) {
+        Caller c = caller(jwt);
+        flags.flag(c, scopes.forSet(c, id), questionId);
+    }
+
+    @DeleteMapping("/{id}/flags/{questionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unflag(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID questionId) {
+        Caller c = caller(jwt);
+        flags.unflag(c, scopes.forSet(c, id), questionId);
     }
 
     @GetMapping("/{id}/rounds")
     public List<RoundResponse> rounds(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return progress.rounds(caller(jwt), id);
+        Caller c = caller(jwt);
+        return progress.rounds(c, scopes.forSet(c, id));
     }
 
     @GetMapping("/{id}/rounds/{roundId}")
     public RoundDetailResponse round(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                      @PathVariable UUID roundId) {
-        return progress.round(caller(jwt), id, roundId);
+        Caller c = caller(jwt);
+        return progress.round(c, scopes.forSet(c, id), roundId);
     }
 
     // ---------- sharing ----------

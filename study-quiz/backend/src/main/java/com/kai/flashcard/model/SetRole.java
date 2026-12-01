@@ -23,4 +23,11 @@ public enum SetRole {
     public static SetRole of(SharePermission p) {
         return p == SharePermission.EDIT ? EDITOR : VIEWER;
     }
+
+    /** The higher of two roles (null = no role). */
+    public static SetRole strongest(SetRole a, SetRole b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return a.ordinal() <= b.ordinal() ? a : b;
+    }
 }

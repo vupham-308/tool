@@ -58,7 +58,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/sets", "/api/sets/**").authenticated()
+                        .requestMatchers("/api/sets", "/api/sets/**", "/api/collections", "/api/collections/**",
+                                "/api/subsets", "/api/subsets/**").authenticated()
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(converter))

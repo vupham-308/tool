@@ -21,6 +21,7 @@ import com.kai.flashcard.model.SetShare;
 import com.kai.flashcard.model.SharePermission;
 import com.kai.flashcard.repository.ProgressHistoryRepository;
 import com.kai.flashcard.repository.ProgressRoundRepository;
+import com.kai.flashcard.repository.QuestionFlagRepository;
 import com.kai.flashcard.repository.QuestionProgressRepository;
 import com.kai.flashcard.repository.SetShareRepository;
 import com.kai.flashcard.util.UuidV8;
@@ -39,14 +40,20 @@ public class ShareService {
     private final SetAccessService access;
     private final SetShareRepository shares;
     private final QuestionProgressRepository progress;
+    private final QuestionFlagRepository flags;
+    private final SubsetService subsets;
     private final ProgressRoundRepository rounds;
     private final ProgressHistoryRepository history;
     private final AppProperties.Limits limits;
     private final Clock clock;
+    private final UserDirectory directory;
 
     public ShareService(SetAccessService access, SetShareRepository shares, QuestionProgressRepository progress,
                         ProgressRoundRepository rounds, ProgressHistoryRepository history, AppProperties props,
-                        Clock clock) {
+                        Clock clock, UserDirectory directory, QuestionFlagRepository flags, SubsetService subsets) {
+        this.flags = flags;
+        this.subsets = subsets;
+        this.directory = directory;
         this.access = access;
         this.shares = shares;
         this.progress = progress;
@@ -74,6 +81,7 @@ public class ShareService {
             if (shares.countBySetId(setId) >= limits.maxSharesPerSet()) {
                 throw new ApiException(HttpStatus.CONFLICT, "A set can be shared with at most " + limits.maxSharesPerSet() + " accounts.");
             }
+            directory.requireAccount(email);
             share = shares.save(new SetShare(UuidV8.next(), setId, email, permission, clock.instant()));
         }
         return ShareResponse.from(share);
@@ -104,7 +112,8 @@ public class ShareService {
     @Transactional
     public void leave(Caller caller, UUID setId) {
         SetAccessService.Access a = access.require(caller, setId, SetRole.Need.VIEW);
-        if (a.share() == null) throw bad("The owner cannot leave their own set. Delete it instead.");
+        if (a.role() == SetRole.OWNER) throw bad("The owner cannot leave their own set. Delete it instead.");
+        if (a.share() == null) throw bad("You see this set through a shared group. Leave the group instead.");
         remove(a.share());
     }
 
@@ -114,6 +123,8 @@ public class ShareService {
             history.deleteByUserIdAndSetId(userId, share.getSetId());   // before rounds: the delete query relies on round ids
             rounds.deleteByUserIdAndSetId(userId, share.getSetId());
             progress.deleteByUserIdAndSetId(userId, share.getSetId());
+            flags.deleteByUserIdAndSetId(userId, share.getSetId());
+            subsets.accessLost(userId, share.getSetId());
         }
         shares.delete(share);
     }

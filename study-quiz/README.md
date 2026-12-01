@@ -29,7 +29,20 @@ Mọi bộ thẻ và tiến độ nằm trong tài khoản (PostgreSQL), học �
 - Câu trắc nghiệm tự soạn: 2–20 đáp án, một hoặc nhiều đáp án đúng; **giải thích** và **lý thuyết** (đều không bắt buộc),
   hiện sau khi trả lời (lý thuyết là mục thu gọn "Xem lý thuyết").
 - Lịch sử: mỗi lần đặt lại tiến độ lưu thành một lượt, xem lại từng câu.
-- Chia sẻ bộ cho tài khoản khác theo email, quyền **Chỉ xem** / **Được sửa**.
+- Làm bài / Kiểm tra có **danh sách câu** ở thanh bên trái (ô số theo trạng thái: chưa làm, đã làm, đúng, sai, có cờ;
+  bấm để nhảy tới câu). Trên điện thoại thu thành thanh "Danh sách câu" bấm mở.
+- **Gắn cờ** câu để xem lại (nút ⚑ hoặc phím F): cờ của riêng mỗi người, lưu ngay, giữ khi đặt lại tiến độ.
+  Lọc "Chỉ câu có cờ" khi làm bài, kiểm tra, học cả nhóm.
+- **Bộ con** (tab "Bộ con" của một bộ): chọn nhanh câu sai, câu có cờ, cả hai, hoặc tick tuỳ ý. Bộ con chỉ lưu danh
+  sách câu của bộ cha: nội dung luôn theo bộ cha (không sửa câu ở bộ con, câu bị xoá ở bộ cha tự rời bộ con), còn
+  tiến độ, cờ và lịch sử là **riêng** của bộ con. Bộ con chỉ của người tạo, chỉ mở từ bộ cha (`#sub/<id>`), không
+  có trong thư viện / nhóm; mất quyền xem bộ cha thì bộ con cũng mất.
+- **Thư viện** là màn đầu của mỗi tab: các nhóm, bộ của tôi, bộ được chia sẻ; tìm kiếm, sắp xếp. Mở bộ thì vào màn học
+  (nút ← Thư viện để quay lại). Đường dẫn: `#lib`, `#col/<id>`, `#col/<id>/study`, các tab học `#quiz`, `#test`…
+- **Nhóm**: gom nhiều bộ cùng loại; một bộ nằm được trong nhiều nhóm. **Học cả nhóm**: chọn bộ, tất cả / chỉ câu chưa
+  thuộc, giới hạn N câu ngẫu nhiên; kết quả mỗi câu lưu vào tiến độ của bộ gốc.
+- Chia sẻ bộ hoặc cả nhóm cho tài khoản khác theo email (email phải có tài khoản), quyền **Chỉ xem** / **Được sửa**. Chia sẻ nhóm chỉ chuyển tiếp
+  các bộ của chính chủ nhóm (bộ người khác chia sẻ cho bạn hiện là "Bộ không mở được" với người nhận).
 - Chưa có bộ nào ở tab đang xem: hiện "Chưa có bộ thẻ nào" / "Chưa có bộ câu hỏi nào" kèm nút + Thêm mới.
 - Bộ thẻ còn sót trên trình duyệt từ phiên bản cũ (chế độ khách trước đây): sau khi đăng nhập có nút đưa lên tài khoản.
 
@@ -37,7 +50,7 @@ Quy tắc chính:
 
 - Mỗi người chỉ thấy bộ của mình và bộ được chia sẻ; bộ khác trả 404. Tiến độ và lịch sử luôn là của riêng mỗi người,
   chủ bộ không xem được tiến độ của người được chia sẻ.
-- Sửa bộ tự lưu sau ~1 giây ngừng gõ; hai người cùng sửa thì người lưu sau nhận thông báo và tải lại bản mới nhất (409),
+- Sửa bộ chỉ lưu khi bấm **Lưu** (hoặc Ctrl+S); hai người cùng sửa thì người lưu sau nhận thông báo và tải lại bản mới nhất (409),
   không ghi đè lẫn nhau.
 - Tiến độ được giữ trong hàng đợi của trình duyệt rồi gửi gộp (mỗi 30 giây, đủ 50 câu, hoặc khi rời tab): mất mạng
   hay tải lại trang không mất kết quả.

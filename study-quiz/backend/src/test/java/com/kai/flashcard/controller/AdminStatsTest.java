@@ -18,11 +18,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kai.flashcard.service.UserDirectory;
 
 /** GET /api/admin/stats: ADMIN only, counts only (no set names / content leaked). */
 @SpringBootTest(properties = {
@@ -32,6 +34,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 @DirtiesContext
 class AdminStatsTest {
+
+    /** user-service is not running in tests: every email counts as an account. */
+    @MockitoBean
+    UserDirectory directory;
 
     @Autowired
     MockMvc mvc;

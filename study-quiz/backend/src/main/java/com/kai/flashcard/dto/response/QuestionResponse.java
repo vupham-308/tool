@@ -20,4 +20,9 @@ public record QuestionResponse(UUID id, QuestionType type, String prompt, String
         return new QuestionResponse(q.getId(), q.getType(), q.getPrompt(), c.answer(), c.options(), c.correct(),
                 c.multi(), c.explain(), c.theory());
     }
+
+    /** The same question under another id (a subset shows the parent's questions under its own item ids). */
+    public QuestionResponse withId(UUID newId) {
+        return new QuestionResponse(newId, type, prompt, answer, options, correct, multi, explain, theory);
+    }
 }

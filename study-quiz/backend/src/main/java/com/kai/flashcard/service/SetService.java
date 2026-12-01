@@ -35,9 +35,15 @@ import com.kai.flashcard.model.QuestionSet;
 import com.kai.flashcard.model.SetKind;
 import com.kai.flashcard.model.SetRole;
 import com.kai.flashcard.model.SetShare;
+import com.kai.flashcard.model.CollectionSet;
+import com.kai.flashcard.model.CollectionShare;
+import com.kai.flashcard.repository.CollectionRepository;
+import com.kai.flashcard.repository.CollectionSetRepository;
+import com.kai.flashcard.repository.CollectionShareRepository;
 import com.kai.flashcard.repository.CorrectCount;
 import com.kai.flashcard.repository.ProgressHistoryRepository;
 import com.kai.flashcard.repository.ProgressRoundRepository;
+import com.kai.flashcard.repository.QuestionFlagRepository;
 import com.kai.flashcard.repository.QuestionProgressRepository;
 import com.kai.flashcard.repository.QuestionRepository;
 import com.kai.flashcard.repository.QuestionSetRepository;
@@ -54,28 +60,43 @@ public class SetService {
     private final QuestionSetRepository sets;
     private final QuestionRepository questions;
     private final QuestionProgressRepository progress;
+    private final QuestionFlagRepository flags;
+    private final SubsetService subsets;
     private final ProgressRoundRepository rounds;
     private final ProgressHistoryRepository history;
     private final SetShareRepository shares;
+    private final CollectionRepository groups;
+    private final CollectionSetRepository groupSets;
+    private final CollectionShareRepository groupShares;
     private final SetAccessService access;
     private final AppProperties.Limits limits;
     private final Clock clock;
 
     public SetService(QuestionSetRepository sets, QuestionRepository questions, QuestionProgressRepository progress,
                       ProgressRoundRepository rounds, ProgressHistoryRepository history, SetShareRepository shares,
-                      SetAccessService access, AppProperties props, Clock clock) {
+                      CollectionRepository groups, CollectionSetRepository groupSets, CollectionShareRepository groupShares,
+                      SetAccessService access, AppProperties props, Clock clock, QuestionFlagRepository flags,
+                      SubsetService subsets) {
+        this.flags = flags;
+        this.subsets = subsets;
         this.sets = sets;
         this.questions = questions;
         this.progress = progress;
         this.rounds = rounds;
         this.history = history;
         this.shares = shares;
+        this.groups = groups;
+        this.groupSets = groupSets;
+        this.groupShares = groupShares;
         this.access = access;
         this.limits = props.limits();
         this.clock = clock;
     }
 
-    /** Own sets + sets shared with me, most recently edited first. First sight of a shared set binds the account to the share. */
+    /**
+     * Own sets + sets shared with me (directly, or through a shared group whose owner owns the set), most recently
+     * edited first. First sight of a share binds the account to it.
+     */
     @Transactional
     public List<SetSummaryResponse> list(Caller caller) {
         Map<UUID, Long> correct = progress.countCorrectBySet(caller.userId()).stream()
@@ -90,9 +111,11 @@ public class SetService {
                 if (sh.getGranteeUserId() == null) sh.bind(caller.userId());
                 roles.putIfAbsent(sh.getSetId(), SetRole.of(sh.getPermission()));
             }
+            Set<UUID> seen = all.stream().map(QuestionSet::getId).collect(Collectors.toCollection(HashSet::new));
             sets.findAllById(mine.stream().map(SetShare::getSetId).toList()).stream()
-                    .filter(s -> !s.getOwnerId().equals(caller.userId()))
+                    .filter(s -> !s.getOwnerId().equals(caller.userId()) && seen.add(s.getId()))
                     .forEach(all::add);
+            viaGroups(caller, roles, seen, all);
         }
         all.sort(Comparator.comparing(QuestionSet::getUpdatedAt).reversed());
         return all.stream()
@@ -100,6 +123,29 @@ public class SetService {
                         s.getQuestionCount(), correct.getOrDefault(s.getId(), 0L), s.getVersion(), s.getCreatedAt(),
                         s.getUpdatedAt()))
                 .toList();
+    }
+
+    /** Adds the sets reachable through groups shared with the caller (only sets the group's owner owns). */
+    private void viaGroups(Caller caller, Map<UUID, SetRole> roles, Set<UUID> seen, List<QuestionSet> all) {
+        List<CollectionShare> mine = groupShares.findForGrantee(caller.email(), caller.userId());
+        if (mine.isEmpty()) return;
+        Map<UUID, SetRole> groupRole = new HashMap<>();
+        for (CollectionShare sh : mine) {
+            if (sh.getGranteeUserId() == null) sh.bind(caller.userId());
+            groupRole.merge(sh.getCollectionId(), SetRole.of(sh.getPermission()), SetRole::strongest);
+        }
+        Map<UUID, UUID> groupOwner = groups.findAllById(groupRole.keySet()).stream()
+                .collect(Collectors.toMap(com.kai.flashcard.model.Collection::getId, com.kai.flashcard.model.Collection::getOwnerId));
+        List<CollectionSet> members = groupSets.findByCollectionIdInOrderByPositionAsc(List.copyOf(groupRole.keySet()));
+        Map<UUID, QuestionSet> byId = sets.findAllById(members.stream().map(CollectionSet::getSetId).distinct().toList())
+                .stream().collect(Collectors.toMap(QuestionSet::getId, Function.identity()));
+        for (CollectionSet m : members) {
+            QuestionSet s = byId.get(m.getSetId());
+            if (s == null || !s.getOwnerId().equals(groupOwner.get(m.getCollectionId()))) continue;   // never re-share
+            if (s.getOwnerId().equals(caller.userId())) continue;
+            roles.merge(s.getId(), groupRole.get(m.getCollectionId()), SetRole::strongest);
+            if (seen.add(s.getId())) all.add(s);
+        }
     }
 
     @Transactional
@@ -123,13 +169,14 @@ public class SetService {
             rows.add(q);
         }
         questions.saveAll(rows);
-        return detail(set, SetRole.OWNER, rows, Map.of());
+        return detail(set, SetRole.OWNER, rows, Map.of(), List.of());
     }
 
     @Transactional
     public SetDetailResponse get(Caller caller, UUID setId) {
         SetAccessService.Access a = access.require(caller, setId, SetRole.Need.VIEW);
-        return detail(a.set(), a.role(), questions.findBySetIdOrderByPositionAsc(setId), mine(caller, setId));
+        return detail(a.set(), a.role(), questions.findBySetIdOrderByPositionAsc(setId), mine(caller, setId),
+                flags.findQuestionIds(caller.userId(), setId));
     }
 
     /**
@@ -179,8 +226,14 @@ public class SetService {
 
         Collection<Question> removed = existing.values();
         removed.forEach(q -> resetProgress.add(q.getId()));
-        if (!resetProgress.isEmpty()) progress.deleteByQuestionIdIn(resetProgress);
-        if (!removed.isEmpty()) questions.deleteAllInBatch(removed);
+        if (!resetProgress.isEmpty()) {
+            progress.deleteByQuestionIdIn(resetProgress);
+            subsets.questionsChanged(resetProgress, removed.stream().map(Question::getId).toList());
+        }
+        if (!removed.isEmpty()) {
+            flags.deleteByQuestionIdIn(removed.stream().map(Question::getId).toList());
+            questions.deleteAllInBatch(removed);
+        }
         questions.saveAll(rows);
 
         set.setName(name);
@@ -188,17 +241,20 @@ public class SetService {
         set.setUpdatedAt(now);
         sets.saveAndFlush(set); // bumps version; edited at the same time by another tab / device / person -> 409
 
-        return detail(set, a.role(), rows, mine(caller, setId));
+        return detail(set, a.role(), rows, mine(caller, setId), flags.findQuestionIds(caller.userId(), setId));
     }
 
     /** Owner only. Deletes the questions, shares, progress and history of everyone. */
     @Transactional
     public void delete(Caller caller, UUID setId) {
         QuestionSet set = access.require(caller, setId, SetRole.Need.OWNER).set();
+        subsets.parentDeleted(setId);
         progress.deleteBySetId(setId);
+        flags.deleteBySetId(setId);
         history.deleteBySetId(setId);   // before rounds: the delete query relies on round ids
         rounds.deleteBySetId(setId);
         shares.deleteBySetId(setId);
+        groupSets.deleteBySetId(setId);   // leaves every group
         questions.deleteBySetId(setId);
         sets.delete(set);
     }
@@ -230,7 +286,7 @@ public class SetService {
     }
 
     private static SetDetailResponse detail(QuestionSet set, SetRole role, List<Question> rows,
-                                            Map<UUID, QuestionProgress> mine) {
+                                            Map<UUID, QuestionProgress> mine, List<UUID> flagged) {
         Map<UUID, ProgressResponse> prog = new LinkedHashMap<>();
         List<QuestionResponse> views = new ArrayList<>(rows.size());
         for (Question q : rows) {
@@ -239,6 +295,6 @@ public class SetService {
             if (p != null) prog.put(q.getId(), ProgressResponse.from(p));
         }
         return new SetDetailResponse(set.getId(), set.getName(), set.getKind(), role, set.getOwnerEmail(), set.getVersion(),
-                set.getCreatedAt(), set.getUpdatedAt(), views, prog);
+                set.getCreatedAt(), set.getUpdatedAt(), views, prog, flagged);
     }
 }
