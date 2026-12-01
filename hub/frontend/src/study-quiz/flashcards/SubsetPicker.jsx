@@ -20,11 +20,22 @@ export default function SubsetPicker({ cards, initial, initialName, submitLabel,
 
   const wrong = useMemo(() => cards.filter(isWrong), [cards]);
   const flagged = useMemo(() => cards.filter((c) => c.flagged), [cards]);
-  const both = useMemo(() => cards.filter((c) => isWrong(c) || c.flagged), [cards]);
+  // Quick picks are toggles: both on = wrong + flagged questions; ticks by hand are kept
+  const [quickOn, setQuickOn] = useState({ wrong: false, flag: false });
 
-  const quick = (list, label) => {
-    setPicked(new Set(list.map((c) => c.id)));
-    if (!name.trim() || name === initialName || /^(Câu sai|Câu có cờ|Câu sai và có cờ)$/.test(name)) setName(label);
+  const groupIds = (on) => new Set([...(on.wrong ? wrong : []), ...(on.flag ? flagged : [])].map((c) => c.id));
+  const quick = (key) => {
+    const next = { ...quickOn, [key]: !quickOn[key] };
+    const before = groupIds(quickOn);
+    const after = groupIds(next);
+    setPicked((p) => {
+      const n = new Set([...p].filter((id) => !before.has(id) || after.has(id)));
+      after.forEach((id) => n.add(id));
+      return n;
+    });
+    setQuickOn(next);
+    const label = next.wrong && next.flag ? 'Câu sai và có cờ' : next.wrong ? 'Câu sai' : next.flag ? 'Câu có cờ' : '';
+    if (label && (!name.trim() || name === initialName || /^(Câu sai|Câu có cờ|Câu sai và có cờ)$/.test(name))) setName(label);
     setErr('');
   };
   const toggle = (id) => setPicked((p) => {
@@ -34,12 +45,15 @@ export default function SubsetPicker({ cards, initial, initialName, submitLabel,
   });
 
   const needle = noMarks(q.trim());
-  const list = cards.filter((c) => {
+  const matches = cards.filter((c) => {
     if (show === 'picked' && !picked.has(c.id)) return false;
     if (show === 'wrong' && !isWrong(c)) return false;
     if (show === 'flagged' && !c.flagged) return false;
     return !needle || noMarks(c.k + ' ' + answerText(c)).includes(needle);
   });
+  // Chosen questions first (each part keeps the parent's order)
+  const list = [...matches.filter((c) => picked.has(c.id)), ...matches.filter((c) => !picked.has(c.id))];
+  const numberOf = useMemo(() => new Map(cards.map((c, i) => [c.id, i + 1])), [cards]);
 
   const submit = (e) => {
     e.preventDefault();
@@ -59,13 +73,16 @@ export default function SubsetPicker({ cards, initial, initialName, submitLabel,
       <div className="field">
         <span className="lbl">Chọn nhanh</span>
         <div className="actions">
-          <button className="btn sm" type="button" disabled={!wrong.length} onClick={() => quick(wrong, 'Câu sai')}>Câu sai ({wrong.length})</button>
-          <button className="btn sm" type="button" disabled={!flagged.length} onClick={() => quick(flagged, 'Câu có cờ')}>⚑ Câu có cờ ({flagged.length})</button>
-          <button className="btn sm" type="button" disabled={!both.length} onClick={() => quick(both, 'Câu sai và có cờ')}>Cả hai ({both.length})</button>
-          <button className="btn sm ghost" type="button" disabled={!picked.size} onClick={() => setPicked(new Set())}>Bỏ chọn hết</button>
+          <button className="btn sm toggle" type="button" aria-pressed={quickOn.wrong} disabled={!wrong.length && !quickOn.wrong}
+            onClick={() => quick('wrong')}>Câu sai ({wrong.length})</button>
+          <button className="btn sm toggle" type="button" aria-pressed={quickOn.flag} disabled={!flagged.length && !quickOn.flag}
+            onClick={() => quick('flag')}>⚑ Câu có cờ ({flagged.length})</button>
+          <button className="btn sm ghost" type="button" disabled={!picked.size}
+            onClick={() => { setPicked(new Set()); setQuickOn({ wrong: false, flag: false }); }}>Bỏ chọn hết</button>
         </div>
         <span className="muted" style={{ fontSize: 13 }}>
-          “Câu sai”: đã trả lời trong lượt đang học của bộ này và chưa đúng. Có thể tick thêm / bỏ từng {unit} bên dưới.
+          Bật cả hai nút là lấy cả câu sai lẫn câu có cờ. “Câu sai”: đã trả lời trong lượt đang học của bộ này và chưa đúng.
+          Có thể tick thêm / bỏ từng {unit} bên dưới; {unit} đã chọn luôn hiện trên cùng.
         </span>
       </div>
 
@@ -81,7 +98,7 @@ export default function SubsetPicker({ cards, initial, initialName, submitLabel,
       </div>
       <ul className="picker-list">
         {list.slice(0, limit).map((c) => {
-          const n = cards.indexOf(c) + 1;
+          const n = numberOf.get(c.id);
           return (
             <li key={c.id}>
               <label className={picked.has(c.id) ? 'on' : ''}>
