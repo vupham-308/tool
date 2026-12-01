@@ -1,7 +1,8 @@
 // "My account" page: profile (display name), password change and signed-in devices of the current user.
-// Calls user-service /api/me through the gateway with the shared sign-in (sessionStorage['tb-auth']).
+// Calls user-service /api/me through the gateway with the shared sign-in (../shared/auth.js).
 import '../shared/toolbox.css';
 import { readAuth } from '../shared/toolbox.js';
+import { updateUser } from '../shared/auth.js';
 import { api, USERS } from '../admin/api.js';
 import '../admin/admin.css';
 import './account.css';
@@ -75,15 +76,9 @@ async function loadProfile() {
   $('#password').username.value = me.email;   // lets password managers attach the new password to the right account
 }
 
-/** Keeps the top bar (and other open tabs of this browser tab's session) in sync with the new name. */
+/** Keeps the top bar (and every open tab) in sync with the new name. */
 function updateStoredName(displayName) {
-  try {
-    const s = JSON.parse(sessionStorage.getItem('tb-auth') || 'null');
-    if (!s?.user) return;
-    s.user.displayName = displayName;
-    sessionStorage.setItem('tb-auth', JSON.stringify(s));
-    window.dispatchEvent(new CustomEvent('tb-auth', { detail: { source: 'account' } }));
-  } catch { /* storage blocked */ }
+  updateUser({ displayName });
 }
 
 $('#profile').addEventListener('submit', async (e) => {

@@ -11,6 +11,7 @@ public record AppProperties(
         Jwt jwt,
         Session session,
         Admin admin,
+        AuthCookie authCookie,
         List<String> corsOrigins,
         int maxLoginFails,
         Duration loginFailWindow) {
@@ -27,5 +28,13 @@ public record AppProperties(
     }
 
     public record Admin(String email, String password, String displayName) {
+    }
+
+    /**
+     * Refresh token cookie for the web UI (HttpOnly, SameSite=Strict, so page scripts never see the refresh token).
+     * path: the PUBLIC path of /api/auth as the browser sees it (through the gateway: /user-service/api/auth), so the
+     * cookie is only sent to sign-in / refresh / sign-out. secure: false only for plain-http testing on another host.
+     */
+    public record AuthCookie(String name, String path, boolean secure) {
     }
 }

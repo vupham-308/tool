@@ -2,10 +2,12 @@
 // Imports no packages, only defines 2 HTML elements:
 //   <tb-topbar current="pdf|cards|send" home="/" auth-url="/user-service">
 //   <tb-art name="pdf|cards|send">   illustration of each tool
-// Sign-in is stored in sessionStorage['tb-auth'] (same format as src/file-transfer/auth.js, src/study-quiz/auth.js).
+// Sign-in: src/shared/auth.js (refresh token in an HttpOnly cookie, access token in localStorage['tb-auth']).
 // Every sign-in state change: window fires the 'tb-auth' event.
+import { login as authLogin, logout as authLogout, readAuth, setAuthBase } from './auth.js';
 
-const KEY = 'tb-auth';
+export { readAuth };
+
 const ROLE = { ADMIN: 'Quản trị', VERIFIED_USER: 'Đã xác minh', USER: 'Chưa xác minh' };
 
 export const TOOLS = [
@@ -15,18 +17,6 @@ export const TOOLS = [
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-export function readAuth() {
-  try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; }
-}
-
-function writeAuth(state) {
-  try {
-    if (state) sessionStorage.setItem(KEY, JSON.stringify(state));
-    else sessionStorage.removeItem(KEY);
-  } catch { /* storage blocked by the browser */ }
-  window.dispatchEvent(new CustomEvent('tb-auth', { detail: { source: 'topbar' } }));
-}
 
 function deviceName(ua = navigator.userAgent || '') {
   const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
@@ -149,25 +139,10 @@ class TbTopbar extends HTMLElement {
     this.error = '';
     this.render();
     try {
-      const resp = await fetch(this.authUrl + '/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: this.email, password: f.password.value, deviceName: deviceName() }),
-      });
-      if (!resp.ok) {
-        let msg = null;
-        try { msg = (await resp.json()).message; } catch { /* not JSON */ }
-        throw new Error(msg || `Đăng nhập không thành công (mã ${resp.status}).`);
-      }
-      const t = await resp.json();
-      this.busy = false;
-      this.open = null;
-      writeAuth({
-        access: t.accessToken,
-        refresh: t.refreshToken,
-        accessExp: Date.now() + (Number(t.expiresIn) || 900) * 1000,
-        user: t.user,
-      });
+      setAuthBase(this.authUrl);
+      const password = f.password.value;
+      // Close the box before the 'tb-auth' event re-renders the bar as signed in
+      await authLogin(this.email, password, deviceName()).then(() => { this.busy = false; this.open = null; this.render(); });
     } catch (err) {
       this.busy = false;
       this.error = err instanceof TypeError ? 'Không kết nối được máy chủ đăng nhập. Thử lại sau ít phút.' : err.message;
@@ -177,16 +152,9 @@ class TbTopbar extends HTMLElement {
   }
 
   logout() {
-    const refresh = readAuth()?.refresh;
     this.open = null;
-    writeAuth(null);
-    if (refresh) {
-      fetch(this.authUrl + '/api/auth/logout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: refresh }),
-      }).catch(() => {});
-    }
+    setAuthBase(this.authUrl);
+    authLogout();
   }
 
   get authUrl() { return (this.getAttribute('auth-url') || '').replace(/\/+$/, ''); }

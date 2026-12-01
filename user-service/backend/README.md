@@ -84,8 +84,8 @@ Mọi lỗi trả JSON `{"message": "..."}` (lỗi kiểm tra dữ liệu có th
 | Method + đường dẫn | Ai gọi | Mô tả |
 |---|---|---|
 | `POST /api/auth/login` | ai cũng được | `{email, password, deviceName?}` → token (xem dưới) |
-| `POST /api/auth/refresh` | ai cũng được | `{refreshToken}` → access token + refresh token **mới** (token cũ hết dùng) |
-| `POST /api/auth/logout` | ai cũng được | `{refreshToken}` → 204, đóng phiên đó (dùng được cả khi access token đã hết hạn) |
+| `POST /api/auth/refresh` | ai cũng được | `{refreshToken}` (hoặc cookie, xem dưới) → access token + refresh token **mới** (token cũ hết dùng) |
+| `POST /api/auth/logout` | ai cũng được | `{refreshToken}` (hoặc cookie) → 204, đóng phiên đó (dùng được cả khi access token đã hết hạn) |
 | `GET /api/me` | đã đăng nhập | Thông tin của mình |
 | `PATCH /api/me` | đã đăng nhập | `{displayName}` |
 | `POST /api/me/password` | đã đăng nhập | `{currentPassword, newPassword}` → 204. Các thiết bị khác bị đăng xuất; phiên này giữ lại, gọi `refresh` để lấy access token mới |
@@ -163,7 +163,19 @@ spring:
 
 Role lấy từ claim `role`, user từ `sub`. Phiên bị thu hồi vẫn qua được ở service khác **tối đa 15 phút** (tới khi access token hết hạn và không làm mới được nữa). Cần chặt hơn thì giảm `JWT_ACCESS_TTL`, hoặc cho service đó gọi `GET /api/me` ở các thao tác quan trọng.
 
-**Lưu refresh token ở trình duyệt**: tránh localStorage nếu trang có nội dung từ nguồn khác (XSS lấy được token); app web nên giữ trong bộ nhớ hoặc sessionStorage. App di động lưu trong Keychain / Keystore.
+**Web (cookie mode)**: giao diện web gửi header `X-Auth-Mode: cookie` tới `/api/auth/login`, `/refresh`, `/logout`.
+Khi đó refresh token **không có trong JSON** (`refreshToken: null`) mà nằm trong cookie
+`tb_refresh` do server đặt: `HttpOnly; Secure; SameSite=Strict; Path=/user-service/api/auth; Max-Age=<hạn phiên>`.
+
+- Script trên trang không đọc được cookie này (XSS không lấy được refresh token); trình duyệt chỉ gửi nó tới các API đăng nhập.
+- `refresh` / `logout` đọc token từ cookie, không cần body. Header `X-Auth-Mode` là lớp chống CSRF: trang khác không gửi
+  được header tự đặt mà không qua CORS preflight (bị từ chối), nên chỉ có cookie thì bị trả 401.
+- `refresh` trả 401 thì cookie hỏng cũng bị xoá; `logout` luôn xoá cookie.
+- Chuyển phiên cũ sang cookie: `refresh` có header + `{refreshToken}` trong body thì vẫn nhận, và đặt cookie.
+- Access token (15 phút) web lưu ở `localStorage["tb-auth"]` = `{access, accessExp, user}`, dùng chung mọi tab
+  (`hub/frontend/src/shared/auth.js`: chỉ một tab làm mới mỗi lúc, nhờ Web Locks).
+
+Client khác (app di động, script) không gửi header: vẫn nhận refresh token trong JSON như cũ, lưu trong Keychain / Keystore.
 
 **Khoá ký** nằm ở `JWT_KEY_FILE` (Docker: volume `user-service-jwtkeys`, file `/data/jwt-private.pem`), tự tạo lần đầu. Hãy sao lưu file này. Mất file thì service tạo khoá mới và mọi token đã cấp hết hiệu lực (mọi người đăng nhập lại), dữ liệu user không ảnh hưởng.
 
@@ -247,6 +259,9 @@ Dùng `deploy/nginx-user-service.conf` (tên miền riêng như `id.ten-mien-cua
 | `SESSION_REUSE_GRACE` | 30s | Khoảng an toàn khi 2 tab làm mới cùng lúc |
 | `MAX_SESSIONS_PER_USER` | 20 | Số thiết bị đăng nhập tối đa mỗi user |
 | `JWT_KEY_FILE` | ./data/jwt-private.pem | Khoá RSA ký token |
+| `AUTH_COOKIE_NAME` | tb_refresh | Tên cookie refresh token (web) |
+| `AUTH_COOKIE_PATH` | /user-service/api/auth | Đường dẫn **công khai** của `/api/auth` mà trình duyệt thấy (qua gateway). Cookie chỉ được gửi tới đây |
+| `AUTH_COOKIE_SECURE` | true | Chỉ gửi qua HTTPS (localhost vẫn chạy được). `false` chỉ khi thử bằng http trên máy khác |
 | `CORS_ORIGINS` | *(trống)* | vd. `https://lumive.com.vn,https://*.lumive.com.vn` |
 | `MAX_LOGIN_FAILS` / `LOGIN_FAIL_WINDOW` | 10 / 15m | Chống dò mật khẩu (IP được gấp 5 lần) |
 
