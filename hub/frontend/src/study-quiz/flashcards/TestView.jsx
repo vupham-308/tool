@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
+import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
 import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, norm, shuffle } from './utils.js';
 
 const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm' };
 
-export default function TestView({ set, commit, onTab, studyCards, kind }) {
+export default function TestView({ set, commit, onTab, studyCards, kind, onFlag }) {
   const [TS, setTS] = useState({ count: null, types: { mc: true, tf: true, written: true }, dir: 'mix' });
   const [T, setT] = useState(null);
   const resultRef = useRef(null);
@@ -14,9 +15,10 @@ export default function TestView({ set, commit, onTab, studyCards, kind }) {
 
   const flashPool = set.cards.filter(isFlash);
 
-  const startTest = (types, count, dir, onlyKeys) => {
+  const startTest = (types, count, dir, onlyKeys, flagOnly) => {
     let pool = set.cards;
     if (onlyKeys) pool = pool.filter((c) => onlyKeys.includes(c.key));
+    if (flagOnly) pool = pool.filter((c) => c.flagged);
     const picked = shuffle(pool).slice(0, count);
     const typeSeq = shuffle(picked.map((_, i) => types[i % types.length]));
     const qs = picked.map((c, i) => {
@@ -68,6 +70,22 @@ export default function TestView({ set, commit, onTab, studyCards, kind }) {
     setT({ ...T, qs, submitted: true, ended: Date.now(), confirm: false });
     setTimeout(() => resultRef.current?.scrollIntoView({ block: 'start' }), 0);
   };
+
+  const jumpTo = (i) => {
+    const el = document.getElementById('fcq' + i);
+    if (!el) return;
+    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    el.querySelector('input:not([disabled]),button.opt:not([disabled])')?.focus({ preventScroll: true });
+  };
+  const nav = (
+    <QuestionNav
+      onJump={jumpTo}
+      items={T.qs.map((q, i) => ({
+        id: i, n: i + 1, flagged: !!q.card.flagged,
+        state: T.submitted ? (q.ok ? 'right' : 'wrong') : isAnswered(q) ? 'done' : 'todo',
+      }))}
+    />
+  );
 
   const focusNext = (i) => {
     const nx = document.getElementById('fcq' + (i + 1));
@@ -122,7 +140,9 @@ export default function TestView({ set, commit, onTab, studyCards, kind }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="study-split">
+    {nav}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
       {top}
       <div className="qlist">
         {T.qs.map((q, i) => (
@@ -132,6 +152,7 @@ export default function TestView({ set, commit, onTab, studyCards, kind }) {
             i={i}
             N={N}
             submitted={T.submitted}
+            onFlag={onFlag}
             onAnswer={(v) => setAnswer(i, v)}
             onEnter={() => focusNext(i)}
             onOverride={() => setT((t) => ({ ...t, qs: t.qs.map((x, j) => (j === i ? { ...x, ok: true, near: null } : x)) }))}
@@ -155,6 +176,7 @@ export default function TestView({ set, commit, onTab, studyCards, kind }) {
         </div>
       )}
     </div>
+    </div>
   );
 }
 
@@ -165,15 +187,18 @@ function TestSetup({ set, TS, setTS, onStart, kind }) {
   const [types, setTypes] = useState(TS.types);
   const [dir, setDir] = useState(TS.dir);
   const [err, setErr] = useState('');
+  const flaggedN = set.cards.filter((c) => c.flagged).length;
+  const [flagOnly, setFlagOnly] = useState(false);
+  const max = flagOnly && flaggedN ? flaggedN : n;
 
   useEffect(() => { setCount(String(Math.min(TS.count || n, n))); }, [n]);
 
   const begin = () => {
-    const c = Math.max(1, Math.min(n, parseInt(count, 10) || n));
+    const c = Math.max(1, Math.min(max, parseInt(count, 10) || max));
     const list = Object.keys(types).filter((k) => types[k]);
     if (!list.length && choices < n) { setErr('Chọn ít nhất một loại câu hỏi.'); return; }
     setTS({ count: c, types, dir });
-    onStart(list.length ? list : ['mc'], c, dir);
+    onStart(list.length ? list : ['mc'], c, dir, null, flagOnly && flaggedN > 0);
   };
   const check = (key) => (e) => setTypes((t) => ({ ...t, [key]: e.target.checked }));
 
@@ -182,9 +207,16 @@ function TestSetup({ set, TS, setTS, onStart, kind }) {
       <div><p className="eyebrow">Bài kiểm tra</p><h2 style={{ fontSize: 22, marginTop: 4 }}>Kiểm tra toàn bộ {n} câu</h2></div>
       <div className="setup">
         <div className="field">
-          <label className="lbl" htmlFor="tCount">Số câu hỏi (tối đa {n})</label>
-          <input id="tCount" type="number" min="1" max={n} value={count} onChange={(e) => setCount(e.target.value)} />
+          <label className="lbl" htmlFor="tCount">Số câu hỏi (tối đa {max})</label>
+          <input id="tCount" type="number" min="1" max={max} value={count} onChange={(e) => setCount(e.target.value)} />
           <span className="muted" style={{ fontSize: 13 }}>Mặc định lấy tất cả, mỗi thẻ / câu một câu hỏi.</span>
+          {flaggedN > 0 && (
+            <label className="check" style={{ marginTop: 4 }}>
+              <input type="checkbox" checked={flagOnly}
+                onChange={(e) => { setFlagOnly(e.target.checked); setCount(String(e.target.checked ? flaggedN : n)); }} />
+              {' '}⚑ Chỉ câu có cờ ({flaggedN})
+            </label>
+          )}
         </div>
         {/* Question types and direction only apply to Key - Answer cards */}
         {kind !== 'QUIZ' && choices < set.cards.length && (<>
@@ -213,7 +245,7 @@ function TestSetup({ set, TS, setTS, onStart, kind }) {
   );
 }
 
-function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride }) {
+function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag }) {
   const fieldLbl = q.type === 'choice' ? 'Câu hỏi' : q.dir === 'k2a' ? 'Key' : 'Đáp án';
   const ansLbl = q.dir === 'k2a' ? 'đáp án' : 'Key';
   const st = submitted ? (q.ok ? ' is-right' : ' is-wrong') : '';
@@ -319,7 +351,7 @@ function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride }) {
 
   return (
     <article className={'q' + st} id={'fcq' + i}>
-      <div className="q-head"><span className="mono">Câu {i + 1}/{N}</span>{verdict}</div>
+      <div className="q-head"><span className="mono">Câu {i + 1}/{N}</span><span className="q-head-r"><FlagBtn card={q.card} onFlag={onFlag} />{verdict}</span></div>
       <div><p className="eyebrow">{fieldLbl}</p><div className="prompt" style={{ marginTop: 4 }}>{q.prompt}</div></div>
       {body}
       {reveal}

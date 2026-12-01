@@ -60,6 +60,8 @@ export function createApi(auth) {
     deleteSet: (id) => call('DELETE', `/${id}`),
     saveProgress: (id, entries, keepalive = false) => call('PUT', `/${id}/progress`, entries, keepalive ? { keepalive: true } : undefined),
     resetProgress: (id) => call('DELETE', `/${id}/progress`),
+    flag: (id, questionId) => call('PUT', `/${id}/flags/${questionId}`),
+    unflag: (id, questionId) => call('DELETE', `/${id}/flags/${questionId}`),
     rounds: (id) => call('GET', `/${id}/rounds`),
     round: (id, roundId) => call('GET', `/${id}/rounds/${roundId}`),
     shares: (id) => call('GET', `/${id}/shares`),
@@ -67,6 +69,27 @@ export function createApi(auth) {
     changeShare: (id, shareId, permission) => call('PATCH', `/${id}/shares/${shareId}`, { permission }),
     revokeShare: (id, shareId) => call('DELETE', `/${id}/shares/${shareId}`),
     leaveSet: (id) => call('DELETE', `/${id}/shares/me`),
+  };
+}
+
+/**
+ * API for subsets ("bộ con"): listed / created from the parent set, then studied by their own id with their own
+ * progress, flags and history. Method names match the set API so the same views work for both.
+ */
+export function createSubsetApi(auth) {
+  const call = (method, path, body, extra) => send((u, i) => auth.fetch(u, i), 'api' + path, json(method, body, extra));
+  return {
+    list: (parentId) => call('GET', `/sets/${parentId}/subsets`),
+    create: (parentId, name, questionIds) => call('POST', `/sets/${parentId}/subsets`, { name, questionIds }),
+    get: (id) => call('GET', `/subsets/${id}`),
+    update: (id, name, questionIds) => call('PUT', `/subsets/${id}`, { name, questionIds }),
+    remove: (id) => call('DELETE', `/subsets/${id}`),
+    saveProgress: (id, entries, keepalive = false) => call('PUT', `/subsets/${id}/progress`, entries, keepalive ? { keepalive: true } : undefined),
+    resetProgress: (id) => call('DELETE', `/subsets/${id}/progress`),
+    rounds: (id) => call('GET', `/subsets/${id}/rounds`),
+    round: (id, roundId) => call('GET', `/subsets/${id}/rounds/${roundId}`),
+    flag: (id, itemId) => call('PUT', `/subsets/${id}/flags/${itemId}`),
+    unflag: (id, itemId) => call('DELETE', `/subsets/${id}/flags/${itemId}`),
   };
 }
 

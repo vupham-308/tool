@@ -12,6 +12,8 @@ import HistoryView from './HistoryView.jsx';
 import LibraryView from './LibraryView.jsx';
 import CollectionView from './CollectionView.jsx';
 import GroupStudy from './GroupStudy.jsx';
+import SubsetsPanel from './SubsetsPanel.jsx';
+import SubsetView from './SubsetView.jsx';
 
 /**
  * Two kinds of sets, each in its own small tab: Flashcard (Key - Answer cards) and Quiz (multiple-choice questions).
@@ -27,25 +29,30 @@ const TABS = {
     { id: 'quiz', label: 'Trắc nghiệm' },
     { id: 'test', label: 'Kiểm tra' },
     { id: 'cards', label: 'Danh sách thẻ' },
+    { id: 'subs', label: 'Bộ con' },
     { id: 'history', label: 'Lịch sử' },
   ],
   QUIZ: [
     { id: 'quiz', label: 'Làm bài' },
     { id: 'test', label: 'Kiểm tra' },
     { id: 'cards', label: 'Danh sách câu hỏi' },
+    { id: 'subs', label: 'Bộ con' },
     { id: 'history', label: 'Lịch sử' },
   ],
 };
 const KIND_KEY = 'study-quiz.kind';
 /**
  * Where we are, from the #hash: lib (library, the default) | import | group #col/<id> | gstudy #col/<id>/study |
- * set (study tabs of the current set: #flashcard #quiz #test #cards #history).
+ * set (study tabs of the current set: #flashcard #quiz #test #cards #subs #history) |
+ * subset #sub/<id>[/<tab>] (a subset, opened from the "Bộ con" tab of its parent).
  */
 function parseRoute(tab) {
   if (!tab || tab === 'lib') return { name: 'lib' };
   if (tab === 'import') return { name: 'import' };
   const m = /^col\/([^/]+)(\/study)?$/.exec(tab);
   if (m) return { name: m[2] ? 'gstudy' : 'group', id: m[1] };
+  const sm = /^sub\/([^/]+)(?:\/([a-z]+))?$/.exec(tab);
+  if (sm) return { name: 'subset', sub: sm[1], tab: sm[2] || '' };
   return { name: 'set', tab };
 }
 const kindOf = (set) => (set?.kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD');
@@ -207,13 +214,14 @@ export default function FlashcardsApp({ tab, onTab }) {
   }, [ctrl]);
 
   let saveBar = null;   // set below once the current set is known
+  let detail = false;   // inside a set / group: hide the page header and the Flashcard / Quiz switch
   const topbar = <tb-topbar current="cards" home="../" auth-url={authUrl} />;
   const frame = (children) => (
     <>
       {topbar}
       <div className="fc">
         <div className="app tb-page">
-          <Header />
+          {!detail && <Header />}
           {children}
         </div>
         {confirmNode}
@@ -256,9 +264,10 @@ export default function FlashcardsApp({ tab, onTab }) {
   const K = KINDS.find((k) => k.id === kind);
   const cur = ctrl.cur && kindOf(ctrl.cur) === kind ? ctrl.cur : null;
   const route = parseRoute(tab);
-  const group = route.id ? ctrl.store.collections.find((x) => x.id === route.id && x.kind === kind) : null;
+  const group = route.name === 'group' || route.name === 'gstudy' ? ctrl.store.collections.find((x) => x.id === route.id && x.kind === kind) : null;
   // A study tab without a set of this kind, or a group that is gone: back to the library
   const page = route.name === 'set' && !cur ? 'lib' : (route.name === 'group' || route.name === 'gstudy') && !group ? 'lib' : route.name;
+  detail = page === 'set' || page === 'group' || page === 'gstudy' || page === 'subset';
   const tabs = page === 'set' ? TABS[kind] : [];
   const view = page === 'import' ? 'import' : page !== 'set' ? 'none' : tabs.some((t) => t.id === tab) ? tab : tabs[0].id;
   const firstTab = TABS[kind][0].id;
@@ -302,7 +311,8 @@ export default function FlashcardsApp({ tab, onTab }) {
 
   const known = cur ? cur.cards.filter((c) => c.known).length : 0;
   const total = cur ? cur.cards.length : 0;
-  const common = { set: cur, commit, onTab, toast, active: false, editable, kind };
+  const onFlag = ctrl?.toggleFlag ? (c) => ctrl.toggleFlag(c) : undefined;
+  const common = { set: cur, commit, onTab, toast, active: false, editable, kind, onFlag };
   const save = ctrl.saving;
   // Content is saved only with this button / Ctrl+S (not on every edit)
   const canSave = server && editable && cur?.loaded && (save.state === 'dirty' || save.state === 'error');
@@ -331,6 +341,16 @@ export default function FlashcardsApp({ tab, onTab }) {
       onStudy={() => onTab('col/' + group.id + '/study')} toast={toast} confirm={confirm} />;
   } else if (page === 'gstudy') {
     main = <GroupStudy key={group.id} ctrl={ctrl} group={group} K={K} onBack={() => onTab('col/' + group.id)} toast={toast} />;
+  } else if (page === 'subset') {
+    const back = () => {
+      const sub = ctrl.subs.get(route.sub);
+      if (sub?.parentId && ctrl.store.sets.some((x) => x.id === sub.parentId)) {
+        if (ctrl.store.current !== sub.parentId) selectSet(sub.parentId);
+        onTab('subs');
+      } else toLibrary();
+    };
+    main = <SubsetView key={route.sub} ctrl={ctrl} id={route.sub} tab={route.tab} onTab={onTab} onBack={back}
+      toast={toast} confirm={confirm} unit={K.unit} />;
   } else if (cur && !cur.loaded && page === 'set') {
     main = cur.loadError ? (
       <div className="panel empty">
@@ -363,6 +383,9 @@ export default function FlashcardsApp({ tab, onTab }) {
                 resetModes={resetModes}
                 onSetDeleted={() => { setFlashPreset(null); resetModes(); toLibrary(); }}
               />
+            </section>}
+            {view === 'subs' && <section>
+              <SubsetsPanel ctrl={ctrl} set={cur} active unit={K.unit} toast={toast} onOpen={(id) => onTab('sub/' + id)} />
             </section>}
             {server && (
               <section hidden={view !== 'history'}>
@@ -401,7 +424,7 @@ export default function FlashcardsApp({ tab, onTab }) {
       )}
       {server && ctrl.error && <p className="status err" role="alert">{ctrl.error}</p>}
 
-      <div className="kind-switch" role="tablist" aria-label="Loại bộ">
+      {!detail && <div className="kind-switch" role="tablist" aria-label="Loại bộ">
         {KINDS.map((k) => (
           <button
             key={k.id}
@@ -414,7 +437,7 @@ export default function FlashcardsApp({ tab, onTab }) {
             <span className="n">{ctrl.store.sets.filter((s) => kindOf(s) === k.id).length}</span>
           </button>
         ))}
-      </div>
+      </div>}
 
       {page === 'set' && cur && (
         <section className="sethead">

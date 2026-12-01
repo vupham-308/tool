@@ -18,7 +18,7 @@ const TABS = {
 export default function GroupStudy({ ctrl, group: g, K, onBack, toast }) {
   const open = g.setIds.filter((id) => ctrl.store.sets.some((s) => s.id === id));
   const [chosen, setChosen] = useState(open);
-  const [mode, setMode] = useState('all');   // all | unknown
+  const [mode, setMode] = useState('all');   // all | unknown | flagged
   const [limit, setLimit] = useState('');
   const [session, setSession] = useState(null);   // { set, members }
   const [tab, setTab] = useState(TABS[g.kind][0][0]);
@@ -36,10 +36,12 @@ export default function GroupStudy({ ctrl, group: g, K, onBack, toast }) {
       const members = chosen.map((id) => byId.get(id)).filter((s) => s?.loaded);
       let cards = members.flatMap((s) => s.cards);
       if (mode === 'unknown') cards = cards.filter((c) => !c.known);
+      if (mode === 'flagged') cards = cards.filter((c) => c.flagged);
       const n = parseInt(limit, 10);
       if (n > 0 && n < cards.length) cards = shuffle(cards).slice(0, n);
       if (!cards.length) {
-        toast(mode === 'unknown' ? 'Không còn câu nào chưa thuộc trong các bộ đã chọn.' : 'Các bộ đã chọn chưa có câu nào.');
+        toast(mode === 'unknown' ? 'Không còn câu nào chưa thuộc trong các bộ đã chọn.'
+          : mode === 'flagged' ? 'Các bộ đã chọn chưa có câu nào được gắn cờ.' : 'Các bộ đã chọn chưa có câu nào.');
         return;
       }
       setSession({
@@ -85,6 +87,7 @@ export default function GroupStudy({ ctrl, group: g, K, onBack, toast }) {
             <legend className="lbl">Câu hỏi</legend>
             <label className="check"><input type="radio" name="gmode" checked={mode === 'all'} onChange={() => setMode('all')} /> Tất cả</label>
             <label className="check"><input type="radio" name="gmode" checked={mode === 'unknown'} onChange={() => setMode('unknown')} /> Chỉ câu chưa thuộc</label>
+            <label className="check"><input type="radio" name="gmode" checked={mode === 'flagged'} onChange={() => setMode('flagged')} /> Chỉ câu có cờ</label>
             <label className="group-limit">
               Giới hạn
               <input type="number" min="1" placeholder="tất cả" value={limit} onChange={(e) => setLimit(e.target.value)} />
@@ -107,7 +110,7 @@ export default function GroupStudy({ ctrl, group: g, K, onBack, toast }) {
   const set = session.set;
   const commit = () => ctrl.commitProgress(session.members);
   const onTab = (t) => { if (TABS[g.kind].some(([id]) => id === t)) setTab(t); };
-  const common = { set, commit, onTab, toast, editable: false, kind: g.kind };
+  const common = { set, commit, onTab, toast, editable: false, kind: g.kind, onFlag: (c) => ctrl.toggleFlag(c) };
   const studyCards = (keys) => {
     if (g.kind !== 'FLASHCARD') return;
     setPreset(keys);

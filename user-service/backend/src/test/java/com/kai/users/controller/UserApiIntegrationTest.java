@@ -106,6 +106,11 @@ class UserApiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(phoneBody))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         call(get("/api/admin/users"), null, access(laptop), 403);
+        // Lookup used by other services before sharing: yes / no only, signed-in users only
+        call(get("/api/users/exists").param("email", " Admin@Test.vn "), null, access(laptop), 204);
+        call(get("/api/users/exists").param("email", "ghost@example.com"), null, access(laptop), 404);
+        call(get("/api/users/exists"), null, access(laptop), 404);
+        call(get("/api/users/exists").param("email", "an@example.com"), null, null, 401);
         JsonNode mine = call(get("/api/me/sessions"), null, access(laptop), 200);
         assertThat(mine.size()).isEqualTo(2);
         assertThat(mine.get(0).get("deviceName").asText()).isEqualTo("iPhone · Safari");

@@ -90,6 +90,7 @@ Mọi lỗi trả JSON `{"message": "..."}` (lỗi kiểm tra dữ liệu có th
 | `PATCH /api/me` | đã đăng nhập | `{displayName}` |
 | `POST /api/me/password` | đã đăng nhập | `{currentPassword, newPassword}` → 204. Các thiết bị khác bị đăng xuất; phiên này giữ lại, gọi `refresh` để lấy access token mới |
 | `GET /api/me/sessions` | đã đăng nhập | Các thiết bị đang đăng nhập, có đánh dấu `current` |
+| `GET /api/users/exists?email=` | đã đăng nhập | 204 nếu email có tài khoản, 404 nếu không (không trả thông tin gì khác). study-quiz gọi trước khi chia sẻ |
 | `DELETE /api/me/sessions/{id}` | đã đăng nhập | Đăng xuất một thiết bị của mình |
 | `DELETE /api/me/sessions` | đã đăng nhập | Đăng xuất mọi thiết bị **khác** |
 | `GET /api/admin/users?q=&role=&page=0&size=20` | ADMIN | Tìm theo email/tên, lọc theo role, mới nhất trước → `{items, total, page, size}` |

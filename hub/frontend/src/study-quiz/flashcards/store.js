@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
-import { createApi, createCollectionApi } from '../api.js';
+import { createApi, createCollectionApi, createSubsetApi } from '../api.js';
 import { gradeChoice, isChoice, cardProblem, newFlashcard, uid } from './utils.js';
 
 /*
@@ -41,10 +41,11 @@ export const isOwner = (set) => !!set && set.role === 'OWNER';
 
 /* ---------------- conversion to / from the server ---------------- */
 
-function fromServer(q, p) {
+function fromServer(q, p, flagged = false) {
   const c = {
     key: q.id, id: q.id, type: q.type, k: q.prompt, a: q.answer || '', explain: q.explain || '', theory: q.theory || '',
     options: q.options || [], correct: q.correct || [], multi: !!q.multi, known: !!p?.isCorrect, selected: p?.selected || null,
+    flagged, answered: !!p,
   };
   if (!isChoice(c)) { delete c.options; delete c.correct; delete c.multi; }
   return c;
@@ -90,6 +91,11 @@ class ServerStore {
     this.userId = auth.user.id;
     this.api = createApi(auth);
     this.groupApi = createCollectionApi(auth);
+    this.subApi = createSubsetApi(auth);
+    // Subsets: id -> loaded subset (a read-only set-like object: { subset: true, parentId, cards… });
+    // subLists: parent id -> the caller's subsets of it (summaries)
+    this.subs = new Map();
+    this.subLists = new Map();
     this.bump = () => { if (!this.disposed) bump(); };
     // collections: groups of sets ({ id, name, kind, role, ownerEmail, setIds })
     this.store = { sets: [], current: null, collections: [] };
@@ -225,7 +231,8 @@ class ServerStore {
       s.kind = d.kind || s.kind || 'FLASHCARD';
       s.ownerEmail = d.ownerEmail;
       s.version = d.version;
-      s.cards = d.questions.map((q) => fromServer(q, d.progress[q.id]));
+      const flags = new Set(d.flags || []);
+      s.cards = d.questions.map((q) => fromServer(q, d.progress[q.id], flags.has(q.id)));
       this.applyPending(s);
       s.cards.forEach((c) => this.cardSnap.set(c, progKey(c)));
       this.contentSnap.set(s.id, contentKey(s.name, s.cards));
@@ -359,12 +366,14 @@ class ServerStore {
       const k = progKey(c);
       if (k === (this.cardSnap.get(c) ?? BLANK)) continue;
       this.cardSnap.set(c, k);
-      this.enqueue(s.id, c);
+      this.enqueue(s.id, c, !!s.subset);
     }
   }
 
-  enqueue(setId, c) {
+  enqueue(setId, c, sub = false) {
     const e = { userId: this.userId, setId, questionId: c.id, answeredAt: new Date().toISOString() };
+    if (sub) e.sub = true;   // progress of a subset (sent to /api/subsets)
+    c.answered = true;
     if (isChoice(c)) e.selected = c.selected || (c.known ? [...c.correct] : []);
     else e.isCorrect = !!c.known;
     this.pending = this.pending.filter((x) => !(x.userId === e.userId && x.setId === setId && x.questionId === c.id));
@@ -375,7 +384,7 @@ class ServerStore {
 
   applyPending(s) {
     for (const e of this.pending) {
-      if (e.userId !== this.userId || e.setId !== s.id) continue;
+      if (e.userId !== this.userId || e.setId !== s.id || !!e.sub !== !!s.subset) continue;
       const c = s.cards.find((x) => x.id === e.questionId);
       if (!c) continue;
       if (isChoice(c)) { c.selected = e.selected || []; c.known = gradeChoice(c, c.selected); }
@@ -390,12 +399,12 @@ class ServerStore {
     if (!mine.length) return;
     this.flushing = true;
     const bySet = new Map();
-    mine.forEach((e) => bySet.set(e.setId, [...(bySet.get(e.setId) || []), e]));
+    mine.forEach((e) => { const k = (e.sub ? 's:' : '') + e.setId; bySet.set(k, [...(bySet.get(k) || []), e]); });
     try {
-      for (const [setId, list] of bySet) {
+      for (const list of bySet.values()) {
         const body = list.map(({ questionId, selected, isCorrect, answeredAt }) => ({ questionId, selected, isCorrect, answeredAt }));
         try {
-          await this.api.saveProgress(setId, body, keepalive);
+          await (list[0].sub ? this.subApi : this.api).saveProgress(list[0].setId, body, keepalive);
           this.removePending(list);
         } catch (e) {
           if (e.status === 404 || e.status === 400) this.removePending(list);   // set gone / invalid data: drop it
@@ -443,13 +452,107 @@ class ServerStore {
     this.drop(set);
   }
 
+  /**
+   * Flag / unflag a question for oneself (any role, kept when progress is reset). Sent right away, not with "Lưu".
+   * Works for cards of any loaded set (group study mixes cards of several sets).
+   */
+  async toggleFlag(c) {
+    const s = this.store.sets.find((x) => x.loaded && x.cards.includes(c))
+      || [...this.subs.values()].find((x) => x.loaded && x.cards.includes(c));
+    if (!s) return;
+    if (!UUID.test(c.id)) { this.onToast('Bấm Lưu bộ trước khi gắn cờ câu vừa thêm.'); return; }
+    const on = !c.flagged;
+    c.flagged = on;
+    this.bump();
+    const api = this.apiFor(s);
+    try {
+      await (on ? api.flag(s.id, c.id) : api.unflag(s.id, c.id));
+    } catch (e) {
+      c.flagged = !on;
+      this.bump();
+      this.onToast(e.message);
+    }
+  }
+
+  /** Progress / history / flag calls of a set or of a subset (same method names). */
+  apiFor(set) { return set?.subset ? this.subApi : this.api; }
+
+  /* ---------- subsets ---------- */
+
+  /** The caller's subsets of a parent set (summaries), kept in subLists. */
+  async loadSubsets(parentId) {
+    const list = await this.subApi.list(parentId);
+    this.subLists.set(parentId, list);
+    this.bump();
+    return list;
+  }
+
+  /** Loads (or reloads) a subset: the parent's questions under the subset's item ids, its own progress and flags. */
+  async loadSubset(id) {
+    const old = this.subs.get(id);
+    const s = old || { id, subset: true, loaded: false, cards: [] };
+    s.loading = true;
+    s.loadError = null;
+    this.subs.set(id, s);
+    this.bump();
+    try {
+      this.fillSubset(s, await this.subApi.get(id));
+    } catch (e) {
+      s.loadError = e.status === 404 ? 'Bộ con không còn (bộ cha đã bị xoá hoặc bạn không còn quyền xem).' : e.message;
+      s.gone = e.status === 404;
+    } finally {
+      s.loading = false;
+      this.bump();
+    }
+    return s;
+  }
+
+  fillSubset(s, d) {
+    const flags = new Set(d.flags || []);
+    s.name = d.name;
+    s.parentId = d.parentId;
+    s.parentName = d.parentName;
+    s.kind = d.kind || 'FLASHCARD';
+    s.role = 'VIEWER';   // content comes from the parent: never edited here
+    s.sources = d.sources || {};
+    s.cards = d.questions.map((q) => fromServer(q, d.progress[q.id], flags.has(q.id)));
+    this.applyPending(s);
+    s.cards.forEach((c) => this.cardSnap.set(c, progKey(c)));
+    s.loaded = true;
+    this.subs.set(s.id, s);
+  }
+
+  async createSubset(parentId, name, questionIds) {
+    const d = await this.subApi.create(parentId, name, questionIds);
+    const s = { id: d.id, subset: true, cards: [] };
+    this.fillSubset(s, d);
+    await this.loadSubsets(parentId).catch(() => {});
+    return s;
+  }
+
+  /** New name / question list: questions kept keep their progress and flags in the subset. */
+  async updateSubset(s, name, questionIds) {
+    await this.flush();
+    this.fillSubset(s, await this.subApi.update(s.id, name, questionIds));
+    this.loadSubsets(s.parentId).catch(() => {});
+    this.bump();
+  }
+
+  async deleteSubset(s) {
+    await this.subApi.remove(s.id);
+    this.subs.delete(s.id);
+    this.pending = this.pending.filter((e) => !(e.sub && e.setId === s.id));
+    writePending(this.pending);
+    await this.loadSubsets(s.parentId).catch(() => {});
+  }
+
   /** Reset progress: the server saves the current round to history and starts a new one. */
   async resetProgress(set) {
     await this.flush();
-    await this.api.resetProgress(set.id);
+    await this.apiFor(set).resetProgress(set.id);
     this.pending = this.pending.filter((e) => !(e.userId === this.userId && e.setId === set.id));
     writePending(this.pending);
-    set.cards.forEach((c) => { c.known = false; c.selected = null; this.cardSnap.set(c, progKey(c)); });
+    set.cards.forEach((c) => { c.known = false; c.selected = null; c.answered = false; this.cardSnap.set(c, progKey(c)); });
     this.bump();
   }
 

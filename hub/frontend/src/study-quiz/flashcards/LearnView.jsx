@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
+import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
 import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, shuffle } from './utils.js';
 
 /**
  * Quiz: Key - Answer cards get 4 generated options from other cards; CHOICE questions use their own options
  * (multi-select: tick then press Check). A wrong answer goes back to the end of the queue.
  */
-export default function LearnView({ set, commit, active, onTab, kind }) {
+export default function LearnView({ set, commit, active, onTab, kind, onFlag }) {
   const [L, setL] = useState(null);
   const nextBtn = useRef(null);
   const byKey = (key) => set.cards.find((c) => c.key === key);
@@ -18,9 +19,12 @@ export default function LearnView({ set, commit, active, onTab, kind }) {
     if (head) opts = isChoice(head) ? shuffle(head.options) : buildOptions(head, state.dir === 'k2a' ? 'a' : 'k', set.cards);
     return { ...state, answered: false, pick: null, picks: [], opts };
   };
-  const start = (dir) => {
-    const ids = shuffle(set.cards.map((c) => c.key));
-    setL(withOpts({ dir: dir || (L && L.dir) || 'k2a', queue: ids, total: ids.length, mastered: [], missed: {}, started: Date.now() }));
+  // flagOnly: study only the flagged questions (kept between restarts until turned off)
+  const start = (dir, flagOnly = L?.flagOnly && set.cards.some((c) => c.flagged)) => {
+    const order = set.cards.filter((c) => !flagOnly || c.flagged).map((c) => c.key);
+    const ids = shuffle(order);
+    setL(withOpts({ dir: dir || (L && L.dir) || 'k2a', order, flagOnly: !!flagOnly, queue: ids, total: ids.length,
+      mastered: [], missed: {}, started: Date.now() }));
   };
 
   // Start when the tab is first opened (so the timer counts from when studying really starts)
@@ -62,6 +66,11 @@ export default function LearnView({ set, commit, active, onTab, kind }) {
     finish(c, gradeChoice(c, L.picks), L.picks);
   };
   const advance = () => setL((s) => withOpts({ ...s, queue: s.queue.slice(1) }));
+  // Sidebar: go to a question now (also one already answered right: it is asked again)
+  const jump = (key) => setL((s) => {
+    const rest = (s.answered ? s.queue.slice(1) : s.queue).filter((k) => k !== key);
+    return withOpts({ ...s, queue: [key, ...rest] });
+  });
 
   useEffect(() => { if (L && L.answered) nextBtn.current?.focus({ preventScroll: true }); }, [L]);
 
@@ -71,6 +80,7 @@ export default function LearnView({ set, commit, active, onTab, kind }) {
     const onKey = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
       if (/^[1-9]$/.test(e.key)) choose(+e.key - 1);
+      else if ((e.key === 'f' || e.key === 'F') && onFlag && L.queue.length) { const c = byKey(L.queue[0]); if (c) onFlag(c); }
       else if (e.key === 'Enter' && !e.target.closest('button')) {
         e.preventDefault();
         if (L.answered) advance(); else check();
@@ -85,6 +95,19 @@ export default function LearnView({ set, commit, active, onTab, kind }) {
   if (!L) return null;
 
   const pct = L.total ? (L.mastered.length / L.total) * 100 : 0;
+  const flaggedN = set.cards.filter((x) => x.flagged).length;
+  const nav = (
+    <QuestionNav
+      onJump={jump}
+      items={L.order.map((key, i) => {
+        const x = byKey(key);
+        return {
+          id: key, n: i + 1, flagged: !!x?.flagged, current: L.queue[0] === key,
+          state: L.mastered.includes(key) ? 'right' : L.missed[key] ? 'wrong' : 'todo',
+        };
+      })}
+    />
+  );
   const head = (
     <>
       <div className="learn-head">
@@ -97,6 +120,11 @@ export default function LearnView({ set, commit, active, onTab, kind }) {
         ) : (
           <button className="btn sm" type="button" onClick={() => start()}>Làm lại từ đầu</button>
         )}
+        {(flaggedN > 0 || L.flagOnly) && (
+          <button className="btn sm toggle" type="button" aria-pressed={L.flagOnly} onClick={() => start(L.dir, !L.flagOnly)}>
+            ⚑ Chỉ câu có cờ ({flaggedN})
+          </button>
+        )}
         <span className="mono muted" style={{ fontSize: 13 }}>{L.mastered.length} / {L.total} đã đúng</span>
       </div>
       <div className="bar"><i style={{ width: pct + '%' }} /></div>
@@ -108,6 +136,8 @@ export default function LearnView({ set, commit, active, onTab, kind }) {
       .map(([key, n]) => ({ c: byKey(key), n })).filter((x) => x.c);
     const firstTry = L.total - Object.keys(L.missed).length;
     return (
+      <div className="study-split">
+      {nav}
       <div className="learn">
         {head}
         <div className="qcard">
@@ -130,6 +160,7 @@ export default function LearnView({ set, commit, active, onTab, kind }) {
           </div>
         </div>
       </div>
+      </div>
     );
   }
 
@@ -143,12 +174,17 @@ export default function LearnView({ set, commit, active, onTab, kind }) {
   const ok = L.answered && (choice ? gradeChoice(c, L.pick) : L.pick === c.key);
 
   return (
+    <div className="study-split">
+    {nav}
     <div className="learn">
       {head}
       <div className="qcard">
         <div className="q-head">
           <span className="eyebrow">{choice ? (c.multi ? 'Chọn tất cả đáp án đúng' : 'Câu hỏi') : L.dir === 'k2a' ? 'Key' : 'Đáp án'}</span>
-          <span className="mono">Còn {L.queue.length} lượt</span>
+          <span className="q-head-r">
+            <FlagBtn card={c} onFlag={onFlag} />
+            <span className="mono">Còn {L.queue.length} lượt</span>
+          </span>
         </div>
         <div className="prompt">{prompt}</div>
         <p className="eyebrow">
@@ -189,6 +225,7 @@ export default function LearnView({ set, commit, active, onTab, kind }) {
         )}
         {L.answered && <Extras card={c} />}
       </div>
+    </div>
     </div>
   );
 }
