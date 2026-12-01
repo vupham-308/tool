@@ -69,3 +69,21 @@ export function createApi(auth) {
     leaveSet: (id) => call('DELETE', `/${id}/shares/me`),
   };
 }
+
+/** API for groups of sets (/api/collections): library, sets of a group, sharing a group. */
+export function createCollectionApi(auth) {
+  const call = (method, path, body) => send((u, i) => auth.fetch(u, i), 'api/collections' + path, json(method, body));
+  return {
+    list: () => call('GET', ''),
+    create: (name, kind) => call('POST', '', { name, kind }),
+    rename: (id, name) => call('PATCH', `/${id}`, { name }),
+    remove: (id) => call('DELETE', `/${id}`),
+    setSets: (id, setIds) => call('PUT', `/${id}/sets`, { setIds }),
+    // Same names as the set API, so the share panel works for both
+    shares: (id) => call('GET', `/${id}/shares`),
+    share: (id, email, permission) => call('POST', `/${id}/shares`, { email, permission }),
+    changeShare: (id, shareId, permission) => call('PATCH', `/${id}/shares/${shareId}`, { permission }),
+    revokeShare: (id, shareId) => call('DELETE', `/${id}/shares/${shareId}`),
+    leave: (id) => call('DELETE', `/${id}/shares/me`),
+  };
+}

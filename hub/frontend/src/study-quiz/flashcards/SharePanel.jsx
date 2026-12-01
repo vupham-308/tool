@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 
 const PERM = { VIEW: 'Chỉ xem', EDIT: 'Được sửa' };
 
-/** Share the set with other accounts by email (only the owner sees this panel). */
-export default function SharePanel({ set, api, toast, confirm }) {
+/**
+ * Share a set (or a group, group = true) with other accounts by email (only the owner sees this panel).
+ * api: the set API or the group API (same method names).
+ */
+export default function SharePanel({ set, api, toast, confirm, group = false }) {
   const [list, setList] = useState(null);
   const [email, setEmail] = useState('');
   const [perm, setPerm] = useState('VIEW');
@@ -27,7 +30,7 @@ export default function SharePanel({ set, api, toast, confirm }) {
     try {
       const s = await api.share(set.id, email, perm);
       setEmail('');
-      toast('Đã chia sẻ “' + set.name + '” cho ' + s.email + ' (' + PERM[s.permission].toLowerCase() + ')');
+      toast('Đã chia sẻ ' + (group ? 'nhóm ' : '') + '“' + set.name + '” cho ' + s.email + ' (' + PERM[s.permission].toLowerCase() + ')');
       await load();
     } catch (e2) {
       setErr(e2.message);
@@ -47,7 +50,13 @@ export default function SharePanel({ set, api, toast, confirm }) {
   };
 
   const revoke = async (s) => {
-    const ok = await confirm({
+    const ok = await confirm(group ? {
+      title: 'Thu hồi quyền của ' + s.email + '?',
+      message: 'Người này sẽ không xem được nhóm “' + set.name + '” và các bộ của bạn trong nhóm nữa '
+        + '(trừ bộ bạn chia sẻ riêng cho họ). Tiến độ học của họ được giữ lại.',
+      confirmLabel: 'Thu hồi',
+      danger: true,
+    } : {
       title: 'Thu hồi quyền của ' + s.email + '?',
       message: 'Người này sẽ không xem được bộ “' + set.name + '” nữa. Toàn bộ tiến độ và lịch sử học của họ với bộ này '
         + 'sẽ bị xoá vĩnh viễn và không khôi phục được, kể cả khi bạn chia sẻ lại sau này.',
@@ -64,17 +73,20 @@ export default function SharePanel({ set, api, toast, confirm }) {
     }
   };
 
+  const idPrefix = group ? 'groupShare' : 'share';
   return (
     <div className="panel share">
-      <h3 style={{ fontSize: 16 }}>Chia sẻ bộ thẻ</h3>
+      <h3 style={{ fontSize: 16 }}>{group ? 'Chia sẻ nhóm' : 'Chia sẻ bộ thẻ'}</h3>
       <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-        Người được chia sẻ đăng nhập bằng tài khoản của họ và có tiến độ riêng; bạn không xem được tiến độ của họ.
+        {group
+          ? 'Người nhận học được mọi bộ của bạn trong nhóm, kể cả bộ thêm vào sau. Bộ người khác chia sẻ cho bạn không được chuyển tiếp.'
+          : 'Người được chia sẻ đăng nhập bằng tài khoản của họ và có tiến độ riêng; bạn không xem được tiến độ của họ.'}
       </p>
       <form className="share-form" onSubmit={add}>
-        <label className="sr" htmlFor="shareEmail">Email người nhận</label>
-        <input id="shareEmail" type="email" required placeholder="email@vi-du.vn" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <label className="sr" htmlFor="sharePerm">Quyền</label>
-        <select id="sharePerm" value={perm} onChange={(e) => setPerm(e.target.value)}>
+        <label className="sr" htmlFor={idPrefix + 'Email'}>Email người nhận</label>
+        <input id={idPrefix + 'Email'} type="email" required placeholder="email@vi-du.vn" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label className="sr" htmlFor={idPrefix + 'Perm'}>Quyền</label>
+        <select id={idPrefix + 'Perm'} value={perm} onChange={(e) => setPerm(e.target.value)}>
           <option value="VIEW">{PERM.VIEW}</option>
           <option value="EDIT">{PERM.EDIT}</option>
         </select>

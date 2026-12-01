@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
-import { createApi } from '../api.js';
+import { createApi, createCollectionApi } from '../api.js';
 import { gradeChoice, isChoice, cardProblem, newFlashcard, uid } from './utils.js';
 
 /*
@@ -89,8 +89,10 @@ class ServerStore {
     this.auth = auth;
     this.userId = auth.user.id;
     this.api = createApi(auth);
+    this.groupApi = createCollectionApi(auth);
     this.bump = () => { if (!this.disposed) bump(); };
-    this.store = { sets: [], current: null };
+    // collections: groups of sets ({ id, name, kind, role, ownerEmail, setIds })
+    this.store = { sets: [], current: null, collections: [] };
     this.ready = false;
     this.error = null;
     this.saving = { state: 'saved', msg: '' };   // saved | dirty | saving | invalid | error
@@ -134,7 +136,10 @@ class ServerStore {
   async reloadList() {
     let list;
     try {
-      list = await this.api.listSets();
+      // Groups are optional: an older server without /api/collections just shows no groups
+      const [sets, groups] = await Promise.all([this.api.listSets(), this.groupApi.list().catch(() => null)]);
+      list = sets;
+      if (groups) this.store.collections = groups;
     } catch (e) {
       this.error = e.message;
       this.ready = true;
@@ -159,6 +164,52 @@ class ServerStore {
     this.ready = true;
     this.bump();
     if (this.cur && !this.cur.loaded) await this.load(this.cur.id);
+  }
+
+  /** Loads every set of the list that is not loaded yet (studying a whole group). */
+  async loadMany(ids) {
+    await Promise.all(ids.map((id) => {
+      const s = this.store.sets.find((x) => x.id === id);
+      return s && !s.loaded ? this.load(id) : null;
+    }));
+  }
+
+  /** Answers given while studying a group: progress goes to each card's own set. */
+  commitProgress(sets) {
+    for (const s of sets) if (s?.loaded) this.diffProgress(s);
+    this.bump();
+  }
+
+  /* ---------- groups ---------- */
+
+  async createCollection(name, kind) {
+    const g = await this.groupApi.create(name, kind);
+    this.store.collections = [g, ...this.store.collections];
+    this.bump();
+    return g;
+  }
+
+  async renameCollection(g, name) {
+    Object.assign(g, await this.groupApi.rename(g.id, name));
+    this.bump();
+  }
+
+  async setCollectionSets(g, setIds) {
+    Object.assign(g, await this.groupApi.setSets(g.id, setIds));
+    this.bump();
+  }
+
+  async deleteCollection(g) {
+    await this.groupApi.remove(g.id);
+    this.store.collections = this.store.collections.filter((x) => x.id !== g.id);
+    this.bump();
+  }
+
+  /** Leaves a group shared with me: its sets may disappear from the list, so reload it. */
+  async leaveCollection(g) {
+    await this.groupApi.leave(g.id);
+    this.store.collections = this.store.collections.filter((x) => x.id !== g.id);
+    await this.reloadList();
   }
 
   async load(id) {

@@ -1,0 +1,183 @@
+import { useMemo, useState } from 'react';
+import { noMarks } from './utils.js';
+
+/** Counts of a set from the list (or from its cards once loaded). */
+export function setStats(s) {
+  if (s.loaded) return { total: s.cards.length, known: s.cards.filter((c) => c.known).length };
+  return { total: s.questionCount || 0, known: s.correctCount || 0 };
+}
+
+/** Counts of a group: sum over the member sets the user can open (others are locked). */
+export function groupStats(g, sets) {
+  const byId = new Map(sets.map((s) => [s.id, s]));
+  let total = 0;
+  let known = 0;
+  let open = 0;
+  for (const id of g.setIds || []) {
+    const s = byId.get(id);
+    if (!s) continue;
+    const st = setStats(s);
+    total += st.total;
+    known += st.known;
+    open++;
+  }
+  return { total, known, open, locked: (g.setIds || []).length - open };
+}
+
+const pct = (known, total) => (total ? Math.round((known / total) * 100) : 0);
+
+function Bar({ known, total }) {
+  return <div className="bar"><i style={{ width: pct(known, total) + '%' }} /></div>;
+}
+
+/**
+ * Library of one kind (Flashcard / Quiz): groups, my sets, sets shared with me. Opening a set goes to the study tabs,
+ * opening a group goes to the group page.
+ */
+export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onNew, toast }) {
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState('recent');
+  const [newGroup, setNewGroup] = useState(null);   // null | name being typed
+  const [busy, setBusy] = useState(false);
+  const [addFor, setAddFor] = useState(null);       // set id whose "add to group" menu is open
+
+  const f = noMarks(q.trim());
+  const match = (name) => !f || noMarks(name).includes(f);
+  const order = (list) => (sort === 'name' ? [...list].sort((a, b) => a.name.localeCompare(b.name, 'vi')) : list);
+
+  const allSets = ctrl.store.sets.filter((s) => (s.kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD') === kind);
+  const groups = order(ctrl.store.collections.filter((g) => g.kind === kind && match(g.name)));
+  const mine = order(allSets.filter((s) => s.role === 'OWNER' && match(s.name)));
+  const shared = order(allSets.filter((s) => s.role !== 'OWNER' && match(s.name)));
+  const myGroups = useMemo(() => ctrl.store.collections.filter((g) => g.kind === kind && g.role === 'OWNER'),
+    [ctrl.store.collections, kind]);
+
+  const createGroup = async (e) => {
+    e.preventDefault();
+    if (!newGroup?.trim()) return;
+    setBusy(true);
+    try {
+      const g = await ctrl.createCollection(newGroup.trim(), kind);
+      setNewGroup(null);
+      onOpenGroup(g.id, true);
+    } catch (ex) {
+      toast(ex.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleIn = async (g, setId) => {
+    const ids = g.setIds.includes(setId) ? g.setIds.filter((x) => x !== setId) : [...g.setIds, setId];
+    try {
+      await ctrl.setCollectionSets(g, ids);
+      toast(g.setIds.includes(setId) ? 'Đã thêm vào nhóm “' + g.name + '”' : 'Đã bỏ khỏi nhóm “' + g.name + '”');
+    } catch (ex) {
+      toast(ex.message);
+    }
+  };
+
+  const setRow = (s) => {
+    const st = setStats(s);
+    return (
+      <li key={s.id} className="lib-row">
+        <button type="button" className="lib-open" onClick={() => onOpenSet(s.id)}>
+          <span className="lib-name">{s.name}</span>
+          <span className="lib-sub">
+            {st.total} {K.unit}{s.role !== 'OWNER' ? ' · ' + (s.ownerEmail ? 'của ' + s.ownerEmail : 'được chia sẻ') + (s.role === 'EDITOR' ? ' · được sửa' : ' · chỉ xem') : ''}
+          </span>
+          <span className="lib-mastery"><span className="mono">{pct(st.known, st.total)}%</span><Bar {...st} /></span>
+        </button>
+        {myGroups.length > 0 && (
+          <div className="lib-more">
+            <button type="button" className="btn sm" aria-expanded={addFor === s.id} onClick={() => setAddFor(addFor === s.id ? null : s.id)}>
+              Nhóm ▾
+            </button>
+            {addFor === s.id && (
+              <div className="lib-menu" role="menu">
+                <p className="muted">Thêm vào nhóm</p>
+                {myGroups.map((g) => (
+                  <label key={g.id} className="check">
+                    <input type="checkbox" checked={g.setIds.includes(s.id)} onChange={() => toggleIn(g, s.id)} /> {g.name}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  const empty = !allSets.length && !groups.length && !f;
+
+  return (
+    <div className="library" onClick={(e) => { if (addFor && !e.target.closest('.lib-more')) setAddFor(null); }}>
+      <div className="lib-tools">
+        <label className="sr" htmlFor="libSearch">Tìm {K.setWord} hoặc nhóm</label>
+        <input id="libSearch" type="search" placeholder={'Tìm ' + K.setWord + ' hoặc nhóm…'} value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="sr" htmlFor="libSort">Sắp xếp</label>
+        <select id="libSort" value={sort} onChange={(e) => setSort(e.target.value)}>
+          <option value="recent">Mới sửa gần đây</option>
+          <option value="name">Tên A – Z</option>
+        </select>
+        <button className="btn" type="button" onClick={() => setNewGroup('')}>+ Nhóm mới</button>
+        <button className="btn primary" type="button" onClick={onNew}>+ Thêm mới</button>
+      </div>
+
+      {newGroup !== null && (
+        <form className="panel lib-newgroup" onSubmit={createGroup}>
+          <label className="lbl" htmlFor="newGroupName">Tên nhóm</label>
+          <div className="lib-newgroup-row">
+            <input id="newGroupName" autoFocus maxLength={200} placeholder="vd: PRM393 – Tất cả đề" value={newGroup}
+              onChange={(e) => setNewGroup(e.target.value)} />
+            <button className="btn primary" type="submit" disabled={busy || !newGroup.trim()}>Tạo nhóm</button>
+            <button className="btn" type="button" onClick={() => setNewGroup(null)}>Huỷ</button>
+          </div>
+        </form>
+      )}
+
+      {empty ? (
+        <section className="panel empty">
+          <h2 style={{ fontSize: 20 }}>Chưa có {K.setWord} nào</h2>
+          <div className="actions" style={{ justifyContent: 'center' }}>
+            <button className="btn primary" type="button" onClick={onNew}>+ Thêm mới</button>
+          </div>
+        </section>
+      ) : (
+        <>
+          {groups.length > 0 && (
+            <section>
+              <h3 className="lib-h">Nhóm</h3>
+              <div className="lib-groups">
+                {groups.map((g) => {
+                  const st = groupStats(g, ctrl.store.sets);
+                  return (
+                    <button key={g.id} type="button" className="lib-group" onClick={() => onOpenGroup(g.id)}>
+                      <span className="lib-name">{g.name}</span>
+                      <span className="lib-sub">
+                        {g.setIds.length} bộ · {st.total} {K.unit}{g.role !== 'OWNER' ? ' · được chia sẻ' : ''}
+                      </span>
+                      <span className="lib-mastery"><span className="mono">{st.known}/{st.total}</span><Bar known={st.known} total={st.total} /></span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+          <section>
+            <h3 className="lib-h">{K.setWord[0].toUpperCase() + K.setWord.slice(1)} của tôi</h3>
+            {mine.length ? <ul className="lib-list">{mine.map(setRow)}</ul>
+              : <p className="muted">{f ? 'Không có bộ nào khớp.' : 'Chưa có bộ nào.'}</p>}
+          </section>
+          {shared.length > 0 && (
+            <section>
+              <h3 className="lib-h">Được chia sẻ với tôi</h3>
+              <ul className="lib-list">{shared.map(setRow)}</ul>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -9,6 +9,9 @@ import TestView from './TestView.jsx';
 import ListView from './ListView.jsx';
 import ImportView from './ImportView.jsx';
 import HistoryView from './HistoryView.jsx';
+import LibraryView from './LibraryView.jsx';
+import CollectionView from './CollectionView.jsx';
+import GroupStudy from './GroupStudy.jsx';
 
 /**
  * Two kinds of sets, each in its own small tab: Flashcard (Key - Answer cards) and Quiz (multiple-choice questions).
@@ -34,6 +37,17 @@ const TABS = {
   ],
 };
 const KIND_KEY = 'study-quiz.kind';
+/**
+ * Where we are, from the #hash: lib (library, the default) | import | group #col/<id> | gstudy #col/<id>/study |
+ * set (study tabs of the current set: #flashcard #quiz #test #cards #history).
+ */
+function parseRoute(tab) {
+  if (!tab || tab === 'lib') return { name: 'lib' };
+  if (tab === 'import') return { name: 'import' };
+  const m = /^col\/([^/]+)(\/study)?$/.exec(tab);
+  if (m) return { name: m[2] ? 'gstudy' : 'group', id: m[1] };
+  return { name: 'set', tab };
+}
 const kindOf = (set) => (set?.kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD');
 const readKind = () => { try { return localStorage.getItem(KIND_KEY) === 'QUIZ' ? 'QUIZ' : 'FLASHCARD'; } catch { return 'FLASHCARD'; } };
 
@@ -240,15 +254,19 @@ export default function FlashcardsApp({ tab, onTab }) {
   const server = true;
   const commit = () => ctrl.commit();
   const K = KINDS.find((k) => k.id === kind);
-  const sets = ctrl.store.sets.filter((s) => kindOf(s) === kind);
   const cur = ctrl.cur && kindOf(ctrl.cur) === kind ? ctrl.cur : null;
-  const tabs = cur ? TABS[kind] : [];
-  // 'import' = the "Thêm mới" screen; 'none' = no set of this kind yet
-  const view = tab === 'import' ? 'import' : tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id || 'none';
+  const route = parseRoute(tab);
+  const group = route.id ? ctrl.store.collections.find((x) => x.id === route.id && x.kind === kind) : null;
+  // A study tab without a set of this kind, or a group that is gone: back to the library
+  const page = route.name === 'set' && !cur ? 'lib' : (route.name === 'group' || route.name === 'gstudy') && !group ? 'lib' : route.name;
+  const tabs = page === 'set' ? TABS[kind] : [];
+  const view = page === 'import' ? 'import' : page !== 'set' ? 'none' : tabs.some((t) => t.id === tab) ? tab : tabs[0].id;
   const firstTab = TABS[kind][0].id;
   const editable = canEdit(cur);
 
   const selectSet = async (id) => { setFlashPreset(null); resetModes(); await ctrl.select(id); };
+  const openSet = (id) => { selectSet(id); onTab(firstTab); };
+  const toLibrary = () => onTab('lib');
   const studyCards = (ids) => {
     setFlashPreset(ids);
     setKeys((k) => ({ ...k, flash: k.flash + 1 }));
@@ -305,7 +323,15 @@ export default function FlashcardsApp({ tab, onTab }) {
   }
 
   let main;
-  if (cur && !cur.loaded) {
+  if (page === 'lib') {
+    main = <LibraryView ctrl={ctrl} kind={kind} K={K} onOpenSet={openSet} onOpenGroup={(id) => onTab('col/' + id)}
+      onNew={() => onTab('import')} toast={toast} />;
+  } else if (page === 'group') {
+    main = <CollectionView key={group.id} ctrl={ctrl} group={group} K={K} onOpenSet={openSet} onBack={toLibrary}
+      onStudy={() => onTab('col/' + group.id + '/study')} toast={toast} confirm={confirm} />;
+  } else if (page === 'gstudy') {
+    main = <GroupStudy key={group.id} ctrl={ctrl} group={group} K={K} onBack={() => onTab('col/' + group.id)} toast={toast} />;
+  } else if (cur && !cur.loaded && page === 'set') {
     main = cur.loadError ? (
       <div className="panel empty">
         <p className="status err" style={{ margin: 0 }}>{cur.loadError}</p>
@@ -335,7 +361,7 @@ export default function FlashcardsApp({ tab, onTab }) {
                 ctrl={ctrl}
                 confirm={confirm}
                 resetModes={resetModes}
-                onSetDeleted={() => { setFlashPreset(null); resetModes(); }}
+                onSetDeleted={() => { setFlashPreset(null); resetModes(); toLibrary(); }}
               />
             </section>}
             {server && (
@@ -353,7 +379,7 @@ export default function FlashcardsApp({ tab, onTab }) {
             ctrl={ctrl}
             incoming={kind === 'FLASHCARD' ? quizlet : null}
             onIncomingUsed={clearQuizlet}
-            onBack={() => onTab(firstTab)}
+            onBack={toLibrary}
             onCreateEmpty={createEmpty}
             afterImport={(msg) => { setFlashPreset(null); resetModes(); onTab(firstTab); toast(msg); }}
           />
@@ -382,7 +408,7 @@ export default function FlashcardsApp({ tab, onTab }) {
             type="button"
             role="tab"
             aria-selected={kind === k.id}
-            onClick={() => { if (kind !== k.id) { setKind(k.id); setFlashPreset(null); resetModes(); onTab(TABS[k.id][0].id); } }}
+            onClick={() => { if (kind !== k.id) { setKind(k.id); setFlashPreset(null); resetModes(); } toLibrary(); }}
           >
             {k.label}
             <span className="n">{ctrl.store.sets.filter((s) => kindOf(s) === k.id).length}</span>
@@ -390,7 +416,7 @@ export default function FlashcardsApp({ tab, onTab }) {
         ))}
       </div>
 
-      {view === 'import' ? null : cur ? (
+      {page === 'set' && cur && (
         <section className="sethead">
           <div>
             <p className="eyebrow">{roleLine(cur) + ', ' + total + ' ' + K.unit}</p>
@@ -402,26 +428,11 @@ export default function FlashcardsApp({ tab, onTab }) {
             )}
           </div>
           <div className="top-actions">
-            <label className="sr" htmlFor="setSelect">Chọn {K.setWord}</label>
-            <select id="setSelect" value={cur.id} onChange={(e) => selectSet(e.target.value)}>
-              {sets.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}{s.role && s.role !== 'OWNER' ? ' · được chia sẻ' : ''}
-                </option>
-              ))}
-            </select>
-            <button className="btn primary" type="button" onClick={() => onTab('import')}>+ Thêm mới</button>
+            <button className="btn" type="button" onClick={toLibrary}>← Thư viện</button>
           </div>
           <div className="mastery">
             <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
             <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
-          </div>
-        </section>
-      ) : (
-        <section className="panel empty">
-          <h2 style={{ fontSize: 20 }}>Chưa có {K.setWord} nào</h2>
-          <div className="actions" style={{ justifyContent: 'center' }}>
-            <button className="btn primary" type="button" onClick={() => onTab('import')}>+ Thêm mới</button>
           </div>
         </section>
       )}
