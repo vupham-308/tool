@@ -8,7 +8,7 @@ import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, shu
  * Quiz: Key - Answer cards get 4 generated options from other cards; CHOICE questions use their own options
  * (multi-select: tick then press Check). A wrong answer goes back to the end of the queue.
  */
-export default function LearnView({ set, commit, active, onTab, kind, onFlag }) {
+export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead }) {
   const [L, setL] = useState(null);
   const nextBtn = useRef(null);
   const byKey = (key) => set.cards.find((c) => c.key === key);
@@ -98,6 +98,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag }) 
   const flaggedN = set.cards.filter((x) => x.flagged).length;
   const nav = (
     <QuestionNav
+      head={navHead}
       onJump={jump}
       items={L.order.map((key, i) => {
         const x = byKey(key);

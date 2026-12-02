@@ -141,7 +141,7 @@ const SEPARATORS = [
   ['custom', 'Ký tự khác…'],
 ];
 
-export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable, incoming, onIncomingUsed, kind = 'FLASHCARD', onBack, onCreateEmpty }) {
+export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable, incoming, onIncomingUsed, kind = 'FLASHCARD', onBack, onCreateEmpty, forGroup }) {
   const quiz = kind === 'QUIZ';
   const [sep, setSep] = useState('auto');
   const [custom, setCustom] = useState('');   // separator typed by the user when sep = 'custom'
@@ -309,7 +309,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   return (
     <div className="import-view">
       <div className="import-head">
-        <h2>{quiz ? 'Thêm bộ câu hỏi' : 'Thêm bộ thẻ'}</h2>
+        <h2>{quiz ? 'Thêm bộ câu hỏi' : 'Thêm bộ thẻ'}{forGroup && <span className="muted" style={{ fontWeight: 500 }}> vào folder “{forGroup.name}”</span>}</h2>
         <div className="actions">
           <button className="btn" type="button" onClick={onCreateEmpty}>Tạo bộ trống</button>
           <button className="btn" type="button" onClick={() => { reset(); onBack?.(); }}>Quay lại</button>
@@ -453,7 +453,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
               <button className="btn primary" type="button" disabled={creating} onClick={createSet}>
                 {creating ? 'Đang tạo…' : 'Tạo bộ ' + parsed.cards.length + ' thẻ'}
               </button>
-              {set && editable && <button className="btn" type="button" onClick={appendToCurrent}>Thêm vào bộ “{shortName}”</button>}
+              {set && editable && !forGroup && <button className="btn" type="button" onClick={appendToCurrent}>Thêm vào bộ “{shortName}”</button>}
             </div>
           </div>
           {(() => {

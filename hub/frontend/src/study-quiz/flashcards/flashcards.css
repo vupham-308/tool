@@ -323,7 +323,7 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 
 /* ---- study: question list sidebar + flags ---- */
 .fc{
-.study-split{display:grid;grid-template-columns:212px minmax(0,1fr);gap:24px;align-items:start}
+.study-split{display:grid;grid-template-columns:236px minmax(0,1fr);gap:24px;align-items:start}
 .study-split > .learn{margin:0;max-width:760px}
 .qnav{position:sticky;top:16px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
 .qnav-toggle{display:none}
@@ -335,7 +335,7 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 .dot.right{background:var(--good)} .dot.wrong{background:var(--bad)} .dot.done{background:var(--accent)}
 .flag-mark{font-style:normal;color:var(--mark)}
 .qnav-filter{font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}
-.qnav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:6px}
+.qnav-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .qcell{position:relative;height:34px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--text,inherit);font:inherit;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;cursor:pointer;padding:0}
 .qcell:hover{border-color:var(--line-strong)}
 .qcell.done{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
@@ -354,6 +354,7 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
   .qnav:not(.open) .qnav-body{display:none}
   .qnav-body{padding-top:0;max-height:50vh}
   .qnav-title{display:none}
+  .qnav-grid{grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}
 }
 }
 
@@ -387,3 +388,49 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 .subset-qs .side{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:620px){.subset-qs li{flex-wrap:wrap}.subset-qs .side{width:100%}}
 }
+
+/* ---- compact set header: the question is the focus of the page ---- */
+.fc{
+.sethead{padding:10px 16px;gap:6px 20px;grid-template-columns:minmax(0,1fr) 180px auto}
+.sethead h2{font-size:17px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.sethead .eyebrow{font-size:12px}
+.sethead > div:first-child{gap:1px}
+.sethead .mastery{gap:4px}
+.sethead .mastery .row{font-size:12px}
+.sethead .top-actions .btn{padding:6px 12px;font-size:13px}
+.tabs .tab{padding:8px 12px;font-size:14px}
+.qcard{padding:20px;gap:14px}
+.prompt{font-size:clamp(18px,2.4vw,22px);line-height:1.45}
+.q .prompt{font-size:clamp(16px,2.2vw,19px)}
+.learn .qcard{position:relative;background:var(--raised);border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 8%,transparent),var(--shadow);padding:24px 26px;overflow:hidden}
+.learn .qcard::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--accent)}
+.learn .qcard .prompt{font-weight:600;color:var(--ink)}
+.learn .qcard .opt{background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.learn .qcard .opt:not([disabled]):hover{border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
+.learn-head,.learn > .bar{opacity:.75}
+.qnav{opacity:.9}
+@media (max-width:860px){
+  .sethead{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name actions" "mastery mastery";padding:10px 14px}
+}
+}
+
+/* ---- set page without a header box: back + tabs in one row, set name above the question list ---- */
+.fc{
+.set-tabs{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);min-width:0}
+.set-tabs .tabs{border-bottom:0;flex:0 1 auto;min-width:0}
+.set-tabs .back{flex:none;padding:5px 12px;font-size:13px}
+.set-tabs-name{margin-left:auto;min-width:0;max-width:40%;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qnav-head{display:flex;flex-direction:column;gap:4px;padding:14px 14px 12px;border-bottom:1px solid var(--line)}
+.qnav-head .eyebrow{font-size:12px;overflow-wrap:anywhere}
+.qnav-set{font-size:15px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.qnav-head .mastery{gap:4px;margin-top:4px}
+.qnav-head .mastery .row{font-size:12px}
+@media (max-width:860px){
+  .set-tabs-name{display:none}
+  .qnav-head{padding:12px 14px}
+}
+}
+
+/* Inside a set / folder the tool header is hidden: no big top padding above the tabs */
+.fc .app.tb-page.detail{padding-top:14px}

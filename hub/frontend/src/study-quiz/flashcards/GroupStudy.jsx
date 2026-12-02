@@ -62,8 +62,8 @@ export default function GroupStudy({ ctrl, group: g, K, onBack, toast }) {
     return (
       <div className="group-view">
         <div className="panel group-setup">
-          <button type="button" className="linkish" onClick={onBack}>← Nhóm “{g.name}”</button>
-          <h2>Học cả nhóm</h2>
+          <button type="button" className="linkish" onClick={onBack}>← Folder “{g.name}”</button>
+          <h2>Học cả folder</h2>
           <fieldset>
             <legend className="lbl">Các bộ</legend>
             <div className="group-pick">
@@ -122,12 +122,12 @@ export default function GroupStudy({ ctrl, group: g, K, onBack, toast }) {
     <div className="group-view">
       <section className="sethead">
         <div>
-          <p className="eyebrow">Học cả nhóm · {session.members.length} bộ · {set.cards.length} {K.unit}</p>
+          <p className="eyebrow">Học cả folder · {session.members.length} bộ · {set.cards.length} {K.unit}</p>
           <h2>{g.name}</h2>
         </div>
         <div className="top-actions">
           <button className="btn" type="button" onClick={() => setSession(null)}>Đổi lựa chọn</button>
-          <button className="btn" type="button" onClick={onBack}>← Nhóm</button>
+          <button className="btn" type="button" onClick={onBack}>← Folder</button>
         </div>
       </section>
       <nav className="tabs" role="tablist" aria-label="Chế độ học">

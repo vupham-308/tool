@@ -9,7 +9,7 @@ const kindOf = (s) => (s?.kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD');
  * One group: its sets (open one, or study them all together), and for the owner: rename, choose / order sets,
  * share, delete. Sets the user cannot open (someone else's set in a group shared with them) are shown locked.
  */
-export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, onStudy, toast, confirm }) {
+export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, onStudy, onNewSet, toast, confirm }) {
   const owner = g.role === 'OWNER';
   const [name, setName] = useState(null);       // null = not renaming
   const [editing, setEditing] = useState(null); // null | ordered set ids being edited
@@ -33,31 +33,31 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
 
   const rename = async (e) => {
     e.preventDefault();
-    if (await run(() => ctrl.renameCollection(g, name.trim()), 'Đã đổi tên nhóm')) setName(null);
+    if (await run(() => ctrl.renameCollection(g, name.trim()), 'Đã đổi tên folder')) setName(null);
   };
 
   const saveSets = async () => {
-    if (await run(() => ctrl.setCollectionSets(g, editing), 'Đã lưu danh sách bộ của nhóm')) setEditing(null);
+    if (await run(() => ctrl.setCollectionSets(g, editing), 'Đã lưu danh sách bộ của folder')) setEditing(null);
   };
 
   const remove = async () => {
     const ok = await confirm({
-      title: 'Xoá nhóm “' + g.name + '”?',
-      message: 'Chỉ xoá nhóm (và các lượt chia sẻ nhóm). Các bộ trong nhóm vẫn giữ nguyên.',
-      confirmLabel: 'Xoá nhóm',
+      title: 'Xoá folder “' + g.name + '”?',
+      message: 'Chỉ xoá folder (và các lượt chia sẻ folder). Các bộ trong folder vẫn giữ nguyên.',
+      confirmLabel: 'Xoá folder',
       danger: true,
     });
-    if (ok && await run(() => ctrl.deleteCollection(g), 'Đã xoá nhóm “' + g.name + '”')) onBack();
+    if (ok && await run(() => ctrl.deleteCollection(g), 'Đã xoá folder “' + g.name + '”')) onBack();
   };
 
   const leave = async () => {
     const ok = await confirm({
-      title: 'Rời nhóm “' + g.name + '”?',
-      message: 'Bạn sẽ không xem được các bộ của nhóm này nữa (trừ bộ được chia sẻ riêng cho bạn). Tiến độ học được giữ lại.',
-      confirmLabel: 'Rời nhóm',
+      title: 'Rời folder “' + g.name + '”?',
+      message: 'Bạn sẽ không xem được các bộ của folder này nữa (trừ bộ được chia sẻ riêng cho bạn). Tiến độ học được giữ lại.',
+      confirmLabel: 'Rời folder',
       danger: true,
     });
-    if (ok && await run(() => ctrl.leaveCollection(g), 'Đã rời nhóm “' + g.name + '”')) onBack();
+    if (ok && await run(() => ctrl.leaveCollection(g), 'Đã rời folder “' + g.name + '”')) onBack();
   };
 
   // ---------- choose / order sets (owner) ----------
@@ -78,14 +78,14 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
             <h2>{g.name}{owner && <button type="button" className="btn sm ghost-edit" onClick={() => setName(g.name)}>Đổi tên</button>}</h2>
           ) : (
             <form className="lib-newgroup-row" onSubmit={rename}>
-              <label className="sr" htmlFor="groupName">Tên nhóm</label>
+              <label className="sr" htmlFor="groupName">Tên folder</label>
               <input id="groupName" autoFocus maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
               <button className="btn primary sm" type="submit" disabled={busy || !name.trim()}>Lưu</button>
               <button className="btn sm" type="button" onClick={() => setName(null)}>Huỷ</button>
             </form>
           )}
           <p className="eyebrow">
-            {owner ? 'Nhóm của bạn' : 'Được chia sẻ' + (g.ownerEmail ? ' bởi ' + g.ownerEmail : '') + (g.role === 'EDITOR' ? ' · được sửa' : ' · chỉ xem')}
+            {owner ? 'Folder của bạn' : 'Được chia sẻ' + (g.ownerEmail ? ' bởi ' + g.ownerEmail : '') + (g.role === 'EDITOR' ? ' · được sửa' : ' · chỉ xem')}
             {' · '}{g.setIds.length} bộ · {st.total} {K.unit}
           </p>
         </div>
@@ -94,17 +94,18 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
           <div className="bar"><i style={{ width: pct(st.known, st.total) + '%' }} /></div>
         </div>
         <div className="actions">
-          <button className="btn primary" type="button" disabled={!st.open} onClick={onStudy}>Học cả nhóm</button>
+          <button className="btn primary" type="button" disabled={!st.open} onClick={onStudy}>Học cả folder</button>
           {owner && editing === null && <button className="btn" type="button" onClick={() => setEditing([...g.setIds])}>Chọn bộ</button>}
-          {owner ? <button className="btn danger" type="button" onClick={remove}>Xoá nhóm</button>
-            : <button className="btn danger" type="button" onClick={leave}>Rời nhóm</button>}
+          {owner && editing === null && <button className="btn" type="button" onClick={onNewSet}>+ Thêm bộ mới</button>}
+          {owner ? <button className="btn danger" type="button" onClick={remove}>Xoá folder</button>
+            : <button className="btn danger" type="button" onClick={leave}>Rời folder</button>}
         </div>
       </div>
 
       {editing !== null ? (
         <section className="panel">
-          <h3 style={{ fontSize: 16 }}>Chọn bộ cho nhóm</h3>
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>Tick để thêm hoặc bỏ. Một bộ có thể nằm trong nhiều nhóm.</p>
+          <h3 style={{ fontSize: 16 }}>Chọn bộ cho folder</h3>
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>Tick để thêm hoặc bỏ. Một bộ có thể nằm trong nhiều folder.</p>
           {editing.length > 0 && (
             <ol className="group-order">
               {editing.map((id, i) => (
@@ -113,7 +114,7 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
                   <span className="actions">
                     <button className="btn sm" type="button" disabled={i === 0} aria-label="Lên" onClick={() => move(i, -1)}>↑</button>
                     <button className="btn sm" type="button" disabled={i === editing.length - 1} aria-label="Xuống" onClick={() => move(i, 1)}>↓</button>
-                    <button className="btn sm danger" type="button" aria-label="Bỏ khỏi nhóm" onClick={() => toggle(id)}>×</button>
+                    <button className="btn sm danger" type="button" aria-label="Bỏ khỏi folder" onClick={() => toggle(id)}>×</button>
                   </span>
                 </li>
               ))}
@@ -164,8 +165,13 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
             </ul>
           ) : (
             <section className="panel empty">
-              <h2 style={{ fontSize: 18 }}>Nhóm chưa có bộ nào</h2>
-              {owner && <button className="btn primary" type="button" onClick={() => setEditing([])}>Chọn bộ</button>}
+              <h2 style={{ fontSize: 18 }}>Folder chưa có bộ nào</h2>
+              {owner && (
+                <div className="actions" style={{ justifyContent: 'center' }}>
+                  <button className="btn primary" type="button" onClick={() => setEditing([])}>Chọn bộ có sẵn</button>
+                  <button className="btn" type="button" onClick={onNewSet}>+ Thêm bộ mới</button>
+                </div>
+              )}
             </section>
           )}
         </section>

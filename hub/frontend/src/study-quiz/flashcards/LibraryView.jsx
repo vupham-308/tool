@@ -71,7 +71,7 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
     const ids = g.setIds.includes(setId) ? g.setIds.filter((x) => x !== setId) : [...g.setIds, setId];
     try {
       await ctrl.setCollectionSets(g, ids);
-      toast(g.setIds.includes(setId) ? 'Đã thêm vào nhóm “' + g.name + '”' : 'Đã bỏ khỏi nhóm “' + g.name + '”');
+      toast(g.setIds.includes(setId) ? 'Đã thêm vào folder “' + g.name + '”' : 'Đã bỏ khỏi folder “' + g.name + '”');
     } catch (ex) {
       toast(ex.message);
     }
@@ -91,11 +91,11 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
         {myGroups.length > 0 && (
           <div className="lib-more">
             <button type="button" className="btn sm" aria-expanded={addFor === s.id} onClick={() => setAddFor(addFor === s.id ? null : s.id)}>
-              Nhóm ▾
+              Folder ▾
             </button>
             {addFor === s.id && (
               <div className="lib-menu" role="menu">
-                <p className="muted">Thêm vào nhóm</p>
+                <p className="muted">Thêm vào folder</p>
                 {myGroups.map((g) => (
                   <label key={g.id} className="check">
                     <input type="checkbox" checked={g.setIds.includes(s.id)} onChange={() => toggleIn(g, s.id)} /> {g.name}
@@ -114,24 +114,24 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
   return (
     <div className="library" onClick={(e) => { if (addFor && !e.target.closest('.lib-more')) setAddFor(null); }}>
       <div className="lib-tools">
-        <label className="sr" htmlFor="libSearch">Tìm {K.setWord} hoặc nhóm</label>
-        <input id="libSearch" type="search" placeholder={'Tìm ' + K.setWord + ' hoặc nhóm…'} value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="sr" htmlFor="libSearch">Tìm {K.setWord} hoặc folder</label>
+        <input id="libSearch" type="search" placeholder={'Tìm ' + K.setWord + ' hoặc folder…'} value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="sr" htmlFor="libSort">Sắp xếp</label>
         <select id="libSort" value={sort} onChange={(e) => setSort(e.target.value)}>
           <option value="recent">Mới sửa gần đây</option>
           <option value="name">Tên A – Z</option>
         </select>
-        <button className="btn" type="button" onClick={() => setNewGroup('')}>+ Nhóm mới</button>
+        <button className="btn" type="button" onClick={() => setNewGroup('')}>+ Folder mới</button>
         <button className="btn primary" type="button" onClick={onNew}>+ Thêm mới</button>
       </div>
 
       {newGroup !== null && (
         <form className="panel lib-newgroup" onSubmit={createGroup}>
-          <label className="lbl" htmlFor="newGroupName">Tên nhóm</label>
+          <label className="lbl" htmlFor="newGroupName">Tên folder</label>
           <div className="lib-newgroup-row">
             <input id="newGroupName" autoFocus maxLength={200} placeholder="vd: PRM393 – Tất cả đề" value={newGroup}
               onChange={(e) => setNewGroup(e.target.value)} />
-            <button className="btn primary" type="submit" disabled={busy || !newGroup.trim()}>Tạo nhóm</button>
+            <button className="btn primary" type="submit" disabled={busy || !newGroup.trim()}>Tạo folder</button>
             <button className="btn" type="button" onClick={() => setNewGroup(null)}>Huỷ</button>
           </div>
         </form>
@@ -148,7 +148,7 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
         <>
           {groups.length > 0 && (
             <section>
-              <h3 className="lib-h">Nhóm</h3>
+              <h3 className="lib-h">Folder</h3>
               <div className="lib-groups">
                 {groups.map((g) => {
                   const st = groupStats(g, ctrl.store.sets);

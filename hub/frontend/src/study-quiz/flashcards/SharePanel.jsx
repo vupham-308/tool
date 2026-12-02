@@ -30,7 +30,7 @@ export default function SharePanel({ set, api, toast, confirm, group = false }) 
     try {
       const s = await api.share(set.id, email, perm);
       setEmail('');
-      toast('Đã chia sẻ ' + (group ? 'nhóm ' : '') + '“' + set.name + '” cho ' + s.email + ' (' + PERM[s.permission].toLowerCase() + ')');
+      toast('Đã chia sẻ ' + (group ? 'folder ' : '') + '“' + set.name + '” cho ' + s.email + ' (' + PERM[s.permission].toLowerCase() + ')');
       await load();
     } catch (e2) {
       setErr(e2.message);
@@ -52,7 +52,7 @@ export default function SharePanel({ set, api, toast, confirm, group = false }) 
   const revoke = async (s) => {
     const ok = await confirm(group ? {
       title: 'Thu hồi quyền của ' + s.email + '?',
-      message: 'Người này sẽ không xem được nhóm “' + set.name + '” và các bộ của bạn trong nhóm nữa '
+      message: 'Người này sẽ không xem được folder “' + set.name + '” và các bộ của bạn trong folder nữa '
         + '(trừ bộ bạn chia sẻ riêng cho họ). Tiến độ học của họ được giữ lại.',
       confirmLabel: 'Thu hồi',
       danger: true,
@@ -76,10 +76,10 @@ export default function SharePanel({ set, api, toast, confirm, group = false }) 
   const idPrefix = group ? 'groupShare' : 'share';
   return (
     <div className="panel share">
-      <h3 style={{ fontSize: 16 }}>{group ? 'Chia sẻ nhóm' : 'Chia sẻ bộ thẻ'}</h3>
+      <h3 style={{ fontSize: 16 }}>{group ? 'Chia sẻ folder' : 'Chia sẻ bộ thẻ'}</h3>
       <p className="muted" style={{ margin: 0, fontSize: 14 }}>
         {group
-          ? 'Người nhận học được mọi bộ của bạn trong nhóm, kể cả bộ thêm vào sau. Bộ người khác chia sẻ cho bạn không được chuyển tiếp.'
+          ? 'Người nhận học được mọi bộ của bạn trong folder, kể cả bộ thêm vào sau. Bộ người khác chia sẻ cho bạn không được chuyển tiếp.'
           : 'Người được chia sẻ đăng nhập bằng tài khoản của họ và có tiến độ riêng; bạn không xem được tiến độ của họ.'}
       </p>
       <form className="share-form" onSubmit={add}>

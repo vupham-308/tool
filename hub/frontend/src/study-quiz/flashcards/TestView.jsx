@@ -6,7 +6,7 @@ import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice,
 
 const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm' };
 
-export default function TestView({ set, commit, onTab, studyCards, kind, onFlag }) {
+export default function TestView({ set, commit, onTab, studyCards, kind, onFlag, navHead }) {
   const [TS, setTS] = useState({ count: null, types: { mc: true, tf: true, written: true }, dir: 'mix' });
   const [T, setT] = useState(null);
   const resultRef = useRef(null);
@@ -79,6 +79,7 @@ export default function TestView({ set, commit, onTab, studyCards, kind, onFlag 
   };
   const nav = (
     <QuestionNav
+      head={navHead}
       onJump={jumpTo}
       items={T.qs.map((q, i) => ({
         id: i, n: i + 1, flagged: !!q.card.flagged,

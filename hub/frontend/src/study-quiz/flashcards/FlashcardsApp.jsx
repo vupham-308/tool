@@ -125,12 +125,6 @@ function useQuizlet(signedIn) {
   return [data, handedOff, clear];
 }
 
-const SAVE_TEXT = {
-  saved: 'Đã lưu',
-  dirty: 'Có thay đổi chưa lưu',
-  saving: 'Đang lưu…',
-};
-
 function roleLine(set) {
   if (set.role === 'OWNER' || !set.role) return set.kind === 'QUIZ' ? 'Bộ câu hỏi' : 'Bộ thẻ';
   const by = set.ownerEmail ? 'Được chia sẻ bởi ' + set.ownerEmail : 'Được chia sẻ';
@@ -187,6 +181,8 @@ export default function FlashcardsApp({ tab, onTab }) {
     setKeys((k) => ({ flash: keepFlash ? k.flash : k.flash + 1, lt: k.lt + 1 }));
   }, []);
   const [flashPreset, setFlashPreset] = useState(null);
+  // "+ Thêm bộ mới" from a group: the new set is added to this group (id), then we go back to it
+  const [importGroup, setImportGroup] = useState(null);
 
   // ---------- toast ----------
   const [toastState, setToastState] = useState(null);
@@ -220,7 +216,7 @@ export default function FlashcardsApp({ tab, onTab }) {
     <>
       {topbar}
       <div className="fc">
-        <div className="app tb-page">
+        <div className={'app tb-page' + (detail ? ' detail' : '')}>
           {!detail && <Header />}
           {children}
         </div>
@@ -276,6 +272,21 @@ export default function FlashcardsApp({ tab, onTab }) {
   const selectSet = async (id) => { setFlashPreset(null); resetModes(); await ctrl.select(id); };
   const openSet = (id) => { selectSet(id); onTab(firstTab); };
   const toLibrary = () => onTab('lib');
+  const targetGroup = page === 'import' && importGroup
+    ? ctrl.store.collections.find((x) => x.id === importGroup && x.kind === kind && x.role === 'OWNER') : null;
+  /** After creating a set from a group's "+ Thêm bộ mới": put it in that group. Returns the group (or null). */
+  const addNewToGroup = async () => {
+    const g = targetGroup;
+    setImportGroup(null);
+    if (!g || !ctrl.cur) return null;
+    try {
+      await ctrl.setCollectionSets(g, [...g.setIds.filter((x) => x !== ctrl.cur.id), ctrl.cur.id]);
+      return g;
+    } catch (e) {
+      toast('Đã tạo bộ nhưng chưa thêm được vào folder: ' + e.message);
+      return null;
+    }
+  };
   const studyCards = (ids) => {
     setFlashPreset(ids);
     setKeys((k) => ({ ...k, flash: k.flash + 1 }));
@@ -290,6 +301,7 @@ export default function FlashcardsApp({ tab, onTab }) {
   const createEmpty = async () => {
     try {
       await ctrl.createEmptySet(kind);
+      await addNewToGroup();
       resetModes();
       onTab('cards');
     } catch (e) {
@@ -312,7 +324,17 @@ export default function FlashcardsApp({ tab, onTab }) {
   const known = cur ? cur.cards.filter((c) => c.known).length : 0;
   const total = cur ? cur.cards.length : 0;
   const onFlag = ctrl?.toggleFlag ? (c) => ctrl.toggleFlag(c) : undefined;
-  const common = { set: cur, commit, onTab, toast, active: false, editable, kind, onFlag };
+  const navHead = cur && (
+    <>
+      <p className="eyebrow">{roleLine(cur) + ' · ' + total + ' ' + K.unit}</p>
+      <h2 className="qnav-set" title={cur.name}>{cur.name}</h2>
+      <div className="mastery">
+        <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
+        <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
+      </div>
+    </>
+  );
+  const common = { set: cur, commit, onTab, toast, active: false, editable, kind, onFlag, navHead };
   const save = ctrl.saving;
   // Content is saved only with this button / Ctrl+S (not on every edit)
   const canSave = server && editable && cur?.loaded && (save.state === 'dirty' || save.state === 'error');
@@ -338,7 +360,8 @@ export default function FlashcardsApp({ tab, onTab }) {
       onNew={() => onTab('import')} toast={toast} />;
   } else if (page === 'group') {
     main = <CollectionView key={group.id} ctrl={ctrl} group={group} K={K} onOpenSet={openSet} onBack={toLibrary}
-      onStudy={() => onTab('col/' + group.id + '/study')} toast={toast} confirm={confirm} />;
+      onStudy={() => onTab('col/' + group.id + '/study')} onNewSet={() => { setImportGroup(group.id); onTab('import'); }}
+      toast={toast} confirm={confirm} />;
   } else if (page === 'gstudy') {
     main = <GroupStudy key={group.id} ctrl={ctrl} group={group} K={K} onBack={() => onTab('col/' + group.id)} toast={toast} />;
   } else if (page === 'subset') {
@@ -402,9 +425,17 @@ export default function FlashcardsApp({ tab, onTab }) {
             ctrl={ctrl}
             incoming={kind === 'FLASHCARD' ? quizlet : null}
             onIncomingUsed={clearQuizlet}
-            onBack={toLibrary}
+            forGroup={targetGroup}
+            onBack={() => { const g = targetGroup; setImportGroup(null); if (g) onTab('col/' + g.id); else toLibrary(); }}
             onCreateEmpty={createEmpty}
-            afterImport={(msg) => { setFlashPreset(null); resetModes(); onTab(firstTab); toast(msg); }}
+            afterImport={async (msg) => {
+              setFlashPreset(null);
+              resetModes();
+              const g = await addNewToGroup();
+              if (g) { onTab('col/' + g.id); toast(msg + ' và thêm vào folder “' + g.name + '”'); return; }
+              onTab(firstTab);
+              toast(msg);
+            }}
           />
         </section>
       </>
@@ -439,35 +470,19 @@ export default function FlashcardsApp({ tab, onTab }) {
         ))}
       </div>}
 
-      {page === 'set' && cur && (
-        <section className="sethead">
-          <div>
-            <p className="eyebrow">{roleLine(cur) + ', ' + total + ' ' + K.unit}</p>
-            <h2>{cur.name}</h2>
-            {server && editable && cur.loaded && (
-              <p className={'save-state ' + save.state} role="status">
-                {save.state === 'invalid' ? 'Chưa lưu: ' + save.msg : save.state === 'error' ? 'Lỗi khi lưu: ' + save.msg : SAVE_TEXT[save.state]}
-              </p>
-            )}
-          </div>
-          <div className="top-actions">
-            <button className="btn" type="button" onClick={toLibrary}>← Thư viện</button>
-          </div>
-          <div className="mastery">
-            <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
-            <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
-          </div>
-        </section>
-      )}
-
       {view !== 'import' && tabs.length > 0 && (
-        <nav className="tabs" role="tablist" aria-label="Chế độ học">
-          {tabs.map((t) => (
-            <button key={t.id} className="tab" role="tab" type="button" aria-selected={view === t.id} onClick={() => onTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
-        </nav>
+        <div className="set-tabs">
+          <button className="btn sm back" type="button" onClick={toLibrary} title="Về thư viện">← Thư viện</button>
+          <nav className="tabs" role="tablist" aria-label="Chế độ học">
+            {tabs.map((t) => (
+              <button key={t.id} className="tab" role="tab" type="button" aria-selected={view === t.id} onClick={() => onTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          {/* Tabs without the question sidebar show the set name here */}
+          {view !== 'quiz' && view !== 'test' && <span className="set-tabs-name" title={cur.name}>{cur.name}</span>}
+        </div>
       )}
 
       <main>{main}</main>

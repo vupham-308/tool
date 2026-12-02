@@ -48,7 +48,7 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
   };
   const common = {
     set: s, commit: () => ctrl.commitProgress([s]), onTab: (t) => { if (tabs.some(([x]) => x === t)) go(t); },
-    toast, editable: false, kind, onFlag: (c) => ctrl.toggleFlag(c),
+    toast, editable: false, kind, onFlag: (c) => ctrl.toggleFlag(c), navHead: null,
   };
   const studyCards = (keys) => {
     if (kind !== 'FLASHCARD') return;
@@ -58,27 +58,28 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
   };
   const known = s.cards.filter((c) => c.known).length;
   const total = s.cards.length;
+  common.navHead = (
+    <>
+      <p className="eyebrow">Bộ con của “{s.parentName}” · {total} {unit}</p>
+      <h2 className="qnav-set" title={s.name}>{s.name}</h2>
+      <div className="mastery">
+        <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
+        <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
+      </div>
+    </>
+  );
 
   return (
     <>
-      <section className="sethead">
-        <div>
-          <p className="eyebrow">Bộ con của “{s.parentName}”, {total} {unit}</p>
-          <h2>{s.name}</h2>
-        </div>
-        <div className="top-actions">
-          <button className="btn" type="button" onClick={onBack}>← Bộ cha</button>
-        </div>
-        <div className="mastery">
-          <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
-          <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
-        </div>
-      </section>
-      <nav className="tabs" role="tablist" aria-label="Chế độ học">
-        {tabs.map(([t, label]) => (
-          <button key={t} className="tab" role="tab" type="button" aria-selected={view === t} onClick={() => go(t)}>{label}</button>
-        ))}
-      </nav>
+      <div className="set-tabs">
+        <button className="btn sm back" type="button" onClick={onBack} title="Về bộ cha">← Bộ cha</button>
+        <nav className="tabs" role="tablist" aria-label="Chế độ học">
+          {tabs.map(([t, label]) => (
+            <button key={t} className="tab" role="tab" type="button" aria-selected={view === t} onClick={() => go(t)}>{label}</button>
+          ))}
+        </nav>
+        {view !== 'quiz' && view !== 'test' && <span className="set-tabs-name" title={s.name}>{s.name}</span>}
+      </div>
       <main>
         {kind === 'FLASHCARD' && (
           <section hidden={view !== 'flashcard'}>

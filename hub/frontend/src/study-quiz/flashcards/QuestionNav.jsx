@@ -26,7 +26,7 @@ const STATE_LABEL = { right: 'đúng', wrong: 'sai', done: 'đã trả lời', t
  * items: [{ id, state: 'todo' | 'done' | 'right' | 'wrong', flagged, current }]
  * On narrow screens it folds into a "Danh sách câu" bar above the questions.
  */
-function QuestionNav({ items, onJump, title = 'Danh sách câu' }) {
+function QuestionNav({ items, onJump, title = 'Danh sách câu', head }) {
   const [onlyFlag, setOnlyFlag] = useState(false);
   const [open, setOpen] = useState(false);
   const flagged = items.filter((x) => x.flagged).length;
@@ -35,6 +35,7 @@ function QuestionNav({ items, onJump, title = 'Danh sách câu' }) {
 
   return (
     <aside className={'qnav' + (open ? ' open' : '')} aria-label={title}>
+      {head && <div className="qnav-head">{head}</div>}
       <button type="button" className="qnav-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {title} <span className="mono muted">{items.length}</span> <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
