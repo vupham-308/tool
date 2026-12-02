@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
-import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, norm, shuffle } from './utils.js';
+import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, norm, readShuffle, shuffle, writeShuffle } from './utils.js';
 
 const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm' };
 
@@ -19,12 +19,13 @@ export default function TestView({ set, commit, onTab, studyCards, kind, onFlag,
     let pool = set.cards;
     if (onlyKeys) pool = pool.filter((c) => onlyKeys.includes(c.key));
     if (flagOnly) pool = pool.filter((c) => c.flagged);
-    const picked = shuffle(pool).slice(0, count);
+    const mix = readShuffle(kind);
+    const picked = (mix.q ? shuffle(pool) : pool).slice(0, count);
     const typeSeq = shuffle(picked.map((_, i) => types[i % types.length]));
     const qs = picked.map((c, i) => {
       // Custom multiple-choice questions: always asked with their own options
       if (isChoice(c)) {
-        return { card: c, type: 'choice', dir: 'k2a', prompt: c.k, answer: answerText(c), opts: shuffle(c.options), user: [], ok: null };
+        return { card: c, type: 'choice', dir: 'k2a', prompt: c.k, answer: answerText(c), opts: mix.opts ? shuffle(c.options) : [...c.options], user: [], ok: null };
       }
       let type = typeSeq[i];
       if (type === 'mc' && flashPool.length < 2) type = 'written';
@@ -189,6 +190,8 @@ function TestSetup({ set, TS, setTS, onStart, kind }) {
   const [dir, setDir] = useState(TS.dir);
   const [err, setErr] = useState('');
   const flaggedN = set.cards.filter((c) => c.flagged).length;
+  const [mix, setMix] = useState(() => readShuffle(kind));
+  const setMixPref = (k) => (e) => { const m = { ...mix, [k]: e.target.checked }; setMix(m); writeShuffle(kind, m); };
   const [flagOnly, setFlagOnly] = useState(false);
   const max = flagOnly && flaggedN ? flaggedN : n;
 
@@ -218,6 +221,8 @@ function TestSetup({ set, TS, setTS, onStart, kind }) {
               {' '}⚑ Chỉ câu có cờ ({flaggedN})
             </label>
           )}
+          <label className="check"><input type="checkbox" checked={mix.q} onChange={setMixPref('q')} /> 🔀 Xáo trộn thứ tự câu hỏi</label>
+          <label className="check"><input type="checkbox" checked={mix.opts} onChange={setMixPref('opts')} /> Xáo trộn đáp án của câu trắc nghiệm</label>
         </div>
         {/* Question types and direction only apply to Key - Answer cards */}
         {kind !== 'QUIZ' && choices < set.cards.length && (<>

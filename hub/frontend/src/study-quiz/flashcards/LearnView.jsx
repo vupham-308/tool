@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
-import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, shuffle } from './utils.js';
+import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, readAutoNext, readShuffle, shuffle, writeAutoNext, writeShuffle, AUTONEXT_CHOICES } from './utils.js';
 
 /**
  * Quiz: Key - Answer cards get 4 generated options from other cards; CHOICE questions use their own options
@@ -10,21 +10,23 @@ import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, shu
  */
 export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead }) {
   const [L, setL] = useState(null);
+  const [mix, setMix] = useState(() => readShuffle(kind));
+  const [autoNext, setAutoNext] = useState(readAutoNext);   // ms after a right answer, 0 = off   // { q: shuffle question order, opts: shuffle answers }
   const nextBtn = useRef(null);
   const byKey = (key) => set.cards.find((c) => c.key === key);
 
-  const withOpts = (state) => {
+  const withOpts = (state, m = mix) => {
     const head = state.queue.length ? byKey(state.queue[0]) : null;
     let opts = [];
-    if (head) opts = isChoice(head) ? shuffle(head.options) : buildOptions(head, state.dir === 'k2a' ? 'a' : 'k', set.cards);
+    if (head) opts = isChoice(head) ? (m.opts ? shuffle(head.options) : [...head.options]) : buildOptions(head, state.dir === 'k2a' ? 'a' : 'k', set.cards);
     return { ...state, answered: false, pick: null, picks: [], opts };
   };
   // flagOnly: study only the flagged questions (kept between restarts until turned off)
-  const start = (dir, flagOnly = L?.flagOnly && set.cards.some((c) => c.flagged)) => {
+  const start = (dir, flagOnly = L?.flagOnly && set.cards.some((c) => c.flagged), m = mix) => {
     const order = set.cards.filter((c) => !flagOnly || c.flagged).map((c) => c.key);
-    const ids = shuffle(order);
+    const ids = m.q ? shuffle(order) : order;
     setL(withOpts({ dir: dir || (L && L.dir) || 'k2a', order, flagOnly: !!flagOnly, queue: ids, total: ids.length,
-      mastered: [], missed: {}, started: Date.now() }));
+      mastered: [], missed: {}, started: Date.now() }, m));
   };
 
   // Start when the tab is first opened (so the timer counts from when studying really starts)
@@ -33,7 +35,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   useEffect(() => { if (active && !L && canStart) start(); });
 
   const finish = (c, ok, picked) => {
-    const next = { ...L, answered: true, pick: picked, missed: { ...L.missed }, queue: L.queue.slice() };
+    const next = { ...L, answered: true, lastOk: ok, pick: picked, missed: { ...L.missed }, queue: L.queue.slice() };
     if (ok) {
       if (!next.mastered.includes(c.key)) next.mastered = [...next.mastered, c.key];
     } else {
@@ -73,6 +75,13 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   });
 
   useEffect(() => { if (L && L.answered) nextBtn.current?.focus({ preventScroll: true }); }, [L]);
+
+  // Right answer + auto-next on: go on by itself (a wrong answer always waits, so the correction can be read)
+  useEffect(() => {
+    if (!active || !L?.answered || !L.lastOk || !autoNext) return undefined;
+    const t = setTimeout(advance, autoNext);
+    return () => clearTimeout(t);
+  }, [active, L, autoNext]);
 
   // Keys 1–9 pick an option, Enter checks / goes to the next question
   useEffect(() => {
@@ -126,6 +135,18 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
             ⚑ Chỉ câu có cờ ({flaggedN})
           </button>
         )}
+        <span className="mix-toggles">
+          <button className="btn sm toggle" type="button" aria-pressed={mix.q} title="Bật: hỏi theo thứ tự ngẫu nhiên. Tắt: theo thứ tự trong bộ. Đổi là bắt đầu lại lượt làm."
+            onClick={() => { const m = { ...mix, q: !mix.q }; setMix(m); writeShuffle(kind, m); start(L.dir, L.flagOnly, m); }}>🔀 Xáo câu hỏi</button>
+          <button className="btn sm toggle" type="button" aria-pressed={mix.opts} title="Xáo thứ tự đáp án của câu trắc nghiệm"
+            onClick={() => { const m = { ...mix, opts: !mix.opts }; setMix(m); writeShuffle(kind, m); setL((s) => (s.answered ? s : withOpts(s, m))); }}>Xáo đáp án</button>
+          <label className="autonext" title="Trả lời đúng thì tự sang câu tiếp theo sau khoảng thời gian này (trả lời sai luôn dừng lại để xem đáp án)">
+            Đúng thì tự chuyển
+            <select value={autoNext} onChange={(e) => { const v = Number(e.target.value); setAutoNext(v); writeAutoNext(v); }}>
+              {AUTONEXT_CHOICES.map((ms) => <option key={ms} value={ms}>{ms ? ms / 1000 + ' giây' : 'Tắt'}</option>)}
+            </select>
+          </label>
+        </span>
         <span className="mono muted" style={{ fontSize: 13 }}>{L.mastered.length} / {L.total} đã đúng</span>
       </div>
       <div className="bar"><i style={{ width: pct + '%' }} /></div>

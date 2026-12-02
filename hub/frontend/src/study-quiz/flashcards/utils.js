@@ -120,3 +120,36 @@ export function gradeWritten(q, cards) {
 
 /** Ignore shortcuts while typing in an input. */
 export const isTyping = (e) => !!e.target.closest?.('input,textarea,select,[contenteditable]');
+
+/*
+ * Shuffle preferences (this browser, per kind of set): q = question order, opts = order of a question's answers.
+ * Default: Quiz in order (off), Flashcard shuffled (on).
+ */
+const SHUFFLE_KEY = 'study-quiz.shuffle.';
+export function readShuffle(kind) {
+  const def = kind !== 'QUIZ';
+  try {
+    const v = JSON.parse(localStorage.getItem(SHUFFLE_KEY + (kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD')) || 'null');
+    return { q: typeof v?.q === 'boolean' ? v.q : def, opts: typeof v?.opts === 'boolean' ? v.opts : def };
+  } catch {
+    return { q: def, opts: def };
+  }
+}
+export function writeShuffle(kind, v) {
+  try { localStorage.setItem(SHUFFLE_KEY + (kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD'), JSON.stringify(v)); } catch { /* ignore */ }
+}
+
+/* After a right answer in "Làm bài": go to the next question by itself after this many ms (0 = off). */
+const AUTONEXT_KEY = 'study-quiz.autonext';
+export const AUTONEXT_CHOICES = [0, 500, 1000, 1500, 2000, 3000];
+export function readAutoNext() {
+  try {
+    const v = Number(localStorage.getItem(AUTONEXT_KEY));
+    return AUTONEXT_CHOICES.includes(v) ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+export function writeAutoNext(ms) {
+  try { localStorage.setItem(AUTONEXT_KEY, String(ms)); } catch { /* ignore */ }
+}

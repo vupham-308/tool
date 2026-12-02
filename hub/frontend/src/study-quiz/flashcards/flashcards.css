@@ -434,3 +434,7 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 
 /* Inside a set / folder the tool header is hidden: no big top padding above the tabs */
 .fc .app.tb-page.detail{padding-top:14px}
+
+.fc .mix-toggles{display:inline-flex;gap:6px;flex-wrap:wrap}
+.fc .autonext{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.fc .autonext select{padding:4px 8px;font-size:13px;min-height:0;width:auto}
