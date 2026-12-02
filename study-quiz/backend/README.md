@@ -140,6 +140,8 @@ user-service (`GET /api/users/exists`, gửi kèm token của người chia sẻ
 | API quản trị (chỉ ADMIN, chặn ở service và ở gateway) | Trả về |
 |---|---|
 | `GET /api/admin/stats` | Chỉ số đếm: `sets, questions, flashcards, choiceQuestions, owners, learners, shares, openedShares, progressEntries, finishedRounds`. **Không** trả tên bộ, nội dung câu hỏi hay email người dùng |
+| `GET /api/admin/sets?q=&page=0&size=50` | Mọi bộ của mọi người (lọc theo tên bộ / email chủ bộ, `size` ≤ 100), mới sửa trước: `{items, total, page, size}`, mỗi bộ có tên, loại, chủ bộ, số câu, số lượt chia sẻ, ngày tạo / sửa |
+| `GET /api/admin/sets/{id}` | Một bộ kèm câu hỏi và đáp án — **chỉ xem**: không có API quản trị để sửa / xoá bộ của người khác (gọi `PUT`/`DELETE /api/sets/{id}` vẫn 404 như với người lạ), không trả tiến độ của ai |
 
 - Chủ bộ **không** xem được tiến độ của người được chia sẻ; mỗi người chỉ thấy tiến độ của mình.
 - Thu hồi / rời bộ không hoàn tác được. FE **phải hỏi xác nhận** trước khi gọi, ví dụ:

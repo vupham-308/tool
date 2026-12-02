@@ -32,17 +32,17 @@ Mọi bộ thẻ và tiến độ nằm trong tài khoản (PostgreSQL), học �
 - Làm bài / Kiểm tra có **danh sách câu** ở thanh bên trái (ô số theo trạng thái: chưa làm, đã làm, đúng, sai, có cờ;
   bấm để nhảy tới câu). Trên điện thoại thu thành thanh "Danh sách câu" bấm mở.
 - **Gắn cờ** câu để xem lại (nút ⚑ hoặc phím F): cờ của riêng mỗi người, lưu ngay, giữ khi đặt lại tiến độ.
-  Lọc "Chỉ câu có cờ" khi làm bài, kiểm tra, học cả nhóm.
+  Lọc "Chỉ câu có cờ" khi làm bài, kiểm tra, học cả folder.
 - **Bộ con** (tab "Bộ con" của một bộ): chọn nhanh câu sai, câu có cờ, cả hai, hoặc tick tuỳ ý. Bộ con chỉ lưu danh
   sách câu của bộ cha: nội dung luôn theo bộ cha (không sửa câu ở bộ con, câu bị xoá ở bộ cha tự rời bộ con), còn
   tiến độ, cờ và lịch sử là **riêng** của bộ con. Bộ con chỉ của người tạo, chỉ mở từ bộ cha (`#sub/<id>`), không
-  có trong thư viện / nhóm; mất quyền xem bộ cha thì bộ con cũng mất.
-- **Thư viện** là màn đầu của mỗi tab: các nhóm, bộ của tôi, bộ được chia sẻ; tìm kiếm, sắp xếp. Mở bộ thì vào màn học
+  có trong thư viện / folder; mất quyền xem bộ cha thì bộ con cũng mất.
+- **Thư viện** là màn đầu của mỗi tab: các folder, bộ của tôi, bộ được chia sẻ; tìm kiếm, sắp xếp. Mở bộ thì vào màn học
   (nút ← Thư viện để quay lại). Đường dẫn: `#lib`, `#col/<id>`, `#col/<id>/study`, các tab học `#quiz`, `#test`…
-- **Nhóm**: gom nhiều bộ cùng loại; một bộ nằm được trong nhiều nhóm. **Học cả nhóm**: chọn bộ, tất cả / chỉ câu chưa
+- **Folder** (API `/api/collections`): gom nhiều bộ cùng loại; một bộ nằm được trong nhiều folder. **Học cả folder**: chọn bộ, tất cả / chỉ câu chưa
   thuộc, giới hạn N câu ngẫu nhiên; kết quả mỗi câu lưu vào tiến độ của bộ gốc.
-- Chia sẻ bộ hoặc cả nhóm cho tài khoản khác theo email (email phải có tài khoản), quyền **Chỉ xem** / **Được sửa**. Chia sẻ nhóm chỉ chuyển tiếp
-  các bộ của chính chủ nhóm (bộ người khác chia sẻ cho bạn hiện là "Bộ không mở được" với người nhận).
+- Chia sẻ bộ hoặc cả folder cho tài khoản khác theo email (email phải có tài khoản), quyền **Chỉ xem** / **Được sửa**. Chia sẻ folder chỉ chuyển tiếp
+  các bộ của chính chủ folder (bộ người khác chia sẻ cho bạn hiện là "Bộ không mở được" với người nhận).
 - Chưa có bộ nào ở tab đang xem: hiện "Chưa có bộ thẻ nào" / "Chưa có bộ câu hỏi nào" kèm nút + Thêm mới.
 - Bộ thẻ còn sót trên trình duyệt từ phiên bản cũ (chế độ khách trước đây): sau khi đăng nhập có nút đưa lên tài khoản.
 
