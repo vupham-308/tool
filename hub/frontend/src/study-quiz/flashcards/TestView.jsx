@@ -265,11 +265,13 @@ function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag })
     const toggle = (id) => {
       if (submitted) return;
       if (!c.multi) onAnswer([id]);
-      else onAnswer(q.user.includes(id) ? q.user.filter((x) => x !== id) : [...q.user, id]);
+      else if (q.user.includes(id)) onAnswer(q.user.filter((x) => x !== id));
+      // At most as many picks as right answers: a new pick replaces the oldest one
+      else onAnswer([...q.user, id].slice(-c.correct.length));
     };
     body = (
       <>
-        <p className="eyebrow">{c.multi ? 'Chọn tất cả đáp án đúng' : 'Chọn đáp án đúng'}</p>
+        <p className="eyebrow">{c.multi ? <><b className="pick-n">Chọn {c.correct.length} đáp án</b>{!submitted && q.user.length ? ' · đã chọn ' + q.user.length + '/' + c.correct.length : ''}</> : 'Chọn đáp án đúng'}</p>
         <div className="opts">
           {q.opts.map((o, j) => {
             const mine = q.user.includes(o.id);

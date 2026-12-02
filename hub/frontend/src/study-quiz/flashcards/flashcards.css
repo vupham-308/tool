@@ -505,3 +505,4 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 .order-btn:hover:not([disabled]){color:var(--ink);border-color:var(--line-strong)}
 .order-btn[disabled]{opacity:.3;cursor:default}
 }
+.fc .pick-n{color:var(--accent);font-weight:700}

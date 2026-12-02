@@ -3,12 +3,12 @@ import { loadConfig } from './api.js';
 import { Auth } from './auth.js';
 import { Cloud } from './cloud.js';
 import DownloadView from './components/DownloadView.jsx';
-import StoragePanel from './components/StoragePanel.jsx';
 import PairView from './components/PairView.jsx';
 import SendPanel from './components/SendPanel.jsx';
 import TextPanel from './components/TextPanel.jsx';
 import DeviceList from './components/DeviceList.jsx';
 import TransferList from './components/TransferList.jsx';
+import MyFiles from './components/MyFiles.jsx';
 import { parseHash, Session } from './transfer/session.js';
 
 /** Opened from a link / QR (#t=token.key) or a code link (#123456): joins the session automatically. */
@@ -79,7 +79,9 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  const showStorage = !!(session?.canUseCloud);
+  // Page tab: send between two devices, or "My file" (kept on the account, seen by every device signed in to it)
+  const [tab, setTabState] = useState(() => { try { return localStorage.getItem('ft-tab') === 'my' ? 'my' : 'send'; } catch { return 'send'; } });
+  const setTab = (t) => { setTabState(t); try { localStorage.setItem('ft-tab', t); } catch { /* ignore */ } };
 
   // Keep the link / code in the joiner's address bar: reloading reconnects. The creator's is cleared.
   useEffect(() => {
@@ -137,10 +139,21 @@ export default function App() {
         </div>
       </header>
 
+      {session && !fileToken && (
+        <nav className="page-tabs" role="tablist" aria-label="Chế độ">
+          <button type="button" role="tab" aria-selected={tab === 'send'} onClick={() => setTab('send')}>
+            Gửi giữa hai máy{connected ? ' ·' : ''}{connected && <i className="dot" aria-hidden="true" />}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'my'} onClick={() => setTab('my')}>My file</button>
+        </nav>
+      )}
+
       {!session ? (
         <p className="muted">Đang tải…</p>
       ) : fileToken ? (
         <DownloadView token={fileToken} />
+      ) : tab === 'my' ? (
+        <MyFiles session={session} config={config} />
       ) : connected ? (
         <>
           <div className="statusbar">
@@ -157,17 +170,19 @@ export default function App() {
           {state.notice && <div className="banner">{state.notice}</div>}
           <DeviceList peers={state.peers} mode={state.mode} compact />
           <section className="bench">
-            <SendPanel session={session} limits={session.limits} connected={connected} />
-            <TextPanel session={session} connected={connected} />
-            <TransferList session={session} />
+            <div className="col bench-send">
+              <SendPanel session={session} limits={session.limits} connected={connected} />
+              <TextPanel session={session} connected={connected} />
+            </div>
+            <div className="bench-history">
+              <TransferList session={session} />
+            </div>
           </section>
-          {showStorage && <StoragePanel cloud={session.cloud} config={config} />}
         </>
       ) : (
         <>
           <PairView session={session} state={state} config={config} />
           {session.items.length > 0 && <TransferList session={session} />}
-          {showStorage && <StoragePanel cloud={session.cloud} config={config} />}
         </>
       )}
 

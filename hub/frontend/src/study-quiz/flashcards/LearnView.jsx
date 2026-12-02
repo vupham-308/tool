@@ -71,7 +71,10 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     const o = L.opts[i];
     if (!isChoice(c)) { finish(c, o.id === c.key, o.id); return; }
     if (!c.multi) { finish(c, gradeChoice(c, [o.id]), [o.id]); return; }
-    setL({ ...L, picks: L.picks.includes(o.id) ? L.picks.filter((x) => x !== o.id) : [...L.picks, o.id] });
+    const picks = L.picks.includes(o.id) ? L.picks.filter((x) => x !== o.id) : [...L.picks, o.id];
+    // Several right answers: graded by itself once as many options as right answers are picked (no "Kiểm tra" button)
+    if (picks.length >= c.correct.length) { finish(c, gradeChoice(c, picks), picks); return; }
+    setL({ ...L, picks });
   };
   const check = () => {
     const c = byKey(L.queue[0]);
@@ -263,7 +266,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
       {head}
       <div className="qcard">
         <div className="q-head">
-          <span className="eyebrow">{choice ? (c.multi ? 'Chọn tất cả đáp án đúng' : 'Câu hỏi') : L.dir === 'k2a' ? 'Key' : 'Đáp án'}</span>
+          <span className="eyebrow">{choice ? (c.multi ? 'Câu hỏi nhiều đáp án' : 'Câu hỏi') : L.dir === 'k2a' ? 'Key' : 'Đáp án'}</span>
           <span className="q-head-r">
             <FlagBtn card={c} onFlag={onFlag} />
             <span className="mono">Còn {L.queue.length} lượt</span>
@@ -271,7 +274,9 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
         </div>
         <div className="prompt">{prompt}</div>
         <p className="eyebrow">
-          {choice && c.multi ? 'Chọn rồi bấm Kiểm tra' : 'Chọn ' + (choice ? 'đáp án' : L.dir === 'k2a' ? 'đáp án' : 'Key') + ' đúng'}
+          {choice && c.multi
+            ? <><b className="pick-n">Chọn {c.correct.length} đáp án</b>{!L.answered && L.picks.length > 0 ? ' · đã chọn ' + L.picks.length + '/' + c.correct.length : ''}</>
+            : 'Chọn ' + (choice ? 'đáp án' : L.dir === 'k2a' ? 'đáp án' : 'Key') + ' đúng'}
           {' · phím '}<kbd>1</kbd>–<kbd>{Math.min(9, L.opts.length)}</kbd>
         </p>
         <div className="opts">
@@ -288,13 +293,6 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
         </div>
         {!choice && L.opts.length < 4 && (
           <p className="notice" style={{ margin: 0 }}>Bộ thẻ chưa đủ 4 đáp án khác nhau nên chỉ có {L.opts.length} lựa chọn.</p>
-        )}
-        {choice && c.multi && !L.answered && (
-          <div className="actions">
-            <button className="btn primary" type="button" disabled={!L.picks.length} onClick={check}>
-              Kiểm tra <kbd style={{ background: 'transparent', color: 'inherit', borderColor: 'currentColor' }}>Enter</kbd>
-            </button>
-          </div>
         )}
         {L.answered && (
           <div className={'feedback ' + (ok ? 'good' : 'bad')}>

@@ -121,6 +121,18 @@ Máy chủ kiểm tra `auth` bằng khoá công khai của user-service; token h
 | `DELETE /api/files/{id}` | Xoá ngay (chỉ file của mình, kể cả ADMIN) |
 | `GET /api/files/s/{token}`, `GET /api/files/s/{token}/download` | Công khai: thông tin + tải về |
 
+**My file** (tab trong giao diện): text và file lưu lên **tài khoản** trong thời gian chọn; mọi máy đăng nhập cùng tài
+khoản mở trang là thấy (gọi API bình thường, không cần tạo phiên, mã hay WebSocket). File dùng kho R2 ở trên (tài khoản đã
+xác minh); text lưu trong bảng `notes` của PostgreSQL nên **mọi tài khoản đã đăng nhập** đều dùng được: tối đa 20.000 ký
+tự mỗi text, 200 text còn hạn mỗi tài khoản, thời gian lưu ≤ `MAX_RETENTION`. Text hết hạn bị xoá mỗi phút (`NoteService.sweep`).
+
+| API text (cần đăng nhập, mọi quyền) | Mô tả |
+|---|---|
+| `GET /api/notes` | Text còn hạn của mình, mới nhất trước |
+| `POST /api/notes {text, retentionMinutes}` | Lưu text |
+| `PATCH /api/notes/{id} {retentionMinutes}` | Gia hạn kể từ bây giờ |
+| `DELETE /api/notes/{id}` | Xoá (chỉ text của mình) |
+
 | API quản trị (chỉ ADMIN, chặn ở service và ở gateway) | Mô tả |
 |---|---|
 | `GET /api/admin/files?page=0&size=50` | Mọi file còn hiệu lực (`size` ≤ 100): `{items, total, page, size}`, mỗi file có `ownerId`, `ownerEmail`, tên, kích thước, hạn; **không** trả link chia sẻ |

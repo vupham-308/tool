@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { fmtMinutes } from '../format.js';
 
-const PRESETS = [60, 1440, 7 * 1440, 30 * 1440, 90 * 1440];
+const PRESETS = [5, 60, 1440, 7 * 1440, 30 * 1440, 90 * 1440];
 const UNITS = [
   { key: 'm', label: 'phút', min: 1 },
   { key: 'h', label: 'giờ', min: 60 },

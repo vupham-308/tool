@@ -273,3 +273,54 @@ a.btn { display: inline-block; text-decoration: none; }
   margin: 8px 0 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--sunken); border: 1px solid var(--line);
   white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; max-height: 260px; overflow: auto;
 }
+
+/* How long a received / sent item stays available */
+.expiry { font-size: 12.5px; color: var(--muted); }
+.expiry.soon { color: var(--warn, #f5c26b); font-weight: 600; }
+.expiry.gone { color: var(--bad, #f4978e); }
+.expiry.local { font-style: italic; }
+.btn.disabled { opacity: .45; pointer-events: none; }
+
+/* Connected: compact send column on the left, history on the right from top to bottom */
+.bench { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); }
+.bench-send { gap: 12px; }
+.bench-send .drop { min-height: 0; padding: 16px 14px; gap: 4px; }
+.bench-send .drop .icon { width: 34px; height: 34px; padding: 7px; margin-bottom: 0; }
+.bench-send .drop strong { font-size: 15px; }
+.bench-send .drop span { font-size: 12.5px; }
+.bench-send .text-send textarea { min-height: 56px; }
+.bench-history { min-width: 0; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; padding-right: 2px; }
+.bench-history .xfers { min-height: 100%; }
+@media (max-width: 800px) { .bench-history { position: static; max-height: none; overflow: visible; } }
+
+/* Received files: quick look + copy */
+.thumb-btn { padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 8px; line-height: 0; }
+.thumb-btn:hover .thumb { outline: 2px solid var(--accent); }
+.file-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.preview { width: min(960px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg); background: var(--surface); color: var(--text); overflow: hidden; }
+.preview::backdrop { background: rgba(5, 8, 20, .75); }
+.preview-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.preview-head .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.preview-body { display: grid; place-items: center; background: var(--sunken); max-height: calc(100vh - 120px); overflow: auto; }
+.preview-body img, .preview-body video { max-width: 100%; max-height: calc(100vh - 120px); display: block; }
+.preview-body audio { margin: 32px; width: min(480px, 90%); }
+.preview-body iframe { width: 100%; height: calc(100vh - 120px); border: 0; background: #fff; }
+.preview-text { margin: 0; padding: 14px 16px; width: 100%; box-sizing: border-box; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+
+/* Page tabs: send between two devices / My file */
+.page-tabs { display: flex; width: fit-content; max-width: 100%; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); align-self: flex-start; }
+.page-tabs button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 14px; padding: 7px 16px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.page-tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.page-tabs .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok, #6ee7b7); display: inline-block; }
+
+/* My file */
+.myfiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .myfiles { grid-template-columns: minmax(0, 1fr); } }
+.myfiles.empty-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; }
+.note-input { width: 100%; box-sizing: border-box; min-height: 72px; resize: vertical; padding: 9px 12px; border: 1px solid var(--line-strong);
+  border-radius: var(--r-md); background: var(--sunken); color: var(--text); font: inherit; }
+.note-input:focus { outline: none; border-color: var(--accent); }
+.note { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
+.note .text-body { margin: 0; }
+.note-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }

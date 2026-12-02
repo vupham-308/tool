@@ -13,9 +13,11 @@ function CopyButton({ text, label = 'Chép link' }) {
 }
 
 /** R2 storage (verified accounts only): upload with a chosen retention, share links, extend, delete. */
-export default function StoragePanel({ cloud, config }) {
+export default function StoragePanel({ cloud, config, title = 'Kho lưu trữ' }) {
   const max = config.storage.maxRetentionMinutes;
-  const [retention, setRetention] = useState(Math.min(7 * 1440, max));
+  // Default 5 minutes; a longer time has to be picked each time
+  const DEFAULT = Math.min(5, max);
+  const [retention, setRetention] = useState(DEFAULT);
   const [list, setList] = useState(null);
   const [error, setError] = useState(null);
   const [uploads, setUploads] = useState([]);
@@ -37,13 +39,15 @@ export default function StoragePanel({ cloud, config }) {
   const upload = async (files) => {
     if (!retention) { setError('Chọn thời gian lưu trước.'); return; }
     setError(null);
+    const minutes = retention;
+    setRetention(DEFAULT);   // next upload starts again from 5 minutes
     for (const file of [...files]) {
       const entry = { key: `${file.name}-${Date.now()}`, name: file.name, size: file.size, done: 0, status: 'uploading', controller: new AbortController() };
       setUploads((u) => [entry, ...u]);
       const update = (patch) => setUploads((u) => u.map((x) => (x.key === entry.key ? { ...x, ...patch } : x)));
       try {
         await cloud.upload(file, {
-          kind: 'KEEP', retentionMinutes: retention, signal: entry.controller.signal,
+          kind: 'KEEP', retentionMinutes: minutes, signal: entry.controller.signal,
           onProgress: (done) => update({ done }),
         });
         setUploads((u) => u.filter((x) => x.key !== entry.key));
@@ -66,7 +70,7 @@ export default function StoragePanel({ cloud, config }) {
   return (
     <section className="storage" aria-labelledby="storage-h">
       <div className="storage-head">
-        <h2 id="storage-h">Kho lưu trữ</h2>
+        <h2 id="storage-h">{title}</h2>
         <div className="meter small-meter" title="Dung lượng đang lưu">
           <div className="meter-bar"><i style={{ width: `${pct}%` }} /></div>
           <span>{fmtBytes(used)} / {fmtBytes(quota)}</span>
