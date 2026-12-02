@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/** "My file" notes: any signed-in account, only its own notes, every device of the account sees them. */
+/** "My file" notes: verified accounts only, only their own notes, every device of the account sees them. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:ft-notes;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
 })
@@ -51,11 +51,13 @@ class NoteApiTest {
     @Test
     void notes() throws Exception {
         String me = UUID.randomUUID().toString();
-        RequestPostProcessor laptop = as(me, "USER");      // a plain account is enough (no R2 involved)
-        RequestPostProcessor phone = as(me, "USER");       // same account, another device
-        RequestPostProcessor other = as(UUID.randomUUID().toString(), "USER");
+        RequestPostProcessor laptop = as(me, "VERIFIED_USER");
+        RequestPostProcessor phone = as(me, "VERIFIED_USER");   // same account, another device
+        RequestPostProcessor other = as(UUID.randomUUID().toString(), "ADMIN");
 
         call(get("/api/notes"), null, null, 401);
+        call(get("/api/notes"), as(me, "USER"), null, 403);                                  // plain account: not allowed
+        call(post("/api/notes"), as(me, "USER"), "{\"text\":\"hi\",\"retentionMinutes\":5}", 403);
         call(post("/api/notes"), laptop, "{\"text\":\"  \",\"retentionMinutes\":60}", 400);
         call(post("/api/notes"), laptop, "{\"text\":\"hi\"}", 400);                          // no retention
         call(post("/api/notes"), laptop, "{\"text\":\"hi\",\"retentionMinutes\":999999999}", 400);

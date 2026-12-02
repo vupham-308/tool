@@ -123,10 +123,10 @@ Máy chủ kiểm tra `auth` bằng khoá công khai của user-service; token h
 
 **My file** (tab trong giao diện): text và file lưu lên **tài khoản** trong thời gian chọn; mọi máy đăng nhập cùng tài
 khoản mở trang là thấy (gọi API bình thường, không cần tạo phiên, mã hay WebSocket). File dùng kho R2 ở trên (tài khoản đã
-xác minh); text lưu trong bảng `notes` của PostgreSQL nên **mọi tài khoản đã đăng nhập** đều dùng được: tối đa 20.000 ký
-tự mỗi text, 200 text còn hạn mỗi tài khoản, thời gian lưu ≤ `MAX_RETENTION`. Text hết hạn bị xoá mỗi phút (`NoteService.sweep`).
+xác minh); text lưu trong bảng `notes` của PostgreSQL. **Chỉ tài khoản đã xác minh** (VERIFIED_USER / ADMIN) dùng được My
+file: tối đa 20.000 ký tự mỗi text, 200 text còn hạn mỗi tài khoản, thời gian lưu ≤ `MAX_RETENTION` (mặc định chọn 5 phút). Text hết hạn bị xoá mỗi phút (`NoteService.sweep`).
 
-| API text (cần đăng nhập, mọi quyền) | Mô tả |
+| API text (cần access token VERIFIED_USER/ADMIN) | Mô tả |
 |---|---|
 | `GET /api/notes` | Text còn hạn của mình, mới nhất trước |
 | `POST /api/notes {text, retentionMinutes}` | Lưu text |

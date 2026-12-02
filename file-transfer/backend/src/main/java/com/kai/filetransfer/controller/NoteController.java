@@ -21,7 +21,7 @@ import com.kai.filetransfer.dto.request.NoteRequest;
 import com.kai.filetransfer.dto.response.NoteResponse;
 import com.kai.filetransfer.service.NoteService;
 
-/** "My file" text notes: any signed-in account, only its own notes (enforced in SecurityConfig + NoteService). */
+/** "My file" text notes: VERIFIED_USER / ADMIN only (SecurityConfig), each account only its own notes (NoteService). */
 @RestController
 @RequestMapping("/api/notes")
 public class NoteController {

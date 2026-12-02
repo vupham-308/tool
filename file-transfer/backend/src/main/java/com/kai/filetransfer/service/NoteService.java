@@ -20,7 +20,7 @@ import com.kai.filetransfer.util.UuidV8;
 
 /**
  * Text notes of "My file": each account sees only its own, on every device it signs in to; expired notes are deleted.
- * Any signed-in account may use them (they live in the database, not on R2).
+ * Verified accounts only (VERIFIED_USER / ADMIN, enforced in SecurityConfig), like the R2 files.
  */
 @Service
 public class NoteService {

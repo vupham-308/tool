@@ -11,7 +11,7 @@ import jakarta.persistence.Table;
 
 /**
  * A text note in "My file": seen by every device signed in to the same account, deleted when it expires.
- * Stored in the database (not R2), so any signed-in account may use it.
+ * Stored in the database (not R2); verified accounts only.
  */
 @Entity
 @Table(name = "notes", indexes = {

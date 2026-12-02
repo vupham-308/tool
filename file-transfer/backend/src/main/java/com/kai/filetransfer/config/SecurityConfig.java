@@ -59,8 +59,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/files/s/**").permitAll()
                         .requestMatchers("/api/files", "/api/files/**").hasAnyRole("VERIFIED_USER", "ADMIN")
-                        // "My file" text notes: any signed-in account
-                        .requestMatchers("/api/notes", "/api/notes/**").authenticated()
+                        // "My file" text notes: verified accounts only, like the R2 files
+                        .requestMatchers("/api/notes", "/api/notes/**").hasAnyRole("VERIFIED_USER", "ADMIN")
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(converter))
