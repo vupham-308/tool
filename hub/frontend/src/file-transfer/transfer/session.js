@@ -28,6 +28,8 @@ const SERVER_ERRORS = {
   bad_request: 'Yêu cầu không hợp lệ.',
 };
 
+const fmtMB = (b) => (b >= 1024 * 1024 * 1024 ? (b / 1024 ** 3).toFixed(1) + ' GB' : Math.round(b / 1024 ** 2) + ' MB');
+
 export const CLOSE_TEXT = {
   network: 'Mất kết nối tới máy chủ.',
   'peer-left': 'Máy kia đã ngắt kết nối.',
@@ -208,7 +210,28 @@ export class Session {
 
   sendFiles(files) {
     if (this.state.phase !== 'connected' || !this.transfers) throw new Error('Chưa kết nối với máy kia.');
+    const err = this.relayLimitError([...files].reduce((n, f) => n + f.size, 0));
+    if (err) throw new Error(err);
     return this.transfers.send(files);
+  }
+
+  /** Connected through the server (no direct P2P): only small sends, so the VPS bandwidth is not used up. */
+  get onRelay() {
+    return this.state.phase === 'connected' && this.state.mode !== 'p2p';
+  }
+
+  /** Error text when a direct send of `bytes` must not go through the relay, else null. */
+  relayLimitError(bytes) {
+    const max = this.config.relayQuota;
+    if (!this.onRelay || !max || bytes <= max) return null;
+    return `Hai máy chưa nối trực tiếp được (đang đi qua máy chủ): mỗi phiên chỉ gửi tối đa ${fmtMB(max)} qua máy chủ. `
+      + 'Thử dùng chung mạng Wi-Fi, tắt VPN, hoặc đăng nhập tài khoản đã xác minh để gửi qua kho R2.';
+  }
+
+  /** Text message to the other device (encrypted, P2P when possible, never stored). */
+  sendText(text) {
+    if (this.state.phase !== 'connected' || !this.transfers) throw new Error('Chưa kết nối với máy kia.');
+    return this.transfers.sendText(text);
   }
 
   /** Whether R2 storage can be used: verified account + R2 configured on the server. */
@@ -217,8 +240,9 @@ export class Session {
   }
 
   /**
-   * File too large to send directly: upload to R2 (temporary file, deleted after a few minutes unless extended)
-   * then send the link to the other device over the encrypted channel. It downloads in the browser (straight to disk).
+   * Files of a verified account always go through R2: upload (temporary file, deleted after a few minutes unless
+   * extended) then send the links to the other device over the encrypted channel. It downloads in the browser
+   * (straight to disk), so the two devices do not need a direct connection fast enough for the whole file.
    */
   async sendViaCloud(fileList) {
     if (this.state.phase !== 'connected' || !this.transfers) throw new Error('Chưa kết nối với máy kia.');

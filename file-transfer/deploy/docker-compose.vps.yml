@@ -1,0 +1,59 @@
+# Runs file-transfer on the VPS from a prebuilt release (GitHub Actions: .github/workflows/file-transfer.yml at the tool repo root).
+# No image build on the VPS: the backend runs as a jar - only stock images are pulled (works on ARM too).
+# API + WebSocket only: the UI lives in hub/frontend (static files served by nginx on the VPS).
+# The workflow extracts the release into <APP_DIR>/current/ (this file is current/docker-compose.yml) then runs deploy-runtime.sh.
+# Environment variables (DB_PASSWORD, R2_*, limits...) come from the deploy session: the workflow loads them from GitHub
+# Secrets / Variables (no .env file needed on the VPS). For manual runs set them first or use <APP_DIR>/.env (optional).
+#
+#   backend 127.0.0.1:8030 — the gateway forwards /file-transfer/api/** and /file-transfer/ws here
+#   database: the shared PostgreSQL (postgres folder), container "postgres" on the "lumive" network, database
+#             "filetransfer". DB_PASSWORD = password of the "filetransfer" role.
+services:
+  file-transfer:
+    image: eclipse-temurin:21-jre
+    container_name: file-transfer
+    restart: unless-stopped
+    user: "65534:65534"                 # nobody: do not run Java as root
+    working_dir: /tmp
+    command: ["sh", "-c", "exec java $$JAVA_OPTS -jar /app/app.jar"]
+    volumes:
+      - ./backend/file-transfer.jar:/app/app.jar:ro
+    ports:
+      - "127.0.0.1:8030:8080"
+    networks: [default, lumive]
+    environment:
+      PORT: 8080
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_PASSWORD: ${DB_PASSWORD:?Set the FILE_TRANSFER_DB_PASSWORD secret on GitHub}
+      # Sign-in: user-service token verification keys (user-service container on the same "lumive" network)
+      AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://user-service:8080/.well-known/jwks.json}
+      AUTH_ISSUER: ${AUTH_ISSUER:-user-service}
+      AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-/user-service}
+      # Sending limits (GitHub Variables, empty = these defaults)
+      MAX_TRANSFER: ${MAX_TRANSFER:-100MB}      # guests / plain USER: one direct (P2P) send
+      MAX_FILES: ${MAX_FILES:-200}
+      RELAY_QUOTA: ${RELAY_QUOTA:-50MB}         # per room through the server when P2P fails: text + small files only
+      MAX_ROOMS: ${MAX_ROOMS:-1000}
+      MAX_ROOMS_PER_IP: ${MAX_ROOMS_PER_IP:-10}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      STUN_URLS: ${STUN_URLS:-stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302}
+      TURN_URL: ${TURN_URL:-}
+      TURN_USERNAME: ${TURN_USERNAME:-}
+      TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
+      # Cloudflare R2 storage (empty = disabled: verified accounts then send P2P like everyone else)
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      TEMP_TTL: ${TEMP_TTL:-5m}
+      MAX_RETENTION: ${MAX_RETENTION:-90d}
+      USER_QUOTA: ${USER_QUOTA:-20GB}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp}
+    mem_limit: 512m
+
+
+networks:
+  lumive:
+    external: true

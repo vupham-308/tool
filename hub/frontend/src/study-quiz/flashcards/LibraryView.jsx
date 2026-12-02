@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { noMarks } from './utils.js';
+import { fmtAgo, noMarks } from './utils.js';
 
 /** Counts of a set from the list (or from its cards once loaded). */
 export function setStats(s) {
@@ -109,6 +109,7 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
           <span className="lib-name">{s.name}</span>
           <span className="lib-sub">
             {st.total} {K.unit}{s.role !== 'OWNER' ? ' · ' + (s.ownerEmail ? 'của ' + s.ownerEmail : 'được chia sẻ') + (s.role === 'EDITOR' ? ' · được sửa' : ' · chỉ xem') : ''}
+            {s.updatedAt ? ' · cập nhật ' + fmtAgo(s.updatedAt) : ''}
           </span>
           <span className="lib-mastery"><span className="mono">{pct(st.known, st.total)}%</span><Bar {...st} /></span>
         </button>

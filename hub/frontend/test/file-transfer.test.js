@@ -6,7 +6,7 @@ import {
 } from '../src/file-transfer/transfer/crypto.js';
 import { parseHash } from '../src/file-transfer/transfer/session.js';
 import { SecureLink } from '../src/file-transfer/transfer/link.js';
-import { TransferManager } from '../src/file-transfer/transfer/transfers.js';
+import { MAX_TEXT, TransferManager } from '../src/file-transfer/transfer/transfers.js';
 import { buildZip, CRC_INIT, crc32Final, crc32Update, uniqueNames } from '../src/file-transfer/transfer/zip.js';
 
 const LIMITS = { maxTransfer: 16 * 1024 * 1024, maxFiles: 10, maxSend: 16 * 1024 * 1024, maxReceive: 16 * 1024 * 1024 };
@@ -168,6 +168,17 @@ test('mat duong truyen thi luot dang chay bao loi', async () => {
   chA.open = false;
   A.channelLost(chA, 'Mất kết nối');
   await until(() => itemsA[0].status === 'failed');
+});
+
+test('gui text qua kenh ma hoa; text rong / qua dai bi tu choi', async () => {
+  const { A, itemsA, itemsB } = await setup();
+  A.sendText('Xin chào' + String.fromCharCode(10) + 'https://kaidz.xyz');
+  await until(() => itemsB[0]?.kind === 'text');
+  assert.equal(itemsB[0].text, 'Xin chào' + String.fromCharCode(10) + 'https://kaidz.xyz');
+  assert.equal(itemsB[0].dir, 'in');
+  assert.equal(itemsA[0].kind, 'text');
+  assert.throws(() => A.sendText('   '), /Chưa nhập/);
+  assert.throws(() => A.sendText('x'.repeat(MAX_TEXT + 1)), /Tối đa/);
 });
 
 test('ten file nguy hiem duoc lam sach', async () => {

@@ -78,7 +78,24 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     if (L.answered || !L.picks.length) return;
     finish(c, gradeChoice(c, L.picks), L.picks);
   };
-  const advance = () => setL((s) => withOpts({ ...s, queue: s.queue.slice(1) }));
+  // hist: questions already shown, newest last (for the ← button)
+  const pushHist = (s) => (s.queue.length ? [...(s.hist || []), s.queue[0]].slice(-500) : s.hist || []);
+  const advance = () => setL((s) => withOpts({ ...s, hist: pushHist(s), queue: s.queue.slice(1) }));
+  /** →: answered = go on (like "Tiếp tục"); not answered = skip it for now (it comes back at the end). */
+  const goNext = () => setL((s) => {
+    if (!s.queue.length) return s;
+    if (s.answered) return withOpts({ ...s, hist: pushHist(s), queue: s.queue.slice(1) });
+    if (s.queue.length < 2) return s;
+    return withOpts({ ...s, hist: pushHist(s), queue: [...s.queue.slice(1), s.queue[0]] });
+  });
+  /** ←: back to the question shown before (asked again; the one on screen stays in the round). */
+  const goPrev = () => setL((s) => {
+    const hist = [...(s.hist || [])];
+    const key = hist.pop();
+    if (!key) return s;
+    const rest = (s.answered ? s.queue.slice(1) : s.queue).filter((k) => k !== key);
+    return withOpts({ ...s, hist, queue: [key, ...rest] });
+  });
   // Shuffle on / off mid-round: only the questions still to do change order; the one on screen and the answers given stay
   const reorder = (state, shuffled) => {
     const keep = state.queue.length ? 1 : 0;   // the question on screen (answered or not)
@@ -94,7 +111,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   // Sidebar: go to a question now (also one already answered right: it is asked again)
   const jump = (key) => setL((s) => {
     const rest = (s.answered ? s.queue.slice(1) : s.queue).filter((k) => k !== key);
-    return withOpts({ ...s, queue: [key, ...rest] });
+    return withOpts({ ...s, hist: pushHist(s), queue: [key, ...rest] });
   });
 
   useEffect(() => { if (L && L.answered) nextBtn.current?.focus({ preventScroll: true }); }, [L]);
@@ -113,6 +130,8 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
       if (/^[1-9]$/.test(e.key)) choose(+e.key - 1);
       else if ((e.key === 'f' || e.key === 'F') && onFlag && L.queue.length) { const c = byKey(L.queue[0]); if (c) onFlag(c); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
       else if (e.key === 'Enter' && !e.target.closest('button')) {
         e.preventDefault();
         if (L.answered) advance(); else check();
@@ -288,6 +307,16 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
           </div>
         )}
         {L.answered && <Extras card={c} />}
+      </div>
+      <div className="q-nav-btns">
+        <button className="btn" type="button" disabled={!L.hist?.length} onClick={goPrev} title="Câu trước (phím ←)">
+          <span aria-hidden="true">←</span> Câu trước
+        </button>
+        <span className="mono muted">{(L.order.indexOf(c.key) + 1) || ''}{L.order.indexOf(c.key) >= 0 ? ' / ' + L.order.length : ''}</span>
+        <button className="btn" type="button" disabled={!L.answered && L.queue.length < 2} onClick={goNext}
+          title={L.answered ? 'Câu sau (phím →)' : 'Bỏ qua, làm sau (phím →)'}>
+          {L.answered ? 'Câu sau' : 'Bỏ qua'} <span aria-hidden="true">→</span>
+        </button>
       </div>
     </div>
     </div>

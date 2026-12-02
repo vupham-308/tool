@@ -7,12 +7,15 @@ Gửi nhiều file một lúc giữa máy tính và điện thoại (tham khảo
 - **quét QR / mở link** → kết nối ngay, **không cần xác minh**;
 - hoặc **nhập mã 6 số** → thêm bước 2: hai máy so **mã xác minh 4 số**, bấm "Khớp" ở cả hai bên.
 
-Sau đó gửi/nhận file theo cả hai chiều. Cả hai máy đều thấy **danh sách thiết bị trong phiên**: tên thiết bị, IP, cách vào (tạo phiên / link / mã), tài khoản (nếu đăng nhập), giờ vào, đang nối trực tiếp hay qua máy chủ.
+Sau đó gửi/nhận file và **text** (ghi chú, link, mã…; mã hoá, đi thẳng khi được, không lưu ở đâu) theo cả hai chiều. Cả hai máy đều thấy **danh sách thiết bị trong phiên**: tên thiết bị, IP, cách vào (tạo phiên / link / mã), tài khoản (nếu đăng nhập), giờ vào, đang nối trực tiếp hay qua máy chủ.
 
-| Ai | Gửi trực tiếp (P2P / relay, mã hoá đầu-cuối) | Lớn hơn mức trực tiếp | Kho lưu trữ R2 |
-|---|---|---|---|
-| Khách / `USER` | tối đa `MAX_TRANSFER` (100 MB) mỗi lượt | bị chặn | — |
-| `VERIFIED_USER` / `ADMIN` (đăng nhập bằng [user-service](../../user-service/README.md)) | tối đa `VERIFIED_DIRECT_MAX` (500 MB) | **tự tải lên kho tạm R2 rồi gửi link**, tự xoá sau 5 phút nếu không gia hạn | tải lên với thời gian lưu tuỳ chọn (≤ 90 ngày), chia sẻ link, hạn mức tổng `USER_QUOTA` (20 GB) |
+| Ai | Gửi file | Kho lưu trữ R2 |
+|---|---|---|
+| Khách / `USER` | trực tiếp P2P (mã hoá đầu-cuối), tối đa `MAX_TRANSFER` (100 MB) mỗi lượt. Không nối thẳng được thì đi qua máy chủ (relay), **tối đa `RELAY_QUOTA` (50 MB) mỗi phiên** | — |
+| `VERIFIED_USER` / `ADMIN` (đăng nhập bằng [user-service](../../user-service/README.md)) | **mọi file tải lên kho tạm R2 rồi gửi link** qua kênh mã hoá; máy kia tải từ Cloudflare. Tự xoá sau 5 phút nếu không gia hạn | tải lên với thời gian lưu tuỳ chọn (≤ 90 ngày), chia sẻ link, hạn mức tổng `USER_QUOTA` (20 GB) |
+
+Text luôn đi qua kênh mã hoá giữa hai máy (P2P khi được, relay khi không), tối đa 20.000 ký tự mỗi lần.
+Relay bị giới hạn nhỏ để không dùng hết băng thông VPS: dữ liệu relay chỉ đi qua bộ nhớ, không ghi xuống đĩa.
 
 - **Backend** (thư mục này): Spring Boot 3.5, Java 21, WebSocket, PostgreSQL. Ghép đôi, chuyển tiếp gói tin đã mã hoá, và quản lý file trên R2 (bảng `stored_files`). File gửi trực tiếp **không bao giờ ghi xuống đĩa VPS**; file lên kho đi thẳng từ trình duyệt lên R2, cũng không qua VPS.
 - **Giao diện**: React 19 + Vite trong frontend chung của bộ công cụ (`hub/frontend/src/file-transfer/`, trang `/file-transfer/`).
@@ -205,7 +208,7 @@ nginx trên VPS phục vụ giao diện (file tĩnh của `hub/frontend`) và ch
 | `ROOM_MAX_AGE` | 12h | Phòng sống tối đa |
 | `MAX_ROOMS` / `MAX_ROOMS_PER_IP` | 1000 / 10 | Giới hạn số phòng |
 | `MAX_JOIN_FAILS` / `JOIN_FAIL_WINDOW` | 10 / 10m | Chống dò mã |
-| `RELAY_QUOTA` | 2GB | Mỗi phòng được chuyển tối đa bao nhiêu qua máy chủ |
+| `RELAY_QUOTA` | 50MB | Mỗi phòng được chuyển tối đa bao nhiêu qua máy chủ (relay, khi không nối P2P được). Giao diện chặn file vượt mức này khi đang đi qua máy chủ |
 | `ALLOWED_ORIGINS` | *(trống = cùng tên miền)* | Danh sách origin được mở WebSocket |
 | `STUN_URLS` | STUN công khai của Google | Cho WebRTC tìm đường P2P |
 | `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | *(trống)* | Tuỳ chọn, xem dưới |
@@ -216,7 +219,7 @@ nginx trên VPS phục vụ giao diện (file tĩnh của `hub/frontend`) và ch
 | `AUTH_ISSUER` | `user-service` | Phải trùng `JWT_ISSUER` của user-service |
 | `AUTH_PUBLIC_URL` | `/user-service` | Trình duyệt gọi để đăng nhập; để trống = ẩn nút đăng nhập |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | *(trống = tắt kho)* | `R2_ENDPOINT` để dùng S3/MinIO khác |
-| `VERIFIED_DIRECT_MAX` | 500MB | Tài khoản đã xác minh gửi trực tiếp tới mức này, lớn hơn thì qua kho tạm |
+| `VERIFIED_DIRECT_MAX` | 500MB | Mức nhận trực tiếp tối đa từ tài khoản đã xác minh (bản cũ của giao diện). Giao diện hiện tại gửi mọi file của tài khoản đã xác minh qua kho R2 |
 | `TEMP_TTL` | 5m | File tạm tự xoá sau khoảng này nếu không gia hạn |
 | `MAX_RETENTION` | 90d | Thời gian lưu tối đa người dùng chọn được |
 | `USER_QUOTA` | 20GB | Tổng dung lượng mỗi user đang lưu (ADMIN không giới hạn) |

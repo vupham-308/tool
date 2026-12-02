@@ -257,3 +257,19 @@ a.btn { display: inline-block; text-decoration: none; }
 
 /* download page */
 .download .dl-name { font-size: 20px; overflow-wrap: anywhere; }
+
+/* Text messages (P2P, never stored) */
+.text-send {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; display: grid; gap: 8px;
+}
+.text-lbl { font-weight: 600; font-size: 14px; }
+.text-send textarea {
+  width: 100%; min-height: 72px; resize: vertical; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md);
+  background: var(--sunken); color: var(--text); font: inherit; box-sizing: border-box;
+}
+.text-send textarea:focus { outline: none; border-color: var(--accent); }
+.text-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.text-body {
+  margin: 8px 0 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--sunken); border: 1px solid var(--line);
+  white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; max-height: 260px; overflow: auto;
+}

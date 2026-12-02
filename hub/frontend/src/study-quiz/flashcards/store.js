@@ -160,6 +160,7 @@ class ServerStore {
       s.ownerEmail = x.ownerEmail;
       s.questionCount = x.questionCount;
       s.correctCount = x.correctCount;
+      s.updatedAt = x.updatedAt;
       if (!s.loaded) { s.name = x.name; s.version = x.version; }
       return s;
     });
@@ -329,6 +330,7 @@ class ServerStore {
     try {
       const d = await this.api.updateSet(s.id, s.version, name.trim() || 'Bộ thẻ chưa đặt tên', sent.map(toServer));
       s.version = d.version;
+      s.updatedAt = d.updatedAt || new Date().toISOString();
       d.questions.forEach((q, i) => { if (sent[i]) { sent[i].id = q.id; copies[i].id = q.id; } });
       this.contentSnap.set(s.id, contentKey(name, copies));
       this.saving = { state: 'saved', msg: '' };

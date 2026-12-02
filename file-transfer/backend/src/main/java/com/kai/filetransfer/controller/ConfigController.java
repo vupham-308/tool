@@ -41,6 +41,8 @@ public class ConfigController {
         // Direct send limit for guests / plain USER
         out.put("maxTransfer", props.maxTransfer().toBytes());
         out.put("maxFiles", props.maxFiles());
+        // Data one room may send through the server when P2P cannot connect (text + small files)
+        out.put("relayQuota", props.relayQuota().toBytes());
         out.put("roomTtlSeconds", props.roomTtl().toSeconds());
         out.put("iceServers", ice);
         out.put("authUrl", props.auth() == null ? null : props.auth().publicUrl());

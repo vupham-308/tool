@@ -35,6 +35,21 @@ export const fmtDateTime = (iso) => {
     + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 };
 
+/** "vừa xong", "5 phút trước", "3 giờ trước", "2 ngày trước", then the date. */
+export const fmtAgo = (iso) => {
+  if (!iso) return '';
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return '';
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return 'vừa xong';
+  if (m < 60) return m + ' phút trước';
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + ' giờ trước';
+  const d = Math.floor(h / 24);
+  if (d < 30) return d + ' ngày trước';
+  return new Date(iso).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
 /* ---------------- question types ----------------
  * Each card: { key, id, type: 'FLASHCARD' | 'CHOICE', k, a, options, correct, multi, explain, theory, known, selected }
  *   key: stable id in the browser (React key, study order); id: server id (new cards have a temporary id until saved).

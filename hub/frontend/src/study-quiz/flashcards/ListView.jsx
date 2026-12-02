@@ -1,14 +1,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { ShareButton } from './SharePanel.jsx';
 import { isOwner } from './store.js';
-import { answerText, isChoice, newChoice, newFlashcard, nextOptionId, noMarks } from './utils.js';
+import { answerText, cardProblem, isChoice, newChoice, newFlashcard, nextOptionId, noMarks } from './utils.js';
 
 const autoGrow = (t) => { if (!t) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
 const MAX_OPTIONS = 20;
 /** Rows drawn per page (more are added while scrolling). */
 const PAGE = 40;
 
-export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDeleted, editable, confirm, kind }) {
+export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDeleted, editable, confirm, kind, onTab }) {
   const [filter, setFilter] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   const [copyText, setCopyText] = useState(null);
@@ -46,14 +46,33 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
     });
   };
 
-  const add = (choice) => {
-    const c = choice ? newChoice() : newFlashcard();
-    set.cards.push(c);
-    setFilter('');
-    setShown(set.cards.length);   // the new card is the last one: draw down to it
+  // "Thêm": a menu (type by hand / import JSON or text). By hand = a draft at the top of the list; it joins the set
+  // (at the end) only when "Thêm vào bộ" is pressed, so the page does not jump to the bottom.
+  const [addMenu, setAddMenu] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [draftErr, setDraftErr] = useState('');
+  const [, redrawDraft] = useState(0);
+  const startDraft = () => {
+    const c = kind === 'QUIZ' ? newChoice() : newFlashcard();
+    setDraft(c);
+    setDraftErr('');
+    setAddMenu(false);
     setFocusKey(c.key);
-    commit(); resetModes();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  const commitDraft = (more) => {
+    const problem = cardProblem(draft, set.cards.length);
+    if (problem) { setDraftErr(problem.replace(/^Câu \d+: /, '')); return; }
+    set.cards.push(draft);
+    commit(); resetModes();
+    toast('Đã thêm ' + (kind === 'QUIZ' ? 'câu ' : 'thẻ ') + set.cards.length + ' vào cuối bộ. Nhớ bấm Lưu.');
+    if (more) startDraft(); else setDraft(null);
+  };
+  const draftApi = useRef({
+    changed: () => { setDraftErr(''); redrawDraft((n) => n + 1); },
+    remove: () => setDraft(null),
+    focused: () => setFocusKey(null),
+  }).current;
 
   // Stable callbacks for the memoized rows (always calling the latest versions)
   const latest = useRef({});
@@ -140,13 +159,41 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
         <label className="sr" htmlFor="listSearch">Tìm câu</label>
         <input type="text" id="listSearch" placeholder={'Tìm trong ' + set.cards.length + ' câu…'} value={filter} onChange={(e) => { setFilter(e.target.value); setShown(PAGE); }} />
         {editable && (
-          <div className="actions">
-            {kind === 'QUIZ'
-              ? <button className="btn primary" type="button" onClick={() => add(true)}>Thêm câu hỏi</button>
-              : <button className="btn primary" type="button" onClick={() => add(false)}>Thêm thẻ</button>}
+          <div className="actions add-wrap">
+            <button className="btn primary" type="button" aria-expanded={addMenu} onClick={() => setAddMenu(!addMenu)}>
+              {kind === 'QUIZ' ? 'Thêm câu hỏi' : 'Thêm thẻ'} ▾
+            </button>
+            {addMenu && (
+              <div className="lib-menu add-menu" role="menu" onMouseLeave={() => setAddMenu(false)}>
+                <button type="button" className="menu-item" role="menuitem" onClick={startDraft}>
+                  <b>Nhập thủ công</b><span className="muted">Soạn từng {kind === 'QUIZ' ? 'câu' : 'thẻ'} ngay trên đầu danh sách</span>
+                </button>
+                <button type="button" className="menu-item" role="menuitem" onClick={() => { setAddMenu(false); onTab?.('import'); }}>
+                  <b>{kind === 'QUIZ' ? 'Nhập từ JSON' : 'Dán văn bản / Quizlet'}</b>
+                  <span className="muted">Đọc nhiều {kind === 'QUIZ' ? 'câu' : 'thẻ'} một lúc rồi bấm “Thêm vào bộ {set.name.length > 20 ? set.name.slice(0, 20) + '…' : set.name}”</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      {draft && (
+        <div className="draft panel">
+          <p className="eyebrow">{kind === 'QUIZ' ? 'Câu hỏi mới' : 'Thẻ mới'} · sẽ thêm vào cuối bộ</p>
+          <div className="rows">
+            {isChoice(draft)
+              ? <ChoiceRow c={draft} i={set.cards.length} editable focus={focusKey === draft.key} api={draftApi} />
+              : <FlashRow c={draft} i={set.cards.length} editable focus={focusKey === draft.key} api={draftApi} />}
+          </div>
+          {draftErr && <p className="status err" role="alert" style={{ margin: 0 }}>{draftErr}</p>}
+          <div className="actions">
+            <button className="btn primary" type="button" onClick={() => commitDraft(false)}>Thêm vào bộ</button>
+            <button className="btn" type="button" onClick={() => commitDraft(true)}>Thêm và soạn câu khác</button>
+            <button className="btn ghost" type="button" onClick={() => setDraft(null)}>Huỷ</button>
+          </div>
+        </div>
+      )}
 
       <div className="rows">
         {rows.length ? rows.slice(0, shown).map(({ c, i }) => (isChoice(c) ? (

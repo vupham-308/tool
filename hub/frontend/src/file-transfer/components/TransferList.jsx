@@ -81,6 +81,19 @@ export default function TransferList({ session }) {
       </div>
       {items.map((b) => {
         const key = `${b.dir}-${b.id}`;
+        if (b.kind === 'text') {
+          return (
+            <article key={'t' + key} className={`xfer ${b.dir} done text-msg`}>
+              <div className="xfer-head">
+                <span className="dir">{b.dir === 'out' ? '↑ Gửi' : '↓ Nhận'}</span>
+                <span className="title">Text · {b.text.length.toLocaleString('vi-VN')} ký tự
+                  <em> · {b.channel?.name === 'p2p' ? 'trực tiếp' : 'qua máy chủ'}</em></span>
+                <span className="state"><CopyButton text={b.text} label="Chép" /></span>
+              </div>
+              <pre className="text-body">{b.text}</pre>
+            </article>
+          );
+        }
         const expanded = open.has(key);
         const files = expanded ? b.files : b.files.slice(0, SHOW);
         const pct = b.status === 'done' ? 100 : b.total ? (b.done / b.total) * 100 : 0;

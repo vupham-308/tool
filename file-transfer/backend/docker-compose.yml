@@ -19,7 +19,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (password of this service's role in the shared PostgreSQL)}
       MAX_TRANSFER: 100MB    # guests / plain USER: maximum direct transfer per send
       MAX_FILES: 200
-      RELAY_QUOTA: 2GB       # how much each room may relay through the server (when P2P fails)
+      RELAY_QUOTA: 50MB      # how much each room may relay through the server (when P2P fails): text + small files
       # Sign-in: verify tokens with user-service's key (same "lumive" network)
       AUTH_JWKS_URL: http://user-service:8080/.well-known/jwks.json
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-/user-service}

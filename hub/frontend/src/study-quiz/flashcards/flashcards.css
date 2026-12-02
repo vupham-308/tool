@@ -489,3 +489,19 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 }
 .fc .share-btn{gap:7px}
 .fc .share-ico{flex:none}
+.fc .q-nav-btns{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fc .q-nav-btns .mono{font-size:13px}
+
+/* Folder: position number, drag to reorder, ↑ ↓ */
+.fc{
+.lib-row.ordered{gap:10px}
+.lib-row .pos{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:700;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);background:var(--surface);border:1px solid var(--line)}
+.lib-row[draggable="true"] .pos{cursor:grab}
+.lib-row.dragging{opacity:.45}
+.lib-row.drop-here .lib-open{border-color:var(--accent);box-shadow:0 -3px 0 0 var(--accent)}
+.order-ctl{flex:none;display:flex;flex-direction:column;gap:4px}
+.order-btn{width:28px;height:24px;border:1px solid var(--line);border-radius:7px;background:none;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:0}
+.order-btn:hover:not([disabled]){color:var(--ink);border-color:var(--line-strong)}
+.order-btn[disabled]{opacity:.3;cursor:default}
+}

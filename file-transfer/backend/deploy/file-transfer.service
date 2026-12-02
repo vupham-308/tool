@@ -15,7 +15,7 @@ User=filetransfer
 WorkingDirectory=/opt/file-transfer
 Environment=PORT=8030
 Environment=MAX_TRANSFER=100MB
-Environment=RELAY_QUOTA=2GB
+Environment=RELAY_QUOTA=50MB
 # PostgreSQL (stored_files table) and sign-in through user-service
 Environment=DB_HOST=127.0.0.1
 Environment=DB_PASSWORD=PASSWORD

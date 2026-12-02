@@ -2,6 +2,7 @@
 const DEFAULTS = {
   maxTransfer: 100 * 1024 * 1024,
   maxFiles: 200,
+  relayQuota: 50 * 1024 * 1024,
   roomTtlSeconds: 600,
   iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],
   authUrl: null,
@@ -16,6 +17,7 @@ export async function loadConfig() {
     return {
       maxTransfer: Number(c.maxTransfer) || DEFAULTS.maxTransfer,
       maxFiles: Number(c.maxFiles) || DEFAULTS.maxFiles,
+      relayQuota: Number(c.relayQuota) || DEFAULTS.relayQuota,
       roomTtlSeconds: Number(c.roomTtlSeconds) || DEFAULTS.roomTtlSeconds,
       iceServers: Array.isArray(c.iceServers) ? c.iceServers : DEFAULTS.iceServers,
       authUrl: typeof c.authUrl === 'string' && c.authUrl ? c.authUrl.replace(/\/+$/, '') : null,

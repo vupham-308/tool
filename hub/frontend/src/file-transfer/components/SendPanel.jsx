@@ -52,10 +52,12 @@ export default function SendPanel({ session, limits, connected }) {
 
   const total = files.reduce((n, f) => n + f.size, 0);
   const error = validateSelection(files, limits);
+  // Verified accounts: every file goes through R2 storage (temporary file + link). Others: direct (P2P / small relay)
+  const viaCloud = session.canUseCloud;
+  const relayErr = viaCloud ? null : session.relayLimitError(total);
+  const directMax = session.onRelay ? Math.min(limits.maxSend, session.config.relayQuota || limits.maxSend) : limits.maxSend;
   const tooBig = total > limits.maxSend;
-  // Over the direct send limit: verified accounts go through R2 storage (temporary file)
-  const viaCloud = tooBig && session.canUseCloud;
-  const pct = Math.min(100, (total / limits.maxSend) * 100);
+  const pct = Math.min(100, (total / directMax) * 100);
   const tempMinutes = Math.round((session.config.storage?.tempTtlSeconds || 300) / 60);
 
   const send = () => {
@@ -88,8 +90,10 @@ export default function SendPanel({ session, limits, connected }) {
         </svg>
         <strong>Chọn hoặc kéo thả file</strong>
         <span>
-          Nhiều file cùng lúc, gửi trực tiếp tối đa {fmtBytes(limits.maxSend)}
-          {session.canUseCloud ? ', lớn hơn thì qua kho tạm' : ''}. Có thể dán ảnh bằng Ctrl+V.
+          {viaCloud
+            ? 'Nhiều file cùng lúc, tải lên kho R2 rồi gửi link cho máy kia. '
+            : `Nhiều file cùng lúc, gửi trực tiếp tối đa ${fmtBytes(directMax)}${session.onRelay ? ' (đang đi qua máy chủ)' : ''}. `}
+          Có thể dán ảnh bằng Ctrl+V.
         </span>
         <input type="file" multiple onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </label>
@@ -119,23 +123,25 @@ export default function SendPanel({ session, limits, connected }) {
               {showAll ? 'Thu gọn' : `Xem thêm ${files.length - SHOW} file`}
             </button>
           )}
-          <div className={'meter' + (error && !viaCloud ? ' bad' : viaCloud ? ' cloud' : '')}>
-            <div className="meter-bar"><i style={{ width: `${pct}%` }} /></div>
-            <span>{fmtBytes(total)} / {fmtBytes(limits.maxSend)}</span>
-          </div>
+          {!viaCloud && (
+            <div className={'meter' + (error || relayErr ? ' bad' : '')}>
+              <div className="meter-bar"><i style={{ width: `${pct}%` }} /></div>
+              <span>{fmtBytes(total)} / {fmtBytes(directMax)}</span>
+            </div>
+          )}
           {viaCloud && (
             <p className="note">
-              Vượt {fmtBytes(limits.maxSend)} gửi trực tiếp: file sẽ được tải lên kho tạm (R2) rồi gửi link cho máy kia.
+              {fmtBytes(total)} sẽ được tải lên kho tạm (R2) rồi gửi link cho máy kia; máy kia tải về từ Cloudflare.
               Kho tự xoá sau {tempMinutes} phút nếu bạn không bấm “Giữ lâu hơn”.
             </p>
           )}
-          {error && !viaCloud && (
+          {!viaCloud && (error || relayErr) && (
             <p className="err">
-              {error}
-              {tooBig && !session.auth?.verified && session.auth?.enabled && ' Đăng nhập tài khoản đã xác minh để gửi file lớn hơn.'}
+              {error || relayErr}
+              {error && tooBig && !session.auth?.verified && session.auth?.enabled && ' Đăng nhập tài khoản đã xác minh để gửi file lớn hơn.'}
             </p>
           )}
-          <button type="button" className="btn big wide" disabled={(!!error && !viaCloud) || !connected} onClick={send}>
+          <button type="button" className="btn big wide" disabled={(!viaCloud && (!!error || !!relayErr)) || !connected} onClick={send}>
             {viaCloud ? 'Tải lên kho và gửi link' : 'Gửi'} {files.length} file · {fmtBytes(total)}
           </button>
         </div>

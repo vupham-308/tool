@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ShareButton } from './SharePanel.jsx';
 import { groupStats, setStats } from './LibraryView.jsx';
+import { fmtAgo, fmtDateTime } from './utils.js';
 
 const pct = (known, total) => (total ? Math.round((known / total) * 100) : 0);
 const kindOf = (s) => (s?.kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD');
@@ -35,6 +36,28 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
     e.preventDefault();
     if (await run(() => ctrl.renameCollection(g, name.trim()), 'Đã đổi tên folder')) setName(null);
   };
+
+  // ---------- order of the sets (owner): drag a row, or the ↑ ↓ buttons; saved at once ----------
+  const [dragId, setDragId] = useState(null);
+  const [overId, setOverId] = useState(null);
+  const reorder = async (ids) => {
+    const before = g.setIds;
+    g.setIds = ids;   // show the new order right away
+    rerender((n) => n + 1);
+    try {
+      await ctrl.setCollectionSets(g, ids);
+    } catch (e) {
+      g.setIds = before;
+      rerender((n) => n + 1);
+      toast(e.message);
+    }
+  };
+  const moveTo = (id, to) => {
+    const ids = g.setIds.filter((x) => x !== id);
+    ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id);
+    if (ids.join() !== g.setIds.join()) reorder(ids);
+  };
+  const [, rerender] = useState(0);
 
   const saveSets = async () => {
     if (await run(() => ctrl.setCollectionSets(g, editing), 'Đã lưu danh sách bộ của folder')) setEditing(null);
@@ -139,27 +162,53 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
         <section>
           {g.setIds.length ? (
             <ul className="lib-list">
-              {g.setIds.map((id) => {
+              {g.setIds.map((id, idx) => {
                 const s = byId.get(id);
+                const n = g.setIds.length;
+                const order = owner && n > 1 && (
+                  <span className="order-ctl">
+                    <button type="button" className="order-btn" disabled={idx === 0} aria-label="Lên trên" title="Lên trên"
+                      onClick={() => moveTo(id, idx - 1)}>↑</button>
+                    <button type="button" className="order-btn" disabled={idx === n - 1} aria-label="Xuống dưới" title="Xuống dưới"
+                      onClick={() => moveTo(id, idx + 1)}>↓</button>
+                  </span>
+                );
+                const dnd = owner && n > 1 ? {
+                  draggable: true,
+                  onDragStart: (e) => { setDragId(id); e.dataTransfer.effectAllowed = 'move'; },
+                  onDragOver: (e) => { if (dragId && dragId !== id) { e.preventDefault(); setOverId(id); } },
+                  onDragLeave: () => setOverId((o) => (o === id ? null : o)),
+                  onDrop: (e) => { e.preventDefault(); if (dragId && dragId !== id) moveTo(dragId, idx); setDragId(null); setOverId(null); },
+                  onDragEnd: () => { setDragId(null); setOverId(null); },
+                } : {};
+                const cls = (dragId === id ? ' dragging' : '') + (overId === id ? ' drop-here' : '');
+                const pos = <span className="pos" title={owner && n > 1 ? 'Kéo để đổi vị trí' : undefined}>{idx + 1}</span>;
                 if (!s) {
                   return (
-                    <li key={id} className="lib-row locked">
+                    <li key={id} className={'lib-row ordered locked' + cls} {...dnd}>
+                      {pos}
                       <span className="lib-open">
                         <span className="lib-name">Bộ không mở được</span>
                         <span className="lib-sub">Bộ của người khác: cần chủ bộ chia sẻ trực tiếp cho bạn.</span>
                       </span>
+                      {order}
                     </li>
                   );
                 }
                 const ss = setStats(s);
                 return (
-                  <li key={id} className="lib-row">
+                  <li key={id} className={'lib-row ordered' + cls} {...dnd}>
+                    {pos}
                     <button type="button" className="lib-open" onClick={() => onOpenSet(id)}>
                       <span className="lib-name">{s.name}</span>
-                      <span className="lib-sub">{ss.total} {K.unit}{s.role !== 'OWNER' ? ' · được chia sẻ' : ''}</span>
+                      <span className="lib-sub">
+                        {ss.total} {K.unit}{s.role !== 'OWNER' ? ' · được chia sẻ' : ''}
+                        {s.updatedAt && <span title={'Cập nhật lúc ' + fmtDateTime(s.updatedAt)}> · cập nhật {fmtAgo(s.updatedAt)}</span>}
+                      </span>
                       <span className="lib-mastery"><span className="mono">{pct(ss.known, ss.total)}%</span>
                         <div className="bar"><i style={{ width: pct(ss.known, ss.total) + '%' }} /></div></span>
                     </button>
+                    {order}
                   </li>
                 );
               })}

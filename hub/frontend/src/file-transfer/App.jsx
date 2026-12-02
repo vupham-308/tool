@@ -6,6 +6,7 @@ import DownloadView from './components/DownloadView.jsx';
 import StoragePanel from './components/StoragePanel.jsx';
 import PairView from './components/PairView.jsx';
 import SendPanel from './components/SendPanel.jsx';
+import TextPanel from './components/TextPanel.jsx';
 import DeviceList from './components/DeviceList.jsx';
 import TransferList from './components/TransferList.jsx';
 import { parseHash, Session } from './transfer/session.js';
@@ -157,6 +158,7 @@ export default function App() {
           <DeviceList peers={state.peers} mode={state.mode} compact />
           <section className="bench">
             <SendPanel session={session} limits={session.limits} connected={connected} />
+            <TextPanel session={session} connected={connected} />
             <TransferList session={session} />
           </section>
           {showStorage && <StoragePanel cloud={session.cloud} config={config} />}

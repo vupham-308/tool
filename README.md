@@ -39,10 +39,10 @@ Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùn
 | `gateway/` | Cổng vào chung cho API | Spring Cloud Gateway | 8000, 8001 (health) | GitHub Actions `gateway.yml` | [gateway/README.md](gateway/README.md) |
 | `user-service/` | Tài khoản, đăng nhập, phiên, JWT | Spring Boot 3.5 | 8002 | GitHub Actions `user-service.yml` | [user-service/README.md](user-service/README.md) |
 | `study-quiz/` | API Thẻ ôn tập | Spring Boot 3.5 | 8010 | GitHub Actions `study-quiz.yml` | [study-quiz/README.md](study-quiz/README.md) |
-| `file-transfer/` | API + WebSocket Chuyển file, kho R2 | Spring Boot 3.5 | 8030 | Tay (`docker compose`) | [file-transfer/README.md](file-transfer/README.md) |
+| `file-transfer/` | API + WebSocket Chuyển file, kho R2 | Spring Boot 3.5 | 8030 | GitHub Actions `file-transfer.yml` | [file-transfer/README.md](file-transfer/README.md) |
 | `pdf-add-blank-space/` | API Khung viết đáp án | Spring Boot 3.5, PDFBox | 8020 | Tay (`docker compose`) | [pdf-add-blank-space/README.md](pdf-add-blank-space/README.md) |
 | `postgres/` | PostgreSQL 17 dùng chung | Docker | 5432 (127.0.0.1) | Tay, một lần | [postgres/README.md](postgres/README.md) |
-| `.github/workflows/` | 4 workflow deploy | GitHub Actions | | | mục [Deploy tự động](#deploy-tự-động-github-actions) |
+| `.github/workflows/` | 5 workflow deploy | GitHub Actions | | | mục [Deploy tự động](#deploy-tự-động-github-actions) |
 
 Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository → model`, `dto`, `exception`, `config`.
 
@@ -63,8 +63,8 @@ Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository
 3. **Secrets / Variables trên GitHub** cho repo này (bảng bên dưới).
 4. **user-service** — push (hoặc *Run workflow* `user-service.yml`). Lần đầu cần `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
 5. **study-quiz** — *Run workflow* `study-quiz.yml`.
-6. **file-transfer**, **answer-sheet** — `docker compose up -d --build` trong thư mục `backend` của từng cái
-   (xem README của chúng).
+6. **file-transfer** — *Run workflow* `file-transfer.yml`. **answer-sheet** — `docker compose up -d --build` trong
+   thư mục `backend` (xem README của nó).
 7. **gateway** — *Run workflow* `gateway.yml`.
 8. **Giao diện + nginx** — `sudo mkdir -p /var/www/toolbox && sudo chown ubuntu: /var/www/toolbox`, *Run workflow*
    `hub.yml`, rồi thêm 2 khối `kaidz.xyz` và `api.kaidz.xyz` trong [gateway/deploy/nginx-host.conf](gateway/deploy/nginx-host.conf)
@@ -75,7 +75,7 @@ Lần sau chỉ cần push: workflow nào có thư mục thay đổi thì chạy
 
 ## Deploy tự động (GitHub Actions)
 
-4 workflow ở `.github/workflows/`, mỗi cái chỉ chạy khi thư mục của nó thay đổi (bỏ qua file `.md`) hoặc khi bấm
+5 workflow ở `.github/workflows/`, mỗi cái chỉ chạy khi thư mục của nó thay đổi (bỏ qua file `.md`) hoặc khi bấm
 *Run workflow*. Mỗi lần: test + build trên GitHub → chép bản build lên VPS → chạy → kiểm tra → lỗi thì tự quay về bản trước.
 
 | Workflow | Chạy khi đổi | Đích trên VPS |
@@ -84,6 +84,7 @@ Lần sau chỉ cần push: workflow nào có thư mục thay đổi thì chạy
 | `gateway.yml` | `gateway/**` | `/home/ubuntu/app/gateway` (docker compose, mạng host) |
 | `user-service.yml` | `user-service/**` | `/home/ubuntu/app/user-service` (docker compose) |
 | `study-quiz.yml` | `study-quiz/**` | `/home/ubuntu/app/study-quiz` (docker compose) |
+| `file-transfer.yml` | `file-transfer/**` | `/home/ubuntu/app/file-transfer` (docker compose) |
 
 Mọi biến nạp từ **Settings → Secrets and variables → Actions** của repo này, không có file `.env` trên VPS
 (workflow gửi qua SSH dạng base64, chỉ giải ra trong phiên deploy). Variable bỏ trống = dùng mặc định.
@@ -97,24 +98,30 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `ORACLE_USER`, `ORACLE_PORT` | | tất cả | `ubuntu`, `22` |
 | `USER_SERVICE_DB_PASSWORD` | ✓ | user-service | Mật khẩu tài khoản `users` trong PostgreSQL |
 | `STUDY_QUIZ_DB_PASSWORD` | ✓ | study-quiz | Mật khẩu tài khoản `flashcard` |
+| `FILE_TRANSFER_DB_PASSWORD` | ✓ | file-transfer | Mật khẩu tài khoản `filetransfer` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | | file-transfer | Kho Cloudflare R2; bỏ trống = tắt kho (mọi người gửi P2P) |
+| `TURN_CREDENTIAL` | | file-transfer | Mật khẩu máy chủ TURN (nếu dùng) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | lần đầu | user-service | ADMIN đầu tiên; chỉ dùng khi chưa có ADMIN nào |
 
 **Variables**
 
 | Variable | Mặc định | Dùng bởi |
 |---|---|---|
-| `DB_HOST`, `DB_PORT` | `postgres`, `5432` | user-service, study-quiz |
-| `AUTH_ISSUER` | `user-service` | gateway, study-quiz (phải trùng `JWT_ISSUER`) |
+| `DB_HOST`, `DB_PORT` | `postgres`, `5432` | user-service, study-quiz, file-transfer |
+| `AUTH_ISSUER` | `user-service` | gateway, study-quiz, file-transfer (phải trùng `JWT_ISSUER`) |
 | `JWT_ISSUER`, `JWT_ACCESS_TTL` | `user-service`, `15m` | user-service |
 | `SESSION_IDLE_TTL`, `SESSION_MAX_AGE`, `MAX_SESSIONS_PER_USER` | `30d`, `90d`, `20` | user-service |
 | `MAX_LOGIN_FAILS`, `LOGIN_FAIL_WINDOW`, `ADMIN_NAME`, `CORS_ORIGINS` | `10`, `15m`, Quản trị viên, trống | user-service |
-| `AUTH_JWKS_URL`, `AUTH_PUBLIC_URL` | `http://user-service:8080/.well-known/jwks.json`, `/user-service` | study-quiz |
+| `AUTH_JWKS_URL`, `AUTH_PUBLIC_URL` | `http://user-service:8080/.well-known/jwks.json`, `/user-service` | study-quiz, file-transfer |
 | `MAX_SETS_PER_USER`, `MAX_QUESTIONS_PER_SET`, `MAX_OPTIONS`, `MAX_PROGRESS_BATCH`, `MAX_ROUNDS_PER_SET`, `MAX_SHARES_PER_SET` | 500, 2000, 20, 500, 50, 100 | study-quiz |
+| `R2_BUCKET`, `R2_ENDPOINT`, `TEMP_TTL`, `MAX_RETENTION`, `USER_QUOTA` | trống, trống, `5m`, `90d`, `20GB` | file-transfer |
+| `MAX_TRANSFER`, `MAX_FILES`, `RELAY_QUOTA`, `MAX_ROOMS`, `MAX_ROOMS_PER_IP` | `100MB`, 200, `50MB`, 1000, 10 | file-transfer |
+| `ALLOWED_ORIGINS`, `STUN_URLS`, `TURN_URL`, `TURN_USERNAME` | trống, STUN của Google, trống, trống | file-transfer |
 | `ANSWER_SHEET_PORT`, `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT` | 8020, 8010, 8002, 8030 | gateway |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND` | `true`, 60, 10 | gateway |
 | `GATEWAY_PORT`, `GATEWAY_MANAGEMENT_PORT` | 8000, 8001 | gateway |
-| `GATEWAY_JAVA_OPTS`, `USER_SERVICE_JAVA_OPTS`, `STUDY_QUIZ_JAVA_OPTS` | (mặc định riêng từng service) | từng service |
-| `GATEWAY_APP_DIR`, `USER_SERVICE_APP_DIR`, `STUDY_QUIZ_APP_DIR` | `/home/ubuntu/app/<service>` | từng service |
+| `GATEWAY_JAVA_OPTS`, `USER_SERVICE_JAVA_OPTS`, `STUDY_QUIZ_JAVA_OPTS`, `FILE_TRANSFER_JAVA_OPTS` | (mặc định riêng từng service) | từng service |
+| `GATEWAY_APP_DIR`, `USER_SERVICE_APP_DIR`, `STUDY_QUIZ_APP_DIR`, `FILE_TRANSFER_APP_DIR` | `/home/ubuntu/app/<service>` | từng service |
 | `WEB_ROOT` | `/var/www/toolbox` | hub |
 
 ## Chạy trên máy

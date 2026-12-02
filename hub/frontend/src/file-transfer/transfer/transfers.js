@@ -12,6 +12,8 @@
 import { CRC_INIT, crc32Final, crc32Update } from './zip.js';
 
 const CHUNK = 64 * 1024;
+/** Longest text message (characters): fits one encrypted frame of the relay with room to spare. */
+export const MAX_TEXT = 20_000;
 const WINDOW = 4 * 1024 * 1024;
 const ACK_EVERY = 512 * 1024;
 const BUFFER_HIGH = 1024 * 1024;
@@ -123,6 +125,27 @@ export class TransferManager {
       batch: b.id,
       files: entries.map(({ name, size, type, token, expiresAt }) => ({ name, size, type, token, expiresAt })),
     });
+    this.#changed();
+    return b;
+  }
+
+  /**
+   * Sends a text message (a note, a link, a code…) over the encrypted channel: direct P2P when possible, else the
+   * relay. Nothing is stored on a server. Returns the history entry.
+   */
+  sendText(text) {
+    const value = String(text ?? '');
+    if (!value.trim()) throw new Error('Chưa nhập nội dung.');
+    if (value.length > MAX_TEXT) throw new Error(`Tối đa ${MAX_TEXT.toLocaleString('vi-VN')} ký tự mỗi lần gửi.`);
+    const ch = this.pickChannel();
+    if (!ch) throw new Error('Chưa có kết nối tới máy kia.');
+    const now = performance.now();
+    const b = {
+      owner: this, id: (nextBatchId = (nextBatchId + 1) >>> 0), dir: 'out', kind: 'text', text: value,
+      files: [], total: 0, done: 0, status: 'done', channel: ch, startedAt: now, finishedAt: now, error: null,
+    };
+    this.items.unshift(b);
+    this.#tell(ch, { t: 'text', batch: b.id, text: value });
     this.#changed();
     return b;
   }
@@ -343,6 +366,7 @@ export class TransferManager {
     switch (m.t) {
       case 'offer': this.#onOffer(m, ch); break;
       case 'cloud': this.#onCloud(m, ch); break;
+      case 'text': this.#onText(m, ch); break;
       case 'file-end': this.#onFileEnd(m, ch); break;
       case 'accept':
       case 'reject': this.#find('out', m.batch)?.waits.answer?.resolve(m); break;
@@ -385,6 +409,16 @@ export class TransferManager {
     this.items.unshift({
       owner: this, id: m.batch, dir: 'in', kind: 'cloud', files, total, done: total, status: 'done',
       channel: ch, startedAt: performance.now(), finishedAt: performance.now(), error: null,
+    });
+    this.#changed();
+  }
+
+  #onText(m, ch) {
+    if (!this.ready || typeof m.text !== 'string' || !m.text || m.text.length > MAX_TEXT) return;
+    const now = performance.now();
+    this.items.unshift({
+      owner: this, id: m.batch, dir: 'in', kind: 'text', text: m.text, files: [], total: 0, done: 0, status: 'done',
+      channel: ch, startedAt: now, finishedAt: now, error: null,
     });
     this.#changed();
   }
