@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import SharePanel from './SharePanel.jsx';
+import { ShareButton } from './SharePanel.jsx';
 import { groupStats, setStats } from './LibraryView.jsx';
 
 const pct = (known, total) => (total ? Math.round((known / total) * 100) : 0);
@@ -97,6 +97,7 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
           <button className="btn primary" type="button" disabled={!st.open} onClick={onStudy}>Học cả folder</button>
           {owner && editing === null && <button className="btn" type="button" onClick={() => setEditing([...g.setIds])}>Chọn bộ</button>}
           {owner && editing === null && <button className="btn" type="button" onClick={onNewSet}>+ Thêm bộ mới</button>}
+          {owner && <ShareButton group set={{ id: g.id, name: g.name }} api={ctrl.groupApi} toast={toast} confirm={confirm} />}
           {owner ? <button className="btn danger" type="button" onClick={remove}>Xoá folder</button>
             : <button className="btn danger" type="button" onClick={leave}>Rời folder</button>}
         </div>
@@ -177,9 +178,6 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
         </section>
       )}
 
-      {owner && (
-        <SharePanel group set={{ id: g.id, name: g.name }} api={ctrl.groupApi} toast={toast} confirm={confirm} />
-      )}
     </div>
   );
 }

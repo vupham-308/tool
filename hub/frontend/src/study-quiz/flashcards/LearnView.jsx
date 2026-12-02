@@ -10,8 +10,19 @@ import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, rea
  */
 export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead }) {
   const [L, setL] = useState(null);
-  const [mix, setMix] = useState(() => readShuffle(kind));
-  const [autoNext, setAutoNext] = useState(readAutoNext);   // ms after a right answer, 0 = off   // { q: shuffle question order, opts: shuffle answers }
+  const [mix, setMix] = useState(() => readShuffle(kind));   // { q: shuffle question order, opts: shuffle answers }
+  const [autoNext, setAutoNext] = useState(readAutoNext);   // ms after a right answer, 0 = off
+  const [showSettings, setShowSettings] = useState(false);  // the ⚙ settings panel
+  const settingsRef = useRef(null);
+  // Close the settings popover on a click outside it / Esc
+  useEffect(() => {
+    if (!showSettings) return undefined;
+    const onDown = (e) => { if (!settingsRef.current?.contains(e.target)) setShowSettings(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setShowSettings(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [showSettings]);
   const nextBtn = useRef(null);
   const byKey = (key) => set.cards.find((c) => c.key === key);
 
@@ -121,31 +132,50 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   const head = (
     <>
       <div className="learn-head">
-        {/* Direction only matters for Key - Answer cards (hidden for a set of multiple-choice questions only) */}
-        {kind !== 'QUIZ' && set.cards.some((x) => !isChoice(x)) ? (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn sm toggle" aria-pressed={L.dir === 'k2a'} type="button" onClick={() => start('k2a')}>Hỏi Key, chọn đáp án</button>
-            <button className="btn sm toggle" aria-pressed={L.dir === 'a2k'} type="button" onClick={() => start('a2k')}>Hỏi đáp án, chọn Key</button>
-          </div>
-        ) : (
-          <button className="btn sm" type="button" onClick={() => start()}>Làm lại từ đầu</button>
-        )}
-        {(flaggedN > 0 || L.flagOnly) && (
-          <button className="btn sm toggle" type="button" aria-pressed={L.flagOnly} onClick={() => start(L.dir, !L.flagOnly)}>
-            ⚑ Chỉ câu có cờ ({flaggedN})
+        <span className="learn-head-l">
+          <span className="settings-wrap" ref={settingsRef}>
+            <button className={'icon-btn' + (showSettings ? ' on' : '')} type="button" aria-expanded={showSettings}
+              aria-controls="learnSettings" title="Cài đặt làm bài" onClick={() => setShowSettings(!showSettings)}>
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+              <span className="sr">Cài đặt làm bài</span>
+            </button>
+            {showSettings && (
+              <div className="learn-settings" id="learnSettings" role="dialog" aria-label="Cài đặt làm bài">
+                {/* Direction only matters for Key - Answer cards (hidden for a set of multiple-choice questions only) */}
+                {kind !== 'QUIZ' && set.cards.some((x) => !isChoice(x)) && (
+                  <div className="set-row col">
+                    <span className="set-lbl">Chiều hỏi</span>
+                    <span className="seg">
+                      <button type="button" aria-pressed={L.dir === 'k2a'} onClick={() => start('k2a')}>Key → đáp án</button>
+                      <button type="button" aria-pressed={L.dir === 'a2k'} onClick={() => start('a2k')}>Đáp án → Key</button>
+                    </span>
+                  </div>
+                )}
+                <Switch label="Xáo câu hỏi" hint="Đổi là bắt đầu lại lượt làm" on={mix.q}
+                  onChange={() => { const m = { ...mix, q: !mix.q }; setMix(m); writeShuffle(kind, m); start(L.dir, L.flagOnly, m); }} />
+                <Switch label="Xáo đáp án" on={mix.opts}
+                  onChange={() => { const m = { ...mix, opts: !mix.opts }; setMix(m); writeShuffle(kind, m); setL((x) => (x.answered ? x : withOpts(x, m))); }} />
+                {(flaggedN > 0 || L.flagOnly) && (
+                  <Switch label={'Chỉ câu có cờ (' + flaggedN + ')'} on={L.flagOnly} onChange={() => start(L.dir, !L.flagOnly)} />
+                )}
+                <div className="set-row col">
+                  <span className="set-lbl">Đúng thì tự chuyển câu</span>
+                  <span className="seg">
+                    {AUTONEXT_CHOICES.map((ms) => (
+                      <button key={ms} type="button" aria-pressed={autoNext === ms}
+                        onClick={() => { setAutoNext(ms); writeAutoNext(ms); }}>{ms ? ms / 1000 + 's' : 'Tắt'}</button>
+                    ))}
+                  </span>
+                  <span className="set-hint">Trả lời sai luôn dừng lại để xem đáp án.</span>
+                </div>
+              </div>
+            )}
+          </span>
+          <button className="icon-btn reveal-btn" type="button" onClick={() => start()} aria-label="Làm lại từ đầu">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>
+            <span className="reveal-text">Làm lại từ đầu</span>
           </button>
-        )}
-        <span className="mix-toggles">
-          <button className="btn sm toggle" type="button" aria-pressed={mix.q} title="Bật: hỏi theo thứ tự ngẫu nhiên. Tắt: theo thứ tự trong bộ. Đổi là bắt đầu lại lượt làm."
-            onClick={() => { const m = { ...mix, q: !mix.q }; setMix(m); writeShuffle(kind, m); start(L.dir, L.flagOnly, m); }}>🔀 Xáo câu hỏi</button>
-          <button className="btn sm toggle" type="button" aria-pressed={mix.opts} title="Xáo thứ tự đáp án của câu trắc nghiệm"
-            onClick={() => { const m = { ...mix, opts: !mix.opts }; setMix(m); writeShuffle(kind, m); setL((s) => (s.answered ? s : withOpts(s, m))); }}>Xáo đáp án</button>
-          <label className="autonext" title="Trả lời đúng thì tự sang câu tiếp theo sau khoảng thời gian này (trả lời sai luôn dừng lại để xem đáp án)">
-            Đúng thì tự chuyển
-            <select value={autoNext} onChange={(e) => { const v = Number(e.target.value); setAutoNext(v); writeAutoNext(v); }}>
-              {AUTONEXT_CHOICES.map((ms) => <option key={ms} value={ms}>{ms ? ms / 1000 + ' giây' : 'Tắt'}</option>)}
-            </select>
-          </label>
+          {L.flagOnly && <span className="chip flag">⚑ Chỉ câu có cờ</span>}
         </span>
         <span className="mono muted" style={{ fontSize: 13 }}>{L.mastered.length} / {L.total} đã đúng</span>
       </div>
@@ -249,5 +279,15 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
       </div>
     </div>
     </div>
+  );
+}
+
+/** On / off row of the settings popover. */
+function Switch({ label, hint, on, onChange }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className="set-row switch-row" onClick={onChange}>
+      <span className="set-text"><span className="set-lbl">{label}</span>{hint && <span className="set-hint">{hint}</span>}</span>
+      <span className="switch" aria-hidden="true"><i /></span>
+    </button>
   );
 }

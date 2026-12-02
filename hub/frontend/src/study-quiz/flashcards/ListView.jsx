@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import SharePanel from './SharePanel.jsx';
+import { ShareButton } from './SharePanel.jsx';
 import { isOwner } from './store.js';
 import { answerText, isChoice, newChoice, newFlashcard, nextOptionId, noMarks } from './utils.js';
 
@@ -116,6 +116,7 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
         </div>
         <div className="actions">
           <button className="btn" type="button" onClick={copy}>Sao chép dạng Key - Đáp án</button>
+          {server && owner && <ShareButton set={set} api={ctrl.api} toast={toast} confirm={confirm} />}
           {owner && (confirmDel ? (
             <span className="inline-confirm">
               Xóa bộ “{set.name}”{server ? ' cho cả những người được chia sẻ' : ''}?
@@ -129,7 +130,6 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
         </div>
       </div>
 
-      {server && owner && <SharePanel set={set} api={ctrl.api} toast={toast} confirm={confirm} />}
       {!editable && (
         <p className="notice" style={{ margin: 0 }}>
           Bạn chỉ được xem bộ này{set.ownerEmail ? ' (chủ bộ: ' + set.ownerEmail + ')' : ''}. Nhờ chủ bộ cấp quyền “được sửa” nếu cần thay đổi.
