@@ -224,6 +224,8 @@ export class TransferManager {
         this.#alive(b);
         await this.link.sendControl(ch, { t: 'file-end', batch: b.id, file: i });
       }
+      // The other side may have cancelled while the last message was being sent: do not overwrite that
+      this.#alive(b);
       b.status = 'finishing';
       this.#changed();
       await this.#wait(b, 'done');
