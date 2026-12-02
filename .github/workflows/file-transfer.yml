@@ -91,11 +91,12 @@ jobs:
           AUTH_JWKS_URL: ${{ vars.AUTH_JWKS_URL }}
           AUTH_ISSUER: ${{ vars.AUTH_ISSUER }}
           AUTH_PUBLIC_URL: ${{ vars.AUTH_PUBLIC_URL }}
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID || vars.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET: ${{ vars.R2_BUCKET }}
-          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          # Accepted as a Variable or a Secret (either works)
+          R2_BUCKET: ${{ vars.R2_BUCKET || secrets.R2_BUCKET }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT || secrets.R2_ENDPOINT }}
           TEMP_TTL: ${{ vars.TEMP_TTL }}
           MAX_RETENTION: ${{ vars.MAX_RETENTION }}
           USER_QUOTA: ${{ vars.USER_QUOTA }}
@@ -112,6 +113,17 @@ jobs:
           JAVA_OPTS: ${{ vars.FILE_TRANSFER_JAVA_OPTS }}
         run: |
           set -eu
+          # R2 storage is on only when all of these are set: say which are missing (names only, never the values)
+          r2_missing=""
+          for k in R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            if [ -z "${!k:-}" ]; then r2_missing="$r2_missing $k"; fi
+          done
+          if [ -z "${R2_ACCOUNT_ID:-}" ] && [ -z "${R2_ENDPOINT:-}" ]; then r2_missing="$r2_missing R2_ACCOUNT_ID(or R2_ENDPOINT)"; fi
+          if [ -n "$r2_missing" ]; then
+            echo "::warning::Cloudflare R2 storage will be OFF (My file / files via R2). Missing:$r2_missing"
+          else
+            echo "Cloudflare R2: all settings present, storage will be ON."
+          fi
           umask 077
           : > runtime.env
           for k in DB_PASSWORD DB_HOST DB_PORT AUTH_JWKS_URL AUTH_ISSUER AUTH_PUBLIC_URL R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_ENDPOINT TEMP_TTL MAX_RETENTION USER_QUOTA MAX_TRANSFER MAX_FILES RELAY_QUOTA MAX_ROOMS MAX_ROOMS_PER_IP ALLOWED_ORIGINS STUN_URLS TURN_URL TURN_USERNAME TURN_CREDENTIAL JAVA_OPTS; do
