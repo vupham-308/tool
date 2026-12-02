@@ -79,6 +79,18 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     finish(c, gradeChoice(c, L.picks), L.picks);
   };
   const advance = () => setL((s) => withOpts({ ...s, queue: s.queue.slice(1) }));
+  // Shuffle on / off mid-round: only the questions still to do change order; the one on screen and the answers given stay
+  const reorder = (state, shuffled) => {
+    const keep = state.queue.length ? 1 : 0;   // the question on screen (answered or not)
+    const head = state.queue.slice(0, keep);
+    const rest = state.queue.slice(keep);
+    const pos = new Map(state.order.map((k, i) => [k, i]));
+    // Questions answered wrong (waiting to be asked again) stay at the end, in their order
+    const fresh = rest.filter((k) => !state.missed[k]);
+    const again = rest.filter((k) => state.missed[k]);
+    const next = shuffled ? shuffle(fresh) : fresh.sort((a, b) => pos.get(a) - pos.get(b));
+    return { ...state, queue: [...head, ...next, ...again] };
+  };
   // Sidebar: go to a question now (also one already answered right: it is asked again)
   const jump = (key) => setL((s) => {
     const rest = (s.answered ? s.queue.slice(1) : s.queue).filter((k) => k !== key);
@@ -151,8 +163,8 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
                     </span>
                   </div>
                 )}
-                <Switch label="Xáo câu hỏi" hint="Đổi là bắt đầu lại lượt làm" on={mix.q}
-                  onChange={() => { const m = { ...mix, q: !mix.q }; setMix(m); writeShuffle(kind, m); start(L.dir, L.flagOnly, m); }} />
+                <Switch label="Xáo câu hỏi" hint="Chỉ đổi thứ tự các câu chưa làm" on={mix.q}
+                  onChange={() => { const m = { ...mix, q: !mix.q }; setMix(m); writeShuffle(kind, m); setL((x) => reorder(x, m.q)); }} />
                 <Switch label="Xáo đáp án" on={mix.opts}
                   onChange={() => { const m = { ...mix, opts: !mix.opts }; setMix(m); writeShuffle(kind, m); setL((x) => (x.answered ? x : withOpts(x, m))); }} />
                 {(flaggedN > 0 || L.flagOnly) && (

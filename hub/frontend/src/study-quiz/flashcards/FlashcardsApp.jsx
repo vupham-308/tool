@@ -357,7 +357,7 @@ export default function FlashcardsApp({ tab, onTab }) {
   let main;
   if (page === 'lib') {
     main = <LibraryView ctrl={ctrl} kind={kind} K={K} onOpenSet={openSet} onOpenGroup={(id) => onTab('col/' + id)}
-      onNew={() => onTab('import')} toast={toast} />;
+      onNew={() => onTab('import')} toast={toast} confirm={confirm} />;
   } else if (page === 'group') {
     main = <CollectionView key={group.id} ctrl={ctrl} group={group} K={K} onOpenSet={openSet} onBack={toLibrary}
       onStudy={() => onTab('col/' + group.id + '/study')} onNewSet={() => { setImportGroup(group.id); onTab('import'); }}

@@ -34,7 +34,7 @@ function Bar({ known, total }) {
  * Library of one kind (Flashcard / Quiz): groups, my sets, sets shared with me. Opening a set goes to the study tabs,
  * opening a group goes to the group page.
  */
-export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onNew, toast }) {
+export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onNew, toast, confirm }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('recent');
   const [newGroup, setNewGroup] = useState(null);   // null | name being typed
@@ -77,6 +77,30 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
     }
   };
 
+  const removeSet = async (s) => {
+    setAddFor(null);
+    const mine = s.role === 'OWNER';
+    const ok = await confirm(mine ? {
+      title: 'Xoá ' + K.setWord + ' “' + s.name + '”?',
+      message: 'Xoá vĩnh viễn mọi ' + K.unit + ', tiến độ, lịch sử và bộ con, kể cả với những người được chia sẻ. Không khôi phục được.',
+      confirmLabel: 'Xoá vĩnh viễn',
+      danger: true,
+    } : {
+      title: 'Rời bộ “' + s.name + '”?',
+      message: 'Bạn sẽ không xem được bộ này nữa. Tiến độ, lịch sử và bộ con của bạn với bộ này bị xoá vĩnh viễn.',
+      confirmLabel: 'Rời bộ',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await (mine ? ctrl.deleteSet(s) : ctrl.leaveSet(s));
+      ctrl.reloadList();   // folders drop the set too
+      toast(mine ? 'Đã xoá “' + s.name + '”' : 'Đã rời bộ “' + s.name + '”');
+    } catch (ex) {
+      toast(ex.message);
+    }
+  };
+
   const setRow = (s) => {
     const st = setStats(s);
     return (
@@ -88,23 +112,30 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
           </span>
           <span className="lib-mastery"><span className="mono">{pct(st.known, st.total)}%</span><Bar {...st} /></span>
         </button>
-        {myGroups.length > 0 && (
-          <div className="lib-more">
-            <button type="button" className="btn sm" aria-expanded={addFor === s.id} onClick={() => setAddFor(addFor === s.id ? null : s.id)}>
-              Folder ▾
-            </button>
-            {addFor === s.id && (
-              <div className="lib-menu" role="menu">
-                <p className="muted">Thêm vào folder</p>
-                {myGroups.map((g) => (
-                  <label key={g.id} className="check">
-                    <input type="checkbox" checked={g.setIds.includes(s.id)} onChange={() => toggleIn(g, s.id)} /> {g.name}
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        <div className="lib-more">
+          <button type="button" className="icon-btn" aria-expanded={addFor === s.id} aria-label={'Tuỳ chọn cho “' + s.name + '”'}
+            title="Tuỳ chọn" onClick={() => setAddFor(addFor === s.id ? null : s.id)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>
+          </button>
+          {addFor === s.id && (
+            <div className="lib-menu" role="menu">
+              {myGroups.length > 0 && (
+                <>
+                  <p className="muted">Thêm vào folder</p>
+                  {myGroups.map((g) => (
+                    <label key={g.id} className="check">
+                      <input type="checkbox" checked={g.setIds.includes(s.id)} onChange={() => toggleIn(g, s.id)} /> {g.name}
+                    </label>
+                  ))}
+                  <hr />
+                </>
+              )}
+              <button type="button" className="menu-item danger" role="menuitem" onClick={() => removeSet(s)}>
+                {s.role === 'OWNER' ? 'Xoá ' + K.setWord : 'Rời bộ này'}
+              </button>
+            </div>
+          )}
+        </div>
       </li>
     );
   };

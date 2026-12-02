@@ -99,32 +99,38 @@ function quizletGrabber(appUrl, appOrigin) {
   });
 }
 
-const JSON_SAMPLE = `[
-  {
-    "question": "Which React feature allows writing HTML-like syntax inside JavaScript?",
-    "choices": ["DOM Script", "JSX", "TypeScript", "HTML Parser"],
-    "answer": "JSX",
-    "explain": "JSX is compiled to React.createElement calls.",
-    "theory": "JSX is a syntax extension for JavaScript. Babel turns <div /> into React.createElement('div')."
-  },
-  {
-    "question": "Which hooks can hold state?",
-    "choices": ["useState", "useReducer", "useEffect", "useMemo"],
-    "answer": ["A", "B"]
-  }
-]`;
+const JSON_SAMPLE = `{
+  "name": "React cơ bản",
+  "questions": [
+    {
+      "question": "Which React feature allows writing HTML-like syntax inside JavaScript?",
+      "choices": ["DOM Script", "JSX", "TypeScript", "HTML Parser"],
+      "answer": "JSX",
+      "explain": "JSX is compiled to React.createElement calls.",
+      "theory": "JSX is a syntax extension for JavaScript. Babel turns <div /> into React.createElement('div')."
+    },
+    {
+      "question": "Which hooks can hold state?",
+      "choices": ["useState", "useReducer", "useEffect", "useMemo"],
+      "answer": ["A", "B"]
+    }
+  ]
+}`;
 
 /** Added at the end of a request to ChatGPT / Gemini / Claude... so the answer can be pasted here as is. */
-const AI_PROMPT = `Trả lời CHỈ bằng một mảng JSON hợp lệ (không lời dẫn, không markdown, không \`\`\`), đúng định dạng sau:
-[
-  {
-    "question": "Nội dung câu hỏi",
-    "choices": ["Lựa chọn 1", "Lựa chọn 2", "Lựa chọn 3", "Lựa chọn 4"],
-    "answer": "Chép y nguyên lựa chọn đúng trong choices",
-    "explain": "Giải thích ngắn vì sao đáp án đúng",
-    "theory": "Lý thuyết liên quan để ôn lại"
-  }
-]
+const AI_PROMPT = `Trả lời CHỈ bằng một đối tượng JSON hợp lệ (không lời dẫn, không markdown, không \`\`\`), đúng định dạng sau:
+{
+  "name": "Tên ngắn gọn cho bộ câu hỏi (theo chủ đề)",
+  "questions": [
+    {
+      "question": "Nội dung câu hỏi",
+      "choices": ["Lựa chọn 1", "Lựa chọn 2", "Lựa chọn 3", "Lựa chọn 4"],
+      "answer": "Chép y nguyên lựa chọn đúng trong choices",
+      "explain": "Giải thích ngắn vì sao đáp án đúng",
+      "theory": "Lý thuyết liên quan để ôn lại"
+    }
+  ]
+}
 Quy tắc:
 - "choices" có 2 đến 6 lựa chọn, không trùng nhau, không ghi "A.", "B." ở đầu.
 - Có nhiều đáp án đúng thì "answer" là mảng, ví dụ ["Lựa chọn 1", "Lựa chọn 3"].
@@ -426,13 +432,19 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
           </details>)}
           {quiz && (<details className="json-help">
             <summary>Định dạng JSON</summary>
-            <p className="muted">Dán một mảng JSON vào ô trên. Mỗi phần tử là một câu:</p>
+            <p className="muted">
+              Dán JSON vào ô trên: <code>"name"</code> là <b>tên bộ</b> (tự điền vào ô “Tên bộ” khi tạo), <code>"questions"</code> là
+              danh sách câu, mỗi phần tử một câu:
+            </p>
             <pre className="json-sample">{JSON_SAMPLE}</pre>
             <ul className="muted">
               <li><code>answer</code>: nội dung đáp án đúng, chữ cái (<code>"B"</code>) hoặc mảng nếu có nhiều đáp án đúng (<code>["A", "C"]</code>).</li>
               <li>Không có <code>choices</code> thì thành thẻ Key – Đáp án: <code>{'{ "question": "Deadline", "answer": "Hạn chót" }'}</code>.</li>
               <li><code>explain</code> (giải thích vì sao đúng) và <code>theory</code> (lý thuyết liên quan) không bắt buộc, hiện sau khi trả lời.</li>
-              <li>Muốn đặt tên bộ: <code>{'{ "name": "...", "questions": [ ... ] }'}</code>.</li>
+              <li>
+                Tên bộ không bắt buộc: có thể chỉ dán mảng câu <code>{'[ { "question": … }, … ]'}</code>, rồi tự gõ tên ở ô “Tên bộ” sau khi đọc.
+                Thay cho <code>name</code> cũng nhận <code>title</code>; thay cho <code>questions</code> cũng nhận <code>cards</code>, <code>items</code>.
+              </li>
             </ul>
             <button className="btn sm" type="button" onClick={() => { setPaste(JSON_SAMPLE); run(JSON_SAMPLE, sep); }}>Thử với mẫu này</button>
           </details>)}

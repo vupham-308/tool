@@ -21,7 +21,11 @@ export function ShareButton(props) {
   return (
     <>
       <button className="btn share-btn" type="button" onClick={() => setOpen(true)}>
-        <span aria-hidden="true">👥</span> Chia sẻ{count ? <span className="n">{count}</span> : null}
+        <svg className="share-ico" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
+        </svg>
+        Chia sẻ{count ? <span className="n">{count}</span> : null}
       </button>
       {open && (
         <dialog ref={ref} className="share-dialog" aria-labelledby="shareTitle"

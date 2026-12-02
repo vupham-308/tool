@@ -77,7 +77,7 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
     try {
       await ctrl.deleteSet(set);
       onSetDeleted();
-      toast('Đã xóa bộ thẻ “' + set.name + '”');
+      toast('Đã xoá “' + set.name + '”');
     } catch (e) {
       toast(e.message);
     }
@@ -124,7 +124,7 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
               <button className="btn sm" type="button" onClick={() => setConfirmDel(false)}>Hủy</button>
             </span>
           ) : (
-            <button className="btn danger" type="button" onClick={() => setConfirmDel(true)}>Xóa bộ thẻ</button>
+            <button className="btn danger" type="button" onClick={() => setConfirmDel(true)}>{kind === 'QUIZ' ? 'Xoá bộ câu hỏi' : 'Xoá bộ thẻ'}</button>
           ))}
           {server && !owner && <button className="btn danger" type="button" onClick={leave}>Rời bộ này</button>}
         </div>
