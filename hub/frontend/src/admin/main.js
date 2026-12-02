@@ -286,12 +286,16 @@ function createUser() {
       <label>Tên hiển thị<input name="displayName" required maxlength="100" autocomplete="off"></label>
       ${passwordField()}
       <label>Vai trò<select name="role">${roleOptions('USER')}</select>
-        <small>Đã xác minh: được gửi file lớn và lưu file trên mây. Quản trị: vào được trang này.</small></label>`,
+        <small>Đã xác minh: được gửi file lớn và lưu file trên mây. Quản trị: vào được trang này.</small></label>
+      <label class="adm-check"><input type="checkbox" name="sendEmail" checked> Gửi email chào mừng kèm mật khẩu cho người dùng
+        <small>Mật khẩu gửi dạng chữ; người dùng nên đổi sau khi đăng nhập.</small></label>`,
     onOpen: wirePassword,
     submit: async (f) => {
       const u = await api(USERS + '/api/admin/users', { method: 'POST',
-        body: { email: f.email.value.trim(), displayName: f.displayName.value.trim(), password: f.password.value, role: f.role.value } });
-      toast(`Đã tạo tài khoản ${u.email}.`);
+        body: { email: f.email.value.trim(), displayName: f.displayName.value.trim(), password: f.password.value, role: f.role.value,
+          sendEmail: f.sendEmail.checked } });
+      const mail = { QUEUED: ' Đã gửi email chào mừng kèm mật khẩu.', DISABLED: ' Chưa gửi email (máy chủ chưa cấu hình gửi mail).', SKIPPED: '' };
+      toast(`Đã tạo tài khoản ${u.email}.${mail[u.welcomeEmail] || ''}`);
     },
   });
 }

@@ -6,7 +6,7 @@
 # Secrets / Variables (no .env file needed on the VPS). For manual runs set them first or use <APP_DIR>/.env (optional).
 #
 #   backend 127.0.0.1:8030 — the gateway forwards /file-transfer/api/** and /file-transfer/ws here
-#   database: the shared PostgreSQL (postgres folder), container "postgres" on the "lumive" network, database
+#   database: the shared PostgreSQL (postgres folder), container "postgres" on the shared Docker network, database
 #             "filetransfer". DB_PASSWORD = password of the "filetransfer" role.
 services:
   file-transfer:
@@ -20,13 +20,13 @@ services:
       - ./backend/file-transfer.jar:/app/app.jar:ro
     ports:
       - "127.0.0.1:8030:8080"
-    networks: [default, lumive]
+    networks: [default, shared]
     environment:
       PORT: 8080
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_PASSWORD: ${DB_PASSWORD:?Set the FILE_TRANSFER_DB_PASSWORD secret on GitHub}
-      # Sign-in: user-service token verification keys (user-service container on the same "lumive" network)
+      # Sign-in: user-service token verification keys (user-service container on the same shared Docker network)
       AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://user-service:8080/.well-known/jwks.json}
       AUTH_ISSUER: ${AUTH_ISSUER:-user-service}
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-/user-service}
@@ -55,5 +55,8 @@ services:
 
 
 networks:
-  lumive:
+  shared:
+    # The Docker network shared by postgres and every service. deploy-runtime.sh sets SHARED_NETWORK
+    # (or reads it from the running "postgres" container); for a manual run put it in .env.
     external: true
+    name: ${SHARED_NETWORK:?Set SHARED_NETWORK to the name of the shared Docker network}

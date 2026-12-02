@@ -4,7 +4,7 @@
 # deploy-runtime.sh. Environment variables come from the deploy session (GitHub Secrets / Variables).
 #
 #   API 127.0.0.1:8002 — the gateway forwards /user-service/** here; other services reach http://user-service:8080
-#   database: the shared PostgreSQL (container "postgres" on the "lumive" network), database + role "users"
+#   database: the shared PostgreSQL (container "postgres" on the shared Docker network), database + role "users"
 #   JWT signing key: Docker volume "user-service-jwtkeys" (created / migrated by deploy-runtime.sh, never replaced)
 services:
   user-service:
@@ -19,7 +19,7 @@ services:
       - jwtkeys:/data
     ports:
       - "127.0.0.1:8002:8080"
-    networks: [lumive]
+    networks: [shared]
     environment:
       PORT: 8080
       DB_HOST: ${DB_HOST:-postgres}
@@ -30,6 +30,14 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NAME: ${ADMIN_NAME:-Quản trị viên}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+      # Welcome e-mails through mail-service (same shared Docker network); empty key = no e-mails
+      MAIL_API_KEY: ${MAIL_API_KEY:-}
+      MAIL_SERVICE_URL: ${MAIL_SERVICE_URL:-http://mail-service:8080}
+      APP_LOGIN_URL: ${APP_LOGIN_URL:-https://kaidz.xyz/}
+      # Shared Redis (redis/ folder): password-change codes when e-mails are on
+      REDIS_HOST: ${REDIS_HOST:-toolbox-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       JWT_ISSUER: ${JWT_ISSUER:-user-service}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
       SESSION_IDLE_TTL: ${SESSION_IDLE_TTL:-30d}
@@ -46,5 +54,8 @@ volumes:
     external: true
 
 networks:
-  lumive:
+  shared:
+    # The Docker network shared by postgres and every service. deploy-runtime.sh sets SHARED_NETWORK
+    # (or reads it from the running "postgres" container); for a manual run put it in .env.
     external: true
+    name: ${SHARED_NETWORK:?Set SHARED_NETWORK to the name of the shared Docker network}

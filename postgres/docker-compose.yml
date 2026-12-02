@@ -1,7 +1,7 @@
 # Shared PostgreSQL for every service of the toolbox (one database + one role per service).
 # Set up once by hand on the VPS with the commands in README.md.
 #
-#   container "postgres" on the Docker network "lumive": services connect to jdbc:postgresql://postgres:5432/<db>
+#   container "postgres" on the shared Docker network: services connect to jdbc:postgresql://postgres:5432/<db>
 #   127.0.0.1:5432 on the VPS: only for local tools (DBeaver through an SSH tunnel), never open to the Internet
 services:
   postgres:
@@ -17,7 +17,7 @@ services:
       - pgdata:/var/lib/postgresql/data
     ports:
       - "127.0.0.1:5432:5432"
-    networks: [lumive]
+    networks: [shared]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 5s
@@ -30,5 +30,8 @@ volumes:
   pgdata:
 
 networks:
-  lumive:
+  shared:
+    # The Docker network shared by postgres and every service. deploy-runtime.sh sets SHARED_NETWORK
+    # (or reads it from the running "postgres" container); for a manual run put it in .env.
     external: true
+    name: ${SHARED_NETWORK:?Set SHARED_NETWORK to the name of the shared Docker network}

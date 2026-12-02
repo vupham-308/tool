@@ -18,7 +18,7 @@ Environment=PORT=8002
 Environment=DB_HOST=127.0.0.1
 Environment=DB_PASSWORD=PASSWORD
 Environment=JWT_KEY_FILE=/opt/user-service/data/jwt-private.pem
-Environment=ADMIN_EMAIL=contact@lumive.com.vn
+Environment=ADMIN_EMAIL=admin@example.com
 Environment=ADMIN_PASSWORD=doi-mat-khau-admin
 ExecStart=/usr/bin/java -XX:MaxRAMPercentage=40 -jar /opt/user-service/user-service.jar --server.address=127.0.0.1
 SuccessExitStatus=143

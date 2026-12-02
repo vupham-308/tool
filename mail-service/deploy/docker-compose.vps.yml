@@ -1,0 +1,40 @@
+# Runs mail-service on the VPS from a prebuilt release (GitHub Actions: .github/workflows/mail-service.yml at the tool repo root).
+# Internal only: other services call it on the shared Docker network at http://mail-service:8080 with their X-Api-Key.
+# The port below is bound to 127.0.0.1 only (for the health check / debugging); nginx and the gateway do not expose it.
+# Environment variables come from the deploy session (GitHub Secrets / Variables) or <APP_DIR>/.env for manual runs.
+services:
+  mail-service:
+    image: eclipse-temurin:21-jre
+    container_name: mail-service
+    restart: unless-stopped
+    user: "65534:65534"                 # nobody: do not run Java as root
+    working_dir: /tmp
+    command: ["sh", "-c", "exec java $$JAVA_OPTS -jar /app/app.jar"]
+    volumes:
+      - ./backend/mail-service.jar:/app/app.jar:ro
+    ports:
+      - "127.0.0.1:8040:8080"
+    networks: [default, shared]
+    environment:
+      PORT: 8080
+      BREVO_API_KEY: ${BREVO_API_KEY:-}                 # empty = dry run (only logged)
+      MAIL_DRY_RUN: ${MAIL_DRY_RUN:-false}
+      MAIL_CLIENTS: ${MAIL_CLIENTS:?Set the MAIL_CLIENTS secret on GitHub (name=key,name=key)}
+      MAIL_FROM_EMAIL: ${MAIL_FROM_EMAIL:-no-reply@kaidz.xyz}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Hộp đồ nghề}
+      MAIL_ALLOWED_SENDERS: ${MAIL_ALLOWED_SENDERS:-}
+      MAIL_BRAND_NAME: ${MAIL_BRAND_NAME:-Hộp đồ nghề}
+      MAIL_BRAND_URL: ${MAIL_BRAND_URL:-https://kaidz.xyz}
+      MAIL_PER_CLIENT_PER_HOUR: ${MAIL_PER_CLIENT_PER_HOUR:-300}
+      MAIL_MAX_RECIPIENTS: ${MAIL_MAX_RECIPIENTS:-50}
+      MAIL_MAX_ATTACHMENT_BYTES: ${MAIL_MAX_ATTACHMENT_BYTES:-5242880}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp}
+    mem_limit: 384m
+
+
+networks:
+  shared:
+    # The Docker network shared by postgres and every service. deploy-runtime.sh sets SHARED_NETWORK
+    # (or reads it from the running "postgres" container); for a manual run put it in .env.
+    external: true
+    name: ${SHARED_NETWORK:?Set SHARED_NETWORK to the name of the shared Docker network}

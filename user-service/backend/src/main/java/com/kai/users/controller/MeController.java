@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 
 import com.kai.users.dto.request.ChangePasswordRequest;
+import com.kai.users.dto.request.ConfirmPasswordRequest;
 import com.kai.users.dto.request.UpdateMeRequest;
 import com.kai.users.dto.response.SessionResponse;
 import com.kai.users.dto.response.UserResponse;
+import com.kai.users.service.PasswordOtpService;
 import com.kai.users.service.SessionService;
 import com.kai.users.service.UserService;
 
@@ -32,10 +35,12 @@ public class MeController {
 
     private final UserService users;
     private final SessionService sessions;
+    private final PasswordOtpService otp;
 
-    public MeController(UserService users, SessionService sessions) {
+    public MeController(UserService users, SessionService sessions, PasswordOtpService otp) {
         this.users = users;
         this.sessions = sessions;
+        this.otp = otp;
     }
 
     @GetMapping
@@ -49,13 +54,24 @@ public class MeController {
     }
 
     /**
-     * Change password: other devices are signed out; this session stays but the current access token stops working,
+     * Change password, step 1. With e-mails on: 202 {otpRequired: true, requestId, expiresAt, maskedEmail,
+     * resendAfterSeconds}, a 6-digit code is e-mailed (valid 5 minutes); call again to get a new code.
+     * Without e-mails: the password changes at once, 204 as before.
+     * When it changes, other devices are signed out; this session stays but the current access token stops working,
      * the client calls /api/auth/refresh to get a new token.
      */
     @PostMapping("/password")
+    public ResponseEntity<PasswordOtpService.Started> changePassword(@AuthenticationPrincipal Jwt jwt,
+                                                                     @Valid @RequestBody ChangePasswordRequest body) {
+        PasswordOtpService.Started r = otp.start(userId(jwt), sessionId(jwt), body.currentPassword(), body.newPassword());
+        return r.otpRequired() ? ResponseEntity.accepted().body(r) : ResponseEntity.noContent().build();
+    }
+
+    /** Change password, step 2: the code from the e-mail. 204 = changed; 400 wrong code; 410 expired / too many tries. */
+    @PostMapping("/password/confirm")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest body) {
-        users.changeOwnPassword(userId(jwt), sessionId(jwt), body.currentPassword(), body.newPassword());
+    public void confirmPassword(@AuthenticationPrincipal Jwt jwt, @RequestBody ConfirmPasswordRequest body) {
+        otp.confirm(userId(jwt), sessionId(jwt), body == null ? null : body.requestId(), body == null ? null : body.code());
     }
 
     /** Active sessions (newest first), the current one marked. */

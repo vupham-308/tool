@@ -19,13 +19,32 @@ DOCKER=(docker)
 if ! docker info >/dev/null 2>&1; then DOCKER=(sudo -n --preserve-env docker); fi
 compose() { "${DOCKER[@]}" compose -p "$PROJECT" -f "$HERE/docker-compose.yml" "$@"; }
 
-"${DOCKER[@]}" network inspect lumive >/dev/null 2>&1 || "${DOCKER[@]}" network create lumive >/dev/null
+# The Docker network shared by postgres and every service: SHARED_NETWORK if set, otherwise the network the running
+# "postgres" container is on, otherwise "toolbox" (new VPS). Exported for docker compose (docker-compose.yml uses it).
+if [ -z "${SHARED_NETWORK:-}" ]; then
+  SHARED_NETWORK=$("${DOCKER[@]}" inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' postgres 2>/dev/null \
+    | tr ' ' '\n' | grep -v -E '^(bridge|host|none)?$' | grep -v '_default$' | head -n1 || true)
+fi
+export SHARED_NETWORK="${SHARED_NETWORK:-toolbox}"
+"${DOCKER[@]}" network inspect "$SHARED_NETWORK" >/dev/null 2>&1 || "${DOCKER[@]}" network create "$SHARED_NETWORK" >/dev/null
+echo "Shared Docker network: $SHARED_NETWORK"
 
 # The shared PostgreSQL must be running (default host "postgres"; skip the check when DB_HOST points elsewhere)
 if [ "${DB_HOST:-postgres}" = "postgres" ] \
    && [ "$("${DOCKER[@]}" inspect -f '{{.State.Running}}' postgres 2>/dev/null || true)" != "true" ]; then
   echo "The shared PostgreSQL container \"postgres\" is not running: set it up first (postgres/README.md)." >&2
   exit 1
+fi
+
+# E-mails on (MAIL_API_KEY) = password changes need a code kept in the shared Redis: warn when it is missing
+# (accounts still work; only changing one's password answers 503 until Redis runs)
+REDIS_CONTAINER="${REDIS_HOST:-toolbox-redis}"
+if [ -n "${MAIL_API_KEY:-}" ] \
+   && [ "$("${DOCKER[@]}" inspect -f '{{.State.Running}}' "$REDIS_CONTAINER" 2>/dev/null || true)" != "true" ]; then
+  echo "WARNING: the Redis container \"$REDIS_CONTAINER\" is not running: password changes will fail until it runs (redis/README.md)." >&2
+fi
+if [ -n "${MAIL_API_KEY:-}" ] && [ -z "${REDIS_PASSWORD:-}" ]; then
+  echo "WARNING: REDIS_PASSWORD is empty while e-mails are on: set the REDIS_PASSWORD secret on GitHub." >&2
 fi
 
 # JWT signing key volume. First automated deploy: copy the key from the volume of the old manual setup

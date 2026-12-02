@@ -142,7 +142,7 @@ file: tối đa 20.000 ký tự mỗi text, 200 text còn hạn mỗi tài kho�
 
 ### Cài đặt Cloudflare R2 (làm 1 lần)
 
-1. Dashboard → **R2** → tạo bucket (vd. `lumive-files`). Không bật public access.
+1. Dashboard → **R2** → tạo bucket (vd. `toolbox-files`). Không bật public access.
 2. **Manage R2 API Tokens** → tạo token quyền *Object Read & Write* cho bucket đó → điền `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` vào `.env`.
 3. Bucket → **Settings → CORS policy** (bắt buộc, vì trình duyệt tải thẳng lên R2 và cần đọc header `ETag`):
 
@@ -183,7 +183,7 @@ Build jar: `mvn clean package` → `target/file-transfer.jar`. Test backend: `mv
 ### Cách A — Docker (khuyên dùng)
 
 ```bash
-docker network create lumive                 # 1 lần: mạng chung với user-service
+docker network create toolbox                 # 1 lần: mạng chung với user-service
 cd /opt/tool/user-service/backend && docker compose up -d --build     # nếu chưa chạy
 cd /opt/tool/file-transfer/backend
 cp .env.example .env && nano .env            # DB_PASSWORD, R2_*
@@ -192,7 +192,7 @@ docker compose logs -f file-transfer
 curl http://127.0.0.1:8030/api/config        # "storage":{"enabled":true,...} là R2 đã cấu hình đúng
 ```
 
-App nghe ở `127.0.0.1:8030`, chỉ gateway gọi vào (answer-sheet 8020, study-quiz 8010, user-service 8002, gateway 8000). Database dùng **PostgreSQL chung** (thư mục `postgres`, container `postgres` trên mạng `lumive`, database `filetransfer`): cài nó trước (`postgres/README.md`), và `DB_PASSWORD` ở đây là mật khẩu role `filetransfer` tạo lúc cài. Xem / sửa dữ liệu bằng DBeaver: `postgres/README.md`. RAM ~400 MB là đủ: máy chủ không giữ file.
+App nghe ở `127.0.0.1:8030`, chỉ gateway gọi vào (answer-sheet 8020, study-quiz 8010, user-service 8002, gateway 8000). Database dùng **PostgreSQL chung** (thư mục `postgres`, container `postgres` trên mạng Docker dùng chung, database `filetransfer`): cài nó trước (`postgres/README.md`), và `DB_PASSWORD` ở đây là mật khẩu role `filetransfer` tạo lúc cài. Xem / sửa dữ liệu bằng DBeaver: `postgres/README.md`. RAM ~400 MB là đủ: máy chủ không giữ file.
 
 ### Cách B — Không Docker (jar + systemd)
 

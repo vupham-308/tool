@@ -1,6 +1,6 @@
-# First time on the VPS:  docker network create lumive   (network shared with user-service, create once)
+# First time on the VPS:  docker network create toolbox   (network shared with user-service, create once)
 # Database: the shared PostgreSQL (postgres folder, set up once, see postgres/README.md), container "postgres" on the
-# "lumive" network. Set it up first; DB_PASSWORD = password of the "filetransfer" role created there.
+# shared Docker network. Set it up first; DB_PASSWORD = password of the "filetransfer" role created there.
 # Run in this folder:  cp .env.example .env  (edit)  then  docker compose up -d --build
 services:
   file-transfer:
@@ -13,14 +13,14 @@ services:
     # Only exposed on localhost for the gateway; change to "8030:8080" for direct access
     ports:
       - "127.0.0.1:8030:8080"
-    networks: [default, lumive]
+    networks: [default, shared]
     environment:
       PORT: 8080
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (password of this service's role in the shared PostgreSQL)}
       MAX_TRANSFER: 100MB    # guests / plain USER: maximum direct transfer per send
       MAX_FILES: 200
       RELAY_QUOTA: 50MB      # how much each room may relay through the server (when P2P fails): text + small files
-      # Sign-in: verify tokens with user-service's key (same "lumive" network)
+      # Sign-in: verify tokens with user-service's key (same shared Docker network)
       AUTH_JWKS_URL: http://user-service:8080/.well-known/jwks.json
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-/user-service}
       # Cloudflare R2 storage (empty = disabled; VERIFIED_USER still sends directly up to VERIFIED_DIRECT_MAX)
@@ -39,5 +39,8 @@ services:
 
 
 networks:
-  lumive:
+  shared:
+    # The Docker network shared by postgres and every service. deploy-runtime.sh sets SHARED_NETWORK
+    # (or reads it from the running "postgres" container); for a manual run put it in .env.
     external: true
+    name: ${SHARED_NETWORK:?Set SHARED_NETWORK to the name of the shared Docker network}

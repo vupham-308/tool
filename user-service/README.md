@@ -8,7 +8,7 @@ kiểm tra. Không có đăng ký: ADMIN tạo tài khoản (trang `/admin/`).
 | | |
 |---|---|
 | Đường dẫn công khai | `/user-service/**` (qua gateway) |
-| Cổng trên VPS | `127.0.0.1:8002`; service khác gọi `http://user-service:8080` qua mạng `lumive` |
+| Cổng trên VPS | `127.0.0.1:8002`; service khác gọi `http://user-service:8080` qua mạng Docker dùng chung |
 | Database | PostgreSQL chung, database + tài khoản `users` |
 | Cần có trước | `postgres` |
 | Deploy | GitHub Actions `.github/workflows/user-service.yml` (khi `user-service/` thay đổi) |

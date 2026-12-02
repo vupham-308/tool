@@ -1,6 +1,6 @@
-# First time on the VPS:  docker network create lumive   (network shared with the other tools, create once)
+# First time on the VPS:  docker network create toolbox   (network shared with the other tools, create once)
 # Database: the shared PostgreSQL (postgres folder, set up once, see postgres/README.md), container "postgres" on the
-# "lumive" network. Set it up first; DB_PASSWORD = password of the "users" role created there.
+# shared Docker network. Set it up first; DB_PASSWORD = password of the "users" role created there.
 # Run in this folder:  cp .env.example .env  (set passwords)  then  docker compose up -d --build
 services:
   user-service:
@@ -11,8 +11,8 @@ services:
     # Only exposed on 127.0.0.1: called by the gateway (answer-sheet 8020, study-quiz 8010, file-transfer 8030, gateway 8000)
     ports:
       - "127.0.0.1:8002:8080"
-    # Shared network so file-transfer (and other tools) can call http://user-service:8080 (create once: docker network create lumive)
-    networks: [default, lumive]
+    # Shared network so file-transfer (and other tools) can call http://user-service:8080 (create once: docker network create toolbox)
+    networks: [default, shared]
     environment:
       PORT: 8080
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (password of this service's role in the shared PostgreSQL)}
@@ -33,5 +33,8 @@ volumes:
     name: user-service-jwtkeys      # same volume as the automated deploy (JWT signing key)
 
 networks:
-  lumive:
+  shared:
+    # The Docker network shared by postgres and every service. deploy-runtime.sh sets SHARED_NETWORK
+    # (or reads it from the running "postgres" container); for a manual run put it in .env.
     external: true
+    name: ${SHARED_NETWORK:?Set SHARED_NETWORK to the name of the shared Docker network}

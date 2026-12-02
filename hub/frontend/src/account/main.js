@@ -101,8 +101,87 @@ $('#profile').addEventListener('submit', async (e) => {
   }
 });
 
-/* ---------------- password ---------------- */
-$('#password').addEventListener('submit', async (e) => {
+/* ---------------- password (with an e-mailed code when the server asks for one) ---------------- */
+const pwForm = $('#password');
+const otpBox = $('#otpBox');
+let otp = null;   // { requestId, expiresAt (ms), resendAt (ms), timer }
+
+/** Server messages (English) -> Vietnamese for the code step. */
+function otpMessage(ex) {
+  const m = ex.message || '';
+  const left = /(\d+) attempts? left/.exec(m);
+  if (left) return `Mã không đúng. Còn ${left[1]} lần thử.`;
+  if (/Too many wrong codes/.test(m)) return 'Nhập sai quá nhiều lần. Bấm “Gửi lại mã” để nhận mã mới.';
+  if (/expired/.test(m)) return 'Mã đã hết hạn. Bấm “Gửi lại mã” để nhận mã mới.';
+  const wait = /Wait (\d+) seconds/.exec(m);
+  if (wait) return `Vui lòng đợi ${wait[1]} giây rồi xin mã mới.`;
+  if (/Too many codes/.test(m)) return 'Bạn đã xin quá nhiều mã trong 1 giờ. Thử lại sau.';
+  if (/6-digit/.test(m)) return 'Nhập đủ 6 số trong email.';
+  if (ex.status === 503) return 'Chưa gửi / kiểm tra được mã lúc này. Thử lại sau ít phút.';
+  return m;
+}
+
+function lockPasswordFields(locked) {
+  for (const n of ['current', 'next', 'again']) pwForm[n].readOnly = locked;
+  $('button[type=submit]', pwForm).hidden = locked;
+}
+
+function closeOtp() {
+  clearInterval(otp?.timer);
+  otp = null;
+  otpBox.hidden = true;
+  formError(otpBox, '');
+  otpBox.querySelector('[name=code]').value = '';
+  lockPasswordFields(false);
+}
+
+function tickOtp() {
+  if (!otp) return;
+  const now = Date.now();
+  const left = Math.max(0, Math.round((otp.expiresAt - now) / 1000));
+  const wait = Math.max(0, Math.round((otp.resendAt - now) / 1000));
+  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  $('.acc-otp-timer', otpBox).textContent = left > 0 ? `Mã hết hạn sau ${mmss}` : 'Mã đã hết hạn.';
+  $('.acc-otp-timer', otpBox).classList.toggle('bad', left <= 0);
+  $('[data-otp=confirm]', otpBox).disabled = left <= 0;
+  const resend = $('[data-otp=resend]', otpBox);
+  resend.disabled = wait > 0;
+  resend.textContent = wait > 0 ? `Gửi lại mã (${wait}s)` : 'Gửi lại mã';
+}
+
+/** Step 1 (also "Gửi lại mã"): checks the passwords, the server e-mails a code (or changes the password at once). */
+async function requestPasswordChange() {
+  const current = pwForm.current.value;
+  const next = pwForm.next.value;
+  const r = await api(ME + '/password', { method: 'POST', body: { currentPassword: current, newPassword: next } });
+  if (!r || !r.otpRequired) { passwordChanged(); return; }   // no e-mail configured: changed already (204)
+  clearInterval(otp?.timer);
+  otp = {
+    requestId: r.requestId,
+    expiresAt: new Date(r.expiresAt).getTime(),
+    resendAt: Date.now() + (r.resendAfterSeconds || 60) * 1000,
+  };
+  otp.timer = setInterval(tickOtp, 1000);
+  $('.acc-otp-info', otpBox).innerHTML = `Đã gửi mã 6 số tới <b>${esc(r.maskedEmail)}</b>. Nhập mã để hoàn tất đổi mật khẩu.`;
+  formError(otpBox, '');
+  lockPasswordFields(true);
+  otpBox.hidden = false;
+  tickOtp();
+  const input = otpBox.querySelector('[name=code]');
+  input.value = '';
+  input.focus();
+}
+
+function passwordChanged() {
+  closeOtp();
+  pwForm.reset();
+  pwForm.username.value = readAuth()?.user?.email || '';
+  toast('Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.');
+  // The current access token is no longer valid: the next call refreshes it automatically (api.js retries on 401)
+  loadSessions();
+}
+
+pwForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.target;
   const current = form.current.value;
@@ -115,17 +194,59 @@ $('#password').addEventListener('submit', async (e) => {
   btn.disabled = true;
   formError(form, '');
   try {
-    await api(ME + '/password', { method: 'POST', body: { currentPassword: current, newPassword: next } });
-    form.reset();
-    form.username.value = readAuth()?.user?.email || '';
-    toast('Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.');
-    // The current access token is no longer valid: the next call refreshes it automatically (api.js retries on 401)
-    loadSessions();
+    await requestPasswordChange();
   } catch (ex) {
-    formError(form, ex.message);
+    formError(form, otpMessage(ex));
   } finally {
     btn.disabled = false;
   }
+});
+
+async function confirmCode() {
+  if (!otp) return;
+  const input = otpBox.querySelector('[name=code]');
+  const code = input.value.replace(/\D/g, '');
+  if (code.length !== 6) { formError(otpBox, 'Nhập đủ 6 số trong email.'); input.focus(); return; }
+  const btn = $('[data-otp=confirm]', otpBox);
+  btn.disabled = true;
+  formError(otpBox, '');
+  try {
+    await api(ME + '/password/confirm', { method: 'POST', body: { requestId: otp.requestId, code } });
+    passwordChanged();
+  } catch (ex) {
+    formError(otpBox, otpMessage(ex));
+    if (ex.status === 410) { otp.expiresAt = Date.now(); otp.resendAt = Math.min(otp.resendAt, Date.now()); }
+    input.select();
+  } finally {
+    btn.disabled = false;
+    tickOtp();
+  }
+}
+
+otpBox.addEventListener('click', async (e) => {
+  const act = e.target.closest('[data-otp]')?.dataset.otp;
+  if (act === 'cancel') closeOtp();
+  else if (act === 'confirm') confirmCode();
+  else if (act === 'resend') {
+    const b = e.target.closest('button');
+    b.disabled = true;
+    try {
+      await requestPasswordChange();
+      toast('Đã gửi mã mới. Mã cũ không còn dùng được.');
+    } catch (ex) {
+      formError(otpBox, otpMessage(ex));
+    } finally {
+      tickOtp();
+    }
+  }
+});
+otpBox.querySelector('[name=code]').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); confirmCode(); }
+});
+otpBox.querySelector('[name=code]').addEventListener('input', (e) => {
+  const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+  if (v !== e.target.value) e.target.value = v;
+  if (v.length === 6) confirmCode();   // pasted / auto-filled code: confirm at once
 });
 
 /* ---------------- devices ---------------- */

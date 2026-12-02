@@ -88,14 +88,15 @@ Mọi lỗi trả JSON `{"message": "..."}` (lỗi kiểm tra dữ liệu có th
 | `POST /api/auth/logout` | ai cũng được | `{refreshToken}` (hoặc cookie) → 204, đóng phiên đó (dùng được cả khi access token đã hết hạn) |
 | `GET /api/me` | đã đăng nhập | Thông tin của mình |
 | `PATCH /api/me` | đã đăng nhập | `{displayName}` |
-| `POST /api/me/password` | đã đăng nhập | `{currentPassword, newPassword}` → 204. Các thiết bị khác bị đăng xuất; phiên này giữ lại, gọi `refresh` để lấy access token mới |
+| `POST /api/me/password` | đã đăng nhập | `{currentPassword, newPassword}`. **Có gửi email** (`MAIL_API_KEY`): kiểm tra mật khẩu hiện tại, gửi **mã 6 số** qua email (hạn 5 phút) → 202 `{otpRequired: true, requestId, expiresAt, maskedEmail, resendAfterSeconds}`; gọi lại = gửi mã mới (mã cũ hết hiệu lực), tối đa 1 mã / 60 giây, 5 mã / giờ (429). **Không gửi email** (chạy trên máy): đổi ngay → 204 |
+| `POST /api/me/password/confirm` | đã đăng nhập | `{requestId, code}` → 204 đã đổi; 400 sai mã (“N attempts left”); 410 hết hạn / sai 5 lần (xin mã mới). Đổi xong: các thiết bị khác bị đăng xuất; phiên này giữ lại, gọi `refresh` để lấy access token mới |
 | `GET /api/me/sessions` | đã đăng nhập | Các thiết bị đang đăng nhập, có đánh dấu `current` |
 | `GET /api/users/exists?email=` | đã đăng nhập | 204 nếu email có tài khoản, 404 nếu không (không trả thông tin gì khác). study-quiz gọi trước khi chia sẻ |
 | `DELETE /api/me/sessions/{id}` | đã đăng nhập | Đăng xuất một thiết bị của mình |
 | `DELETE /api/me/sessions` | đã đăng nhập | Đăng xuất mọi thiết bị **khác** |
 | `GET /api/admin/users?q=&role=&page=0&size=20` | ADMIN | Tìm theo email/tên, lọc theo role, mới nhất trước → `{items, total, page, size}` |
 | `GET /api/admin/users/{id}` | ADMIN | |
-| `POST /api/admin/users` | ADMIN | `{email, password, displayName, role?}` → 201 |
+| `POST /api/admin/users` | ADMIN | `{email, password, displayName, role?, sendEmail?}` → 201: user + `welcomeEmail` (`QUEUED` gửi email chào mừng kèm mật khẩu dạng chữ qua mail-service, `DISABLED` chưa đặt `MAIL_API_KEY`, `SKIPPED` khi `sendEmail: false`). Gửi ở nền: lỗi gửi mail không làm hỏng việc tạo tài khoản |
 | `PATCH /api/admin/users/{id}` | ADMIN | `{displayName?, role?, enabled?}`. Khoá = đăng xuất mọi phiên của user |
 | `POST /api/admin/users/{id}/password` | ADMIN | `{newPassword}`: đặt lại mật khẩu, đăng xuất mọi phiên của user |
 | `DELETE /api/admin/users/{id}` | ADMIN | Không xoá được chính mình; phiên bị xoá theo |
@@ -122,7 +123,7 @@ Ví dụ:
 
 ```bash
 curl -s -X POST localhost:8002/api/auth/login -H 'Content-Type: application/json' \
-     -d '{"email":"contact@lumive.com.vn","password":"...","deviceName":"Laptop"}'
+     -d '{"email":"admin@example.com","password":"...","deviceName":"Laptop"}'
 curl -s -X POST localhost:8002/api/auth/refresh -H 'Content-Type: application/json' -d '{"refreshToken":"..."}'
 curl -s localhost:8002/api/admin/users?role=VERIFIED_USER -H "Authorization: Bearer $TOKEN"
 curl -s -X PATCH localhost:8002/api/admin/users/<id> -H "Authorization: Bearer $TOKEN" \
@@ -211,7 +212,7 @@ Cần có trước: PostgreSQL chung đang chạy (`postgres/README.md`).
 | Secret | `ORACLE_HOST`, `ORACLE_SSH_KEY` | ✓ | Dùng chung cho cả repo `tool` (`ORACLE_USER`, `ORACLE_PORT` tuỳ chọn) |
 | Secret | `USER_SERVICE_DB_PASSWORD` | ✓ | Mật khẩu role `users` trong PostgreSQL chung (trong container vẫn là `DB_PASSWORD`) |
 | Secret | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | lần đầu | ADMIN đầu tiên, chỉ dùng khi chưa có ADMIN nào. Đăng nhập được rồi thì xoá `ADMIN_PASSWORD` |
-| Variable | `DB_HOST`, `DB_PORT` | | `postgres` (container trên mạng `lumive`), `5432`. Chỉ đổi khi PostgreSQL ở chỗ khác: điền **IP / tên máy**, không điền cả chuỗi JDBC |
+| Variable | `DB_HOST`, `DB_PORT` | | `postgres` (container trên mạng Docker dùng chung), `5432`. Chỉ đổi khi PostgreSQL ở chỗ khác: điền **IP / tên máy**, không điền cả chuỗi JDBC |
 | Variable | `ADMIN_NAME`, `CORS_ORIGINS`, `JWT_ISSUER`, `JWT_ACCESS_TTL`, `SESSION_IDLE_TTL`, `SESSION_MAX_AGE`, `MAX_SESSIONS_PER_USER`, `MAX_LOGIN_FAILS`, `LOGIN_FAIL_WINDOW`, `USER_SERVICE_JAVA_OPTS`, `USER_SERVICE_APP_DIR` | | Như bảng cấu hình bên dưới |
 
 Khoá ký JWT nằm ở volume Docker `user-service-jwtkeys`, deploy không bao giờ thay. Lần deploy tự động đầu tiên, nếu VPS đang
@@ -220,12 +221,12 @@ vẫn dùng được, không ai bị đăng xuất.
 
 ### Cách A — Docker (cài tay)
 
-Database dùng **PostgreSQL chung** (thư mục `postgres`, container `postgres` trên mạng `lumive`, database `users`): cài nó trước (`postgres/README.md`), và `DB_PASSWORD` ở đây là mật khẩu role `users` tạo lúc cài. Xem / sửa dữ liệu bằng DBeaver: `postgres/README.md`.
+Database dùng **PostgreSQL chung** (thư mục `postgres`, container `postgres` trên mạng Docker dùng chung, database `users`): cài nó trước (`postgres/README.md`), và `DB_PASSWORD` ở đây là mật khẩu role `users` tạo lúc cài. Xem / sửa dữ liệu bằng DBeaver: `postgres/README.md`.
 
 ```bash
 # Đưa thư mục này lên VPS, vd. /opt/tool/user-service/backend
 cd /opt/tool/user-service/backend
-docker network create lumive               # 1 lần: mạng chung để file-transfer gọi http://user-service:8080
+docker network create toolbox               # 1 lần: mạng chung để file-transfer gọi http://user-service:8080
 cp .env.example .env && nano .env          # DB_PASSWORD (mật khẩu role users), ADMIN_EMAIL, ADMIN_PASSWORD
 docker compose up -d --build
 docker compose logs -f user-service        # thấy "Da tao ADMIN dau tien" là xong
@@ -263,7 +264,11 @@ Dùng `deploy/nginx-user-service.conf` (tên miền riêng như `id.ten-mien-cua
 | `AUTH_COOKIE_NAME` | tb_refresh | Tên cookie refresh token (web) |
 | `AUTH_COOKIE_PATH` | /user-service/api/auth | Đường dẫn **công khai** của `/api/auth` mà trình duyệt thấy (qua gateway). Cookie chỉ được gửi tới đây |
 | `AUTH_COOKIE_SECURE` | true | Chỉ gửi qua HTTPS (localhost vẫn chạy được). `false` chỉ khi thử bằng http trên máy khác |
-| `CORS_ORIGINS` | *(trống)* | vd. `https://lumive.com.vn,https://*.lumive.com.vn` |
+| `CORS_ORIGINS` | *(trống)* | vd. `https://example.com,https://*.example.com` |
+| `MAIL_API_KEY` | *(trống)* | Key của user-service trong `MAIL_CLIENTS` của mail-service; trống = không gửi email |
+| `MAIL_SERVICE_URL` | `http://mail-service:8080` | Địa chỉ mail-service trong mạng Docker dùng chung |
+| `APP_LOGIN_URL` | `https://kaidz.xyz/` | Link đăng nhập trong email chào mừng |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | `toolbox-redis`, `6379`, *(trống)* | Redis dùng chung ([redis/README.md](../../redis/README.md)): giữ mã OTP đổi mật khẩu (bản băm, hạn 5 phút). Cần khi có `MAIL_API_KEY`; Redis không chạy thì đổi mật khẩu trả 503 |
 | `MAX_LOGIN_FAILS` / `LOGIN_FAIL_WINDOW` | 10 / 15m | Chống dò mật khẩu (IP được gấp 5 lần) |
 
 ## Chưa có (có thể làm tiếp)

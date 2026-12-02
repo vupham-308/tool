@@ -10,10 +10,12 @@ name: Deploy User Service to Oracle VPS
 # ALL environment variables come from GitHub (Settings > Secrets and variables > Actions), no .env file on the VPS:
 #   Secrets  (required): ORACLE_HOST, ORACLE_SSH_KEY, USER_SERVICE_DB_PASSWORD (password of the "users" role)
 #   Secrets  (optional): ORACLE_USER (default ubuntu), ORACLE_PORT (default 22),
-#                        ADMIN_EMAIL, ADMIN_PASSWORD (first ADMIN, only used while the system has no ADMIN)
+#                        ADMIN_EMAIL, ADMIN_PASSWORD (first ADMIN, only used while the system has no ADMIN),
+#                        MAIL_API_KEY (user-service's key in mail-service's MAIL_CLIENTS; empty = no e-mails, no OTP),
+#                        REDIS_PASSWORD (shared Redis, redis/ folder: password-change codes; needed when MAIL_API_KEY is set)
 #   Variables (optional): USER_SERVICE_APP_DIR, DB_HOST (default postgres), DB_PORT (default 5432), ADMIN_NAME, CORS_ORIGINS,
 #                         JWT_ISSUER, JWT_ACCESS_TTL, SESSION_IDLE_TTL, SESSION_MAX_AGE, MAX_SESSIONS_PER_USER,
-#                         MAX_LOGIN_FAILS, LOGIN_FAIL_WINDOW, USER_SERVICE_JAVA_OPTS
+#                         MAX_LOGIN_FAILS, LOGIN_FAIL_WINDOW, USER_SERVICE_JAVA_OPTS, MAIL_SERVICE_URL, APP_LOGIN_URL, REDIS_HOST, REDIS_PORT
 # Values are sent to the VPS base64-encoded (masked in logs), decoded only inside the deploy session, never written to the VPS disk.
 
 on:
@@ -92,6 +94,12 @@ jobs:
           DB_PORT: ${{ vars.DB_PORT }}
           ADMIN_NAME: ${{ vars.ADMIN_NAME }}
           CORS_ORIGINS: ${{ vars.CORS_ORIGINS }}
+          MAIL_API_KEY: ${{ secrets.MAIL_API_KEY }}
+          MAIL_SERVICE_URL: ${{ vars.MAIL_SERVICE_URL }}
+          APP_LOGIN_URL: ${{ vars.APP_LOGIN_URL }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          REDIS_HOST: ${{ vars.REDIS_HOST }}
+          REDIS_PORT: ${{ vars.REDIS_PORT }}
           JWT_ISSUER: ${{ vars.JWT_ISSUER }}
           JWT_ACCESS_TTL: ${{ vars.JWT_ACCESS_TTL }}
           SESSION_IDLE_TTL: ${{ vars.SESSION_IDLE_TTL }}
@@ -105,7 +113,7 @@ jobs:
           umask 077
           : > runtime.env
           for k in DB_PASSWORD ADMIN_EMAIL ADMIN_PASSWORD DB_HOST DB_PORT ADMIN_NAME CORS_ORIGINS JWT_ISSUER JWT_ACCESS_TTL \
-                   SESSION_IDLE_TTL SESSION_MAX_AGE MAX_SESSIONS_PER_USER MAX_LOGIN_FAILS LOGIN_FAIL_WINDOW JAVA_OPTS; do
+                   SESSION_IDLE_TTL SESSION_MAX_AGE MAX_SESSIONS_PER_USER MAX_LOGIN_FAILS LOGIN_FAIL_WINDOW JAVA_OPTS \n                   MAIL_API_KEY MAIL_SERVICE_URL APP_LOGIN_URL REDIS_PASSWORD REDIS_HOST REDIS_PORT; do
             v="${!k:-}"
             if [ -n "$v" ]; then printf '%s=%q\n' "$k" "$v" >> runtime.env; fi
           done

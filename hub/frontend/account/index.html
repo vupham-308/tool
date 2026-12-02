@@ -48,6 +48,20 @@
             <p class="adm-err" role="alert" hidden></p>
             <div class="acc-actions"><button type="submit" class="adm-btn primary">Đổi mật khẩu</button></div>
           </form>
+          <!-- Step 2 (only when the server e-mails a code): opens after "Đổi mật khẩu" -->
+          <div id="otpBox" class="acc-otp" hidden>
+            <p class="acc-otp-info"></p>
+            <label>Mã xác minh (6 số)
+              <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••">
+            </label>
+            <p class="acc-otp-timer" aria-live="polite"></p>
+            <p class="adm-err" role="alert" hidden></p>
+            <div class="acc-actions">
+              <button type="button" class="adm-btn ghost" data-otp="cancel">Huỷ</button>
+              <button type="button" class="adm-btn ghost" data-otp="resend" disabled>Gửi lại mã</button>
+              <button type="button" class="adm-btn primary" data-otp="confirm">Xác nhận</button>
+            </div>
+          </div>
         </article>
 
         <article class="adm-card acc-card acc-wide" style="--svc: var(--sky)">

@@ -1,0 +1,167 @@
+name: Deploy Mail Service to Oracle VPS
+
+# Monorepo (tool): builds the mail-service folder; runs only when mail-service/ (or this file) changes.
+# Builds the jar (runs tests) on GitHub, copies it to the VPS, runs it with docker compose (deploy/docker-compose.vps.yml):
+# internal API on the shared Docker network (http://mail-service:8080) and 127.0.0.1:8040. Rolls back if it does not come up.
+#
+# ALL environment variables come from GitHub (Settings > Secrets and variables > Actions), no .env file on the VPS:
+#   Secrets  (required): ORACLE_HOST, ORACLE_SSH_KEY,
+#                        MAIL_CLIENTS (calling services and their keys: "user-service=KEY,study-quiz=KEY", keys 24+ random chars)
+#   Secrets  (optional): ORACLE_USER (default ubuntu), ORACLE_PORT (default 22), BREVO_API_KEY (empty = dry run: only logged)
+#   Variables (optional): MAIL_SERVICE_APP_DIR, MAIL_FROM_EMAIL, MAIL_FROM_NAME, MAIL_ALLOWED_SENDERS, MAIL_BRAND_NAME,
+#                         MAIL_BRAND_URL, MAIL_PER_CLIENT_PER_HOUR, MAIL_MAX_RECIPIENTS, MAIL_MAX_ATTACHMENT_BYTES,
+#                         MAIL_DRY_RUN, MAIL_SERVICE_JAVA_OPTS
+# Values are sent to the VPS base64-encoded (masked in logs), decoded only inside the deploy session, never written to the VPS disk.
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "mail-service/**"
+      - "!mail-service/**/*.md"
+      - ".github/workflows/mail-service.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-mail-service
+  cancel-in-progress: false
+
+env:
+  APP_DIR: ${{ vars.MAIL_SERVICE_APP_DIR || '/home/ubuntu/app/mail-service' }}
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy Mail Service
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate deployment secrets
+        env:
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          MAIL_CLIENTS: ${{ secrets.MAIL_CLIENTS }}
+        run: |
+          missing=""
+          for k in ORACLE_HOST ORACLE_SSH_KEY MAIL_CLIENTS; do
+            if [ -z "${!k:-}" ]; then missing="$missing $k"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "Missing GitHub Actions secret(s):$missing" >&2
+            exit 1
+          fi
+
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+          cache-dependency-path: mail-service/backend/pom.xml
+
+      - name: Test & build backend (jar)
+        working-directory: mail-service/backend
+        run: mvn clean package -B --no-transfer-progress
+
+      - name: Package release
+        working-directory: mail-service
+        run: |
+          set -eu
+          rm -rf release && mkdir -p release/backend
+          cp backend/target/mail-service.jar release/backend/
+          cp deploy/docker-compose.vps.yml release/docker-compose.yml
+          cp deploy/deploy-runtime.sh release/
+          echo "${GITHUB_SHA::7} $(date -u +%Y-%m-%dT%H:%MZ)" > release/VERSION
+          tar czf "$GITHUB_WORKSPACE/mail-service-release.tgz" -C release .
+          ls -lh "$GITHUB_WORKSPACE/mail-service-release.tgz"
+
+      # Collect every environment variable as "KEY=<bash-quoted value>" lines, base64-encode them to pass safely over SSH
+      # whatever special characters they contain. Empty Variables are not sent (the app uses its defaults).
+      - name: Prepare runtime environment
+        env:
+          MAIL_CLIENTS: ${{ secrets.MAIL_CLIENTS }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          MAIL_DRY_RUN: ${{ vars.MAIL_DRY_RUN }}
+          MAIL_FROM_EMAIL: ${{ vars.MAIL_FROM_EMAIL }}
+          MAIL_FROM_NAME: ${{ vars.MAIL_FROM_NAME }}
+          MAIL_ALLOWED_SENDERS: ${{ vars.MAIL_ALLOWED_SENDERS }}
+          MAIL_BRAND_NAME: ${{ vars.MAIL_BRAND_NAME }}
+          MAIL_BRAND_URL: ${{ vars.MAIL_BRAND_URL }}
+          MAIL_PER_CLIENT_PER_HOUR: ${{ vars.MAIL_PER_CLIENT_PER_HOUR }}
+          MAIL_MAX_RECIPIENTS: ${{ vars.MAIL_MAX_RECIPIENTS }}
+          MAIL_MAX_ATTACHMENT_BYTES: ${{ vars.MAIL_MAX_ATTACHMENT_BYTES }}
+          JAVA_OPTS: ${{ vars.MAIL_SERVICE_JAVA_OPTS }}
+        run: |
+          set -eu
+          if [ -z "${BREVO_API_KEY:-}" ]; then
+            echo "::warning::BREVO_API_KEY is empty: mail-service runs in DRY RUN (e-mails are only logged, not sent)."
+          fi
+          umask 077
+          : > runtime.env
+          for k in MAIL_CLIENTS BREVO_API_KEY MAIL_DRY_RUN MAIL_FROM_EMAIL MAIL_FROM_NAME MAIL_ALLOWED_SENDERS MAIL_BRAND_NAME MAIL_BRAND_URL MAIL_PER_CLIENT_PER_HOUR MAIL_MAX_RECIPIENTS MAIL_MAX_ATTACHMENT_BYTES JAVA_OPTS; do
+            v="${!k:-}"
+            if [ -n "$v" ]; then printf '%s=%q\n' "$k" "$v" >> runtime.env; fi
+          done
+          b64=$(base64 -w0 runtime.env)
+          rm -f runtime.env
+          echo "::add-mask::$b64"
+          echo "RUNTIME_ENV_B64=$b64" >> "$GITHUB_ENV"
+
+      - name: Copy release to Oracle VPS via SSH Key
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.ORACLE_HOST }}
+          username: ${{ secrets.ORACLE_USER || 'ubuntu' }}
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          port: ${{ secrets.ORACLE_PORT || 22 }}
+          source: "mail-service-release.tgz"
+          target: ${{ env.APP_DIR }}
+          overwrite: true
+
+      - name: Switch to new release and restart via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          APP_DIR: ${{ env.APP_DIR }}
+          RUNTIME_ENV_B64: ${{ env.RUNTIME_ENV_B64 }}
+        with:
+          envs: APP_DIR,RUNTIME_ENV_B64
+          host: ${{ secrets.ORACLE_HOST }}
+          username: ${{ secrets.ORACLE_USER || 'ubuntu' }}
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          port: ${{ secrets.ORACLE_PORT || 22 }}
+          script: |
+            set -eu
+            echo "0. Nap bien moi truong tu GitHub (chi trong phien nay, khong ghi xuong dia)..."
+            env_file=$(mktemp)
+            chmod 600 "$env_file"
+            printf '%s' "$RUNTIME_ENV_B64" | base64 -d > "$env_file"
+            set -a; . "$env_file"; set +a
+            rm -f "$env_file"
+            unset RUNTIME_ENV_B64
+
+            mkdir -p "$APP_DIR" && cd "$APP_DIR"
+            echo "1. Giai nen ban moi..."
+            rm -rf new && mkdir new
+            tar xzf mail-service-release.tgz -C new
+            rm -f mail-service-release.tgz
+
+            echo "2. Doi sang ban moi (giu ban dang chay de quay ve neu loi)..."
+            rm -rf previous
+            if [ -d current ]; then mv current previous; fi
+            mv new current
+
+            echo "3. Chay ban moi va kiem tra..."
+            if bash current/deploy-runtime.sh; then
+              echo "Trien khai Mail Service len VPS Oracle hoan tat: $(cat current/VERSION)"
+              exit 0
+            fi
+
+            echo "Ban moi khong chay duoc." >&2
+            if [ -d previous ]; then
+              echo "Quay ve ban truoc..." >&2
+              rm -rf failed && mv current failed && mv previous current
+              bash current/deploy-runtime.sh || true
+            fi
+            exit 1

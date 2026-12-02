@@ -27,9 +27,11 @@ import com.kai.users.dto.request.ResetPasswordRequest;
 import com.kai.users.dto.request.UpdateUserRequest;
 import com.kai.users.dto.response.PageResponse;
 import com.kai.users.dto.response.SessionResponse;
+import com.kai.users.dto.response.CreatedUserResponse;
 import com.kai.users.dto.response.UserResponse;
 import com.kai.users.model.Role;
 import com.kai.users.model.User;
+import com.kai.users.service.MailNotifier;
 import com.kai.users.service.SessionService;
 import com.kai.users.service.UserService;
 
@@ -42,10 +44,12 @@ public class AdminUserController {
 
     private final UserService users;
     private final SessionService sessions;
+    private final MailNotifier mail;
 
-    public AdminUserController(UserService users, SessionService sessions) {
+    public AdminUserController(UserService users, SessionService sessions, MailNotifier mail) {
         this.users = users;
         this.sessions = sessions;
+        this.mail = mail;
     }
 
     /** Search by email / name (q), filter by role, newest first. */
@@ -67,8 +71,11 @@ public class AdminUserController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UserResponse create(@Valid @RequestBody CreateUserRequest body) {
-        return UserResponse.from(users.create(body.email(), body.password(), body.displayName(), body.role()));
+    public CreatedUserResponse create(@Valid @RequestBody CreateUserRequest body) {
+        User u = users.create(body.email(), body.password(), body.displayName(), body.role());
+        // Saved first (the transaction is over), then the welcome e-mail with the initial password, in the background
+        MailNotifier.Result sent = Boolean.FALSE.equals(body.sendEmail()) ? MailNotifier.Result.SKIPPED : mail.welcome(u, body.password());
+        return new CreatedUserResponse(UserResponse.from(u), sent.name());
     }
 
     /** Rename / change role / lock-unlock. Locking signs the user out of every session. */

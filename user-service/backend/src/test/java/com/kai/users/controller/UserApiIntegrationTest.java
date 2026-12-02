@@ -92,6 +92,8 @@ class UserApiIntegrationTest {
         assertThat(an.get("email").asText()).isEqualTo("an@example.com");
         assertThat(an.get("role").asText()).isEqualTo("USER");
         assertThat(anId.charAt(14)).isEqualTo('8');
+        // No MAIL_API_KEY in tests: the account is created, the welcome e-mail is just not sent
+        assertThat(an.get("welcomeEmail").asText()).isEqualTo("DISABLED");
         call(post("/api/admin/users"), Map.of("email", "an@example.com", "password", "mat-khau-1", "displayName", "Trùng"), admin, 409);
         call(get("/api/admin/users"), null, null, 401);
         // Admin APIs all moved to /api/admin/**: the old paths are gone

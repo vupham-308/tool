@@ -88,12 +88,34 @@ public class UserService {
      * Old access tokens (this session's included) stop working: the client calls /api/auth/refresh for a new token.
      */
     public void changeOwnPassword(UUID id, UUID currentSession, String currentPassword, String newPassword) {
+        User u = checkOwnPasswordChange(id, currentPassword, newPassword);
+        applyOwnPasswordHash(u.getId(), currentSession, encoder.encode(newPassword));
+    }
+
+    /** Step 1 of a password change: the current password is right and the new one is valid. Returns the user. */
+    @Transactional(readOnly = true)
+    public User checkOwnPasswordChange(UUID id, String currentPassword, String newPassword) {
         User u = get(id);
         if (currentPassword == null || !encoder.matches(currentPassword, u.getPasswordHash())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Current password is incorrect.");
         }
         checkPassword(newPassword);
-        u.setPasswordHash(encoder.encode(newPassword));
+        if (currentPassword.equals(newPassword)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "The new password must be different from the current one.");
+        }
+        return u;
+    }
+
+    /** BCrypt hash of a new password (kept until the e-mailed code is confirmed). */
+    public String hashPassword(String password) {
+        return encoder.encode(password);
+    }
+
+    /** Last step: sets the new password hash, other devices are signed out, this session stays. */
+    @Transactional
+    public void applyOwnPasswordHash(UUID id, UUID currentSession, String passwordHash) {
+        User u = get(id);
+        u.setPasswordHash(passwordHash);
         u.revokeTokens();
         sessions.revokeAllExcept(id, currentSession, "password");
     }

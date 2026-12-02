@@ -20,7 +20,7 @@ Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùn
                       └─ API ─► gateway 127.0.0.1:8000  (kiểm tra JWT, chặn API admin, giới hạn request)
                                  ├─ /answer-sheet/api/**          ─► answer-sheet   127.0.0.1:8020
                                  ├─ /study-quiz/api/**            ─► study-quiz     127.0.0.1:8010 ─┐
-                                 ├─ /user-service/**              ─► user-service   127.0.0.1:8002 ─┼─► postgres (lumive)
+                                 ├─ /user-service/**              ─► user-service   127.0.0.1:8002 ─┼─► postgres (mạng chung)
                                  └─ /file-transfer/api/**, /ws    ─► file-transfer  127.0.0.1:8030 ─┘
 ```
 
@@ -29,7 +29,7 @@ Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùn
   (`/.well-known/jwks.json`), không gọi user-service mỗi request. Gateway xác thực, service phân quyền.
 - **Database**: một PostgreSQL chung, mỗi service một database + tài khoản riêng. Bảng do Hibernate tự tạo
   (`ddl-auto=update`). Service chỉ cấu hình được `DB_HOST` / `DB_PORT` (mặc định container `postgres`).
-- Mọi container nối với nhau qua mạng Docker `lumive`; mọi cổng chỉ mở trên `127.0.0.1`, ra ngoài chỉ có nginx (80/443).
+- Mọi container nối với nhau qua một mạng Docker dùng chung (tên đặt bằng `SHARED_NETWORK`; script deploy tự lấy tên mạng của container `postgres` đang chạy, VPS mới thì tạo mạng `toolbox`); mọi cổng chỉ mở trên `127.0.0.1`, ra ngoài chỉ có nginx (80/443).
 
 ## Thư mục
 
@@ -40,9 +40,11 @@ Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùn
 | `user-service/` | Tài khoản, đăng nhập, phiên, JWT | Spring Boot 3.5 | 8002 | GitHub Actions `user-service.yml` | [user-service/README.md](user-service/README.md) |
 | `study-quiz/` | API Thẻ ôn tập | Spring Boot 3.5 | 8010 | GitHub Actions `study-quiz.yml` | [study-quiz/README.md](study-quiz/README.md) |
 | `file-transfer/` | API + WebSocket Chuyển file, kho R2 | Spring Boot 3.5 | 8030 | GitHub Actions `file-transfer.yml` | [file-transfer/README.md](file-transfer/README.md) |
+| `mail-service/` | Gửi email qua Brevo cho các service khác (nội bộ) | Spring Boot 3.5 | 8040 (127.0.0.1, không qua gateway) | GitHub Actions `mail-service.yml` | [mail-service/README.md](mail-service/README.md) |
 | `pdf-add-blank-space/` | API Khung viết đáp án | Spring Boot 3.5, PDFBox | 8020 | Tay (`docker compose`) | [pdf-add-blank-space/README.md](pdf-add-blank-space/README.md) |
+| `redis/` | Redis dùng chung: mã OTP đổi mật khẩu, giới hạn gửi mã | Docker | — (chỉ trong mạng Docker) | Tay, một lần | [redis/README.md](redis/README.md) |
 | `postgres/` | PostgreSQL 17 dùng chung | Docker | 5432 (127.0.0.1) | Tay, một lần | [postgres/README.md](postgres/README.md) |
-| `.github/workflows/` | 5 workflow deploy | GitHub Actions | | | mục [Deploy tự động](#deploy-tự-động-github-actions) |
+| `.github/workflows/` | 6 workflow deploy | GitHub Actions | | | mục [Deploy tự động](#deploy-tự-động-github-actions) |
 
 Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository → model`, `dto`, `exception`, `config`.
 
@@ -65,17 +67,20 @@ Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository
 5. **study-quiz** — *Run workflow* `study-quiz.yml`.
 6. **file-transfer** — *Run workflow* `file-transfer.yml`. **answer-sheet** — `docker compose up -d --build` trong
    thư mục `backend` (xem README của nó).
-7. **gateway** — *Run workflow* `gateway.yml`.
-8. **Giao diện + nginx** — `sudo mkdir -p /var/www/toolbox && sudo chown ubuntu: /var/www/toolbox`, *Run workflow*
+7. **Redis** (khi bật email) — [redis/README.md](redis/README.md): chạy một lần, ghi lại mật khẩu vào secret `REDIS_PASSWORD`.
+   **mail-service** (khi cần gửi email) — tạo API key Brevo, đặt secret `MAIL_CLIENTS` + `BREVO_API_KEY`, *Run workflow*
+   `mail-service.yml` (xem [mail-service/README.md](mail-service/README.md)).
+8. **gateway** — *Run workflow* `gateway.yml`.
+9. **Giao diện + nginx** — `sudo mkdir -p /var/www/toolbox && sudo chown ubuntu: /var/www/toolbox`, *Run workflow*
    `hub.yml`, rồi thêm 2 khối `kaidz.xyz` và `api.kaidz.xyz` trong [gateway/deploy/nginx-host.conf](gateway/deploy/nginx-host.conf)
    vào cấu hình nginx của VPS (chứng chỉ `/etc/nginx/ssl/kaidz.crt` có sẵn).
-9. Mở trang chủ, đăng nhập ADMIN, vào `/admin/`. Xoá secret `ADMIN_PASSWORD`.
+10. Mở trang chủ, đăng nhập ADMIN, vào `/admin/`. Xoá secret `ADMIN_PASSWORD`.
 
 Lần sau chỉ cần push: workflow nào có thư mục thay đổi thì chạy workflow đó.
 
 ## Deploy tự động (GitHub Actions)
 
-5 workflow ở `.github/workflows/`, mỗi cái chỉ chạy khi thư mục của nó thay đổi (bỏ qua file `.md`) hoặc khi bấm
+6 workflow ở `.github/workflows/`, mỗi cái chỉ chạy khi thư mục của nó thay đổi (bỏ qua file `.md`) hoặc khi bấm
 *Run workflow*. Mỗi lần: test + build trên GitHub → chép bản build lên VPS → chạy → kiểm tra → lỗi thì tự quay về bản trước.
 
 | Workflow | Chạy khi đổi | Đích trên VPS |
@@ -85,6 +90,7 @@ Lần sau chỉ cần push: workflow nào có thư mục thay đổi thì chạy
 | `user-service.yml` | `user-service/**` | `/home/ubuntu/app/user-service` (docker compose) |
 | `study-quiz.yml` | `study-quiz/**` | `/home/ubuntu/app/study-quiz` (docker compose) |
 | `file-transfer.yml` | `file-transfer/**` | `/home/ubuntu/app/file-transfer` (docker compose) |
+| `mail-service.yml` | `mail-service/**` | `/home/ubuntu/app/mail-service` (docker compose) |
 
 Mọi biến nạp từ **Settings → Secrets and variables → Actions** của repo này, không có file `.env` trên VPS
 (workflow gửi qua SSH dạng base64, chỉ giải ra trong phiên deploy). Variable bỏ trống = dùng mặc định.
@@ -101,6 +107,10 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `FILE_TRANSFER_DB_PASSWORD` | ✓ | file-transfer | Mật khẩu tài khoản `filetransfer` |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | | file-transfer | Kho Cloudflare R2; bỏ trống = tắt kho (mọi người gửi P2P) |
 | `TURN_CREDENTIAL` | | file-transfer | Mật khẩu máy chủ TURN (nếu dùng) |
+| `MAIL_CLIENTS` | ✓ (mail-service) | mail-service | Service được gửi mail và key của chúng: `user-service=KEY,study-quiz=KEY` |
+| `BREVO_API_KEY` | | mail-service | API key Brevo; bỏ trống = chỉ ghi log, không gửi |
+| `MAIL_API_KEY` | | user-service | Key của user-service trong `MAIL_CLIENTS` (email chào mừng, mã OTP đổi mật khẩu); bỏ trống = không gửi, đổi mật khẩu không cần mã |
+| `REDIS_PASSWORD` | khi có `MAIL_API_KEY` | user-service | Mật khẩu Redis dùng chung (tạo khi cài `redis/`) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | lần đầu | user-service | ADMIN đầu tiên; chỉ dùng khi chưa có ADMIN nào |
 
 **Variables**
@@ -120,8 +130,10 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `ANSWER_SHEET_PORT`, `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT` | 8020, 8010, 8002, 8030 | gateway |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND` | `true`, 60, 10 | gateway |
 | `GATEWAY_PORT`, `GATEWAY_MANAGEMENT_PORT` | 8000, 8001 | gateway |
-| `GATEWAY_JAVA_OPTS`, `USER_SERVICE_JAVA_OPTS`, `STUDY_QUIZ_JAVA_OPTS`, `FILE_TRANSFER_JAVA_OPTS` | (mặc định riêng từng service) | từng service |
-| `GATEWAY_APP_DIR`, `USER_SERVICE_APP_DIR`, `STUDY_QUIZ_APP_DIR`, `FILE_TRANSFER_APP_DIR` | `/home/ubuntu/app/<service>` | từng service |
+| `GATEWAY_JAVA_OPTS`, `USER_SERVICE_JAVA_OPTS`, `STUDY_QUIZ_JAVA_OPTS`, `FILE_TRANSFER_JAVA_OPTS`, `MAIL_SERVICE_JAVA_OPTS` | (mặc định riêng từng service) | từng service |
+| `GATEWAY_APP_DIR`, `USER_SERVICE_APP_DIR`, `STUDY_QUIZ_APP_DIR`, `FILE_TRANSFER_APP_DIR`, `MAIL_SERVICE_APP_DIR` | `/home/ubuntu/app/<service>` | từng service |
+| `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`, `MAIL_ALLOWED_SENDERS`, `MAIL_BRAND_NAME`, `MAIL_BRAND_URL` | `no-reply@kaidz.xyz`, Hộp đồ nghề, trống, Hộp đồ nghề, `https://kaidz.xyz` | mail-service |
+| `MAIL_PER_CLIENT_PER_HOUR`, `MAIL_MAX_RECIPIENTS`, `MAIL_MAX_ATTACHMENT_BYTES`, `MAIL_DRY_RUN` | 300, 50, 5 MB, `false` | mail-service |
 | `WEB_ROOT` | `/var/www/toolbox` | hub |
 
 ## Chạy trên máy

@@ -14,7 +14,8 @@ public record AppProperties(
         AuthCookie authCookie,
         List<String> corsOrigins,
         int maxLoginFails,
-        Duration loginFailWindow) {
+        Duration loginFailWindow,
+        Mail mail) {
 
     /** accessTtl: access token (JWT) lifetime; keep it short because other services cannot revoke it early. */
     public record Jwt(String issuer, Duration accessTtl, String keyFile) {
@@ -36,5 +37,15 @@ public record AppProperties(
      * cookie is only sent to sign-in / refresh / sign-out. secure: false only for plain-http testing on another host.
      */
     public record AuthCookie(String name, String path, boolean secure) {
+    }
+
+    /**
+     * mail-service (internal, Brevo): url on the shared Docker network, apiKey = this service's key in MAIL_CLIENTS
+     * (empty = no e-mails), loginUrl = link to sign in, put in the welcome e-mail.
+     */
+    public record Mail(String url, String apiKey, String loginUrl) {
+        public boolean enabled() {
+            return apiKey != null && !apiKey.isBlank() && url != null && !url.isBlank();
+        }
     }
 }

@@ -58,11 +58,11 @@ export async function deriveSession(privateKey, hostPub, guestPub, peerPub) {
   const salt = await sha256(concat(hostPub, guestPub));
   const base = await subtle().importKey('raw', shared, 'HKDF', false, ['deriveKey', 'deriveBits']);
   const key = await subtle().deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt, info: te.encode('lumive-file-transfer/v1/key') },
+    { name: 'HKDF', hash: 'SHA-256', salt, info: te.encode('toolbox-file-transfer/v1/key') },
     base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'],
   );
   const sasBits = await subtle().deriveBits(
-    { name: 'HKDF', hash: 'SHA-256', salt, info: te.encode('lumive-file-transfer/v1/sas') }, base, 32,
+    { name: 'HKDF', hash: 'SHA-256', salt, info: te.encode('toolbox-file-transfer/v1/sas') }, base, 32,
   );
   const sas = String(new DataView(sasBits).getUint32(0) % 10000).padStart(4, '0');
   return { key, sas };
@@ -104,7 +104,7 @@ export const fromB64Url = (str) => {
 export const newLinkSecret = () => toB64Url(globalThis.crypto.getRandomValues(new Uint8Array(16)));
 
 const authKey = (secret) => subtle().importKey('raw', fromB64Url(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
-const authData = (role, hostPub, guestPub) => concat(te.encode(`lumive-file-transfer/v1/auth/${role}`), hostPub, guestPub);
+const authData = (role, hostPub, guestPub) => concat(te.encode(`toolbox-file-transfer/v1/auth/${role}`), hostPub, guestPub);
 
 /** role = 'host' | 'guest': each side signs its own part, so the other side's signature cannot be replayed. */
 export async function linkAuthTag(secret, role, hostPub, guestPub) {

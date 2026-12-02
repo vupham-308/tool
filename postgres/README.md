@@ -13,7 +13,7 @@ Một PostgreSQL 17 (Docker) cho mọi service trên VPS. Mỗi service có **da
 
 ```
 container "postgres" (postgres:17-alpine)
- ├─ mạng Docker "lumive"  ← service nối tới jdbc:postgresql://postgres:5432/<database>
+ ├─ mạng Docker dùng chung (SHARED_NETWORK)  ← service nối tới jdbc:postgresql://postgres:5432/<database>
  └─ 127.0.0.1:5432        ← chỉ để DBeaver nối qua SSH tunnel; KHÔNG mở ra Internet
 dữ liệu: volume Docker "postgres_pgdata"
 sao lưu: cron 03:30 UTC mỗi ngày → ~/backups/postgres/<database>-<ngày>.dump, giữ 14 ngày
@@ -41,7 +41,7 @@ services:
       - pgdata:/var/lib/postgresql/data
     ports:
       - "127.0.0.1:5432:5432"
-    networks: [lumive]
+    networks: [shared]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 5s
@@ -52,17 +52,26 @@ services:
 volumes:
   pgdata:
 networks:
-  lumive:
+  shared:
+    # The Docker network shared by postgres and every service. deploy-runtime.sh sets SHARED_NETWORK
+    # (or reads it from the running "postgres" container); for a manual run put it in .env.
     external: true
+    name: ${SHARED_NETWORK:?Set SHARED_NETWORK to the name of the shared Docker network}
 EOF
 
-docker network create lumive 2>/dev/null || true
+export SHARED_NETWORK=toolbox                         # tên mạng Docker dùng chung (tuỳ chọn)
+docker network create "$SHARED_NETWORK" 2>/dev/null || true
+echo "SHARED_NETWORK=$SHARED_NETWORK" > .env              # để lần sau docker compose tự biết tên mạng
 PG_PW=$(openssl rand -hex 16)
 POSTGRES_PASSWORD=$PG_PW docker compose -p postgres up -d
 echo "postgres: $PG_PW"
 ```
 
 Mật khẩu chỉ cần lúc tạo lần đầu; sau đó `docker compose up` không cần đặt lại.
+
+Script deploy của các service tự đọc tên mạng từ container `postgres` đang chạy, nên không cần đặt
+`SHARED_NETWORK` cho chúng. Chỉ khi chạy lại `docker compose` trong thư mục này mới cần file `.env` ở trên
+(VPS đã có mạng từ trước: ghi đúng tên mạng đang dùng, xem bằng `docker inspect -f '{{json .NetworkSettings.Networks}}' postgres`).
 
 **2. Tạo database + role cho 3 service** (đợi ~5 giây cho PostgreSQL sẵn sàng)
 
