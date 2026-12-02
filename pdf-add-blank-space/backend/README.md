@@ -38,6 +38,8 @@ Trả về `application/pdf` kèm header `X-Page-Count`, `X-Page-Width`, `X-Page
 
 Ví dụ: `curl -F file=@giao_trinh.pdf -F gap=9.5 http://localhost:8020/api/answer-sheet -o ket_qua.pdf`
 
+`GET /api/health` → `{"status":"ok"}` (script deploy dùng để kiểm tra bản mới đã chạy).
+
 ## Chạy trên máy (dev)
 
 Cần JDK 21 và Maven (IntelliJ có sẵn).
@@ -52,7 +54,18 @@ Chạy test: `mvn test`.
 
 ## Deploy lên VPS
 
-### Cách A — Docker (khuyên dùng)
+### Tự deploy bằng GitHub Actions (khuyên dùng)
+
+Workflow [`.github/workflows/pdf-add-blank-space.yml`](../../.github/workflows/pdf-add-blank-space.yml) ở gốc repo chạy khi
+push thay đổi trong `pdf-add-blank-space/` (bỏ qua file `.md`) hoặc bấm *Run workflow*: test + build jar trên GitHub → chép
+lên VPS (`/home/ubuntu/app/answer-sheet`) → chạy `deploy/docker-compose.vps.yml` (image Java có sẵn, không build trên VPS)
+→ kiểm tra `GET /api/health` → lỗi thì tự quay về bản trước.
+
+- Chỉ cần secret `ORACLE_HOST`, `ORACLE_SSH_KEY` (đã có cho các workflow khác). Không có database, không cần mật khẩu.
+- Tuỳ chọn (Variables): `MAX_UPLOAD` (100MB), `MAX_JOBS` (2), `ANSWER_SHEET_JAVA_OPTS`, `ANSWER_SHEET_APP_DIR`.
+- Container `answer-sheet` chạy tay trước đây (cách A) được script tự gỡ ở lần deploy đầu (không có dữ liệu gì để giữ).
+
+### Cách A — Docker từ mã nguồn (deploy tay)
 
 Yêu cầu VPS: Docker + Docker Compose, ~1 GB RAM. Không cần cài Java/Node trên VPS.
 

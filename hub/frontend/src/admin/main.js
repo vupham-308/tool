@@ -287,8 +287,9 @@ function createUser() {
       ${passwordField()}
       <label>Vai trò<select name="role">${roleOptions('USER')}</select>
         <small>Đã xác minh: được gửi file lớn và lưu file trên mây. Quản trị: vào được trang này.</small></label>
-      <label class="adm-check"><input type="checkbox" name="sendEmail" checked> Gửi email chào mừng kèm mật khẩu cho người dùng
-        <small>Mật khẩu gửi dạng chữ; người dùng nên đổi sau khi đăng nhập.</small></label>`,
+      <label class="adm-check"><input type="checkbox" name="sendEmail" checked>
+        <span>Gửi email chào mừng kèm mật khẩu cho người dùng
+          <small>Mật khẩu gửi dạng chữ; người dùng nên đổi sau khi đăng nhập.</small></span></label>`,
     onOpen: wirePassword,
     submit: async (f) => {
       const u = await api(USERS + '/api/admin/users', { method: 'POST',

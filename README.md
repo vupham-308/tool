@@ -41,10 +41,10 @@ Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùn
 | `study-quiz/` | API Thẻ ôn tập | Spring Boot 3.5 | 8010 | GitHub Actions `study-quiz.yml` | [study-quiz/README.md](study-quiz/README.md) |
 | `file-transfer/` | API + WebSocket Chuyển file, kho R2 | Spring Boot 3.5 | 8030 | GitHub Actions `file-transfer.yml` | [file-transfer/README.md](file-transfer/README.md) |
 | `mail-service/` | Gửi email qua Brevo cho các service khác (nội bộ) | Spring Boot 3.5 | 8040 (127.0.0.1, không qua gateway) | GitHub Actions `mail-service.yml` | [mail-service/README.md](mail-service/README.md) |
-| `pdf-add-blank-space/` | API Khung viết đáp án | Spring Boot 3.5, PDFBox | 8020 | Tay (`docker compose`) | [pdf-add-blank-space/README.md](pdf-add-blank-space/README.md) |
+| `pdf-add-blank-space/` | API Khung viết đáp án | Spring Boot 3.5, PDFBox | 8020 | GitHub Actions `pdf-add-blank-space.yml` | [pdf-add-blank-space/README.md](pdf-add-blank-space/README.md) |
 | `redis/` | Redis dùng chung: mã OTP đổi mật khẩu, giới hạn gửi mã | Docker | — (chỉ trong mạng Docker) | Tay, một lần | [redis/README.md](redis/README.md) |
 | `postgres/` | PostgreSQL 17 dùng chung | Docker | 5432 (127.0.0.1) | Tay, một lần | [postgres/README.md](postgres/README.md) |
-| `.github/workflows/` | 6 workflow deploy | GitHub Actions | | | mục [Deploy tự động](#deploy-tự-động-github-actions) |
+| `.github/workflows/` | 7 workflow deploy | GitHub Actions | | | mục [Deploy tự động](#deploy-tự-động-github-actions) |
 
 Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository → model`, `dto`, `exception`, `config`.
 
@@ -65,8 +65,7 @@ Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository
 3. **Secrets / Variables trên GitHub** cho repo này (bảng bên dưới).
 4. **user-service** — push (hoặc *Run workflow* `user-service.yml`). Lần đầu cần `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
 5. **study-quiz** — *Run workflow* `study-quiz.yml`.
-6. **file-transfer** — *Run workflow* `file-transfer.yml`. **answer-sheet** — `docker compose up -d --build` trong
-   thư mục `backend` (xem README của nó).
+6. **file-transfer** — *Run workflow* `file-transfer.yml`. **answer-sheet** — *Run workflow* `pdf-add-blank-space.yml`.
 7. **Redis** (khi bật email) — [redis/README.md](redis/README.md): chạy một lần, ghi lại mật khẩu vào secret `REDIS_PASSWORD`.
    **mail-service** (khi cần gửi email) — tạo API key Brevo, đặt secret `MAIL_CLIENTS` + `BREVO_API_KEY`, *Run workflow*
    `mail-service.yml` (xem [mail-service/README.md](mail-service/README.md)).
@@ -80,7 +79,7 @@ Lần sau chỉ cần push: workflow nào có thư mục thay đổi thì chạy
 
 ## Deploy tự động (GitHub Actions)
 
-6 workflow ở `.github/workflows/`, mỗi cái chỉ chạy khi thư mục của nó thay đổi (bỏ qua file `.md`) hoặc khi bấm
+7 workflow ở `.github/workflows/`, mỗi cái chỉ chạy khi thư mục của nó thay đổi (bỏ qua file `.md`) hoặc khi bấm
 *Run workflow*. Mỗi lần: test + build trên GitHub → chép bản build lên VPS → chạy → kiểm tra → lỗi thì tự quay về bản trước.
 
 | Workflow | Chạy khi đổi | Đích trên VPS |
@@ -91,6 +90,7 @@ Lần sau chỉ cần push: workflow nào có thư mục thay đổi thì chạy
 | `study-quiz.yml` | `study-quiz/**` | `/home/ubuntu/app/study-quiz` (docker compose) |
 | `file-transfer.yml` | `file-transfer/**` | `/home/ubuntu/app/file-transfer` (docker compose) |
 | `mail-service.yml` | `mail-service/**` | `/home/ubuntu/app/mail-service` (docker compose) |
+| `pdf-add-blank-space.yml` | `pdf-add-blank-space/**` | `/home/ubuntu/app/answer-sheet` (docker compose) |
 
 Mọi biến nạp từ **Settings → Secrets and variables → Actions** của repo này, không có file `.env` trên VPS
 (workflow gửi qua SSH dạng base64, chỉ giải ra trong phiên deploy). Variable bỏ trống = dùng mặc định.
@@ -134,6 +134,7 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `GATEWAY_APP_DIR`, `USER_SERVICE_APP_DIR`, `STUDY_QUIZ_APP_DIR`, `FILE_TRANSFER_APP_DIR`, `MAIL_SERVICE_APP_DIR` | `/home/ubuntu/app/<service>` | từng service |
 | `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`, `MAIL_ALLOWED_SENDERS`, `MAIL_BRAND_NAME`, `MAIL_BRAND_URL` | `no-reply@kaidz.xyz`, Hộp đồ nghề, trống, Hộp đồ nghề, `https://kaidz.xyz` | mail-service |
 | `MAIL_PER_CLIENT_PER_HOUR`, `MAIL_MAX_RECIPIENTS`, `MAIL_MAX_ATTACHMENT_BYTES`, `MAIL_DRY_RUN` | 300, 50, 5 MB, `false` | mail-service |
+| `MAX_UPLOAD`, `MAX_JOBS`, `ANSWER_SHEET_JAVA_OPTS`, `ANSWER_SHEET_APP_DIR` | `100MB`, 2, mặc định, `/home/ubuntu/app/answer-sheet` | answer-sheet (pdf-add-blank-space) |
 | `WEB_ROOT` | `/var/www/toolbox` | hub |
 
 ## Chạy trên máy

@@ -11,11 +11,12 @@ Thả file PDF giáo trình vào: mỗi trang được nới rộng 1,5 lần, t
 | Cổng trên VPS | `127.0.0.1:8020` |
 | Database | không có |
 | Cần có trước | không |
-| Deploy | Tay: `docker compose up -d --build` trong `backend/` (chưa có workflow) |
+| Deploy | GitHub Actions [`.github/workflows/pdf-add-blank-space.yml`](../.github/workflows/pdf-add-blank-space.yml) (push thay đổi trong thư mục này). Tay: `docker compose up -d --build` trong `backend/` |
 
 ```
 pdf-add-blank-space/
-└── backend/   Spring Boot 3.5 (Java 21) + PDFBox — chi tiết: backend/README.md
+├── backend/   Spring Boot 3.5 (Java 21) + PDFBox — chi tiết: backend/README.md
+└── deploy/    chạy trên VPS từ bản build sẵn (GitHub Actions): docker-compose.vps.yml, deploy-runtime.sh
 ```
 
 Giao diện nằm ở `hub/frontend/src/answer-sheet/`. API, cấu hình, deploy: [backend/README.md](backend/README.md).
