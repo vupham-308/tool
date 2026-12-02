@@ -6,7 +6,7 @@ import { api, qs, USERS, QUIZ, FILES } from './api.js';
 import './admin.css';
 
 const ROLES = { ADMIN: 'Quản trị', VERIFIED_USER: 'Đã xác minh', USER: 'Chưa xác minh' };
-const TABS = { overview: 'overview', users: 'users', sessions: 'sessions', files: 'files' };
+const TABS = { overview: 'overview', users: 'users', sessions: 'sessions', quizzes: 'quizzes', files: 'files' };
 const MIN_PASSWORD = 8;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -483,8 +483,90 @@ async function files(view) {
   load();
 }
 
+/* ---------------- question sets (study-quiz), read-only ---------------- */
+const quizState = { page: 0, q: '' };
+const SET_KIND = { QUIZ: 'Quiz', FLASHCARD: 'Flashcard' };
+
+async function quizzes(view) {
+  view.innerHTML = `
+    <p class="adm-note">Xem mọi bộ câu hỏi của người dùng (chỉ xem). Quản trị viên không sửa hay xoá được bộ của người khác; tiến độ học của từng người không hiện ở đây.</p>
+    <div class="adm-toolbar">
+      <input type="search" class="adm-input" name="q" placeholder="Tìm theo tên bộ hoặc email chủ bộ" value="${esc(quizState.q)}" aria-label="Tìm bộ câu hỏi">
+    </div>
+    <div class="adm-list"></div>`;
+  const list = $('.adm-list', view);
+  let rows = [];
+  let timer;
+  $('[name=q]', view).addEventListener('input', (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { quizState.q = e.target.value.trim(); quizState.page = 0; load(); }, 300);
+  });
+
+  async function load() {
+    list.innerHTML = loading();
+    let r;
+    try { r = await api(QUIZ + '/api/admin/sets' + qs({ q: quizState.q, page: quizState.page, size: 50 })); } catch (ex) {
+      if (handleAuthError(ex)) return;
+      list.innerHTML = failBox(ex);
+      $('[data-retry]', list)?.addEventListener('click', load);
+      return;
+    }
+    if (!r.items.length && r.page > 0) { quizState.page = 0; return load(); }
+    rows = r.items;
+    list.innerHTML = r.items.length ? `
+      <table class="adm-table">
+        <thead><tr><th>Bộ</th><th>Chủ bộ</th><th>Loại</th><th>Số câu</th><th class="md-hide">Chia sẻ</th><th class="md-hide">Tạo</th><th>Sửa gần nhất</th><th class="act"><span class="sr">Thao tác</span></th></tr></thead>
+        <tbody>${r.items.map((s, i) => `
+          <tr>
+            <td data-label="Bộ"><span class="adm-file" title="${esc(s.name)}">${esc(s.name)}</span></td>
+            <td data-label="Chủ bộ">${esc(s.ownerEmail || s.ownerId)}</td>
+            <td data-label="Loại">${esc(SET_KIND[s.kind] || s.kind)}</td>
+            <td data-label="Số câu" class="num">${num(s.questionCount)}</td>
+            <td data-label="Chia sẻ" class="num md-hide">${num(s.shareCount)}</td>
+            <td data-label="Tạo" class="md-hide">${when(s.createdAt)}</td>
+            <td data-label="Sửa gần nhất">${when(s.updatedAt)}</td>
+            <td class="act"><div class="adm-acts"><button type="button" class="adm-btn ghost sm" data-i="${i}">Xem</button></div></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>` : `<div class="adm-empty">${quizState.q ? 'Không có bộ nào khớp.' : 'Chưa có bộ câu hỏi nào.'}</div>`;
+    list.append(pager(r, (p) => { quizState.page = p; load(); }));
+  }
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-i]');
+    if (b) showSet(rows[Number(b.dataset.i)]);
+  });
+  load();
+}
+
+/** Read-only view of one set: its questions with the right answers, explanation and theory. */
+async function showSet(s) {
+  dlg.innerHTML = `
+    <div class="adm-form adm-set">
+      <h2>${esc(s.name)}</h2>
+      <p class="adm-note">${esc(SET_KIND[s.kind] || s.kind)} · ${num(s.questionCount)} câu · chủ bộ ${esc(s.ownerEmail || s.ownerId)} · sửa ${esc(rel(s.updatedAt))} · <b>chỉ xem</b></p>
+      <div class="adm-dlg-body adm-set-body">${loading()}</div>
+      <div class="adm-dlg-actions"><button type="button" class="adm-btn ghost" data-close>Đóng</button></div>
+    </div>`;
+  dlg.showModal();
+  const body = $('.adm-set-body', dlg);
+  try {
+    const d = await api(`${QUIZ}/api/admin/sets/${s.id}`);
+    body.innerHTML = d.questions.length ? `<ol class="adm-qs">${d.questions.map((q) => {
+      const answer = q.type === 'CHOICE'
+        ? `<ul class="adm-opts">${q.options.map((o) => `<li class="${q.correct.includes(o.id) ? 'ok' : ''}">${q.correct.includes(o.id) ? '✓ ' : ''}${esc(o.text)}</li>`).join('')}</ul>`
+        : `<p class="adm-ans"><b>Đáp án:</b> ${esc(q.answer)}</p>`;
+      const extra = (q.explain ? `<p class="adm-extra"><b>Giải thích:</b> ${esc(q.explain)}</p>` : '')
+        + (q.theory ? `<details class="adm-extra"><summary>Lý thuyết</summary><p>${esc(q.theory)}</p></details>` : '');
+      return `<li><p class="adm-q">${esc(q.prompt)}${q.multi ? ' <span class="adm-chip">nhiều đáp án</span>' : ''}</p>${answer}${extra}</li>`;
+    }).join('')}</ol>` : '<div class="adm-empty">Bộ này chưa có câu nào.</div>';
+  } catch (ex) {
+    if (handleAuthError(ex)) return;
+    body.innerHTML = `<p class="adm-err">${esc(ex.message)}</p>`;
+  }
+}
+
 /* ---------------- navigation + permission check ---------------- */
-const VIEWS = { overview, users, sessions, files };
+const VIEWS = { overview, users, sessions, quizzes, files };
 let shownFor = null; // "id:role" currently shown, avoids re-rendering when only the token was refreshed
 
 /** 401/403 from an API: session expired or role just downgraded -> show the gate again. */

@@ -50,7 +50,7 @@ Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository
 
 - Lỗi API luôn là JSON `{"message": "..."}` (tiếng Anh); giao diện tiếng Việt.
 - API quản trị của mọi service nằm dưới `/api/admin/**`: gateway chặn nếu không phải ADMIN, service chặn lần nữa.
-- Mỗi người chỉ xem được dữ liệu của mình (chia sẻ có chủ đích ở Thẻ ôn tập); trang quản trị chỉ thấy số liệu quản lý.
+- Mỗi người chỉ xem được dữ liệu của mình (chia sẻ có chủ đích ở Thẻ ôn tập); trang quản trị thấy số liệu quản lý, và **xem (chỉ xem)** được mọi bộ câu hỏi của người dùng — không sửa, không xoá, không thấy tiến độ học của từng người.
 - Tên file, định danh và ghi chú trong code bằng tiếng Anh; README bằng tiếng Việt.
 - Không có đăng ký: mọi tài khoản do ADMIN tạo.
 

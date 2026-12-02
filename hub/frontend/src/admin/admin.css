@@ -148,3 +148,15 @@ time { white-space: nowrap; }
   .adm-file { max-width: 100%; }
   .adm-toolbar .adm-btn { margin-left: 0; }
 }
+
+/* Question sets (read-only view) */
+.adm-dlg:has(.adm-set) { width: min(860px, calc(100vw - 32px)); }
+.adm-set-body { max-height: min(70vh, 720px); overflow: auto; }
+.adm-qs { margin: 0; padding-left: 22px; display: grid; gap: 14px; }
+.adm-qs > li { padding-left: 4px; }
+.adm-q { margin: 0 0 6px; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.adm-opts { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.adm-opts li { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; }
+.adm-opts li.ok { border-color: color-mix(in srgb, var(--mint, #6ee7b7) 60%, transparent); color: var(--mint, #6ee7b7); }
+.adm-ans, .adm-extra { margin: 4px 0 0; font-size: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.adm-extra summary { cursor: pointer; color: var(--muted); }
