@@ -35,6 +35,27 @@ public class NoteService {
     private final AppProperties props;
     private final Clock clock;
 
+    /** Redis expiry keys when app.expiry.redis=true; otherwise only the database sweep. */
+    private ExpiryScheduler expiry = ExpiryScheduler.NONE;
+
+    private org.springframework.beans.factory.ObjectProvider<ExpiryScheduler> expiryProvider;
+
+    /** Resolved when first used (no cycle with RedisExpiry's listener); absent bean = no Redis expiry. */
+    @org.springframework.beans.factory.annotation.Autowired
+    void setExpiryProvider(org.springframework.beans.factory.ObjectProvider<ExpiryScheduler> p) {
+        this.expiryProvider = p;
+    }
+
+    /** For tests. */
+    void setExpiry(ExpiryScheduler expiry) {
+        this.expiry = expiry;
+    }
+
+    private ExpiryScheduler expiry() {
+        ExpiryScheduler e = expiryProvider == null ? null : expiryProvider.getIfAvailable();
+        return e != null ? e : expiry;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired
     public NoteService(NoteRepository repo, AppProperties props) {
         this(repo, props, Clock.systemUTC());
@@ -60,7 +81,9 @@ public class NoteService {
         if (repo.countLive(owner, now) >= MAX_NOTES) {
             throw new ApiException(HttpStatus.CONFLICT, "You can keep at most " + MAX_NOTES + " notes. Delete some first.");
         }
-        return repo.save(new Note(UuidV8.next(), owner, text, now, minutes));
+        Note n = repo.save(new Note(UuidV8.next(), owner, text, now, minutes));
+        expiry().schedule(ExpiryScheduler.Kind.NOTE, n.getId(), n.getExpiresAt());
+        return n;
     }
 
     /** Keep for retentionMinutes from now. */
@@ -68,16 +91,30 @@ public class NoteService {
     public Note extend(UUID owner, UUID id, Long retentionMinutes) {
         Note n = own(owner, id);
         n.keep(retention(retentionMinutes), clock.instant());
+        expiry().schedule(ExpiryScheduler.Kind.NOTE, n.getId(), n.getExpiresAt());
         return n;
     }
 
     @Transactional
     public void delete(UUID owner, UUID id) {
         repo.delete(own(owner, id));
+        expiry().cancel(ExpiryScheduler.Kind.NOTE, id);
     }
 
-    /** Every minute: delete expired notes. */
-    @Scheduled(fixedDelay = 60_000, initialDelay = 45_000)
+    /** Its Redis expiry key just expired: delete the note if it really expired (extended meanwhile = new key). */
+    @Transactional
+    public void expireOne(UUID id) {
+        Note n = repo.findById(id).orElse(null);
+        if (n == null) return;
+        if (n.getExpiresAt().isAfter(clock.instant().plusSeconds(1))) {
+            expiry().schedule(ExpiryScheduler.Kind.NOTE, id, n.getExpiresAt());
+            return;
+        }
+        repo.delete(n);
+    }
+
+    /** Safety net (every app.expiry.sweep-interval): delete expired notes a missed Redis event left. */
+    @Scheduled(fixedDelayString = "${app.expiry.sweep-interval:PT1M}", initialDelay = 45_000)
     @Transactional
     public void sweep() {
         int n = repo.deleteExpired(clock.instant());

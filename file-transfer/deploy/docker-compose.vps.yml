@@ -50,6 +50,13 @@ services:
       TEMP_TTL: ${TEMP_TTL:-5m}
       MAX_RETENTION: ${MAX_RETENTION:-90d}
       USER_QUOTA: ${USER_QUOTA:-20GB}
+      # Expiry through the shared Redis (redis/ folder): delete a file / note the moment it expires.
+      # Without Redis (empty REDIS_PASSWORD or Redis down) the database sweep still deletes expired items.
+      EXPIRY_VIA_REDIS: ${EXPIRY_VIA_REDIS:-true}
+      EXPIRY_SWEEP_INTERVAL: ${EXPIRY_SWEEP_INTERVAL:-PT10M}
+      REDIS_HOST: ${REDIS_HOST:-toolbox-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp}
     mem_limit: 512m
 

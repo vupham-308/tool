@@ -94,6 +94,27 @@ public class FileService {
         this.clock = clock;
     }
 
+    /** Redis expiry keys when app.expiry.redis=true; otherwise only the database sweep. */
+    private ExpiryScheduler expiry = ExpiryScheduler.NONE;
+
+    private org.springframework.beans.factory.ObjectProvider<ExpiryScheduler> expiryProvider;
+
+    /** Resolved when first used (no cycle with RedisExpiry's listener); absent bean = no Redis expiry. */
+    @org.springframework.beans.factory.annotation.Autowired
+    void setExpiryProvider(org.springframework.beans.factory.ObjectProvider<ExpiryScheduler> p) {
+        this.expiryProvider = p;
+    }
+
+    /** For tests. */
+    void setExpiry(ExpiryScheduler expiry) {
+        this.expiry = expiry;
+    }
+
+    private ExpiryScheduler expiry() {
+        ExpiryScheduler e = expiryProvider == null ? null : expiryProvider.getIfAvailable();
+        return e != null ? e : expiry;
+    }
+
     public boolean enabled() {
         return r2 != null;
     }
@@ -128,6 +149,7 @@ public class FileService {
                 kind == StoredFile.Kind.KEEP ? retentionMinutes : null, partSize, partCount, uploadId,
                 newToken(), now, now.plus(UPLOAD_WINDOW));
         repo.save(f);
+        expiry().schedule(ExpiryScheduler.Kind.FILE, id, f.getExpiresAt());   // abandoned upload: cleaned when the window ends
         List<Integer> first = new ArrayList<>();
         for (int i = 1; i <= Math.min(partCount, 10); i++) first.add(i);
         return new Started(f, urlsFor(f, first));
@@ -143,6 +165,7 @@ public class FileService {
         }
         for (int n : partNumbers) if (n < 1 || n > f.getPartCount()) throw bad("Invalid part number: " + n);
         f.setExpiresAt(clock.instant().plus(UPLOAD_WINDOW));
+        expiry().schedule(ExpiryScheduler.Kind.FILE, f.getId(), f.getExpiresAt());
         return urlsFor(f, partNumbers);
     }
 
@@ -174,6 +197,7 @@ public class FileService {
         f.ready(f.getKind() == StoredFile.Kind.TEMP
                 ? now.plus(cfg.tempTtl())
                 : now.plus(Duration.ofMinutes(f.getRetentionMinutes())));
+        expiry().schedule(ExpiryScheduler.Kind.FILE, f.getId(), f.getExpiresAt());
         return f;
     }
 
@@ -200,6 +224,7 @@ public class FileService {
         if (!f.isAvailable(clock.instant())) throw new ApiException(HttpStatus.GONE, "The file has expired or has not finished uploading.");
         checkRetention(retentionMinutes);
         f.keep(retentionMinutes, clock.instant().plus(Duration.ofMinutes(retentionMinutes)));
+        expiry().schedule(ExpiryScheduler.Kind.FILE, f.getId(), f.getExpiresAt());
         return f;
     }
 
@@ -216,6 +241,7 @@ public class FileService {
     private void remove(StoredFile f) {
         if (f.getStatus() == StoredFile.Status.DELETED) return;
         f.setExpiresAt(clock.instant());
+        expiry().cancel(ExpiryScheduler.Kind.FILE, f.getId());
         purge(f);
     }
 
@@ -237,7 +263,10 @@ public class FileService {
         Instant now = clock.instant();
         if (f.getKind() == StoredFile.Kind.TEMP) {
             Instant needed = now.plus(cfg.tempTtl()).plusSeconds(f.getSizeBytes() / SLOW_DOWNLOAD_BYTES_PER_SEC);
-            if (needed.isAfter(f.getExpiresAt())) f.setExpiresAt(needed);
+            if (needed.isAfter(f.getExpiresAt())) {
+                f.setExpiresAt(needed);
+                expiry().schedule(ExpiryScheduler.Kind.FILE, f.getId(), needed);
+            }
         }
         f.countDownload();
         return r2.presignDownload(f.getObjectKey(), f.getFileName(), DOWNLOAD_URL_TTL);
@@ -245,8 +274,26 @@ public class FileService {
 
     // ---------- automatic deletion ----------
 
-    /** Every minute: delete every expired file on R2 (including abandoned uploads) and mark it DELETED. */
-    @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
+    /**
+     * Its Redis expiry key just expired: delete the file now if it really expired (the database decides; an expiry
+     * extended meanwhile only gets its key again).
+     */
+    public void expireOne(UUID id) {
+        StoredFile f = repo.findById(id).orElse(null);
+        if (f == null || f.getStatus() == StoredFile.Status.DELETED) return;
+        Instant now = clock.instant();
+        if (f.getExpiresAt().isAfter(now.plusSeconds(1))) {
+            expiry().schedule(ExpiryScheduler.Kind.FILE, id, f.getExpiresAt());
+            return;
+        }
+        if (enabled() && purge(f)) log.info("Deleted expired file {} from R2", id);
+    }
+
+    /**
+     * Safety net (every app.expiry.sweep-interval, 1 minute by default; 10 minutes when Redis expiry is on): delete every
+     * expired file on R2 (including abandoned uploads) and mark it DELETED. Catches what a missed Redis event left.
+     */
+    @Scheduled(fixedDelayString = "${app.expiry.sweep-interval:PT1M}", initialDelay = 30_000)
     public void sweep() {
         if (!enabled()) return;
         int deleted = 0;

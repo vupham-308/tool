@@ -20,6 +20,9 @@ services:
       - ""
       - --appendonly
       - "no"
+      # Publish "key expired" events (file-transfer deletes a file / note the moment its expiry key expires)
+      - --notify-keyspace-events
+      - Ex
     networks: [shared]
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]

@@ -107,11 +107,18 @@ Máy chủ kiểm tra `auth` bằng khoá công khai của user-service; token h
 
 **Tải về**: link `https://…/#f=<token>` mở trang tải (không cần đăng nhập) → `GET /api/files/s/{token}/download` chuyển hướng tới URL R2 ký sẵn 10 phút với tên file gốc → trình duyệt ghi thẳng xuống đĩa, file lớn bao nhiêu cũng không tốn RAM. File tạm có người đang tải thì tự kéo dài hạn đủ để tải xong (5 phút + kích thước ÷ 2 MB/s).
 
-**Tự xoá — 3 lớp:**
+**Tự xoá — 4 lớp:**
 
 1. **Chặn ngay**: link kiểm tra `expires_at` mỗi lần mở; quá hạn là 404 dù file chưa kịp xoá.
-2. **Job quét mỗi phút** (`FileService.sweep`): xoá trên R2 mọi file quá hạn và huỷ upload bỏ dở (1 giờ không xin URL), đánh dấu `DELETED`. R2 lỗi thì phút sau thử lại; VPS tắt bao lâu thì bật lên xoá bù.
-3. **Lifecycle của bucket** (lưới an toàn): xoá mọi object sau 91 ngày (xem phần cài đặt R2).
+2. **Redis — xoá đúng lúc hết hạn** (`EXPIRY_VIA_REDIS=true`, mặc định khi deploy bằng workflow): mỗi file / text có khoá
+   `ft:exp:file:{id}` / `ft:exp:note:{id}` trong Redis dùng chung, hết hạn đúng `expires_at` (gia hạn = đặt lại hạn khoá,
+   xoá tay = gỡ khoá). Khoá hết hạn → Redis phát sự kiện `expired` → file-transfer đối chiếu database rồi xoá file trên R2 /
+   xoá text ngay. Khởi động lại thì đặt lại khoá cho mọi mục còn hạn (Redis không lưu xuống đĩa). Redis chưa chạy thì
+   service vẫn chạy và thử kết nối lại mỗi 30 giây.
+3. **Job quét database** (`FileService.sweep`, `NoteService.sweep`, mỗi `EXPIRY_SWEEP_INTERVAL`: 10 phút khi có Redis,
+   1 phút khi không): dọn những gì sự kiện Redis bỏ lỡ (service đang tắt / deploy, Redis khởi động lại), huỷ upload bỏ dở.
+   R2 lỗi thì lần sau thử lại.
+4. **Lifecycle của bucket** (lưới an toàn): xoá mọi object sau 91 ngày (xem phần cài đặt R2).
 
 | API (cần access token VERIFIED_USER/ADMIN) | Mô tả |
 |---|---|
@@ -220,6 +227,9 @@ nginx trên VPS phục vụ giao diện (file tĩnh của `hub/frontend`) và ch
 | `ROOM_MAX_AGE` | 12h | Phòng sống tối đa |
 | `MAX_ROOMS` / `MAX_ROOMS_PER_IP` | 1000 / 10 | Giới hạn số phòng |
 | `MAX_JOIN_FAILS` / `JOIN_FAIL_WINDOW` | 10 / 10m | Chống dò mã |
+| `EXPIRY_VIA_REDIS` | `false` (`true` trong workflow) | Xoá file / text đúng lúc hết hạn nhờ sự kiện hết hạn khoá của Redis dùng chung |
+| `EXPIRY_SWEEP_INTERVAL` | `PT1M` (`PT10M` trong workflow) | Chu kỳ job quét database (lưới an toàn) |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | `toolbox-redis`, `6379`, trống | Redis dùng chung ([redis/README.md](../../redis/README.md)) |
 | `RELAY_QUOTA` | 50MB | Mỗi phòng được chuyển tối đa bao nhiêu qua máy chủ (relay, khi không nối P2P được). Giao diện chặn file vượt mức này khi đang đi qua máy chủ |
 | `ALLOWED_ORIGINS` | *(trống = cùng tên miền)* | Danh sách origin được mở WebSocket |
 | `STUN_URLS` | STUN công khai của Google | Cho WebRTC tìm đường P2P |

@@ -19,6 +19,8 @@ public interface NoteRepository extends JpaRepository<Note, UUID> {
     @Query("select count(n) from Note n where n.ownerId = :owner and n.expiresAt > :now")
     long countLive(@Param("owner") UUID owner, @Param("now") Instant now);
 
+    List<Note> findByExpiresAtAfter(Instant now);
+
     @Modifying
     @Query("delete from Note n where n.expiresAt <= :now")
     int deleteExpired(@Param("now") Instant now);

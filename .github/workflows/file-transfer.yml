@@ -9,7 +9,8 @@ name: Deploy File Transfer to Oracle VPS
 # ALL environment variables come from GitHub (Settings > Secrets and variables > Actions), no .env file on the VPS:
 #   Secrets  (required): ORACLE_HOST, ORACLE_SSH_KEY, FILE_TRANSFER_DB_PASSWORD (= password of the "filetransfer" role in the shared PostgreSQL)
 #   Secrets  (optional): ORACLE_USER (default ubuntu), ORACLE_PORT (default 22),
-#                        R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (Cloudflare R2; empty = storage off), TURN_CREDENTIAL
+#                        R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (Cloudflare R2; empty = storage off), TURN_CREDENTIAL,
+#                        REDIS_PASSWORD (shared Redis, redis/ folder: files / notes deleted the moment they expire)
 #   Variables (optional): FILE_TRANSFER_APP_DIR, DB_HOST, DB_PORT, AUTH_JWKS_URL, AUTH_ISSUER, AUTH_PUBLIC_URL,
 #                         R2_BUCKET, R2_ENDPOINT, TEMP_TTL, MAX_RETENTION, USER_QUOTA,
 #                         MAX_TRANSFER, MAX_FILES, RELAY_QUOTA, MAX_ROOMS, MAX_ROOMS_PER_IP, ALLOWED_ORIGINS,
@@ -111,6 +112,10 @@ jobs:
           TURN_USERNAME: ${{ vars.TURN_USERNAME }}
           TURN_CREDENTIAL: ${{ secrets.TURN_CREDENTIAL }}
           JAVA_OPTS: ${{ vars.FILE_TRANSFER_JAVA_OPTS }}
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+          REDIS_HOST: ${{ vars.REDIS_HOST }}
+          EXPIRY_VIA_REDIS: ${{ vars.EXPIRY_VIA_REDIS }}
+          EXPIRY_SWEEP_INTERVAL: ${{ vars.EXPIRY_SWEEP_INTERVAL }}
         run: |
           set -eu
           # R2 storage is on only when all of these are set: say which are missing (names only, never the values)
@@ -126,7 +131,7 @@ jobs:
           fi
           umask 077
           : > runtime.env
-          for k in DB_PASSWORD DB_HOST DB_PORT AUTH_JWKS_URL AUTH_ISSUER AUTH_PUBLIC_URL R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_ENDPOINT TEMP_TTL MAX_RETENTION USER_QUOTA MAX_TRANSFER MAX_FILES RELAY_QUOTA MAX_ROOMS MAX_ROOMS_PER_IP ALLOWED_ORIGINS STUN_URLS TURN_URL TURN_USERNAME TURN_CREDENTIAL JAVA_OPTS; do
+          for k in DB_PASSWORD DB_HOST DB_PORT AUTH_JWKS_URL AUTH_ISSUER AUTH_PUBLIC_URL R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_ENDPOINT TEMP_TTL MAX_RETENTION USER_QUOTA MAX_TRANSFER MAX_FILES RELAY_QUOTA MAX_ROOMS MAX_ROOMS_PER_IP ALLOWED_ORIGINS STUN_URLS TURN_URL TURN_USERNAME TURN_CREDENTIAL JAVA_OPTS REDIS_PASSWORD REDIS_HOST EXPIRY_VIA_REDIS EXPIRY_SWEEP_INTERVAL; do
             v="${!k:-}"
             if [ -n "$v" ]; then printf '%s=%q\n' "$k" "$v" >> runtime.env; fi
           done
