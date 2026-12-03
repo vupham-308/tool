@@ -2,16 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
-import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, readAutoNext, readShuffle, shuffle, writeAutoNext, writeShuffle, AUTONEXT_CHOICES } from './utils.js';
+import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, readAutoNext, readShuffle, readWrongMode, shuffle, writeAutoNext, writeShuffle, writeWrongMode, AUTONEXT_CHOICES } from './utils.js';
 
 /**
  * Quiz: Key - Answer cards get 4 generated options from other cards; CHOICE questions use their own options
- * (multi-select: tick then press Check). A wrong answer goes back to the end of the queue.
+ * (multi-select: tick then press Check).
+ * A wrong answer, setting "Câu trả lời sai":
+ *   retry: asked again later: at a random place among the questions left (shuffle on) or after them (shuffle off);
+ *   skip:  not asked again; the round ends when every question has been shown once.
+ * Going back (← / sidebar) to a question already answered shows the answer given there, without grading it again.
  */
 export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead }) {
   const [L, setL] = useState(null);
   const [mix, setMix] = useState(() => readShuffle(kind));   // { q: shuffle question order, opts: shuffle answers }
   const [autoNext, setAutoNext] = useState(readAutoNext);   // ms after a right answer, 0 = off
+  const [wrongMode, setWrongMode] = useState(readWrongMode); // 'retry' | 'skip'
   const [showSettings, setShowSettings] = useState(false);  // the ⚙ settings panel
   const settingsRef = useRef(null);
   // Close the settings popover on a click outside it / Esc
@@ -30,14 +35,33 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     const head = state.queue.length ? byKey(state.queue[0]) : null;
     let opts = [];
     if (head) opts = isChoice(head) ? (m.opts ? shuffle(head.options) : [...head.options]) : buildOptions(head, state.dir === 'k2a' ? 'a' : 'k', set.cards);
-    return { ...state, answered: false, pick: null, picks: [], opts };
+    return { ...state, answered: false, review: false, pick: null, picks: [], opts };
   };
   // flagOnly: study only the flagged questions (kept between restarts until turned off)
   const start = (dir, flagOnly = L?.flagOnly && set.cards.some((c) => c.flagged), m = mix) => {
     const order = set.cards.filter((c) => !flagOnly || c.flagged).map((c) => c.key);
     const ids = m.q ? shuffle(order) : order;
     setL(withOpts({ dir: dir || (L && L.dir) || 'k2a', order, flagOnly: !!flagOnly, queue: ids, total: ids.length,
-      mastered: [], missed: {}, started: Date.now() }, m));
+      mastered: [], missed: {}, answers: {}, started: Date.now() }, m));
+  };
+
+  /** Put a wrong question back in the queue (after the one on screen): random place when shuffling, else at the end. */
+  const queueRetry = (queue, key, shuffled = mix.q) => {
+    if (queue.slice(1).includes(key)) return queue;
+    const at = shuffled ? 1 + Math.floor(Math.random() * queue.length) : queue.length;
+    return [...queue.slice(0, at), key, ...queue.slice(at)];
+  };
+  /** Questions whose latest answer is wrong (the ones a retry is for). */
+  const wrongKeys = (s) => Object.keys(s.answers || {}).filter((k) => !s.answers[k].lastOk);
+  /** Switch "Câu trả lời sai" mid-round: drop the retries waiting in the queue, or add the missing ones. */
+  const applyWrongMode = (s, mode) => {
+    if (!s.queue.length) return s;
+    const head = s.queue[0];
+    const rest = s.queue.slice(1);
+    if (mode === 'skip') return { ...s, queue: [head, ...rest.filter((k) => !s.answers?.[k])] };
+    let queue = s.queue;
+    for (const k of wrongKeys(s)) if (!(k === head && !s.answered)) queue = queueRetry(queue, k);
+    return { ...s, queue };
   };
 
   // Start when the tab is first opened (so the timer counts from when studying really starts)
@@ -46,12 +70,13 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   useEffect(() => { if (active && !L && canStart) start(); });
 
   const finish = (c, ok, picked) => {
-    const next = { ...L, answered: true, lastOk: ok, pick: picked, missed: { ...L.missed }, queue: L.queue.slice() };
+    const next = { ...L, answered: true, lastOk: ok, pick: picked, missed: { ...L.missed }, queue: L.queue.slice(),
+      answers: { ...L.answers, [c.key]: { pick: picked, lastOk: ok, opts: L.opts } } };
     if (ok) {
       if (!next.mastered.includes(c.key)) next.mastered = [...next.mastered, c.key];
     } else {
       next.missed[c.key] = (next.missed[c.key] || 0) + 1;
-      next.queue.push(c.key);
+      if (wrongMode === 'retry') next.queue = queueRetry(next.queue, c.key);
     }
     if (isChoice(c)) {
       c.selected = picked;
@@ -81,8 +106,10 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     if (L.answered || !L.picks.length) return;
     finish(c, gradeChoice(c, L.picks), L.picks);
   };
-  // hist: questions already shown, newest last (for the ← button)
-  const pushHist = (s) => (s.queue.length ? [...(s.hist || []), s.queue[0]].slice(-500) : s.hist || []);
+  // hist: questions already shown, newest last (for the ← button), with the answer given there (null = skipped)
+  const pushHist = (s) => (s.queue.length
+    ? [...(s.hist || []), { key: s.queue[0], ans: s.answered ? { pick: s.pick, lastOk: s.lastOk, opts: s.opts } : null }].slice(-500)
+    : s.hist || []);
   const advance = () => setL((s) => withOpts({ ...s, hist: pushHist(s), queue: s.queue.slice(1) }));
   /** →: answered = go on (like "Tiếp tục"); not answered = skip it for now (it comes back at the end). */
   const goNext = () => setL((s) => {
@@ -91,13 +118,18 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     if (s.queue.length < 2) return s;
     return withOpts({ ...s, hist: pushHist(s), queue: [...s.queue.slice(1), s.queue[0]] });
   });
-  /** ←: back to the question shown before (asked again; the one on screen stays in the round). */
+  /**
+   * ←: back to the question shown before; the one on screen stays in the round.
+   * Answered there: shown again as answered (your pick + the right answer), nothing is graded again; a wrong one
+   * stays queued for its retry. Skipped there: asked now.
+   */
   const goPrev = () => setL((s) => {
     const hist = [...(s.hist || [])];
-    const key = hist.pop();
-    if (!key) return s;
-    const rest = (s.answered ? s.queue.slice(1) : s.queue).filter((k) => k !== key);
-    return withOpts({ ...s, hist, queue: [key, ...rest] });
+    const entry = hist.pop();
+    if (!entry) return s;
+    const rest = s.answered ? s.queue.slice(1) : s.queue;
+    if (entry.ans) return { ...s, hist, queue: [entry.key, ...rest], answered: true, review: true, picks: [], ...entry.ans };
+    return withOpts({ ...s, hist, queue: [entry.key, ...rest.filter((k) => k !== entry.key)] });
   });
   // Shuffle on / off mid-round: only the questions still to do change order; the one on screen and the answers given stay
   const reorder = (state, shuffled) => {
@@ -105,23 +137,28 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     const head = state.queue.slice(0, keep);
     const rest = state.queue.slice(keep);
     const pos = new Map(state.order.map((k, i) => [k, i]));
-    // Questions answered wrong (waiting to be asked again) stay at the end, in their order
-    const fresh = rest.filter((k) => !state.missed[k]);
-    const again = rest.filter((k) => state.missed[k]);
-    const next = shuffled ? shuffle(fresh) : fresh.sort((a, b) => pos.get(a) - pos.get(b));
-    return { ...state, queue: [...head, ...next, ...again] };
+    // Shuffled: retries are mixed in with the rest; in order: they wait after the new questions, in their order
+    if (shuffled) return { ...state, queue: [...head, ...shuffle(rest)] };
+    const fresh = rest.filter((k) => !state.answers?.[k]);
+    const again = rest.filter((k) => state.answers?.[k]);
+    return { ...state, queue: [...head, ...fresh.sort((a, b) => pos.get(a) - pos.get(b)), ...again] };
   };
-  // Sidebar: go to a question now (also one already answered right: it is asked again)
+  // Sidebar: go to a question now. Already answered: shown with the answer given (a pending retry stays queued);
+  // not answered yet: asked now.
   const jump = (key) => setL((s) => {
-    const rest = (s.answered ? s.queue.slice(1) : s.queue).filter((k) => k !== key);
-    return withOpts({ ...s, hist: pushHist(s), queue: [key, ...rest] });
+    if (s.queue[0] === key) return s;
+    const rest = s.answered ? s.queue.slice(1) : s.queue;
+    const hist = pushHist(s);
+    const ans = s.answers?.[key];
+    if (ans) return { ...s, hist, queue: [key, ...rest], answered: true, review: true, picks: [], ...ans };
+    return withOpts({ ...s, hist, queue: [key, ...rest.filter((k) => k !== key)] });
   });
 
   useEffect(() => { if (L && L.answered) nextBtn.current?.focus({ preventScroll: true }); }, [L]);
 
   // Right answer + auto-next on: go on by itself (a wrong answer always waits, so the correction can be read)
   useEffect(() => {
-    if (!active || !L?.answered || !L.lastOk || !autoNext) return undefined;
+    if (!active || !L?.answered || !L.lastOk || L.review || !autoNext) return undefined;
     const t = setTimeout(advance, autoNext);
     return () => clearTimeout(t);
   }, [active, L, autoNext]);
@@ -189,6 +226,20 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
                   onChange={() => { const m = { ...mix, q: !mix.q }; setMix(m); writeShuffle(kind, m); setL((x) => reorder(x, m.q)); }} />
                 <Switch label="Xáo đáp án" on={mix.opts}
                   onChange={() => { const m = { ...mix, opts: !mix.opts }; setMix(m); writeShuffle(kind, m); setL((x) => (x.answered ? x : withOpts(x, m))); }} />
+                <div className="set-row col">
+                  <span className="set-lbl">Câu trả lời sai</span>
+                  <span className="seg">
+                    {[['retry', 'Tự động hỏi lại'], ['skip', 'Bỏ qua']].map(([v, label]) => (
+                      <button key={v} type="button" aria-pressed={wrongMode === v}
+                        onClick={() => { setWrongMode(v); writeWrongMode(v); setL((x) => applyWrongMode(x, v)); }}>{label}</button>
+                    ))}
+                  </span>
+                  <span className="set-hint">
+                    {wrongMode === 'skip'
+                      ? 'Không hỏi lại câu sai; làm hết một lượt là kết thúc.'
+                      : mix.q ? 'Câu sai được hỏi lại ở vị trí ngẫu nhiên trong các câu còn lại.' : 'Câu sai được hỏi lại sau khi làm hết các câu mới.'}
+                  </span>
+                </div>
                 {(flaggedN > 0 || L.flagOnly) && (
                   <Switch label={'Chỉ câu có cờ (' + flaggedN + ')'} on={L.flagOnly} onChange={() => start(L.dir, !L.flagOnly)} />
                 )}
@@ -221,17 +272,24 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     const hard = Object.entries(L.missed).sort((a, b) => b[1] - a[1]).slice(0, 5)
       .map(([key, n]) => ({ c: byKey(key), n })).filter((x) => x.c);
     const firstTry = L.total - Object.keys(L.missed).length;
+    const wrong = wrongKeys(L);
+    const allRight = L.mastered.length >= L.total && !wrong.length;
     return (
       <div className="study-split">
       {nav}
       <div className="learn">
         {head}
         <div className="qcard">
-          <p className="eyebrow">Hoàn thành</p>
-          <h2 style={{ fontSize: 24 }}>Bạn đã trả lời đúng cả {L.total} câu</h2>
+          <p className="eyebrow">{allRight ? 'Hoàn thành' : 'Đã hết câu hỏi'}</p>
+          <h2 style={{ fontSize: 24 }}>
+            {allRight ? `Bạn đã trả lời đúng cả ${L.total} câu` : `Đúng ${L.total - wrong.length}/${L.total} câu · sai ${wrong.length} câu`}
+          </h2>
           <p style={{ margin: 0 }}>
             Đúng ngay lần đầu: <b className="mono">{firstTry}/{L.total}</b> · Thời gian: <span className="mono">{fmtTime(Date.now() - L.started)}</span>
           </p>
+          {!allRight && (
+            <p className="muted" style={{ margin: 0 }}>Bấm vào câu trong danh sách bên trái để xem lại đáp án đã chọn.</p>
+          )}
           {hard.length > 0 && (
             <div>
               <p className="eyebrow" style={{ marginBottom: 6 }}>Câu hay nhầm</p>
@@ -241,7 +299,13 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
             </div>
           )}
           <div className="actions">
-            <button className="btn primary" type="button" onClick={() => start()}>Học lại</button>
+            {wrong.length > 0 && (
+              <button className="btn primary" type="button"
+                onClick={() => setL((s) => withOpts({ ...s, queue: mix.q ? shuffle(wrong) : s.order.filter((k) => wrong.includes(k)) }))}>
+                Làm lại {wrong.length} câu sai
+              </button>
+            )}
+            <button className={'btn' + (wrong.length ? '' : ' primary')} type="button" onClick={() => start()}>Học lại</button>
             <button className="btn" type="button" onClick={() => onTab('test')}>Làm bài kiểm tra</button>
           </div>
         </div>

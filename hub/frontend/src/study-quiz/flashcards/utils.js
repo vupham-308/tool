@@ -168,3 +168,12 @@ export function readAutoNext() {
 export function writeAutoNext(ms) {
   try { localStorage.setItem(AUTONEXT_KEY, String(ms)); } catch { /* ignore */ }
 }
+
+/* What a wrong answer does in "Làm bài": 'retry' = asked again later in the round, 'skip' = not asked again. */
+const WRONG_KEY = 'study-quiz.wrong';
+export function readWrongMode() {
+  try { return localStorage.getItem(WRONG_KEY) === 'skip' ? 'skip' : 'retry'; } catch { return 'retry'; }
+}
+export function writeWrongMode(v) {
+  try { localStorage.setItem(WRONG_KEY, v); } catch { /* ignore */ }
+}
