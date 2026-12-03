@@ -101,6 +101,8 @@ public class SetService {
     public List<SetSummaryResponse> list(Caller caller) {
         Map<UUID, Long> correct = progress.countCorrectBySet(caller.userId()).stream()
                 .collect(Collectors.toMap(CorrectCount::setId, CorrectCount::count));
+        Map<UUID, Long> answered = progress.countAnsweredBySet(caller.userId()).stream()
+                .collect(Collectors.toMap(CorrectCount::setId, CorrectCount::count));
 
         Map<UUID, SetRole> roles = new HashMap<>();
         List<QuestionSet> all = new ArrayList<>(sets.findByOwnerIdOrderByUpdatedAtDesc(caller.userId()));
@@ -120,7 +122,8 @@ public class SetService {
         all.sort(Comparator.comparing(QuestionSet::getUpdatedAt).reversed());
         return all.stream()
                 .map(s -> new SetSummaryResponse(s.getId(), s.getName(), s.getKind(), roles.get(s.getId()), s.getOwnerEmail(),
-                        s.getQuestionCount(), correct.getOrDefault(s.getId(), 0L), s.getVersion(), s.getCreatedAt(),
+                        s.getQuestionCount(), correct.getOrDefault(s.getId(), 0L), answered.getOrDefault(s.getId(), 0L),
+                        s.getVersion(), s.getCreatedAt(),
                         s.getUpdatedAt()))
                 .toList();
     }

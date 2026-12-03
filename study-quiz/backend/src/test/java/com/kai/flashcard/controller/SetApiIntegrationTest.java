@@ -143,6 +143,7 @@ class SetApiIntegrationTest {
         JsonNode list = call(get("/api/sets"), ALICE, null, 200);
         assertThat(list.at("/0/questionCount").asInt()).isEqualTo(2);
         assertThat(list.at("/0/correctCount").asInt()).isEqualTo(1);
+        assertThat(list.at("/0/answeredCount").asInt()).isEqualTo(2);   // right or wrong
 
         // ---- edit the set: wrong version -> 409 ----
         call(put("/api/sets/" + setId), ALICE, Map.of("name", "X", "version", v0 + 5, "questions", List.of()), 409);
@@ -166,6 +167,7 @@ class SetApiIntegrationTest {
         assertThat(u2.get("questions").size()).isEqualTo(2);
         assertThat(u2.get("progress").size()).isZero();
         assertThat(call(get("/api/sets"), ALICE, null, 200).at("/0/correctCount").asInt()).isZero();
+        assertThat(call(get("/api/sets"), ALICE, null, 200).at("/0/answeredCount").asInt()).isZero();
 
         // ---- validation ----
         JsonNode bad = call(post("/api/sets"), ALICE, Map.of("name", "B", "questions", List.of(
@@ -239,6 +241,12 @@ class SetApiIntegrationTest {
         assertThat(r3.at("/1/roundNo").asInt()).isEqualTo(2);
         assertThat(r3.at("/1/correctCount").asInt()).isZero();
         call(get(rounds + "/" + round1), ALICE, null, 404);
+
+        // ?save=false: progress deleted, no round added to history
+        call(put("/api/sets/" + setId + "/progress"), ALICE, List.of(Map.of("questionId", choiceId, "selected", List.of("o2"))), 204);
+        call(delete("/api/sets/" + setId + "/progress?save=false"), ALICE, null, 204);
+        assertThat(call(get("/api/sets/" + setId), ALICE, null, 200).get("progress").size()).isZero();
+        assertThat(call(get(rounds), ALICE, null, 200).at("/0/roundNo").asInt()).isEqualTo(3);
 
         // ---- delete the set: history goes too ----
         call(delete("/api/sets/" + setId), BOB, null, 404);

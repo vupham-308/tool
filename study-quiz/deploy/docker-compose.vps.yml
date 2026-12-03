@@ -7,7 +7,7 @@
 #
 #   backend (API) 127.0.0.1:8010 — the gateway forwards /study-quiz/api/** here
 #   database: the shared PostgreSQL (postgres folder, set up once, see postgres/README.md), container "postgres" on the
-#             "lumive" network, database "flashcard". DB_PASSWORD = password of the "flashcard" role.
+#             shared Docker network, database "flashcard". DB_PASSWORD = password of the "flashcard" role.
 services:
   study-quiz:
     image: eclipse-temurin:21-jre
@@ -20,13 +20,13 @@ services:
       - ./backend/study-quiz.jar:/app/app.jar:ro
     ports:
       - "127.0.0.1:8010:8080"
-    networks: [default, lumive]
+    networks: [default, shared]
     environment:
       PORT: 8080
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_PASSWORD: ${DB_PASSWORD:?Set the DB_PASSWORD secret on GitHub}
-      # Sign-in: user-service token verification keys. Default: the user-service container on the same "lumive" network.
+      # Sign-in: user-service token verification keys. Default: the user-service container on the same shared Docker network.
       AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://user-service:8080/.well-known/jwks.json}
       AUTH_ISSUER: ${AUTH_ISSUER:-user-service}
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-/user-service}
@@ -42,5 +42,8 @@ services:
 
 
 networks:
-  lumive:
+  shared:
+    # The Docker network shared by postgres and every service. deploy-runtime.sh sets SHARED_NETWORK
+    # (or reads it from the running "postgres" container); for a manual run put it in .env.
     external: true
+    name: ${SHARED_NETWORK:?Set SHARED_NETWORK to the name of the shared Docker network}

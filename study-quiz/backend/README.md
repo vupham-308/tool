@@ -54,7 +54,7 @@ Gửi `Authorization: Bearer <accessToken của user-service>`. Mỗi người c
 
 | Endpoint | Ghi chú |
 |---|---|
-| `GET /api/sets` | Bộ của mình + bộ được chia sẻ: `id, name, role, ownerEmail, questionCount, correctCount, version, createdAt, updatedAt` |
+| `GET /api/sets` | Bộ của mình + bộ được chia sẻ: `id, name, role, ownerEmail, questionCount, correctCount, answeredCount, version, createdAt, updatedAt` (`answeredCount`: số câu đã trả lời, đúng hay sai) |
 | `POST /api/sets` | `{name, kind, questions: [...]}` → 201, cả bộ. `kind`: `FLASHCARD` (mặc định) \| `QUIZ`, cố định sau khi tạo, trả về trong danh sách và chi tiết bộ (bộ tạo trước khi có cột này: `FLASHCARD`). `kind` chỉ quyết định bộ hiện ở tab nào trên app, không giới hạn loại câu |
 | `GET /api/sets/{id}` | Cả bộ: `questions` (kèm đáp án đúng) + `progress` của người đang đăng nhập, theo id câu hỏi |
 | `PUT /api/sets/{id}` | Ghi đè cả bộ: `{name, version, questions}`. Sai `version` → 409 (bộ vừa bị sửa ở tab/máy khác) |
@@ -216,8 +216,8 @@ Test backend: `mvn test`.
 Đưa thư mục `study-quiz` lên VPS, ví dụ ở `/opt/study-quiz`.
 
 ```bash
-docker network create lumive              # 1 lần: mạng chung với user-service (bỏ qua nếu đã tạo)
-# user-service phải đang chạy trong mạng "lumive"
+docker network create toolbox              # 1 lần: mạng chung với user-service (bỏ qua nếu đã tạo)
+# user-service phải đang chạy trong mạng Docker dùng chung
 cd /opt/study-quiz/backend
 cp .env.example .env && nano .env         # đặt DB_PASSWORD
 docker compose up -d --build              # API 127.0.0.1:8010 (database: PostgreSQL chung)
@@ -251,7 +251,7 @@ trên VPS. Workflow gói các biến thành base64 (ẩn trong log), gửi qua S
 | Secret | `ORACLE_USER` | | `ubuntu` |
 | Secret | `ORACLE_PORT` | | `22` |
 | Variable | `STUDY_QUIZ_APP_DIR` | | `/home/ubuntu/app/study-quiz` (đổi nếu user khác `ubuntu`) |
-| Variable | `AUTH_JWKS_URL` | | `http://user-service:8080/.well-known/jwks.json` (container user-service cùng mạng `lumive`) |
+| Variable | `AUTH_JWKS_URL` | | `http://user-service:8080/.well-known/jwks.json` (container user-service cùng mạng Docker dùng chung) |
 | Variable | `AUTH_ISSUER` | | `user-service` (phải trùng `JWT_ISSUER` của user-service) |
 | Variable | `AUTH_PUBLIC_URL` | | `/user-service` (trình duyệt gọi để đăng nhập) |
 | Variable | `MAX_SETS_PER_USER`, `MAX_QUESTIONS_PER_SET`, `MAX_OPTIONS`, `MAX_PROGRESS_BATCH`, `MAX_ROUNDS_PER_SET`, `MAX_SHARES_PER_SET` | | 500, 2000, 20, 500, 50, 100 |
@@ -268,10 +268,10 @@ sudo usermod -aG docker ubuntu            # đăng nhập lại để có hiệu
 # nginx công khai: 1 lần, theo gateway/deploy/nginx-host.conf
 ```
 
-Thư mục `STUDY_QUIZ_APP_DIR` và mạng Docker `lumive` workflow tự tạo nếu chưa có.
+Thư mục `STUDY_QUIZ_APP_DIR` và mạng Docker dùng chung (`SHARED_NETWORK`, mặc định lấy theo container `postgres`, VPS mới là `toolbox`) workflow tự tạo nếu chưa có.
 
 - Cổng `127.0.0.1:8010` trên VPS phải còn trống.
-- Đăng nhập cần user-service: mặc định gọi container `user-service` cùng mạng `lumive`; user-service ở chỗ khác thì đặt
+- Đăng nhập cần user-service: mặc định gọi container `user-service` cùng mạng Docker dùng chung; user-service ở chỗ khác thì đặt
   Variable `AUTH_JWKS_URL`.
 - Workflow không đụng nginx. Dữ liệu nằm ở PostgreSQL chung (database `flashcard`, volume `postgres_pgdata`), xem / sao lưu: `postgres/README.md`.
 - Chạy lại bản đang có: bấm *Run workflow* (nạp lại biến từ GitHub). Chạy tay trên VPS thì phải tự đặt biến, vd.

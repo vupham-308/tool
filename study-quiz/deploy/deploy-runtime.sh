@@ -26,9 +26,17 @@ if ! docker info >/dev/null 2>&1; then DOCKER=(sudo -n --preserve-env docker); f
 compose() { "${DOCKER[@]}" compose -p "$PROJECT" "${ENV_ARGS[@]}" -f "$HERE/docker-compose.yml" "$@"; }
 
 # Network shared with user-service (sign-in); created if missing
-"${DOCKER[@]}" network inspect lumive >/dev/null 2>&1 || "${DOCKER[@]}" network create lumive >/dev/null
+# The Docker network shared by postgres and every service: SHARED_NETWORK if set, otherwise the network the running
+# "postgres" container is on, otherwise "toolbox" (new VPS). Exported for docker compose (docker-compose.yml uses it).
+if [ -z "${SHARED_NETWORK:-}" ]; then
+  SHARED_NETWORK=$("${DOCKER[@]}" inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' postgres 2>/dev/null \
+    | tr ' ' '\n' | grep -v -E '^(bridge|host|none)?$' | grep -v '_default$' | head -n1 || true)
+fi
+export SHARED_NETWORK="${SHARED_NETWORK:-toolbox}"
+"${DOCKER[@]}" network inspect "$SHARED_NETWORK" >/dev/null 2>&1 || "${DOCKER[@]}" network create "$SHARED_NETWORK" >/dev/null
+echo "Shared Docker network: $SHARED_NETWORK"
 
-# The shared PostgreSQL (postgres folder, see postgres/README.md) must be running on the lumive network
+# The shared PostgreSQL (postgres folder, see postgres/README.md) must be running on the shared Docker network
 if [ "${DB_HOST:-postgres}" = "postgres" ] \
    && [ "$("${DOCKER[@]}" inspect -f '{{.State.Running}}' postgres 2>/dev/null || true)" != "true" ]; then
   echo "The shared PostgreSQL container \"postgres\" is not running: set it up first (postgres/README.md)." >&2

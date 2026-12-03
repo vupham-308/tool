@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -94,9 +95,10 @@ public class SubsetController {
 
     @DeleteMapping("/subsets/{id}/progress")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resetProgress(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+    public void resetProgress(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                              @RequestParam(defaultValue = "true") boolean save) {
         Caller c = caller(jwt);
-        progress.reset(c, scopes.forSubset(c, id));
+        progress.reset(c, scopes.forSubset(c, id), save);
     }
 
     @GetMapping("/subsets/{id}/rounds")

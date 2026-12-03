@@ -19,6 +19,11 @@ public interface QuestionProgressRepository extends JpaRepository<QuestionProgre
             + "from QuestionProgress p where p.userId = :userId and p.correct = true group by p.setId")
     List<CorrectCount> countCorrectBySet(@Param("userId") UUID userId);
 
+    /** Questions the user has answered (right or wrong) in each set: "Đã làm x/y". */
+    @Query("select new com.kai.flashcard.repository.CorrectCount(p.setId, count(p)) "
+            + "from QuestionProgress p where p.userId = :userId group by p.setId")
+    List<CorrectCount> countAnsweredBySet(@Param("userId") UUID userId);
+
     @Modifying
     @Query("delete from QuestionProgress p where p.userId = :userId and p.setId = :setId")
     int deleteByUserIdAndSetId(@Param("userId") UUID userId, @Param("setId") UUID setId);

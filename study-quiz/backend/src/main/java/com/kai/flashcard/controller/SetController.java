@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -118,12 +119,13 @@ public class SetController {
         }
     }
 
-    /** Reset progress: the current round is saved to history and a new round starts. */
+    /** Reset progress: the current round is saved to history (unless ?save=false) and a new round starts. */
     @DeleteMapping("/{id}/progress")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resetProgress(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+    public void resetProgress(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                              @RequestParam(defaultValue = "true") boolean save) {
         Caller c = caller(jwt);
-        progress.reset(c, scopes.forSet(c, id));
+        progress.reset(c, scopes.forSet(c, id), save);
     }
 
     /** Flag a question for oneself (any role that can see the set). */

@@ -114,13 +114,23 @@ public class ProgressService {
      * Resets the user's progress in the set (questions unchanged). Current progress is saved as one round
      * (progress_rounds + progress_history) before being deleted; no answers yet means no round is created.
      * Each set keeps at most maxRoundsPerSet latest rounds, older ones are deleted.
+     * save = false: the progress is only deleted, nothing goes to history ("Làm lại, không lưu").
      */
     @Transactional
     public void reset(Caller caller, StudyScope scope) {
+        reset(caller, scope, true);
+    }
+
+    @Transactional
+    public void reset(Caller caller, StudyScope scope, boolean save) {
         UUID userId = caller.userId();
         UUID setId = scope.id();
         List<QuestionProgress> current = progress.findByUserIdAndSetId(userId, setId);
         if (current.isEmpty()) return;
+        if (!save) {
+            progress.deleteByUserIdAndSetId(userId, setId);
+            return;
+        }
 
         Integer last = rounds.maxRoundNo(userId, setId);
         Instant startedAt = current.stream().map(QuestionProgress::getAnsweredAt).min(Comparator.naturalOrder()).orElseThrow();
