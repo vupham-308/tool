@@ -232,7 +232,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     return withOpts({ ...s, hist, fwd: [], queue: s.queue.slice(1) });
   };
   const advance = () => setL((s) => (s.queue.length ? stepOn(s) : s));
-  /** →: answered = go on (like "Tiếp tục"); not answered = skip it for now (it comes back at the end). */
+  /** → / "Câu sau": answered = go on (Enter too); not answered = skip it for now (it comes back at the end). */
   const goNext = () => setL((s) => {
     if (!s.queue.length) return s;
     if (s.answered) return stepOn(s);
@@ -486,9 +486,6 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
             <span>
               {ok ? 'Chính xác!' : 'Chưa đúng. Đáp án: ' + correctTxt}
             </span>
-            <button ref={nextBtn} className="btn primary" type="button" onClick={advance}>
-              Tiếp tục <kbd style={{ background: 'transparent', color: 'inherit', borderColor: 'currentColor' }}>Enter</kbd>
-            </button>
           </div>
         )}
         {L.answered && <Extras card={c} />}
@@ -498,8 +495,9 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
           <span aria-hidden="true">←</span> Câu trước
         </button>
         <span className="mono muted">{(L.order.indexOf(c.key) + 1) || ''}{L.order.indexOf(c.key) >= 0 ? ' / ' + L.order.length : ''}</span>
-        <button className="btn" type="button" disabled={!L.answered && L.queue.length < 2} onClick={goNext}
-          title={L.answered ? 'Câu sau (phím →)' : 'Bỏ qua, làm sau (phím →)'}>
+        {/* Answered: the way on (focused, so Enter goes on too); not answered: skip it for now */}
+        <button ref={nextBtn} className={'btn' + (L.answered ? ' primary' : '')} type="button" disabled={!L.answered && L.queue.length < 2}
+          onClick={goNext} title={L.answered ? 'Câu sau (phím → hoặc Enter)' : 'Bỏ qua, làm sau (phím →)'}>
           {L.answered ? 'Câu sau' : 'Bỏ qua'} <span aria-hidden="true">→</span>
         </button>
       </div>
