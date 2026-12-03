@@ -8,7 +8,8 @@ import { gradeChoice, isChoice, cardProblem, newFlashcard, uid } from './utils.j
  *       set content changed -> marked "Chưa lưu"; sent only when the user presses "Lưu" / Ctrl+S (save(): one PUT of
  *                              the whole set with version; 409 = edited elsewhere -> reload). Closing the page warns first;
  *       known / selected    -> added to the "pending" queue (localStorage, survives reloads / connection drops),
- *                              sent in batches every 30 seconds, at 50 answers, or when leaving the tab (fetch keepalive).
+ *                              sent in batches every 5 seconds (only when there are new answers;
+ *                              after a failed send it waits longer), at 50 answers, or when leaving the tab (fetch keepalive).
  */
 
 const LS = 'study-quiz.v1';
@@ -30,7 +31,7 @@ const CURRENT = 'study-quiz.current.';
     }
   } catch { /* storage blocked or full */ }
 })();
-const FLUSH_EVERY = 30_000;
+const FLUSH_EVERY = 5_000;
 const FLUSH_AT = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,7 +46,7 @@ function fromServer(q, p, flagged = false) {
   const c = {
     key: q.id, id: q.id, type: q.type, k: q.prompt, a: q.answer || '', explain: q.explain || '', theory: q.theory || '',
     options: q.options || [], correct: q.correct || [], multi: !!q.multi, known: !!p?.isCorrect, selected: p?.selected || null,
-    flagged, answered: !!p,
+    flagged, answered: !!p, answeredAt: p?.answeredAt || null,
   };
   if (!isChoice(c)) { delete c.options; delete c.correct; delete c.multi; }
   return c;
@@ -121,7 +122,7 @@ class ServerStore {
     document.addEventListener('visibilitychange', this.onHide);
     window.addEventListener('pagehide', this.onPageHide);
     window.addEventListener('beforeunload', this.onBeforeUnload);
-    this.interval = setInterval(() => this.flush(), FLUSH_EVERY);
+    this.interval = setInterval(() => this.tick(), FLUSH_EVERY);
     await this.reloadList();
     this.flush();
   }
@@ -376,12 +377,24 @@ class ServerStore {
     const e = { userId: this.userId, setId, questionId: c.id, answeredAt: new Date().toISOString() };
     if (sub) e.sub = true;   // progress of a subset (sent to /api/subsets)
     c.answered = true;
+    c.answeredAt = e.answeredAt;
     if (isChoice(c)) e.selected = c.selected || (c.known ? [...c.correct] : []);
     else e.isCorrect = !!c.known;
     this.pending = this.pending.filter((x) => !(x.userId === e.userId && x.setId === setId && x.questionId === c.id));
     this.pending.push(e);
     writePending(this.pending);
+    this.fresh = true;   // a new answer: the next tick sends, even while waiting after a failed send
     if (this.pending.filter((x) => x.userId === this.userId).length >= FLUSH_AT) this.flush();
+  }
+
+  /**
+   * Every FLUSH_EVERY: send only if there is something to send, and only if a new answer came in since the last
+   * try or the wait after a failed send (5 s, 10 s, 20 s… up to 60 s) is over. No answers = no request.
+   */
+  tick() {
+    if (!this.pending.some((e) => e.userId === this.userId)) return;
+    if (!this.fresh && Date.now() < (this.retryAt || 0)) return;
+    this.flush();
   }
 
   applyPending(s) {
@@ -391,6 +404,8 @@ class ServerStore {
       if (!c) continue;
       if (isChoice(c)) { c.selected = e.selected || []; c.known = gradeChoice(c, c.selected); }
       else c.known = !!e.isCorrect;
+      c.answered = true;
+      c.answeredAt = e.answeredAt;
     }
   }
 
@@ -400,6 +415,8 @@ class ServerStore {
     const mine = this.pending.filter((e) => e.userId === this.userId);
     if (!mine.length) return;
     this.flushing = true;
+    this.fresh = false;
+    let failed = false;
     const bySet = new Map();
     mine.forEach((e) => { const k = (e.sub ? 's:' : '') + e.setId; bySet.set(k, [...(bySet.get(k) || []), e]); });
     try {
@@ -410,10 +427,14 @@ class ServerStore {
           this.removePending(list);
         } catch (e) {
           if (e.status === 404 || e.status === 400) this.removePending(list);   // set gone / invalid data: drop it
+          else failed = true;                                                  // offline / server error: kept, retried later
         }
       }
     } finally {
       this.flushing = false;
+      // Wait longer after each failed send in a row, so being offline does not mean a request every 5 s
+      this.failures = failed ? (this.failures || 0) + 1 : 0;
+      this.retryAt = failed ? Date.now() + Math.min(60_000, FLUSH_EVERY * 2 ** (this.failures - 1)) : 0;
     }
   }
 
@@ -554,7 +575,7 @@ class ServerStore {
     await this.apiFor(set).resetProgress(set.id);
     this.pending = this.pending.filter((e) => !(e.userId === this.userId && e.setId === set.id));
     writePending(this.pending);
-    set.cards.forEach((c) => { c.known = false; c.selected = null; c.answered = false; this.cardSnap.set(c, progKey(c)); });
+    set.cards.forEach((c) => { c.known = false; c.selected = null; c.answered = false; c.answeredAt = null; this.cardSnap.set(c, progKey(c)); });
     this.bump();
   }
 

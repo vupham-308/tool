@@ -12,6 +12,35 @@ import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, rea
  *   skip:  not asked again; the round ends when every question has been shown once.
  * Going back (← / sidebar) to a question already answered shows the answer given there, without grading it again.
  */
+/*
+ * Where the round comes from when the quiz opens:
+ *  - the answers: the server's progress (each question's latest answer: selected option(s), right / wrong, when),
+ *    so another device or a reload carries on with the questions already done;
+ *  - the rest (order of the questions left, question on screen, ← / → history): this browser's localStorage, per set.
+ * With a round kept here, server answers given after it started (e.g. on the phone) are merged in, the newer one
+ * winning; a kept answer the server no longer has means progress was reset: the round is rebuilt from the server.
+ * Without one, the round is rebuilt from the server: questions not answered yet first (wrong ones again after them,
+ * with "Tự động hỏi lại"), the ones done kept with their answer; shuffled, ← goes back in the order they were answered.
+ */
+const ROUND_KEY = 'study-quiz.learn:';
+function loadRound(id, cards) {
+  try {
+    const s = JSON.parse(localStorage.getItem(ROUND_KEY + id) || 'null');
+    if (!s || s.v !== 1 || !Array.isArray(s.order) || !Array.isArray(s.queue)) return null;
+    const has = new Set(cards.map((c) => c.key));
+    if (!s.order.length || !s.order.every((k) => has.has(k)) || !s.queue.every((k) => has.has(k))) return null;
+    const { v, ...round } = s;
+    return round;
+  } catch {
+    return null;
+  }
+}
+function saveRound(id, L) {
+  try {
+    localStorage.setItem(ROUND_KEY + id, JSON.stringify({ v: 1, ...L, hist: (L.hist || []).slice(-100), fwd: (L.fwd || []).slice(-100) }));
+  } catch { /* full or blocked: the round just is not kept */ }
+}
+
 export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead }) {
   const [L, setL] = useState(null);
   const [mix, setMix] = useState(() => readShuffle(kind));   // { q: shuffle question order, opts: shuffle answers }
@@ -29,6 +58,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [showSettings]);
   const nextBtn = useRef(null);
+  const restored = useRef(undefined);   // the round rebuilt when the quiz opens (null = start a new one)
   const byKey = (key) => set.cards.find((c) => c.key === key);
 
   const withOpts = (state, m = mix) => {
@@ -67,11 +97,69 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   // Start when the tab is first opened (so the timer counts from when studying really starts)
   // Key - Answer cards borrow wrong options from each other (need 2+); multiple-choice questions have their own
   const canStart = set.cards.length >= 2 || (set.cards.length === 1 && isChoice(set.cards[0]));
-  useEffect(() => { if (active && !L && canStart) start(); });
+  useEffect(() => {
+    if (!active || L || !canStart) return;
+    if (restored.current === undefined) restored.current = restoreRound();   // once per mount
+    if (restored.current) setL(restored.current); else start();
+  });
+
+  /** A question's latest answer as the server has it (Key - Answer cards: right / wrong only, no option kept). */
+  const serverAns = (c, dir = 'k2a') => ({
+    pick: isChoice(c) ? (c.selected || []) : null, lastOk: !!c.known, at: Date.parse(c.answeredAt) || 0,
+    opts: isChoice(c) ? (mix.opts ? shuffle(c.options) : [...c.options]) : buildOptions(c, dir === 'k2a' ? 'a' : 'k', set.cards),
+  });
+  const restoreRound = () => {
+    const saved = loadRound(set.id, set.cards);
+    // A multiple-choice answer kept here but gone from the server: progress was reset (here or on another device)
+    const reset = saved && Object.keys(saved.answers || {}).some((k) => { const c = byKey(k); return c && isChoice(c) && !c.answered; });
+    if (saved && !reset) return mergeServer(saved);
+    return fromServerRound();
+  };
+  /** Kept round + answers given elsewhere since it started (newer than the one kept here). */
+  const mergeServer = (s) => {
+    const inRound = new Set(s.order);
+    const keepHead = !!s.answered;   // an answered head leaves the queue by itself
+    let r = { ...s, answers: { ...(s.answers || {}) }, mastered: [...(s.mastered || [])], missed: { ...(s.missed || {}) }, queue: [...s.queue] };
+    for (const c of set.cards) {
+      if (!c.answered || !inRound.has(c.key)) continue;
+      const a = serverAns(c, s.dir);
+      if (a.at < (s.started || 0) || (r.answers[c.key]?.at || 0) >= a.at) continue;
+      r.answers[c.key] = a;
+      if (a.lastOk) { if (!r.mastered.includes(c.key)) r.mastered.push(c.key); }
+      else r.missed[c.key] = (r.missed[c.key] || 0) + 1;
+      r.queue = r.queue.filter((k, i) => k !== c.key || (i === 0 && keepHead));
+      if (!a.lastOk && wrongMode === 'retry') r.queue = queueRetry(r.queue, c.key);
+    }
+    if (!keepHead && r.queue[0] !== s.queue[0]) r = withOpts(r);
+    return r;
+  };
+  /** No round kept here: rebuild it from the server's answers (null = nothing answered yet: a new round). */
+  const fromServerRound = () => {
+    const order = set.cards.map((c) => c.key);
+    const done = set.cards.filter((c) => c.answered);
+    if (!done.length) return null;
+    const answers = {};
+    const mastered = [];
+    const missed = {};
+    for (const c of done) {
+      answers[c.key] = serverAns(c);
+      if (c.known) mastered.push(c.key); else missed[c.key] = 1;
+    }
+    const todo = order.filter((k) => !answers[k]);
+    const again = wrongMode === 'retry' ? order.filter((k) => answers[k] && !answers[k].lastOk) : [];
+    const queue = mix.q ? shuffle([...todo, ...again]) : [...todo, ...again];
+    // Shuffled: ← goes back through the questions done, in the order they were answered
+    const hist = [...done].sort((a, b) => answers[a.key].at - answers[b.key].at).slice(-500)
+      .map((c) => ({ key: c.key, ans: answers[c.key] }));
+    return withOpts({ dir: 'k2a', order, flagOnly: false, queue, total: order.length, mastered, missed, answers,
+      hist, fwd: [], started: Date.now() });
+  };
+  // Keep the round in this browser so a page reload goes on where it was
+  useEffect(() => { if (L) saveRound(set.id, L); }, [L, set.id]);
 
   const finish = (c, ok, picked) => {
     const next = { ...L, answered: true, lastOk: ok, pick: picked, missed: { ...L.missed }, queue: L.queue.slice(),
-      answers: { ...L.answers, [c.key]: { pick: picked, lastOk: ok, opts: L.opts } } };
+      answers: { ...L.answers } };
     if (ok) {
       if (!next.mastered.includes(c.key)) next.mastered = [...next.mastered, c.key];
     } else {
@@ -87,6 +175,8 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
       c.known = false;
     }
     commit();
+    // Same time as the answer sent to the server (set by commit), so merging it back later sees it is the same one
+    next.answers[c.key] = { pick: picked, lastOk: ok, opts: L.opts, at: Date.parse(c.answeredAt) || Date.now() };
     setL(next);
   };
 
@@ -110,26 +200,67 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   const pushHist = (s) => (s.queue.length
     ? [...(s.hist || []), { key: s.queue[0], ans: s.answered ? { pick: s.pick, lastOk: s.lastOk, opts: s.opts } : null }].slice(-500)
     : s.hist || []);
-  const advance = () => setL((s) => withOpts({ ...s, hist: pushHist(s), queue: s.queue.slice(1) }));
+  /**
+   * Show question `key` now. Already answered: shown with the answer given (nothing graded again; a pending retry
+   * stays queued). Not answered yet: asked now. The question on screen stays in the round if it is not answered.
+   */
+  const showAt = (s, key, extra) => {
+    const rest = s.answered ? s.queue.slice(1) : s.queue;
+    const ans = s.answers?.[key];
+    if (ans) return { ...s, ...extra, queue: [key, ...rest], answered: true, review: true, picks: [], ...ans };
+    return withOpts({ ...s, ...extra, queue: [key, ...rest.filter((k) => k !== key)] });
+  };
+  // Position of the question on screen in the set's order (-1 on the end screen)
+  const posOf = (s) => (s.queue.length ? s.order.indexOf(s.queue[0]) : -1);
+  /**
+   * Go on from an answered question.
+   * In order (no shuffle): while looking back at answered questions, → goes to the next question of the set.
+   * Shuffled: after ←, first walk forward again through the questions left that way (fwd, newest last).
+   * Then on with the queue.
+   */
+  const stepOn = (s) => {
+    const hist = pushHist(s);
+    if (!mix.q && s.review) {
+      const key = s.order[posOf(s) + 1];
+      if (key) return showAt(s, key, { hist, fwd: [] });
+    }
+    if (mix.q && s.review && s.fwd?.length) {
+      const fwd = s.fwd.slice();
+      const e = fwd.pop();
+      return { ...s, hist, fwd, queue: [e.key, ...s.queue.slice(1)], answered: true, review: true, picks: [], ...e.ans };
+    }
+    return withOpts({ ...s, hist, fwd: [], queue: s.queue.slice(1) });
+  };
+  const advance = () => setL((s) => (s.queue.length ? stepOn(s) : s));
   /** →: answered = go on (like "Tiếp tục"); not answered = skip it for now (it comes back at the end). */
   const goNext = () => setL((s) => {
     if (!s.queue.length) return s;
-    if (s.answered) return withOpts({ ...s, hist: pushHist(s), queue: s.queue.slice(1) });
+    if (s.answered) return stepOn(s);
     if (s.queue.length < 2) return s;
     return withOpts({ ...s, hist: pushHist(s), queue: [...s.queue.slice(1), s.queue[0]] });
   });
   /**
-   * ←: back to the question shown before; the one on screen stays in the round.
-   * Answered there: shown again as answered (your pick + the right answer), nothing is graded again; a wrong one
-   * stays queued for its retry. Skipped there: asked now.
+   * ←: in order (no shuffle): the question just before in the set (from the end screen: the last one).
+   * Shuffled: the question shown before, in the order they were shown.
+   * Answered: shown again as answered (your pick + the right answer); not answered: asked now.
    */
+  const canPrev = (s) => (mix.q ? !!s.hist?.length : s.order.length > 0 && posOf(s) !== 0);
   const goPrev = () => setL((s) => {
+    if (!mix.q) {
+      const i = posOf(s);
+      const key = i < 0 ? s.order[s.order.length - 1] : s.order[i - 1];
+      return key ? showAt(s, key, { hist: pushHist(s), fwd: [] }) : s;
+    }
     const hist = [...(s.hist || [])];
     const entry = hist.pop();
     if (!entry) return s;
     const rest = s.answered ? s.queue.slice(1) : s.queue;
-    if (entry.ans) return { ...s, hist, queue: [entry.key, ...rest], answered: true, review: true, picks: [], ...entry.ans };
-    return withOpts({ ...s, hist, queue: [entry.key, ...rest.filter((k) => k !== entry.key)] });
+    // The answered question on screen leaves the queue: remember it so → comes back to it (an unanswered one stays queued)
+    const fwd = s.answered && s.queue.length
+      ? [...(s.fwd || []), { key: s.queue[0], ans: { pick: s.pick, lastOk: s.lastOk, opts: s.opts } }]
+      : s.fwd || [];
+    if (entry.ans) return { ...s, hist, fwd, queue: [entry.key, ...rest], answered: true, review: true, picks: [], ...entry.ans };
+    return withOpts({ ...s, hist, fwd, queue: [entry.key, ...rest.filter((k) => k !== entry.key)] });
   });
   // Shuffle on / off mid-round: only the questions still to do change order; the one on screen and the answers given stay
   const reorder = (state, shuffled) => {
@@ -143,16 +274,8 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     const again = rest.filter((k) => state.answers?.[k]);
     return { ...state, queue: [...head, ...fresh.sort((a, b) => pos.get(a) - pos.get(b)), ...again] };
   };
-  // Sidebar: go to a question now. Already answered: shown with the answer given (a pending retry stays queued);
-  // not answered yet: asked now.
-  const jump = (key) => setL((s) => {
-    if (s.queue[0] === key) return s;
-    const rest = s.answered ? s.queue.slice(1) : s.queue;
-    const hist = pushHist(s);
-    const ans = s.answers?.[key];
-    if (ans) return { ...s, hist, queue: [key, ...rest], answered: true, review: true, picks: [], ...ans };
-    return withOpts({ ...s, hist, queue: [key, ...rest.filter((k) => k !== key)] });
-  });
+  // Sidebar: go to a question now (answered: shown with the answer given; not answered: asked now)
+  const jump = (key) => setL((s) => (s.queue[0] === key ? s : showAt(s, key, { hist: pushHist(s), fwd: [] })));
 
   useEffect(() => { if (L && L.answered) nextBtn.current?.focus({ preventScroll: true }); }, [L]);
 
@@ -371,7 +494,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
         {L.answered && <Extras card={c} />}
       </div>
       <div className="q-nav-btns">
-        <button className="btn" type="button" disabled={!L.hist?.length} onClick={goPrev} title="Câu trước (phím ←)">
+        <button className="btn" type="button" disabled={!canPrev(L)} onClick={goPrev} title="Câu trước (phím ←)">
           <span aria-hidden="true">←</span> Câu trước
         </button>
         <span className="mono muted">{(L.order.indexOf(c.key) + 1) || ''}{L.order.indexOf(c.key) >= 0 ? ' / ' + L.order.length : ''}</span>
