@@ -59,7 +59,7 @@ export function createApi(auth) {
     updateSet: (id, version, name, questions) => call('PUT', `/${id}`, { name, version, questions }),
     deleteSet: (id) => call('DELETE', `/${id}`),
     saveProgress: (id, entries, keepalive = false) => call('PUT', `/${id}/progress`, entries, keepalive ? { keepalive: true } : undefined),
-    resetProgress: (id) => call('DELETE', `/${id}/progress`),
+    resetProgress: (id, save = true) => call('DELETE', `/${id}/progress` + (save ? '' : '?save=false')),   // save=false: not kept in history
     flag: (id, questionId) => call('PUT', `/${id}/flags/${questionId}`),
     unflag: (id, questionId) => call('DELETE', `/${id}/flags/${questionId}`),
     rounds: (id) => call('GET', `/${id}/rounds`),
@@ -85,7 +85,7 @@ export function createSubsetApi(auth) {
     update: (id, name, questionIds) => call('PUT', `/subsets/${id}`, { name, questionIds }),
     remove: (id) => call('DELETE', `/subsets/${id}`),
     saveProgress: (id, entries, keepalive = false) => call('PUT', `/subsets/${id}/progress`, entries, keepalive ? { keepalive: true } : undefined),
-    resetProgress: (id) => call('DELETE', `/subsets/${id}/progress`),
+    resetProgress: (id, save = true) => call('DELETE', `/subsets/${id}/progress` + (save ? '' : '?save=false')),
     rounds: (id) => call('GET', `/subsets/${id}/rounds`),
     round: (id, roundId) => call('GET', `/subsets/${id}/rounds/${roundId}`),
     flag: (id, itemId) => call('PUT', `/subsets/${id}/flags/${itemId}`),

@@ -570,13 +570,14 @@ class ServerStore {
     await this.loadSubsets(s.parentId).catch(() => {});
   }
 
-  /** Reset progress: the server saves the current round to history and starts a new one. */
-  async resetProgress(set) {
+  /** Reset progress: the server saves the current round to history (save = false: it is just deleted) and starts a new one. */
+  async resetProgress(set, save = true) {
     await this.flush();
-    await this.apiFor(set).resetProgress(set.id);
+    await this.apiFor(set).resetProgress(set.id, save);
     this.pending = this.pending.filter((e) => !(e.userId === this.userId && e.setId === set.id));
     writePending(this.pending);
     set.cards.forEach((c) => { c.known = false; c.selected = null; c.answered = false; c.answeredAt = null; this.cardSnap.set(c, progKey(c)); });
+    try { localStorage.removeItem('study-quiz.learn:' + set.id); } catch { /* ignore */ }   // the quiz round kept in this browser
     this.bump();
   }
 

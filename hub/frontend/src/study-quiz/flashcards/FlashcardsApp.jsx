@@ -292,11 +292,11 @@ export default function FlashcardsApp({ tab, onTab }) {
     setKeys((k) => ({ ...k, flash: k.flash + 1 }));
     onTab('flashcard');
   };
-  const resetProgress = async () => {
-    await ctrl.resetProgress(cur);
+  const resetProgress = async (save = true) => {
+    await ctrl.resetProgress(cur, save);
     setFlashPreset(null);
     resetModes();
-    toast('Đã lưu lượt này vào lịch sử và đặt lại tiến độ');
+    toast(save ? 'Đã lưu lượt này vào lịch sử và đặt lại tiến độ' : 'Đã đặt lại tiến độ (không lưu vào lịch sử)');
   };
   const createEmpty = async () => {
     try {
@@ -391,7 +391,7 @@ export default function FlashcardsApp({ tab, onTab }) {
               <FlashView key={cur.id + ':' + keys.flash} {...common} active={view === 'flashcard'} preset={flashPreset} onReset={resetProgress} />
             </section>
             <section hidden={view !== 'quiz'}>
-              <LearnView key={cur.id + ':' + keys.lt} {...common} active={view === 'quiz'} />
+              <LearnView key={cur.id + ':' + keys.lt} {...common} active={view === 'quiz'} onReset={resetProgress} />
             </section>
             <section hidden={view !== 'test'}>
               <TestView key={cur.id + ':' + keys.lt} {...common} active={view === 'test'} studyCards={studyCards} />

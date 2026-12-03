@@ -462,7 +462,7 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 .learn-head-l{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
 .icon-btn{display:inline-flex;align-items:center;gap:0;height:34px;min-width:34px;padding:0 9px;border:1px solid var(--line);border-radius:999px;
   background:transparent;color:var(--muted);cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color .15s,border-color .15s,background .15s}
-.icon-btn:hover,.icon-btn:focus-visible{color:var(--ink);border-color:var(--line-strong);background:var(--surface)}
+.icon-btn:hover,.icon-btn:focus-visible{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:var(--accent-soft)}
 .icon-btn.on{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:var(--accent-soft)}
 .reveal-text{display:inline-block;max-width:0;overflow:hidden;white-space:nowrap;opacity:0;transition:max-width .22s ease,opacity .18s ease,margin .22s ease}
 .reveal-btn:hover .reveal-text,.reveal-btn:focus-visible .reveal-text{max-width:140px;opacity:1;margin-left:7px}

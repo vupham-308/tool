@@ -221,7 +221,7 @@ function TestSetup({ set, TS, setTS, onStart, kind }) {
               {' '}⚑ Chỉ câu có cờ ({flaggedN})
             </label>
           )}
-          <label className="check"><input type="checkbox" checked={mix.q} onChange={setMixPref('q')} /> 🔀 Xáo trộn thứ tự câu hỏi</label>
+          <label className="check"><input type="checkbox" checked={mix.q} onChange={setMixPref('q')} /> Xáo trộn thứ tự câu hỏi</label>
           <label className="check"><input type="checkbox" checked={mix.opts} onChange={setMixPref('opts')} /> Xáo trộn đáp án của câu trắc nghiệm</label>
         </div>
         {/* Question types and direction only apply to Key - Answer cards */}

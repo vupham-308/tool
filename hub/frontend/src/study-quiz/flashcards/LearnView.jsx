@@ -41,12 +41,13 @@ function saveRound(id, L) {
   } catch { /* full or blocked: the round just is not kept */ }
 }
 
-export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead }) {
+export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead, onReset, toast }) {
   const [L, setL] = useState(null);
   const [mix, setMix] = useState(() => readShuffle(kind));   // { q: shuffle question order, opts: shuffle answers }
   const [autoNext, setAutoNext] = useState(readAutoNext);   // ms after a right answer, 0 = off
   const [wrongMode, setWrongMode] = useState(readWrongMode); // 'retry' | 'skip'
   const [showSettings, setShowSettings] = useState(false);  // the ⚙ settings panel
+  const [askRestart, setAskRestart] = useState(false);   // "Làm lại từ đầu": the save-to-history question is open
   const settingsRef = useRef(null);
   // Close the settings popover on a click outside it / Esc
   useEffect(() => {
@@ -379,10 +380,27 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
               </div>
             )}
           </span>
-          <button className="icon-btn reveal-btn" type="button" onClick={() => start()} aria-label="Làm lại từ đầu">
+          {/* Nothing answered yet: restart right away; otherwise ask whether to keep this round in history */}
+          <button className="icon-btn reveal-btn" type="button" aria-label="Làm lại từ đầu"
+            onClick={() => { if (Object.keys(L.answers || {}).length) setAskRestart(true); else start(); }}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>
             <span className="reveal-text">Làm lại từ đầu</span>
           </button>
+          {askRestart && (
+            <RestartDialog
+              done={Object.keys(L.answers || {}).length} wrong={wrongKeys(L).length} total={L.total} server={!!onReset}
+              onClose={() => setAskRestart(false)}
+              onChoose={async (save) => {
+                try {
+                  // Server progress reset (with or without a history entry): the parent starts the quiz again
+                  if (onReset) await onReset(save); else start();
+                  setAskRestart(false);
+                } catch (e) {
+                  toast?.(e.message);
+                }
+              }}
+            />
+          )}
           {L.flagOnly && <span className="chip flag">⚑ Chỉ câu có cờ</span>}
         </span>
         <span className="mono muted" style={{ fontSize: 13 }}>{L.mastered.length} / {L.total} đã đúng</span>
@@ -513,5 +531,44 @@ function Switch({ label, hint, on, onChange }) {
       <span className="set-text"><span className="set-lbl">{label}</span>{hint && <span className="set-hint">{hint}</span>}</span>
       <span className="switch" aria-hidden="true"><i /></span>
     </button>
+  );
+}
+
+/**
+ * "Làm lại từ đầu" with answers given: keep this round in history first, or just start again?
+ * server = false (a whole folder studied at once): only this screen starts again, each set's progress stays.
+ */
+function RestartDialog({ done, wrong, total, server, onClose, onChoose }) {
+  const ref = useRef(null);
+  const [busy, setBusy] = useState(null);   // the choice being sent
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const pick = async (save) => { setBusy(save ? 'save' : 'drop'); await onChoose(save); setBusy(null); };
+  return (
+    <dialog ref={ref} className="confirm" aria-labelledby="restartTitle" onCancel={(e) => { e.preventDefault(); if (!busy) onClose(); }}>
+      <h3 id="restartTitle">Làm lại từ đầu?</h3>
+      {server ? (
+        <p>
+          Bạn đã làm <b className="mono">{done}/{total}</b> câu (sai <b className="mono">{wrong}</b>).
+          Lưu kết quả lượt này vào Lịch sử trước khi đặt lại tiến độ không?
+        </p>
+      ) : (
+        <p>Bắt đầu lại lượt làm bài trên màn hình này. Tiến độ đã lưu của từng bộ vẫn giữ nguyên.</p>
+      )}
+      <div className="actions">
+        <button className="btn" type="button" autoFocus disabled={!!busy} onClick={onClose}>Huỷ</button>
+        {server ? (
+          <>
+            <button className="btn danger" type="button" disabled={!!busy} onClick={() => pick(false)}>
+              {busy === 'drop' ? 'Đang đặt lại…' : 'Không lưu'}
+            </button>
+            <button className="btn primary" type="button" disabled={!!busy} onClick={() => pick(true)}>
+              {busy === 'save' ? 'Đang lưu…' : 'Lưu vào lịch sử'}
+            </button>
+          </>
+        ) : (
+          <button className="btn primary" type="button" onClick={() => pick(false)}>Làm lại</button>
+        )}
+      </div>
+    </dialog>
   );
 }

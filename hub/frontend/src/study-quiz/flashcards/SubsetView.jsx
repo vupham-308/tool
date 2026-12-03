@@ -41,10 +41,10 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
   const view = tabs.some(([t]) => t === tab) ? tab : tabs[0][0];
   const go = (t) => onTab('sub/' + id + '/' + t);
   const restart = () => { setPreset(null); setRound((r) => r + 1); };
-  const reset = async () => {
-    await ctrl.resetProgress(s);
+  const reset = async (save = true) => {
+    await ctrl.resetProgress(s, save);
     restart();
-    toast('Đã lưu lượt này vào lịch sử của bộ con và đặt lại tiến độ');
+    toast(save ? 'Đã lưu lượt này vào lịch sử của bộ con và đặt lại tiến độ' : 'Đã đặt lại tiến độ của bộ con (không lưu vào lịch sử)');
   };
   const common = {
     set: s, commit: () => ctrl.commitProgress([s]), onTab: (t) => { if (tabs.some(([x]) => x === t)) go(t); },
@@ -87,7 +87,7 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
           </section>
         )}
         <section hidden={view !== 'quiz'}>
-          <LearnView key={s.id + ':' + round} {...common} active={view === 'quiz'} />
+          <LearnView key={s.id + ':' + round} {...common} active={view === 'quiz'} onReset={reset} />
         </section>
         <section hidden={view !== 'test'}>
           <TestView key={s.id + ':' + round} {...common} active={view === 'test'} studyCards={studyCards} />
