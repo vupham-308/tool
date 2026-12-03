@@ -365,6 +365,10 @@ a.btn { display: inline-block; text-decoration: none; }
 .my-exp.gone { color: var(--bad, #f4978e); }
 @keyframes my-blink { to { visibility: hidden; } }
 .my-actions-col { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 260px; }
+.my-actions-col.icons { flex-wrap: nowrap; gap: 4px; }
+.btn.icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border-radius: 999px; }
+.btn.icon.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.btn.icon.ok { color: var(--good, #4ade80); }
 .my-extend { grid-column: 1 / -1; }
 .err.small { font-size: 12.5px; margin: 0; }
 @media (max-width: 560px) {

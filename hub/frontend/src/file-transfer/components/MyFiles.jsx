@@ -3,7 +3,6 @@ import { downloadUrl, shareLink, viewUrl } from '../cloud.js';
 import { fmtBytes, fmtDateTime } from '../format.js';
 import { MAX_NOTE, Notes } from '../notes.js';
 import RetentionPicker from './RetentionPicker.jsx';
-import { CopyButton } from './StoragePanel.jsx';
 
 /**
  * "My file": text and files kept on the account for a chosen time (default 5 minutes). Every device signed in to the
@@ -230,14 +229,23 @@ function MyFilesBody({ auth, cloud, config }) {
                   ? <span className="my-exp">đang tải lên…</span>
                   : <Countdown iso={exp} />}
               </div>
-              <div className="my-actions-col">
-                {it.kind === 'text' && <CopyButton text={it.n.text} label="Chép" />}
-                {ready && <a className="btn small ghost" href={downloadUrl(it.f.shareToken)}>Tải về</a>}
-                {ready && <CopyButton text={shareLink(it.f.shareToken)} />}
-                <button type="button" className="btn small ghost"
-                  onClick={() => setExtending(extending?.key === it.key ? null : { key: it.key, minutes: minutes || DEFAULT })}>Gia hạn</button>
-                <button type="button" className="btn small ghost danger"
-                  onClick={() => act(() => (it.kind === 'text' ? notesApi.remove(it.n.id) : cloud.remove(it.f.id)))}>Xoá</button>
+              <div className="my-actions-col icons">
+                {it.kind === 'text' && <CopyIconButton text={it.n.text} label="Chép" icon="copy" />}
+                {ready && (
+                  <a className="btn icon ghost" href={downloadUrl(it.f.shareToken)} title="Tải về" aria-label="Tải về">
+                    <Icon name="download" />
+                  </a>
+                )}
+                {ready && <CopyIconButton text={shareLink(it.f.shareToken)} label="Chép link" icon="link" />}
+                <button type="button" className={'btn icon ghost' + (extending?.key === it.key ? ' on' : '')}
+                  title="Gia hạn" aria-label="Gia hạn" aria-expanded={extending?.key === it.key}
+                  onClick={() => setExtending(extending?.key === it.key ? null : { key: it.key, minutes: minutes || DEFAULT })}>
+                  <Icon name="clock" />
+                </button>
+                <button type="button" className="btn icon ghost danger" title="Xoá" aria-label="Xoá"
+                  onClick={() => act(() => (it.kind === 'text' ? notesApi.remove(it.n.id) : cloud.remove(it.f.id)))}>
+                  <Icon name="trash" />
+                </button>
               </div>
               {extending?.key === it.key && (
                 <div className="extend my-extend">
@@ -257,6 +265,35 @@ function MyFilesBody({ auth, cloud, config }) {
       </section>
       {preview && <Preview f={preview} onClose={() => setPreview(null)} />}
     </div>
+  );
+}
+
+const ICON_PATHS = {
+  copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>,
+  link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  download: <><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></>,
+  clock: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5" /><path d="M10 2h4" /></>,
+  trash: <><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" /><path d="M9 7V4h6v3" /></>,
+  check: <path d="m5 12 5 5 9-10" />,
+};
+
+function Icon({ name }) {
+  return (
+    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{ICON_PATHS[name]}</svg>
+  );
+}
+
+/** Icon-only copy button: shows a check for a moment after copying. */
+function CopyIconButton({ text, label, icon }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className={'btn icon ghost' + (done ? ' ok' : '')} title={done ? 'Đã chép' : label} aria-label={done ? 'Đã chép' : label}
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1800); } catch { /* blocked */ }
+      }}>
+      <Icon name={done ? 'check' : icon} />
+    </button>
   );
 }
 
