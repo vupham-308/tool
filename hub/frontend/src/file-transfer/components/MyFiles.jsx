@@ -56,6 +56,7 @@ function MyFilesBody({ auth, cloud, config }) {
   const [uploads, setUploads] = useState([]);
   const [extending, setExtending] = useState(null);   // { key, minutes }
   const [preview, setPreview] = useState(null);       // file being previewed
+  const [over, setOver] = useState(false);            // files dragged over the drop zone
   const inputRef = useRef(null);
 
   const refresh = useCallback(async () => {
@@ -133,47 +134,65 @@ function MyFilesBody({ auth, cloud, config }) {
 
   return (
     <div className="myfiles">
-      <section className="my-new">
-        <h2>Lưu mới</h2>
-        <p className="muted">Lưu lên tài khoản: máy khác đăng nhập cùng tài khoản mở tab này là thấy. Hết thời gian lưu thì tự xoá.</p>
+      <section className="my-new" aria-labelledby="my-new-h">
+        <div className="my-new-head">
+          <h2 id="my-new-h">Lưu mới</h2>
+          {usage && (
+            <span className="my-usage" title="Dung lượng file đang lưu">
+              <span className="my-usage-bar"><i style={{ width: `${usage.quota ? Math.min(100, (usage.used / usage.quota) * 100) : 0}%` }} /></span>
+              {fmtBytes(usage.used)} / {fmtBytes(usage.quota)}
+            </span>
+          )}
+        </div>
 
-        <div className="my-block">
-          <label className="text-lbl" htmlFor="myText">Text</label>
+        {/* One retention time for both the text and the files below */}
+        <div className="my-retention">
+          <span className="text-lbl">Tự xoá sau</span>
+          <RetentionPicker value={retention} onChange={setRetention} maxMinutes={max} />
+        </div>
+
+        <div className="my-compose">
           <textarea
             id="myText"
-            className="note-input"
+            aria-label="Text"
             rows={3}
             maxLength={MAX_NOTE}
-            placeholder="Ghi chú, link, mật khẩu Wi-Fi… (Ctrl+Enter để lưu)"
+            placeholder="Ghi chú, link, mật khẩu Wi-Fi…"
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveText(); } }}
           />
-        </div>
-
-        <div className="my-block">
-          <span className="text-lbl">Thời gian lưu</span>
-          <RetentionPicker value={retention} onChange={setRetention} maxMinutes={max} />
-        </div>
-
-        <div className="my-actions">
-          <button type="button" className="btn" disabled={!text.trim() || !retention || busy} onClick={saveText}>
-            {busy ? 'Đang lưu…' : 'Lưu text'}
-          </button>
-          {cloud ? (
-            <>
-              <button type="button" className="btn ghost" disabled={!retention} onClick={() => inputRef.current?.click()}>Chọn file để lưu</button>
-              <input ref={inputRef} type="file" multiple hidden onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} />
-            </>
-          ) : <span className="hint">Kho lưu file (Cloudflare R2) chưa được bật trên máy chủ.</span>}
-        </div>
-        {usage && (
-          <div className="meter small-meter" title="Dung lượng file đang lưu">
-            <div className="meter-bar"><i style={{ width: `${usage.quota ? Math.min(100, (usage.used / usage.quota) * 100) : 0}%` }} /></div>
-            <span>{fmtBytes(usage.used)} / {fmtBytes(usage.quota)}</span>
+          <div className="my-compose-foot">
+            <span className="hint">Ctrl+Enter để lưu</span>
+            <button type="button" className="btn small" disabled={!text.trim() || !retention || busy} onClick={saveText}>
+              {busy ? 'Đang lưu…' : 'Lưu text'}
+            </button>
           </div>
-        )}
-        <p className="hint">Text và file lưu trên máy chủ được mã hoá khi truyền (HTTPS), không mã hoá đầu-cuối như khi gửi giữa hai máy.</p>
+        </div>
+
+        {cloud ? (
+          // Click to pick, or drop files here
+          <label
+            className={'drop my-drop' + (over ? ' over' : '') + (retention ? '' : ' off')}
+            onDragEnter={(e) => { e.preventDefault(); setOver(true); }}
+            onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}
+            onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files); }}
+          >
+            <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 16V4" />
+              <path d="m7 9 5-5 5 5" />
+              <path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+            </svg>
+            <span className="my-drop-txt"><strong>Kéo thả file vào đây</strong><span>hoặc bấm để chọn, được nhiều file</span></span>
+            <input ref={inputRef} type="file" multiple disabled={!retention}
+              onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} />
+          </label>
+        ) : <p className="hint">Kho lưu file (Cloudflare R2) chưa được bật trên máy chủ.</p>}
+
+        <p className="hint my-foot">
+          Máy nào đăng nhập cùng tài khoản cũng thấy. Mã hoá khi truyền (HTTPS), không mã hoá đầu-cuối như khi gửi giữa hai máy.
+        </p>
       </section>
 
       <section className="my-list" aria-labelledby="my-list-h">

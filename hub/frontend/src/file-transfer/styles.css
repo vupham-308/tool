@@ -322,10 +322,29 @@ a.btn { display: inline-block; text-decoration: none; }
   position: sticky; top: 12px; }
 @media (max-width: 900px) { .my-new { position: static; } }
 .my-new h2, .my-list h2 { font-size: 17px; margin: 0; display: flex; align-items: center; gap: 8px; }
-.my-new > .muted { margin: 0; font-size: 13px; }
 .my-new .hint { margin: 0; }
-.my-block { display: grid; gap: 6px; }
-.my-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.my-new-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.my-usage { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.my-usage-bar { width: 56px; height: 5px; border-radius: 99px; background: rgba(233, 236, 247, .08); overflow: hidden; }
+.my-usage-bar i { display: block; height: 100%; background: var(--accent); }
+.my-retention { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.my-retention .retention input { width: 64px; }
+/* Text box with its own footer (hint + save button) */
+.my-compose { border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--sunken); transition: border-color .15s; }
+.my-compose:focus-within { border-color: var(--accent); }
+.my-compose textarea { display: block; width: 100%; box-sizing: border-box; min-height: 84px; resize: vertical; padding: 10px 12px 4px;
+  border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; }
+.my-compose textarea:focus { outline: none; }
+.my-compose-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px 8px 12px; }
+/* Drop zone: one compact row (icon + two lines) */
+.drop.my-drop { min-height: 0; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 14px 16px; text-align: left;
+  border-radius: var(--r-md); background: transparent; }
+.my-drop .icon { width: 36px; height: 36px; padding: 8px; margin: 0; border-radius: 10px; background: var(--accent-soft); color: var(--accent); flex: none; }
+.my-drop.over .icon { background: var(--accent); color: var(--accent-ink); }
+.my-drop-txt { display: grid; gap: 2px; }
+.my-drop-txt strong { font-size: 14px; }
+.my-drop-txt span { font-size: 12.5px; }
+.my-foot { line-height: 1.5; }
 
 .my-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; display: grid; gap: 8px;
   align-content: start; min-height: 320px; max-height: calc(100vh - 24px); overflow: auto; position: sticky; top: 12px; }

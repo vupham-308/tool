@@ -176,23 +176,30 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 .rows-more{display:flex;justify-content:center;padding:8px 0}
 /* Library: groups + sets of one kind */
 .library,.group-view{display:flex;flex-direction:column;gap:18px}
-.lib-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.lib-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .lib-tools input[type=search]{flex:1 1 240px;min-width:0}
-.lib-h{font-size:15px;font-weight:700;margin:0 0 10px;color:var(--muted)}
-.lib-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
-.lib-group{display:flex;flex-direction:column;gap:6px;text-align:left;padding:16px;border-radius:var(--r-lg);border:1px solid var(--line);
-  background:var(--surface);color:inherit;font:inherit;cursor:pointer;box-shadow:inset 4px 0 0 var(--accent)}
-.lib-group:hover,.lib-open:hover{border-color:var(--accent)}
-.lib-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.lib-row{display:flex;gap:8px;align-items:center;position:relative}
-.lib-open{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 140px;grid-template-areas:"name mastery" "sub mastery";gap:2px 16px;
-  text-align:left;padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;cursor:pointer}
+.lib-h{font-size:13px;font-weight:700;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:8px}
+.lib-count{font-size:11px;font-weight:700;letter-spacing:0;padding:1px 8px;border-radius:999px;background:var(--line);color:var(--muted)}
+.lib-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.lib-group{display:flex;flex-direction:column;gap:14px;text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);
+  background:var(--surface);color:inherit;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.lib-group:hover{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:var(--raised)}
+.lib-group-top{display:flex;gap:12px;align-items:center;min-width:0}
+.lib-group-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lib-ico{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.lib-list{list-style:none;margin:0;padding:4px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.lib-row{display:flex;gap:6px;align-items:center;position:relative;padding-right:6px}
+.lib-row + .lib-row::before{content:"";position:absolute;left:12px;right:12px;top:0;border-top:1px solid var(--line)}
+.lib-open{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 150px;grid-template-areas:"name mastery" "sub mastery";gap:3px 20px;
+  text-align:left;padding:11px 12px;border-radius:10px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;transition:background .15s}
+button.lib-open:hover{background:var(--raised)}
 .lib-name{grid-area:name;font-weight:600;overflow-wrap:anywhere}
-.lib-sub{grid-area:sub;font-size:13px;color:var(--muted)}
-.lib-mastery{grid-area:mastery;display:flex;flex-direction:column;gap:4px;justify-content:center;font-size:12px;color:var(--muted)}
-.lib-group .lib-mastery{flex-direction:row;align-items:center;gap:10px}
-.lib-group .lib-mastery .bar{flex:1}
-.lib-row.locked .lib-open{cursor:default;opacity:.55;border-style:dashed}
+.lib-sub{grid-area:sub;font-size:12.5px;color:var(--muted)}
+.lib-mastery{grid-area:mastery;display:flex;flex-direction:column;gap:5px;justify-content:center;font-size:12px;color:var(--muted)}
+.lib-pct{display:flex;justify-content:space-between;gap:8px}
+.lib-mastery .bar{height:5px}
+.lib-row.locked .lib-open{cursor:default;opacity:.55}
+.icon-btn.ghost{border-color:transparent;background:none}
 .lib-more{position:relative}
 .lib-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:220px;max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:6px;
   padding:12px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.35)}
@@ -218,6 +225,8 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 .group-limit input{width:100px}
 @media (max-width:640px){
   .lib-open{grid-template-columns:1fr;grid-template-areas:"name" "sub" "mastery"}
+  .lib-tools{display:grid;grid-template-columns:1fr 1fr}
+  .lib-tools select{min-width:0;width:100%}
   .group-head{grid-template-columns:1fr}
 }
 /* Unsaved edits: floating bar at the bottom (the list can be long) */
@@ -494,12 +503,12 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 
 /* Folder: position number, drag to reorder, ↑ ↓ */
 .fc{
-.lib-row.ordered{gap:10px}
+.lib-row.ordered{gap:10px;padding-left:8px}
 .lib-row .pos{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:700;
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);background:var(--surface);border:1px solid var(--line)}
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);background:var(--bg);border:1px solid var(--line)}
 .lib-row[draggable="true"] .pos{cursor:grab}
 .lib-row.dragging{opacity:.45}
-.lib-row.drop-here .lib-open{border-color:var(--accent);box-shadow:0 -3px 0 0 var(--accent)}
+.lib-row.drop-here .lib-open{box-shadow:inset 0 3px 0 0 var(--accent)}
 .order-ctl{flex:none;display:flex;flex-direction:column;gap:4px}
 .order-btn{width:28px;height:24px;border:1px solid var(--line);border-radius:7px;background:none;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:0}
 .order-btn:hover:not([disabled]){color:var(--ink);border-color:var(--line-strong)}

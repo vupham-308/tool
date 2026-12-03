@@ -28,8 +28,6 @@ export function groupStats(g, sets) {
   return { total, known, answered, open, locked: (g.setIds || []).length - open };
 }
 
-const pct = (known, total) => (total ? Math.round((known / total) * 100) : 0);
-
 /** "0%", "0,5%", "12%": one decimal under 10% so a few questions out of hundreds still show. */
 export function pctText(n, total) {
   const v = total ? (n / total) * 100 : 0;
@@ -37,9 +35,25 @@ export function pctText(n, total) {
   return (v < 10 ? (Math.floor(v * 10) / 10).toString().replace('.', ',') : Math.round(v)) + '%';
 }
 
-function Bar({ known, total }) {
-  return <div className="bar"><i style={{ width: pct(known, total) + '%' }} /></div>;
+function Bar({ n, total }) {
+  return <div className="bar"><i style={{ width: (total ? Math.min(100, (n / total) * 100) : 0) + '%' }} /></div>;
 }
+
+/** "x/y · pct" with a thin bar: how many questions were answered at least once. */
+function Progress({ n, total, title }) {
+  return (
+    <span className="lib-mastery" title={title}>
+      <span className="lib-pct"><span className="mono">{n}/{total}</span><span className="mono">{pctText(n, total)}</span></span>
+      <Bar n={n} total={total} />
+    </span>
+  );
+}
+
+const FolderIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+    <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.4l2 2h8.6A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />
+  </svg>
+);
 
 /**
  * Library of one kind (Flashcard / Quiz): groups, my sets, sets shared with me. Opening a set goes to the study tabs,
@@ -122,10 +136,10 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
             {st.total} {K.unit}{s.role !== 'OWNER' ? ' · ' + (s.ownerEmail ? 'của ' + s.ownerEmail : 'được chia sẻ') + (s.role === 'EDITOR' ? ' · được sửa' : ' · chỉ xem') : ''}
             {s.updatedAt ? ' · cập nhật ' + fmtAgo(s.updatedAt) : ''}
           </span>
-          <span className="lib-mastery"><span className="mono">{pct(st.known, st.total)}%</span><Bar {...st} /></span>
+          <Progress n={st.answered} total={st.total} title={`Đã làm ${st.answered}/${st.total} · đã thuộc ${st.known}/${st.total}`} />
         </button>
         <div className="lib-more">
-          <button type="button" className="icon-btn" aria-expanded={addFor === s.id} aria-label={'Tuỳ chọn cho “' + s.name + '”'}
+          <button type="button" className="icon-btn ghost" aria-expanded={addFor === s.id} aria-label={'Tuỳ chọn cho “' + s.name + '”'}
             title="Tuỳ chọn" onClick={() => setAddFor(addFor === s.id ? null : s.id)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>
           </button>
@@ -191,17 +205,22 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
         <>
           {groups.length > 0 && (
             <section>
-              <h3 className="lib-h">Folder</h3>
+              <h3 className="lib-h">Folder <span className="lib-count">{groups.length}</span></h3>
               <div className="lib-groups">
                 {groups.map((g) => {
                   const st = groupStats(g, ctrl.store.sets);
                   return (
                     <button key={g.id} type="button" className="lib-group" onClick={() => onOpenGroup(g.id)}>
-                      <span className="lib-name">{g.name}</span>
-                      <span className="lib-sub">
-                        {g.setIds.length} bộ · {st.total} {K.unit}{g.role !== 'OWNER' ? ' · được chia sẻ' : ''}
+                      <span className="lib-group-top">
+                        <span className="lib-ico"><FolderIcon /></span>
+                        <span className="lib-group-txt">
+                          <span className="lib-name">{g.name}</span>
+                          <span className="lib-sub">
+                            {g.setIds.length} bộ · {st.total} {K.unit}{g.role !== 'OWNER' ? ' · được chia sẻ' : ''}
+                          </span>
+                        </span>
                       </span>
-                      <span className="lib-mastery"><span className="mono">{st.known}/{st.total}</span><Bar known={st.known} total={st.total} /></span>
+                      <Progress n={st.answered} total={st.total} title={`Đã làm ${st.answered}/${st.total} · đã thuộc ${st.known}/${st.total}`} />
                     </button>
                   );
                 })}
@@ -209,13 +228,13 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
             </section>
           )}
           <section>
-            <h3 className="lib-h">{K.setWord[0].toUpperCase() + K.setWord.slice(1)} của tôi</h3>
+            <h3 className="lib-h">{K.setWord[0].toUpperCase() + K.setWord.slice(1)} của tôi <span className="lib-count">{mine.length}</span></h3>
             {mine.length ? <ul className="lib-list">{mine.map(setRow)}</ul>
               : <p className="muted">{f ? 'Không có bộ nào khớp.' : 'Chưa có bộ nào.'}</p>}
           </section>
           {shared.length > 0 && (
             <section>
-              <h3 className="lib-h">Được chia sẻ với tôi</h3>
+              <h3 className="lib-h">Được chia sẻ với tôi <span className="lib-count">{shared.length}</span></h3>
               <ul className="lib-list">{shared.map(setRow)}</ul>
             </section>
           )}
