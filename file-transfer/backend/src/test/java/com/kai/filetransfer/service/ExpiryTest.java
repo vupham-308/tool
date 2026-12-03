@@ -99,4 +99,15 @@ class ExpiryTest {
         assertThat(RedisExpiry.key(ExpiryScheduler.Kind.FILE, id)).isEqualTo("ft:exp:file:" + id);
         assertThat(RedisExpiry.key(ExpiryScheduler.Kind.NOTE, id)).isEqualTo("ft:exp:note:" + id);
     }
+
+    @Test
+    void onlySafeTypesArePreviewedInline() {
+        assertThat(FileService.viewable("image/png")).isTrue();
+        assertThat(FileService.viewable("VIDEO/MP4")).isTrue();
+        assertThat(FileService.viewable("application/pdf")).isTrue();
+        assertThat(FileService.viewable("image/svg+xml")).isFalse();
+        assertThat(FileService.viewable("text/html")).isFalse();
+        assertThat(FileService.viewable("application/octet-stream")).isFalse();
+        assertThat(FileService.viewable(null)).isFalse();
+    }
 }

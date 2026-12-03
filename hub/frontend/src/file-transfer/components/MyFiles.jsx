@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { downloadUrl, shareLink } from '../cloud.js';
-import { fmtBytes, fmtDateTime, fmtRemaining } from '../format.js';
+import { downloadUrl, shareLink, viewUrl } from '../cloud.js';
+import { fmtBytes, fmtDateTime } from '../format.js';
 import { MAX_NOTE, Notes } from '../notes.js';
 import RetentionPicker from './RetentionPicker.jsx';
 import { CopyButton } from './StoragePanel.jsx';
@@ -56,7 +56,7 @@ function MyFilesBody({ auth, cloud, config }) {
   const [busy, setBusy] = useState(false);
   const [uploads, setUploads] = useState([]);
   const [extending, setExtending] = useState(null);   // { key, minutes }
-  const [, tick] = useState(0);
+  const [preview, setPreview] = useState(null);       // file being previewed
   const inputRef = useRef(null);
 
   const refresh = useCallback(async () => {
@@ -74,12 +74,11 @@ function MyFilesBody({ auth, cloud, config }) {
   useEffect(() => {
     refresh();
     const r = setInterval(refresh, 30_000);
-    const t = setInterval(() => tick((x) => x + 1), 15_000);
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', refresh);
     return () => {
-      clearInterval(r); clearInterval(t);
+      clearInterval(r);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', refresh);
     };
@@ -179,23 +178,29 @@ function MyFilesBody({ auth, cloud, config }) {
       </section>
 
       <section className="my-list" aria-labelledby="my-list-h">
-        <div className="xfers-head">
-          <h2 id="my-list-h">Đã lưu {items.length ? <span className="muted">({items.length})</span> : null}</h2>
+        <div className="my-list-head">
+          <h2 id="my-list-h">Đã lưu {items.length ? <span className="count">{items.length}</span> : null}</h2>
           <button type="button" className="link-btn" onClick={refresh}>Làm mới</button>
         </div>
         {error && <p className="err">{error}</p>}
 
         {uploads.map((u) => (
-          <article key={u.key} className={'my-item file ' + u.status}>
-            <div className="my-item-head">
-              <span className="my-type">FILE</span>
+          <article key={u.key} className={'my-item ' + u.status}>
+            <div className="my-thumb icon" aria-hidden="true">{u.status === 'uploading' ? '↑' : '!'}</div>
+            <div className="my-main">
               <span className="fname" title={u.name}>{u.name}</span>
-              <span className="fsize">{u.status === 'uploading' ? `${Math.floor((u.done / Math.max(1, u.size)) * 100)}% · ` : ''}{fmtBytes(u.size)}</span>
+              <span className="my-meta">
+                {u.status === 'uploading' ? `Đang tải lên ${Math.floor((u.done / Math.max(1, u.size)) * 100)}% · ` : ''}{fmtBytes(u.size)}
+              </span>
               {u.status === 'uploading'
-                ? <button type="button" className="link-btn" onClick={() => u.controller.abort()}>Huỷ</button>
-                : <span className="err">{u.error}</span>}
+                ? <div className="bar"><i style={{ width: `${(u.done / Math.max(1, u.size)) * 100}%` }} /></div>
+                : <span className="err small">{u.error}</span>}
             </div>
-            {u.status === 'uploading' && <div className="bar"><i style={{ width: `${(u.done / Math.max(1, u.size)) * 100}%` }} /></div>}
+            <div className="my-actions-col">
+              {u.status === 'uploading'
+                ? <button type="button" className="btn small ghost" onClick={() => u.controller.abort()}>Huỷ</button>
+                : <button type="button" className="btn small ghost" aria-label="Bỏ" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>Bỏ</button>}
+            </div>
           </article>
         ))}
 
@@ -205,39 +210,37 @@ function MyFilesBody({ auth, cloud, config }) {
         {items.map((it) => {
           const exp = it.kind === 'text' ? it.n.expiresAt : it.f.expiresAt;
           const minutes = it.kind === 'text' ? it.n.retentionMinutes : it.f.retentionMinutes;
-          const soon = exp && new Date(exp).getTime() - Date.now() < 2 * 60000;
+          const ready = it.kind === 'file' && it.f.status === 'READY';
           return (
             <article key={it.key} className={'my-item ' + it.kind}>
-              {it.kind === 'text' ? (
-                <pre className="text-body">{it.n.text}</pre>
-              ) : (
-                <div className="my-item-head">
-                  <span className="my-type">FILE</span>
-                  <span className="fname" title={it.f.name}>{it.f.name}</span>
-                  <span className="fsize">{fmtBytes(it.f.size)}{it.f.downloadCount ? ` · ${it.f.downloadCount} lượt tải` : ''}</span>
-                </div>
-              )}
-              <div className="note-foot">
-                <span className={'fmeta' + (soon ? ' soon' : '')} title={exp ? 'Hết hạn lúc ' + fmtDateTime(exp) : ''}>
-                  {it.kind === 'text' ? 'Text' : 'File'} · lưu lúc {fmtDateTime(it.at)}
-                  {it.kind === 'file' && it.f.status === 'UPLOADING' ? ' · đang tải lên…' : exp ? ' · hết hạn: ' + fmtRemaining(exp) : ''}
-                </span>
-                <span className="actions">
-                  {it.kind === 'text' && <CopyButton text={it.n.text} label="Chép" />}
-                  {it.kind === 'file' && it.f.status === 'READY' && (
-                    <>
-                      <a className="btn small ghost" href={downloadUrl(it.f.shareToken)}>Tải về</a>
-                      <CopyButton text={shareLink(it.f.shareToken)} />
-                    </>
+              {it.kind === 'file' && <Thumb f={it.f} onOpen={() => setPreview(it.f)} />}
+              <div className="my-main">
+                {it.kind === 'text'
+                  ? <pre className="my-text">{it.n.text}</pre>
+                  : (
+                    <button type="button" className="fname link-like" title={it.f.name} disabled={!ready || !previewKind(it.f)}
+                      onClick={() => setPreview(it.f)}>{it.f.name}</button>
                   )}
-                  <button type="button" className="btn small ghost"
-                    onClick={() => setExtending(extending?.key === it.key ? null : { key: it.key, minutes: minutes || DEFAULT })}>Gia hạn</button>
-                  <button type="button" className="btn small ghost danger"
-                    onClick={() => act(() => (it.kind === 'text' ? notesApi.remove(it.n.id) : cloud.remove(it.f.id)))}>Xoá</button>
-                </span>
+                {it.kind === 'file' && (
+                  <span className="my-meta">
+                    {fmtBytes(it.f.size)}{it.f.downloadCount ? ` · ${it.f.downloadCount} lượt tải` : ''}
+                  </span>
+                )}
+                {it.kind === 'file' && it.f.status === 'UPLOADING'
+                  ? <span className="my-exp">đang tải lên…</span>
+                  : <Countdown iso={exp} />}
+              </div>
+              <div className="my-actions-col">
+                {it.kind === 'text' && <CopyButton text={it.n.text} label="Chép" />}
+                {ready && <a className="btn small ghost" href={downloadUrl(it.f.shareToken)}>Tải về</a>}
+                {ready && <CopyButton text={shareLink(it.f.shareToken)} />}
+                <button type="button" className="btn small ghost"
+                  onClick={() => setExtending(extending?.key === it.key ? null : { key: it.key, minutes: minutes || DEFAULT })}>Gia hạn</button>
+                <button type="button" className="btn small ghost danger"
+                  onClick={() => act(() => (it.kind === 'text' ? notesApi.remove(it.n.id) : cloud.remove(it.f.id)))}>Xoá</button>
               </div>
               {extending?.key === it.key && (
-                <div className="extend">
+                <div className="extend my-extend">
                   <span className="muted">Lưu thêm kể từ bây giờ:</span>
                   <RetentionPicker value={extending.minutes} onChange={(m) => setExtending({ key: it.key, minutes: m })} maxMinutes={max} />
                   <button type="button" className="btn small" disabled={!extending.minutes}
@@ -252,6 +255,101 @@ function MyFilesBody({ auth, cloud, config }) {
           );
         })}
       </section>
+      {preview && <Preview f={preview} onClose={() => setPreview(null)} />}
     </div>
+  );
+}
+
+/** What kind of preview a stored file gets (null = none, only download). */
+function previewKind(f) {
+  const t = (f.type || '').toLowerCase();
+  if (/^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(t)) return 'image';
+  if (/^video\/(mp4|webm|ogg|quicktime)$/.test(t)) return 'video';
+  if (t.startsWith('audio/')) return 'audio';
+  if (t === 'application/pdf') return 'pdf';
+  if (t === 'text/plain') return 'text';
+  return null;
+}
+
+const EXT_LABEL = { pdf: 'PDF', audio: '♪', text: 'TXT' };
+
+/** Small preview square: the picture itself, a video's first frame, or a type label. Click = full preview. */
+function Thumb({ f, onOpen }) {
+  const kind = f.status === 'READY' ? previewKind(f) : null;
+  const [broken, setBroken] = useState(false);
+  if (!kind || broken) {
+    const ext = (f.name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
+    return <div className="my-thumb icon" aria-hidden="true">{EXT_LABEL[kind] || ext}</div>;
+  }
+  return (
+    <button type="button" className="my-thumb" title="Xem nhanh" onClick={onOpen}>
+      {kind === 'image' && <img src={viewUrl(f.shareToken)} alt="" loading="lazy" onError={() => setBroken(true)} />}
+      {kind === 'video' && (
+        <>
+          <video src={viewUrl(f.shareToken) + '#t=0.5'} preload="metadata" muted playsInline onError={() => setBroken(true)} />
+          <span className="play" aria-hidden="true">▶</span>
+        </>
+      )}
+      {(kind === 'audio' || kind === 'pdf' || kind === 'text') && <span className="lbl">{EXT_LABEL[kind]}</span>}
+    </button>
+  );
+}
+
+/** Full preview of a stored file: picture, video, audio, PDF or text, straight from R2. */
+function Preview({ f, onClose }) {
+  const ref = useRef(null);
+  const [text, setText] = useState(null);
+  const kind = previewKind(f);
+  const url = viewUrl(f.shareToken);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  useEffect(() => {
+    if (kind !== 'text') return;
+    fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status)))).then(setText, () => setText('Không đọc được file.'));
+  }, [kind, url]);
+  let body;
+  if (kind === 'image') body = <img src={url} alt={f.name} />;
+  else if (kind === 'video') body = <video src={url} controls autoPlay playsInline />;
+  else if (kind === 'audio') body = <audio src={url} controls autoPlay />;
+  else if (kind === 'pdf') body = <iframe src={url} title={f.name} />;
+  else body = <pre className="preview-text">{text ?? 'Đang tải…'}</pre>;
+  return (
+    <dialog ref={ref} className="preview" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
+      <div className="preview-head">
+        <span className="fname" title={f.name}>{f.name}</span>
+        <span className="fsize">{fmtBytes(f.size)}</span>
+        <a className="btn small ghost" href={downloadUrl(f.shareToken)}>Tải về</a>
+        <button type="button" className="link-btn" aria-label="Đóng" onClick={() => ref.current?.close()}>✕</button>
+      </div>
+      <div className="preview-body">{body}</div>
+    </dialog>
+  );
+}
+
+/** "còn 4:59" / "còn 2 giờ 03:15" / "còn 6 ngày 04:10:09", ticking every second; amber under 2 min, red when expired. */
+function Countdown({ iso }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (!iso) return null;
+  const end = new Date(iso).getTime();
+  const left = Math.max(0, Math.floor((end - now) / 1000));
+  const pad = (n) => String(n).padStart(2, '0');
+  const d = Math.floor(left / 86400);
+  const h = Math.floor((left % 86400) / 3600);
+  const m = Math.floor((left % 3600) / 60);
+  const sec = left % 60;
+  let txt;
+  if (left === 0) txt = 'đã hết hạn';
+  else if (d > 0) txt = `còn ${d} ngày ${pad(h)}:${pad(m)}:${pad(sec)}`;
+  else if (h > 0) txt = `còn ${h} giờ ${pad(m)}:${pad(sec)}`;
+  else txt = `còn ${m}:${pad(sec)}`;
+  const cls = left === 0 ? ' gone' : left < 120 ? ' soon' : '';
+  return (
+    <span className={'my-exp' + cls}>
+      <span className="dot" aria-hidden="true" />{txt}
+      <span className="at">· hết hạn {fmtDateTime(iso)}</span>
+    </span>
   );
 }

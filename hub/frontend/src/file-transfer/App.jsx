@@ -126,7 +126,7 @@ export default function App() {
 
   return (
     <>
-    <tb-topbar current="send" home="../" auth-url={config?.authUrl || undefined} />
+    <tb-topbar current="send" home="../" auth-url={config?.authUrl || '/user-service'} />
     <main className="tb-page wrap">
       <header className="tb-head">
         <div className="tb-tile"><tb-art name="send" /></div>

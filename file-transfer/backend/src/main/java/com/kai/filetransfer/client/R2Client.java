@@ -74,6 +74,18 @@ public class R2Client {
                 ttl.toSeconds(), Instant.now());
     }
 
+    /**
+     * Presigned GET that the browser shows instead of saving (previews): "inline" + the file's content type.
+     * Only for previewable types (see FileService.viewUrl); served from R2's own domain, never from the app's.
+     */
+    public String presignView(String key, String fileName, String contentType, Duration ttl) {
+        String ascii = fileName.replaceAll("[^\\x20-\\x7e]", "_").replace("\"", "'").replace("\\", "_");
+        String disposition = "inline; filename=\"" + ascii + "\"; filename*=UTF-8''" + SigV4.encode(fileName);
+        return signer.presign("GET", scheme, host, path(key),
+                Map.of("response-content-disposition", disposition, "response-content-type", contentType),
+                ttl.toSeconds(), Instant.now());
+    }
+
     // ---------- server-side calls ----------
 
     public String createMultipartUpload(String key, String contentType) {

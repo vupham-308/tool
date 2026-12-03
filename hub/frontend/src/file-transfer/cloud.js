@@ -121,6 +121,9 @@ export const shareLink = (token) => {
 
 export const downloadUrl = (token) => new URL(`api/files/s/${token}/download`, window.location.href).toString();
 
+/** Shows the file in the browser (thumbnails / previews): images, video, audio, PDF, plain text. */
+export const viewUrl = (token) => new URL(`api/files/s/${token}/view`, window.location.href).toString();
+
 export function fetchShared(token) {
   return fetch(`api/files/s/${encodeURIComponent(token)}`).then(json);
 }

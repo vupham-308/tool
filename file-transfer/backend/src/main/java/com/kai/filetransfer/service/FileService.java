@@ -272,6 +272,28 @@ public class FileService {
         return r2.presignDownload(f.getObjectKey(), f.getFileName(), DOWNLOAD_URL_TTL);
     }
 
+    /** Types shown in the browser (previews); anything else is only downloaded. */
+    private static final java.util.regex.Pattern VIEWABLE =
+            java.util.regex.Pattern.compile("^(image/(png|jpeg|gif|webp|avif|bmp)|video/(mp4|webm|ogg|quicktime)|audio/[a-z0-9.+-]+|application/pdf|text/plain)$");
+
+    public static boolean viewable(String contentType) {
+        return contentType != null && VIEWABLE.matcher(contentType.toLowerCase(java.util.Locale.ROOT)).matches();
+    }
+
+    /**
+     * Presigned R2 URL that shows the file in the browser (thumbnail / preview), 10 minutes. Not counted as a download.
+     * 415 for types that are not previewable (they are only downloaded).
+     */
+    @Transactional(readOnly = true)
+    public String viewUrl(String token) {
+        requireEnabled();
+        StoredFile f = shared(token);
+        if (!viewable(f.getContentType())) {
+            throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "This file type cannot be previewed.");
+        }
+        return r2.presignView(f.getObjectKey(), f.getFileName(), f.getContentType().toLowerCase(java.util.Locale.ROOT), DOWNLOAD_URL_TTL);
+    }
+
     // ---------- automatic deletion ----------
 
     /**

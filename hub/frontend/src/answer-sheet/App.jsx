@@ -128,7 +128,7 @@ export default function App() {
 
   return (
     <>
-    <tb-topbar current="pdf" home="../" />
+    <tb-topbar current="pdf" home="../" auth-url="/user-service" />
     <main className="tb-page wrap">
       <header className="tb-head">
         <div className="tb-tile"><tb-art name="pdf" /></div>
