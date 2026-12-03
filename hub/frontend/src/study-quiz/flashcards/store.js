@@ -161,6 +161,7 @@ class ServerStore {
       s.ownerEmail = x.ownerEmail;
       s.questionCount = x.questionCount;
       s.correctCount = x.correctCount;
+      s.answeredCount = x.answeredCount || 0;
       s.updatedAt = x.updatedAt;
       if (!s.loaded) { s.name = x.name; s.version = x.version; }
       return s;

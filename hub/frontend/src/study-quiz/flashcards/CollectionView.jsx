@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { ShareButton } from './SharePanel.jsx';
-import { groupStats, setStats } from './LibraryView.jsx';
+import { groupStats, pctText, setStats } from './LibraryView.jsx';
 import { fmtAgo, fmtDateTime } from './utils.js';
 
-const pct = (known, total) => (total ? Math.round((known / total) * 100) : 0);
+// Bar width, not rounded (3 of 656 still shows a sliver)
+const width = (n, total) => (total ? Math.min(100, (n / total) * 100) : 0) + '%';
 const kindOf = (s) => (s?.kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD');
 
 /**
@@ -113,8 +114,14 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
           </p>
         </div>
         <div className="mastery">
-          <div className="row"><span>Đã thuộc</span><span className="mono">{st.known} / {st.total}</span></div>
-          <div className="bar"><i style={{ width: pct(st.known, st.total) + '%' }} /></div>
+          <div className="row">
+            <span>Đã làm</span>
+            <span className="mono">{st.answered} / {st.total} · {pctText(st.answered, st.total)}</span>
+          </div>
+          <div className="bar"><i style={{ width: width(st.answered, st.total) }} /></div>
+          <div className="row muted" style={{ fontSize: 13 }}>
+            <span>Đã thuộc</span><span className="mono">{st.known} / {st.total} · {pctText(st.known, st.total)}</span>
+          </div>
         </div>
         <div className="actions">
           <button className="btn primary" type="button" disabled={!st.open} onClick={onStudy}>Học cả folder</button>
@@ -205,8 +212,9 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
                         {ss.total} {K.unit}{s.role !== 'OWNER' ? ' · được chia sẻ' : ''}
                         {s.updatedAt && <span title={'Cập nhật lúc ' + fmtDateTime(s.updatedAt)}> · cập nhật {fmtAgo(s.updatedAt)}</span>}
                       </span>
-                      <span className="lib-mastery"><span className="mono">{pct(ss.known, ss.total)}%</span>
-                        <div className="bar"><i style={{ width: pct(ss.known, ss.total) + '%' }} /></div></span>
+                      <span className="lib-mastery" title={`Đã làm ${ss.answered}/${ss.total} · đã thuộc ${ss.known}/${ss.total}`}>
+                        <span className="mono">{ss.answered}/{ss.total} · {pctText(ss.answered, ss.total)}</span>
+                        <div className="bar"><i style={{ width: width(ss.answered, ss.total) }} /></div></span>
                     </button>
                     {order}
                   </li>

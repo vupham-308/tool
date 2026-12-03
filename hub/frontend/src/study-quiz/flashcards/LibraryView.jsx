@@ -3,8 +3,10 @@ import { fmtAgo, noMarks } from './utils.js';
 
 /** Counts of a set from the list (or from its cards once loaded). */
 export function setStats(s) {
-  if (s.loaded) return { total: s.cards.length, known: s.cards.filter((c) => c.known).length };
-  return { total: s.questionCount || 0, known: s.correctCount || 0 };
+  if (s.loaded) {
+    return { total: s.cards.length, known: s.cards.filter((c) => c.known).length, answered: s.cards.filter((c) => c.answered).length };
+  }
+  return { total: s.questionCount || 0, known: s.correctCount || 0, answered: s.answeredCount || 0 };
 }
 
 /** Counts of a group: sum over the member sets the user can open (others are locked). */
@@ -12,6 +14,7 @@ export function groupStats(g, sets) {
   const byId = new Map(sets.map((s) => [s.id, s]));
   let total = 0;
   let known = 0;
+  let answered = 0;
   let open = 0;
   for (const id of g.setIds || []) {
     const s = byId.get(id);
@@ -19,12 +22,20 @@ export function groupStats(g, sets) {
     const st = setStats(s);
     total += st.total;
     known += st.known;
+    answered += st.answered;
     open++;
   }
-  return { total, known, open, locked: (g.setIds || []).length - open };
+  return { total, known, answered, open, locked: (g.setIds || []).length - open };
 }
 
 const pct = (known, total) => (total ? Math.round((known / total) * 100) : 0);
+
+/** "0%", "0,5%", "12%": one decimal under 10% so a few questions out of hundreds still show. */
+export function pctText(n, total) {
+  const v = total ? (n / total) * 100 : 0;
+  if (!v) return '0%';
+  return (v < 10 ? (Math.floor(v * 10) / 10).toString().replace('.', ',') : Math.round(v)) + '%';
+}
 
 function Bar({ known, total }) {
   return <div className="bar"><i style={{ width: pct(known, total) + '%' }} /></div>;
