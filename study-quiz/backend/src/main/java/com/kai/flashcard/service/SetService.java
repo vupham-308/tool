@@ -48,6 +48,8 @@ import com.kai.flashcard.repository.QuestionProgressRepository;
 import com.kai.flashcard.repository.QuestionRepository;
 import com.kai.flashcard.repository.QuestionSetRepository;
 import com.kai.flashcard.repository.SetShareRepository;
+import com.kai.flashcard.repository.TestAnswerRepository;
+import com.kai.flashcard.repository.TestAttemptRepository;
 import com.kai.flashcard.util.UuidV8;
 
 /**
@@ -71,12 +73,16 @@ public class SetService {
     private final SetAccessService access;
     private final AppProperties.Limits limits;
     private final Clock clock;
+    private final TestAttemptRepository tests;
+    private final TestAnswerRepository testAnswers;
 
     public SetService(QuestionSetRepository sets, QuestionRepository questions, QuestionProgressRepository progress,
                       ProgressRoundRepository rounds, ProgressHistoryRepository history, SetShareRepository shares,
                       CollectionRepository groups, CollectionSetRepository groupSets, CollectionShareRepository groupShares,
                       SetAccessService access, AppProperties props, Clock clock, QuestionFlagRepository flags,
-                      SubsetService subsets) {
+                      SubsetService subsets, TestAttemptRepository tests, TestAnswerRepository testAnswers) {
+        this.tests = tests;
+        this.testAnswers = testAnswers;
         this.flags = flags;
         this.subsets = subsets;
         this.sets = sets;
@@ -256,6 +262,8 @@ public class SetService {
         flags.deleteBySetId(setId);
         history.deleteBySetId(setId);   // before rounds: the delete query relies on round ids
         rounds.deleteBySetId(setId);
+        testAnswers.deleteBySetId(setId);   // before the tests: the delete query relies on their ids
+        tests.deleteBySetId(setId);
         shares.deleteBySetId(setId);
         groupSets.deleteBySetId(setId);   // leaves every group
         questions.deleteBySetId(setId);

@@ -67,6 +67,7 @@ Gửi `Authorization: Bearer <accessToken của user-service>`. Mỗi người c
 | `PUT` / `DELETE /api/sets/{id}/flags/{questionId}` | Gắn / bỏ cờ một câu (của riêng mình, mọi quyền xem được bộ) → 204, gọi lại không lỗi. `GET /api/sets/{id}` trả `flags`: id các câu mình đã gắn cờ. Đặt lại tiến độ **không** xoá cờ; xoá câu, xoá bộ, rời / bị thu hồi bộ thì xoá |
 | `GET /api/sets/{id}/rounds` | Lịch sử các lượt đã kết thúc, mới nhất trước |
 | `GET /api/sets/{id}/rounds/{roundId}` | Một lượt: tóm tắt + đáp án cuối cùng của từng câu |
+| `…/api/sets/{id}/tests/**`, `…/api/subsets/{id}/tests/**` | Bài kiểm tra (tab Kiểm tra), tách khỏi tiến độ học: xem mục **Bài kiểm tra** bên dưới |
 
 **Câu hỏi** (`questions[]`), id bỏ trống = câu mới, có id của câu đang có = sửa câu đó:
 
@@ -114,6 +115,23 @@ GET /api/sets/{id}/rounds/{roundId}
 - Mỗi người, mỗi bộ giữ tối đa `MAX_ROUNDS_PER_SET` (50) lượt gần nhất; lượt cũ hơn bị xoá.
 - Lịch sử giữ nguyên dù câu hỏi bị sửa / xoá sau đó (`progress` của lượt có thể chứa id câu không còn trong bộ).
 - Xoá bộ thì xoá luôn lịch sử của bộ.
+
+**Bài kiểm tra** (tab Kiểm tra) **tách hẳn** khỏi tiến độ học: không ghi `question_progress`, không đổi "Đã thuộc".
+Bộ con dùng cùng các API dưới `/api/subsets/{id}/tests` (id câu = id câu của bộ con).
+
+| API | Mô tả |
+|---|---|
+| `POST …/tests` `{settings, questions: [{questionId, type, dir, truth}]}` | Tạo bài (thay bài đang làm dở nếu có) → 201 bài + câu. Trình duyệt tự chọn / xáo câu; `type`: `choice` (câu CHOICE) / `mc` / `tf` / `written` (thẻ Key – Đáp án), `dir`: `k2a` / `a2k`, `truth`: câu Đúng/Sai đưa ra đáp án thật hay không |
+| `GET …/tests/current` | Bài đang làm dở (200) hoặc 204; bỏ dở quá 30 ngày thì bị xoá |
+| `PATCH …/tests/{t}` `{currentIndex, durationMs, answers: [{position, answer, answeredAt}]}` | Lưu bài đang làm → 204. Đáp án mới hơn (`answeredAt`) thắng; `durationMs` chỉ tăng, tối đa bằng thời gian từ lúc tạo bài. Bài đã nộp / đã xoá → 409 / 404 |
+| `POST …/tests/{t}/submit` (cùng body) | Nộp bài, máy chủ chấm: `choice` theo đáp án đúng hiện tại, `mc` chọn đúng thẻ của câu, `tf` khớp `truth`, `written` theo `correct` trình duyệt gửi (chấm gần đúng). Bỏ trống = sai, không tính là đã trả lời |
+| `PUT …/tests/{t}/answers/{position}/accept` | "Tính là đúng" cho câu tự luận sau khi nộp |
+| `DELETE …/tests/{t}` | Huỷ bài đang làm / xoá bài khỏi lịch sử |
+| `GET …/tests`, `GET …/tests/{t}` | Bài đã nộp (mới nhất trước) / một bài với từng câu |
+
+`answer`: `choice` → `["o1", …]`, `mc` → id thẻ đã chọn, `tf` → `true` / `false`, `written` → chữ; `null` = bỏ trống.
+Thứ tự đáp án **không** lưu (mở lại bài thì xáo lại), đáp án đã chọn giữ theo id. Mỗi người mỗi bộ giữ tối đa
+`MAX_TESTS_PER_SET` (50) bài đã nộp. Xoá bộ / bộ con, rời / bị thu hồi bộ thì xoá bài kiểm tra.
 
 ## Chia sẻ bộ cho tài khoản khác
 
@@ -176,7 +194,7 @@ Học cả nhóm không cần API riêng: giao diện tải từng bộ (`GET /a
 **Bảng** (Hibernate tự tạo / thêm cột khi khởi động, `ddl-auto=update`): `question_sets`, `questions`
 (cột `content` kiểu JSON/jsonb giữ phần riêng theo loại), `question_progress` (lượt đang học, khoá chính
 `user_id + question_id`), `progress_rounds` (mỗi lượt đã kết thúc 1 dòng), `progress_history`
-(đáp án cuối của từng câu trong lượt, khoá chính `round_id + question_id`), `set_shares` (chia sẻ: `set_id + grantee_email`
+(đáp án cuối của từng câu trong lượt, khoá chính `round_id + question_id`), `test_attempts` (mỗi bài kiểm tra 1 dòng: `status` `IN_PROGRESS` / `SUBMITTED`, `settings` JSON, số câu, đã trả lời, đúng, `current_index`, `duration_ms`, thời điểm tạo / lưu / nộp), `test_answers` (từng câu của bài theo thứ tự, khoá chính `attempt_id + position`: `question_id`, `type`, `dir`, `truth`, `answer` JSON, `is_correct`, `answered_at`), `set_shares` (chia sẻ: `set_id + grantee_email`
 duy nhất, `grantee_user_id` gắn ở lần mở đầu), `collections`, `collection_sets` (`collection_id + set_id` duy nhất,
 `position`), `collection_shares` (giống `set_shares`). `question_flags` (cờ của từng người, khoá chính `user_id + question_id`), `subsets` (bộ con: `parent_id`, `owner_id`, tên), `subset_items` (câu của bộ con: id riêng, `question_id` của bộ cha, `position`). `question_sets.owner_email`: email chủ bộ lúc tạo (bộ tạo trước khi có cột này: null).
 `ddl-auto=update` **không** xoá / đổi tên cột, đổi kiểu hay chuyển dữ liệu — những việc đó phải chạy SQL tay.
@@ -254,7 +272,7 @@ trên VPS. Workflow gói các biến thành base64 (ẩn trong log), gửi qua S
 | Variable | `AUTH_JWKS_URL` | | `http://user-service:8080/.well-known/jwks.json` (container user-service cùng mạng Docker dùng chung) |
 | Variable | `AUTH_ISSUER` | | `user-service` (phải trùng `JWT_ISSUER` của user-service) |
 | Variable | `AUTH_PUBLIC_URL` | | `/user-service` (trình duyệt gọi để đăng nhập) |
-| Variable | `MAX_SETS_PER_USER`, `MAX_QUESTIONS_PER_SET`, `MAX_OPTIONS`, `MAX_PROGRESS_BATCH`, `MAX_ROUNDS_PER_SET`, `MAX_SHARES_PER_SET` | | 500, 2000, 20, 500, 50, 100 |
+| Variable | `MAX_SETS_PER_USER`, `MAX_QUESTIONS_PER_SET`, `MAX_OPTIONS`, `MAX_PROGRESS_BATCH`, `MAX_ROUNDS_PER_SET`, `MAX_TESTS_PER_SET`, `MAX_SHARES_PER_SET` | | 500, 2000, 20, 500, 50, 50, 100 |
 | Variable | `STUDY_QUIZ_JAVA_OPTS` | | `-XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp` |
 | Variable | `DB_HOST`, `DB_PORT` | | `postgres`, `5432` (dùng chung với user-service) |
 
@@ -296,4 +314,5 @@ Không dùng Docker: backend chạy bằng systemd (xem đầu file `deploy/stud
 | `MAX_OPTIONS` | 20 | Số đáp án tối đa mỗi câu `CHOICE` |
 | `MAX_PROGRESS_BATCH` | 500 | Số câu tối đa mỗi lần gửi tiến độ |
 | `MAX_ROUNDS_PER_SET` | 50 | Số lượt lịch sử giữ lại mỗi người mỗi bộ |
+| `MAX_TESTS_PER_SET` | 50 | Số bài kiểm tra đã nộp giữ lại mỗi người mỗi bộ |
 | `MAX_SHARES_PER_SET` | 100 | Số tài khoản được chia sẻ tối đa mỗi bộ |

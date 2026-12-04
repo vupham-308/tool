@@ -39,6 +39,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.danger.solid{background:var(--bad);color:var(--ink-dark,#1A1F35)}
 .btn.danger:hover{background:var(--bad-soft)}
 .btn.danger.solid:hover{background:var(--bad);filter:brightness(1.06)}
+.btn.danger.solid.armed{box-shadow:0 0 0 3px var(--bad-soft);animation:armed-pulse 1s ease-in-out infinite}
+@keyframes armed-pulse{50%{filter:brightness(1.15)}}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 .btn.sm{min-height:32px;padding:0 13px;font-size:13px}
 .toggle[aria-pressed="true"]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 60%,transparent);color:var(--accent-text, var(--accent))}
@@ -281,6 +283,10 @@ details ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted);ma
 @media (prefers-reduced-motion:reduce){.status.busy::before{animation:none}}
 .status.err{color:var(--bad)}
 .inline-confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
+.learn.test-one{max-width:none;margin:0}
+.history-h{font-size:15px;margin:8px 0 -4px}
+.test-head-r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.test-head .eyebrow b{color:var(--text)}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--text);color:var(--bg);box-shadow:0 12px 30px -8px rgba(0,0,0,.6);
   padding:10px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;font-size:14px;z-index:20;max-width:calc(100% - 32px)}

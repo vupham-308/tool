@@ -1,78 +1,355 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
-import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, norm, readShuffle, shuffle, writeShuffle } from './utils.js';
+import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, isTyping, norm, readShuffle, shuffle, writeShuffle } from './utils.js';
 
 const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm' };
 
-export default function TestView({ set, commit, onTab, studyCards, kind, onFlag, navHead }) {
+/**
+ * Red button that only acts on the 2nd click (within 3 s): the 1st click asks "Bấm lần nữa để hủy", so a stray click
+ * does not throw away the test being done.
+ */
+function ConfirmTwiceBtn({ onConfirm, children }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return undefined;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <button className={'btn danger solid sm' + (armed ? ' armed' : '')} type="button" aria-live="polite"
+      onClick={() => { if (armed) onConfirm(); else setArmed(true); }} onBlur={() => setArmed(false)}>
+      {armed ? 'Bấm lần nữa để hủy' : children}
+    </button>
+  );
+}
+
+/*
+ * A test ("Kiểm tra") is kept apart from the study progress: it never changes "Đã thuộc".
+ * With a server (api): the test is created there when it starts (questions in the test's order), saved while being
+ * done and graded there when handed in (then it is in "Lịch sử"). The options of a question are not saved: they are
+ * shuffled again when the test is opened again, the answer is kept by id.
+ *   - this browser: the whole test in localStorage every 7 s and on leaving the tab (survives a crash / no network)
+ *   - server: changed answers every 7 s, the time spent every 30 s while the test is on screen, and right away
+ *     (keepalive) when the tab is hidden or closed
+ * Time spent: counted while the "Kiểm tra" tab is on screen in a shown browser tab.
+ * Without a server (a whole group studied at once): only this browser's localStorage.
+ */
+const LS_TEST = 'study-quiz.test:';
+const LOCAL_EVERY = 7_000;
+const BEAT_EVERY = 30_000;
+const readLocal = (id) => { try { return JSON.parse(localStorage.getItem(LS_TEST + id) || 'null'); } catch { return null; } };
+const writeLocal = (id, v) => {
+  try { if (v) localStorage.setItem(LS_TEST + id, JSON.stringify(v)); else localStorage.removeItem(LS_TEST + id); } catch { /* full / private mode */ }
+};
+
+/** Answer as the server keeps it (null = blank). mc: the picked card's id (its key). */
+const toWire = (q) => {
+  if (q.type === 'choice') return q.user.length ? q.user : null;
+  if (q.type === 'mc' || q.type === 'tf') return q.user ?? null;
+  const s = String(q.user ?? '').trim();
+  return s || null;
+};
+
+/** One question of the test from its saved form (it: { questionId, type, dir, truth }) and the answer kept. */
+function makeQ(c, it, pos, cards, mixOpts, user, at) {
+  if (it.type === 'choice') {
+    const ids = Array.isArray(user) ? user.filter((id) => c.options.some((o) => o.id === id)) : [];
+    return { pos, at, card: c, type: 'choice', dir: 'k2a', prompt: c.k, answer: answerText(c), opts: mixOpts ? shuffle(c.options) : [...c.options], user: ids, ok: null };
+  }
+  const flashPool = cards.filter(isFlash);
+  const pf = it.dir === 'k2a' ? 'k' : 'a';
+  const af = it.dir === 'k2a' ? 'a' : 'k';
+  const q = { pos, at, card: c, type: it.type, dir: it.dir, prompt: c[pf], answer: c[af], user: null, ok: null };
+  if (it.type === 'mc') {
+    q.opts = buildOptions(c, af, cards);
+    // The card picked before must be among the (newly drawn) options
+    const was = user != null && cards.find((x) => x.key === user);
+    if (was && !q.opts.some((o) => o.id === was.key)) {
+      const i = q.opts.findIndex((o) => o.id !== c.key);
+      if (i >= 0) q.opts[i] = { id: was.key, text: was[af] };
+    }
+    if (was) q.user = was.key;
+  } else if (it.type === 'tf') {
+    const others = flashPool.filter((x) => x.key !== c.key && norm(x[af]) !== norm(c[af]) && norm(x[pf]) !== norm(c[pf]));
+    q.truth = it.truth !== false || !others.length;
+    q.shown = q.truth ? c[af] : others[Math.floor(Math.random() * others.length)][af];
+    if (typeof user === 'boolean') q.user = user;
+  } else if (typeof user === 'string') q.user = user;
+  return q;
+}
+
+/** Test state (T) from its saved form: { id, settings, items, answers: { pos: { a, at } }, cur, durationMs }. */
+function restoreDoc(doc, cards) {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const mixOpts = doc.settings?.shuffleOpts !== false;
+  const qs = [];
+  doc.items.forEach((it, pos) => {
+    const c = byId.get(it.questionId);
+    if (!c || isChoice(c) !== (it.type === 'choice')) return;   // deleted / changed since: left out
+    const saved = doc.answers?.[pos];
+    qs.push(makeQ(c, it, pos, cards, mixOpts, saved?.a ?? null, saved?.at || null));
+  });
+  if (!qs.length) return null;
+  return {
+    // cur: position in the test (questions left out shift the index on screen)
+    id: doc.id || null, items: doc.items, settings: doc.settings || {}, qs, cur: Math.max(0, qs.findIndex((q) => q.pos >= (doc.cur || 0))),
+    submitted: false, types: doc.settings?.types || [], dir: doc.settings?.dir || 'mix', confirm: false, durationMs: doc.durationMs || 0,
+  };
+}
+
+/** The server's test in the saved form (merged with this browser's copy of it: the newer answer wins). */
+function docFromServer(d, local) {
+  const answers = {};
+  d.answers.forEach((a) => { if (a.answer != null) answers[a.position] = { a: a.answer, at: a.answeredAt }; });
+  const dirty = [];
+  let cur = d.test.currentIndex;
+  let durationMs = d.test.durationMs;
+  if (local?.id === d.test.id) {
+    Object.entries(local.answers || {}).forEach(([pos, x]) => {
+      const s = answers[pos];
+      if (!s || (x.at && (!s.at || x.at > s.at))) { answers[pos] = x; dirty.push(+pos); }
+    });
+    cur = local.cur ?? cur;
+    durationMs = Math.max(durationMs, local.durationMs || 0);
+  }
+  return {
+    doc: { id: d.test.id, settings: d.test.settings || {}, items: d.answers.map((a) => ({ questionId: a.questionId, type: a.type, dir: a.dir, truth: a.truth })), answers, cur, durationMs },
+    dirty,
+  };
+}
+
+/** Time spent on screen, ticking by itself (the rest of the test is not redrawn every second). */
+function Elapsed({ get }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
+  return <span className="mono">{fmtTime(get())}</span>;
+}
+
+export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead, navTitle, active, api, toast }) {
   const [TS, setTS] = useState({ count: null, types: { mc: true, tf: true, written: true }, dir: 'mix' });
   const [T, setT] = useState(null);
+  const [loading, setLoading] = useState(!!api);
+  const [busy, setBusy] = useState(false);
   const resultRef = useRef(null);
+  const TRef = useRef(T);
+  TRef.current = T;
+  const dirty = useRef(new Set());       // positions answered since the last send
+  const lastSent = useRef(0);
+  const sending = useRef(false);
+  const clock = useRef({ base: 0, since: null });
+  const elapsed = useCallback(() => clock.current.base + (clock.current.since ? Date.now() - clock.current.since : 0), []);
+  const doing = !!T && !T.submitted;
+
+  /** The test as kept in this browser. */
+  const saveLocal = useCallback(() => {
+    const t = TRef.current;
+    if (!t || t.submitted) return;
+    const answers = {};
+    t.qs.forEach((q) => { const a = toWire(q); if (a != null) answers[q.pos] = { a, at: q.at }; });
+    writeLocal(set.id, { v: 1, id: t.id, settings: t.settings, items: t.items, answers, cur: t.qs[t.cur]?.pos ?? 0, durationMs: elapsed() });
+  }, [set.id, elapsed]);
+
+  /** Sends what changed (and the time spent). keepalive: the tab is being hidden / closed. */
+  const send = useCallback(async (keepalive = false) => {
+    const t = TRef.current;
+    if (!api || !t?.id || t.submitted || (sending.current && !keepalive)) return;
+    const pos = [...dirty.current];
+    dirty.current.clear();
+    const body = {
+      currentIndex: t.qs[t.cur]?.pos ?? 0, durationMs: elapsed(),
+      answers: pos.map((p) => { const q = t.qs.find((x) => x.pos === p); return { position: p, answer: toWire(q), answeredAt: q.at }; }),
+    };
+    sending.current = true;
+    lastSent.current = Date.now();
+    try {
+      await api.testSave(set.id, t.id, body, keepalive);
+    } catch (e) {
+      if (e.status === 404 || e.status === 409) {   // handed in / cancelled on another device
+        if (TRef.current?.id === t.id) { writeLocal(set.id, null); setT(null); toast?.('Bài kiểm tra này đã được nộp hoặc huỷ ở nơi khác.'); }
+      } else pos.forEach((p) => dirty.current.add(p));   // offline: sent again later
+    } finally {
+      sending.current = false;
+    }
+  }, [api, set.id, elapsed, toast]);
+
+  // Opening the set: go on with the test in progress (server, merged with this browser's copy; offline: the copy)
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !set.cards.length) return;
+    restored.current = true;
+    const local = readLocal(set.id);
+    const go = (doc, dirtyPos = []) => {
+      const t = doc && restoreDoc(doc, set.cards);
+      if (!t) return;
+      clock.current = { base: t.durationMs, since: null };
+      dirtyPos.forEach((p) => dirty.current.add(p));
+      setT(t);
+    };
+    if (!api) { go(local); return; }
+    api.testCurrent(set.id)
+      .then((d) => {
+        if (!d) { writeLocal(set.id, null); return; }   // none on the server (handed in / cancelled elsewhere)
+        const { doc, dirty: newer } = docFromServer(d, local);
+        go(doc, newer);
+      })
+      .catch(() => { if (local?.id) go(local, Object.keys(local.answers || {}).map(Number)); })
+      .finally(() => setLoading(false));
+  }, [api, set.id, set.cards]);
+
+  // Time runs while the test is on screen in a shown browser tab
+  useEffect(() => {
+    const c = clock.current;
+    const run = () => { if (!c.since) c.since = Date.now(); };
+    const stop = () => { if (c.since) { c.base += Date.now() - c.since; c.since = null; } };
+    if (!doing || !active) { stop(); return undefined; }
+    if (!document.hidden) run();
+    const onVis = () => {
+      if (document.hidden) { stop(); saveLocal(); send(true); } else run();
+    };
+    const onLeave = () => { stop(); saveLocal(); send(true); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', onLeave);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', onLeave);
+      stop();
+    };
+  }, [doing, active, saveLocal, send]);
+
+  // Every 7 s: this browser's copy; the server gets new answers, or the time spent every 30 s
+  useEffect(() => {
+    if (!doing) return undefined;
+    const t = setInterval(() => {
+      saveLocal();
+      if (dirty.current.size || (clock.current.since && Date.now() - lastSent.current >= BEAT_EVERY)) send();
+    }, LOCAL_EVERY);
+    return () => clearInterval(t);
+  }, [doing, saveLocal, send]);
+
+  // While doing the test: ← / → previous / next question, 1-9 pick an option of the question on screen
+  useEffect(() => {
+    if (!doing || !active) return undefined;
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e) || document.querySelector('dialog[open]')) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); setT((t) => ({ ...t, cur: Math.min(t.qs.length - 1, t.cur + 1) })); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); setT((t) => ({ ...t, cur: Math.max(0, t.cur - 1) })); }
+      else if (/^[1-9]$/.test(e.key)) document.querySelectorAll('.test-one .opt')[+e.key - 1]?.click();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [doing, active]);
 
   if (!set.cards.length) return <EmptyState message="Bộ thẻ đang trống" onTab={onTab} />;
 
   const flashPool = set.cards.filter(isFlash);
 
-  const startTest = (types, count, dir, onlyKeys, flagOnly) => {
+  /** Makes the test (order, types) and creates it on the server; throws if that fails (shown on the setup screen). */
+  const startTest = async (types, count, dir, onlyKeys, flagOnly) => {
     let pool = set.cards;
     if (onlyKeys) pool = pool.filter((c) => onlyKeys.includes(c.key));
     if (flagOnly) pool = pool.filter((c) => c.flagged);
     const mix = readShuffle(kind, 'test');
     const picked = (mix.q ? shuffle(pool) : pool).slice(0, count);
     const typeSeq = shuffle(picked.map((_, i) => types[i % types.length]));
-    const qs = picked.map((c, i) => {
-      // Custom multiple-choice questions: always asked with their own options
-      if (isChoice(c)) {
-        return { card: c, type: 'choice', dir: 'k2a', prompt: c.k, answer: answerText(c), opts: mix.opts ? shuffle(c.options) : [...c.options], user: [], ok: null };
-      }
+    const items = picked.map((c, i) => {
+      if (isChoice(c)) return { questionId: c.id, type: 'choice', dir: null, truth: null };
       let type = typeSeq[i];
       if (type === 'mc' && flashPool.length < 2) type = 'written';
       const d = dir === 'mix' ? (Math.random() < 0.5 ? 'k2a' : 'a2k') : dir;
-      const pf = d === 'k2a' ? 'k' : 'a';
-      const af = d === 'k2a' ? 'a' : 'k';
-      const q = { card: c, type, dir: d, prompt: c[pf], answer: c[af], user: null, ok: null };
-      if (type === 'mc') q.opts = buildOptions(c, af, set.cards);
-      if (type === 'tf') {
-        const others = flashPool.filter((x) => x.key !== c.key && norm(x[af]) !== norm(c[af]) && norm(x[pf]) !== norm(c[pf]));
-        q.truth = !others.length || Math.random() < 0.5;
-        q.shown = q.truth ? c[af] : others[Math.floor(Math.random() * others.length)][af];
-      }
-      return q;
+      return { questionId: c.id, type, dir: d, truth: type === 'tf' ? Math.random() < 0.5 : null };
     });
-    setT({ qs, submitted: false, started: Date.now(), types, dir, confirm: false });
+    const settings = { types, dir, count: picked.length, shuffleQ: !!mix.q, shuffleOpts: !!mix.opts, flagOnly: !!flagOnly, retry: !!onlyKeys };
+    let id = null;
+    if (api) {
+      setBusy(true);
+      try {
+        id = (await api.testStart(set.id, settings, items)).test.id;
+      } finally {
+        setBusy(false);
+      }
+    }
+    const t = restoreDoc({ id, settings, items, answers: {}, cur: 0, durationMs: 0 }, set.cards);
+    dirty.current.clear();
+    clock.current = { base: 0, since: null };
+    lastSent.current = Date.now();
+    setT(t);
+    writeLocal(set.id, null);
     window.scrollTo({ top: 0 });
   };
 
-  if (!T) return <TestSetup set={set} TS={TS} setTS={setTS} onStart={startTest} kind={kind} />;
+  if (loading) return <div className="panel muted" role="status">Đang mở bài kiểm tra…</div>;
+  if (!T) return <TestSetup set={set} TS={TS} setTS={setTS} onStart={startTest} kind={kind} busy={busy} />;
 
   const N = T.qs.length;
-  const isAnswered = (q) => (q.type === 'choice' ? q.user.length > 0 : q.user !== null && String(q.user).trim() !== '');
+  const isAnswered = (q) => toWire(q) != null;
   const answered = T.qs.filter(isAnswered).length;
-  const setAnswer = (i, user) => setT((t) => ({ ...t, qs: t.qs.map((q, j) => (j === i ? { ...q, user } : q)) }));
+  const setAnswer = (i, user) => {
+    const at = new Date().toISOString();
+    dirty.current.add(T.qs[i].pos);
+    setT((t) => ({ ...t, qs: t.qs.map((q, j) => (j === i ? { ...q, user, at } : q)) }));
+  };
 
-  const submit = () => {
-    const qs = T.qs.map((q) => {
+  /** Hands in: graded on the server (the browser's grading only for typed answers, which accepts near matches). */
+  const submit = async () => {
+    const durationMs = elapsed();
+    let qs = T.qs.map((q) => {
       let ok, near;
-      if (q.type === 'choice') {
-        ok = gradeChoice(q.card, q.user);
-        q.card.selected = q.user;
-        q.card.known = ok;
-        return { ...q, ok };
-      }
-      if (q.type === 'mc') ok = q.user === q.card.key;
+      if (q.type === 'choice') ok = gradeChoice(q.card, q.user);
+      else if (q.type === 'mc') ok = q.user === q.card.key;
       else if (q.type === 'tf') ok = q.user === q.truth;
       else ({ ok, near } = gradeWritten(q, set.cards));
-      if (!ok) q.card.known = false;
-      return { ...q, ok, near };
+      return { ...q, ok: !!ok, near };
     });
-    commit();
-    setT({ ...T, qs, submitted: true, ended: Date.now(), confirm: false });
+    if (api && T.id) {
+      setBusy(true);
+      try {
+        const d = await api.testSubmit(set.id, T.id, {
+          currentIndex: 0, durationMs,
+          answers: qs.map((q) => ({ position: q.pos, answer: toWire(q), answeredAt: q.at, correct: q.type === 'written' ? q.ok : undefined })),
+        });
+        const byPos = new Map(d.answers.map((a) => [a.position, a.isCorrect]));
+        qs = qs.map((q) => ({ ...q, ok: byPos.has(q.pos) ? !!byPos.get(q.pos) : q.ok }));
+      } catch (e) {
+        toast?.(e.message);
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    dirty.current.clear();
+    writeLocal(set.id, null);
+    setT({ ...T, qs, submitted: true, durationMs, confirm: false });
     setTimeout(() => resultRef.current?.scrollIntoView({ block: 'start' }), 0);
   };
 
+  const cancel = () => {
+    if (api && T.id) api.testDelete(set.id, T.id).catch(() => {});
+    dirty.current.clear();
+    writeLocal(set.id, null);
+    setT(null);
+  };
+
+  const accept = (i) => {
+    const q = T.qs[i];
+    setT((t) => ({ ...t, qs: t.qs.map((x, j) => (j === i ? { ...x, ok: true, near: null } : x)) }));
+    if (api && T.id) api.testAccept(set.id, T.id, q.pos).catch((e) => toast?.(e.message));
+  };
+
+  const askSubmit = () => (answered < N ? setT({ ...T, confirm: true }) : submit());
+
+  /** Question i on screen (one at a time while doing the test). */
+  const go = (i) => {
+    setT((t) => ({ ...t, cur: Math.max(0, Math.min(t.qs.length - 1, i)), confirm: false }));
+    // Scrolled down past the top of the question (long question, phone): show the new one from its top
+    requestAnimationFrame(() => {
+      const el = document.querySelector('.test-one');
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
+    });
+  };
   const jumpTo = (i) => {
+    if (!T.submitted) { go(i); return; }
     const el = document.getElementById('fcq' + i);
     if (!el) return;
     el.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -80,21 +357,23 @@ export default function TestView({ set, commit, onTab, studyCards, kind, onFlag,
   };
   const nav = (
     <QuestionNav
-      head={navHead}
+      head={navTitle ? (
+        // The test's own progress: answered in this test (starts at 0 with each new test), not the set's
+        <>
+          {navTitle}
+          <div className="mastery">
+            <div className="row"><span>Đã trả lời</span><span className="mono">{answered} / {N}</span></div>
+            <div className="bar answered"><i style={{ width: (N ? (answered / N) * 100 : 0) + '%' }} /></div>
+          </div>
+        </>
+      ) : navHead}
       onJump={jumpTo}
       items={T.qs.map((q, i) => ({
-        id: i, n: i + 1, flagged: !!q.card.flagged,
+        id: i, n: i + 1, flagged: !!q.card.flagged, current: !T.submitted && i === T.cur,
         state: T.submitted ? (q.ok ? 'right' : 'wrong') : isAnswered(q) ? 'done' : 'todo',
       }))}
     />
   );
-
-  const focusNext = (i) => {
-    const nx = document.getElementById('fcq' + (i + 1));
-    if (!nx) return;
-    nx.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    nx.querySelector('input,button')?.focus({ preventScroll: true });
-  };
 
   let top;
   if (T.submitted) {
@@ -116,12 +395,12 @@ export default function TestView({ set, commit, onTab, studyCards, kind, onFlag,
               const qs = T.qs.filter((q) => q.type === t);
               return qs.length ? <span key={t}>{TYPE_LABEL[t]}: <b className="mono">{qs.filter((q) => q.ok).length}/{qs.length}</b></span> : null;
             })}
-            <span>Thời gian: <b className="mono">{fmtTime(T.ended - T.started)}</b></span>
+            <span>Thời gian: <b className="mono">{fmtTime(T.durationMs)}</b></span>
           </div>
           <div className="actions">
             {wrongKeys.length > 0 && (
               <>
-                <button className="btn primary" type="button" onClick={() => startTest(T.types, wrongKeys.length, T.dir, wrongKeys)}>
+                <button className="btn primary" type="button" disabled={busy} onClick={() => startTest(T.types, wrongKeys.length, T.dir, wrongKeys).catch((e) => toast?.(e.message))}>
                   Làm lại {wrongKeys.length} câu sai
                 </button>
                 <button className="btn" type="button" onClick={() => studyCards([...new Set(wrongKeys)])}>Ôn câu sai bằng thẻ</button>
@@ -134,9 +413,27 @@ export default function TestView({ set, commit, onTab, studyCards, kind, onFlag,
     );
   } else {
     top = (
-      <div className="learn-head">
-        <div><p className="eyebrow">Đang làm bài</p><h2 style={{ fontSize: 20, marginTop: 2 }}>{N} câu hỏi</h2></div>
-        <button className="btn ghost sm" type="button" onClick={() => setT(null)}>Hủy và tạo lại</button>
+      <div className="learn-head test-head">
+        <div>
+          <p className="eyebrow">Đang làm bài · <b className="mono">{answered}/{N}</b> câu đã trả lời · <Elapsed get={elapsed} /></p>
+          <h2 style={{ fontSize: 20, marginTop: 2 }}>{N} câu hỏi</h2>
+        </div>
+        <div className="test-head-r">
+          {T.confirm ? (
+            <span className="inline-confirm">
+              Còn {N - answered} câu chưa làm.
+              <button className="btn primary sm" type="button" disabled={busy} onClick={submit}>{busy ? 'Đang nộp…' : 'Vẫn nộp bài'}</button>
+              <button className="btn sm" type="button" onClick={() => setT({ ...T, confirm: false })}>Làm tiếp</button>
+            </span>
+          ) : (
+            <>
+              <ConfirmTwiceBtn onConfirm={cancel}>Hủy và tạo lại</ConfirmTwiceBtn>
+              <button className="btn primary sm" type="button" disabled={busy} onClick={askSubmit}>
+                {busy ? 'Đang nộp…' : 'Nộp bài'}
+              </button>
+            </>
+          )}
+        </div>
       </div>
     );
   }
@@ -146,35 +443,50 @@ export default function TestView({ set, commit, onTab, studyCards, kind, onFlag,
     {nav}
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
       {top}
-      <div className="qlist">
-        {T.qs.map((q, i) => (
+      {T.submitted ? (
+        <div className="qlist">
+          {T.qs.map((q, i) => (
+            <Question
+              key={i}
+              q={q}
+              i={i}
+              N={N}
+              submitted
+              onFlag={onFlag}
+              onAnswer={() => {}}
+              onEnter={() => {}}
+              onOverride={() => accept(i)}
+            />
+          ))}
+        </div>
+      ) : (
+        // One question at a time, in the test's order (already shuffled when the setting says so)
+        <div className="learn test-one">
           <Question
-            key={i}
-            q={q}
-            i={i}
+            key={T.cur}
+            q={T.qs[T.cur]}
+            i={T.cur}
             N={N}
-            submitted={T.submitted}
+            card
+            submitted={false}
             onFlag={onFlag}
-            onAnswer={(v) => setAnswer(i, v)}
-            onEnter={() => focusNext(i)}
-            onOverride={() => setT((t) => ({ ...t, qs: t.qs.map((x, j) => (j === i ? { ...x, ok: true, near: null } : x)) }))}
+            onAnswer={(v) => setAnswer(T.cur, v)}
+            onEnter={() => go(T.cur + 1)}
+            onOverride={() => {}}
           />
-        ))}
-      </div>
-      {!T.submitted && (
-        <div className="submitbar">
-          <span><b className="mono">{answered}/{N}</b> câu đã trả lời</span>
-          {T.confirm ? (
-            <span className="inline-confirm">
-              Còn {N - answered} câu chưa làm.
-              <button className="btn primary sm" type="button" onClick={submit}>Vẫn nộp bài</button>
-              <button className="btn sm" type="button" onClick={() => setT({ ...T, confirm: false })}>Làm tiếp</button>
-            </span>
-          ) : (
-            <button className="btn primary" type="button" onClick={() => (answered < N ? setT({ ...T, confirm: true }) : submit())}>
-              Nộp bài
+          <div className="q-nav-btns">
+            <button className="btn" type="button" disabled={T.cur === 0} onClick={() => go(T.cur - 1)} title="Câu trước (phím ←)">
+              <span aria-hidden="true">←</span> Câu trước
             </button>
-          )}
+            <span className="mono muted">{T.cur + 1} / {N}</span>
+            {T.cur < N - 1 ? (
+              <button className={'btn' + (isAnswered(T.qs[T.cur]) ? ' primary' : '')} type="button" onClick={() => go(T.cur + 1)} title="Câu sau (phím →)">
+                Câu sau <span aria-hidden="true">→</span>
+              </button>
+            ) : (
+              <button className="btn primary" type="button" disabled={busy} onClick={askSubmit}>Nộp bài</button>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -182,7 +494,7 @@ export default function TestView({ set, commit, onTab, studyCards, kind, onFlag,
   );
 }
 
-function TestSetup({ set, TS, setTS, onStart, kind }) {
+function TestSetup({ set, TS, setTS, onStart, kind, busy }) {
   const n = set.cards.length;
   const choices = set.cards.filter(isChoice).length;
   const [count, setCount] = useState(String(Math.min(TS.count || n, n)));
@@ -202,7 +514,8 @@ function TestSetup({ set, TS, setTS, onStart, kind }) {
     const list = Object.keys(types).filter((k) => types[k]);
     if (!list.length && choices < n) { setErr('Chọn ít nhất một loại câu hỏi.'); return; }
     setTS({ count: c, types, dir });
-    onStart(list.length ? list : ['mc'], c, dir, null, flagOnly && flaggedN > 0);
+    setErr('');
+    onStart(list.length ? list : ['mc'], c, dir, null, flagOnly && flaggedN > 0).catch((e) => setErr(e.message));
   };
   const check = (key) => (e) => setTypes((t) => ({ ...t, [key]: e.target.checked }));
 
@@ -246,12 +559,12 @@ function TestSetup({ set, TS, setTS, onStart, kind }) {
         </>)}
       </div>
       <p className="status err" role="status">{err}</p>
-      <div className="actions"><button className="btn primary" type="button" onClick={begin}>Bắt đầu kiểm tra</button></div>
+      <div className="actions"><button className="btn primary" type="button" disabled={busy} onClick={begin}>{busy ? 'Đang tạo bài…' : 'Bắt đầu kiểm tra'}</button></div>
     </div>
   );
 }
 
-function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag }) {
+function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag, card }) {
   const fieldLbl = q.type === 'choice' ? 'Câu hỏi' : q.dir === 'k2a' ? 'Key' : 'Đáp án';
   const ansLbl = q.dir === 'k2a' ? 'đáp án' : 'Key';
   const st = submitted ? (q.ok ? ' is-right' : ' is-wrong') : '';
@@ -358,7 +671,7 @@ function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag })
   const explain = submitted ? <Extras card={q.card} /> : null;
 
   return (
-    <article className={'q' + st} id={'fcq' + i}>
+    <article className={(card ? 'q qcard' : 'q') + st} id={'fcq' + i}>
       <div className="q-head"><span className="mono">Câu {i + 1}/{N}</span><span className="q-head-r"><FlagBtn card={q.card} onFlag={onFlag} />{verdict}</span></div>
       <div><p className="eyebrow">{fieldLbl}</p><div className="prompt" style={{ marginTop: 4 }}>{q.prompt}</div></div>
       {body}

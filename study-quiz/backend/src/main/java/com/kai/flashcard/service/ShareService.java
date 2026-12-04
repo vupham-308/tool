@@ -24,6 +24,8 @@ import com.kai.flashcard.repository.ProgressRoundRepository;
 import com.kai.flashcard.repository.QuestionFlagRepository;
 import com.kai.flashcard.repository.QuestionProgressRepository;
 import com.kai.flashcard.repository.SetShareRepository;
+import com.kai.flashcard.repository.TestAnswerRepository;
+import com.kai.flashcard.repository.TestAttemptRepository;
 import com.kai.flashcard.util.UuidV8;
 
 /**
@@ -47,10 +49,15 @@ public class ShareService {
     private final AppProperties.Limits limits;
     private final Clock clock;
     private final UserDirectory directory;
+    private final TestAttemptRepository tests;
+    private final TestAnswerRepository testAnswers;
 
     public ShareService(SetAccessService access, SetShareRepository shares, QuestionProgressRepository progress,
                         ProgressRoundRepository rounds, ProgressHistoryRepository history, AppProperties props,
-                        Clock clock, UserDirectory directory, QuestionFlagRepository flags, SubsetService subsets) {
+                        Clock clock, UserDirectory directory, QuestionFlagRepository flags, SubsetService subsets,
+                        TestAttemptRepository tests, TestAnswerRepository testAnswers) {
+        this.tests = tests;
+        this.testAnswers = testAnswers;
         this.flags = flags;
         this.subsets = subsets;
         this.directory = directory;
@@ -123,6 +130,8 @@ public class ShareService {
             history.deleteByUserIdAndSetId(userId, share.getSetId());   // before rounds: the delete query relies on round ids
             rounds.deleteByUserIdAndSetId(userId, share.getSetId());
             progress.deleteByUserIdAndSetId(userId, share.getSetId());
+            testAnswers.deleteByUserIdAndSetId(userId, share.getSetId());   // before the tests
+            tests.deleteByUserIdAndSetId(userId, share.getSetId());
             flags.deleteByUserIdAndSetId(userId, share.getSetId());
             subsets.accessLost(userId, share.getSetId());
         }

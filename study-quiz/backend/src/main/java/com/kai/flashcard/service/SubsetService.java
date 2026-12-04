@@ -38,6 +38,8 @@ import com.kai.flashcard.repository.QuestionProgressRepository;
 import com.kai.flashcard.repository.QuestionRepository;
 import com.kai.flashcard.repository.SubsetItemRepository;
 import com.kai.flashcard.repository.SubsetRepository;
+import com.kai.flashcard.repository.TestAnswerRepository;
+import com.kai.flashcard.repository.TestAttemptRepository;
 import com.kai.flashcard.util.UuidV8;
 
 /**
@@ -63,11 +65,15 @@ public class SubsetService {
     private final ProgressHistoryRepository history;
     private final AppProperties.Limits limits;
     private final Clock clock;
+    private final TestAttemptRepository tests;
+    private final TestAnswerRepository testAnswers;
 
     public SubsetService(SetAccessService access, StudyScopes scopes, SubsetRepository subsets, SubsetItemRepository items,
                          QuestionRepository questions, QuestionProgressRepository progress, QuestionFlagRepository flags,
                          ProgressRoundRepository rounds, ProgressHistoryRepository history, AppProperties props,
-                         Clock clock) {
+                         Clock clock, TestAttemptRepository tests, TestAnswerRepository testAnswers) {
+        this.tests = tests;
+        this.testAnswers = testAnswers;
         this.access = access;
         this.scopes = scopes;
         this.subsets = subsets;
@@ -219,6 +225,8 @@ public class SubsetService {
             flags.deleteBySetId(id);
             history.deleteBySetId(id);   // before rounds: the delete query relies on round ids
             rounds.deleteBySetId(id);
+            testAnswers.deleteBySetId(id);   // before the tests: the delete query relies on their ids
+            tests.deleteBySetId(id);
         }
         items.deleteBySubsetIdIn(ids);
         subsets.deleteAllInBatch(list);

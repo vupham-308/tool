@@ -36,6 +36,7 @@ services:
       MAX_OPTIONS: ${MAX_OPTIONS:-20}
       MAX_PROGRESS_BATCH: ${MAX_PROGRESS_BATCH:-500}
       MAX_ROUNDS_PER_SET: ${MAX_ROUNDS_PER_SET:-50}
+      MAX_TESTS_PER_SET: ${MAX_TESTS_PER_SET:-50}
       MAX_SHARES_PER_SET: ${MAX_SHARES_PER_SET:-100}
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp}
     mem_limit: 512m

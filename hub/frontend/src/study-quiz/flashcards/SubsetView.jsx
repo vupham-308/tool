@@ -59,10 +59,15 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
   const known = s.cards.filter((c) => c.known).length;
   const total = s.cards.length;
   const answered = s.cards.filter((c) => c.answered).length;
-  common.navHead = (
+  const navTitle = (
     <>
       <p className="eyebrow">Bộ con của “{s.parentName}” · {total} {unit}</p>
       <h2 className="qnav-set" title={s.name}>{s.name}</h2>
+    </>
+  );
+  common.navHead = (
+    <>
+      {navTitle}
       <div className="mastery">
         <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
         <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
@@ -97,7 +102,7 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
           <LearnView key={s.id + ':' + round} {...common} active={view === 'quiz'} onReset={reset} />
         </section>
         <section hidden={view !== 'test'}>
-          <TestView key={s.id + ':' + round} {...common} active={view === 'test'} studyCards={studyCards} />
+          <TestView key={s.id + ':' + round} {...common} navTitle={navTitle} api={ctrl.subApi} active={view === 'test'} studyCards={studyCards} />
         </section>
         {view === 'cards' && (
           <section>

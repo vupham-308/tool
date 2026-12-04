@@ -325,10 +325,16 @@ export default function FlashcardsApp({ tab, onTab }) {
   const total = cur ? cur.cards.length : 0;
   const answered = cur ? cur.cards.filter((c) => c.answered).length : 0;
   const onFlag = ctrl?.toggleFlag ? (c) => ctrl.toggleFlag(c) : undefined;
-  const navHead = cur && (
+  // Set name for the side list; navHead adds the set's progress (Kiểm tra shows its own: answered in this test)
+  const navTitle = cur && (
     <>
       <p className="eyebrow">{roleLine(cur) + ' · ' + total + ' ' + K.unit}</p>
       <h2 className="qnav-set" title={cur.name}>{cur.name}</h2>
+    </>
+  );
+  const navHead = cur && (
+    <>
+      {navTitle}
       <div className="mastery">
         <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
         <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
@@ -401,7 +407,7 @@ export default function FlashcardsApp({ tab, onTab }) {
               <LearnView key={cur.id + ':' + keys.lt} {...common} active={view === 'quiz'} onReset={resetProgress} />
             </section>
             <section hidden={view !== 'test'}>
-              <TestView key={cur.id + ':' + keys.lt} {...common} active={view === 'test'} studyCards={studyCards} />
+              <TestView key={cur.id + ':' + keys.lt} {...common} navTitle={navTitle} api={ctrl.api} active={view === 'test'} studyCards={studyCards} />
             </section>
             {/* Drawn only while open: a big set (hundreds of editable rows) would otherwise be redrawn on every answer */}
             {view === 'cards' && <section>

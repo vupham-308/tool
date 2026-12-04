@@ -16,6 +16,6 @@ public record AppProperties(Auth auth, Limits limits) {
 
     /** Limits against abnormal data. */
     public record Limits(int maxSetsPerUser, int maxQuestionsPerSet, int maxOptions, int maxProgressBatch,
-                         int maxRoundsPerSet, int maxSharesPerSet) {
+                         int maxRoundsPerSet, int maxSharesPerSet, int maxTestsPerSet) {
     }
 }
