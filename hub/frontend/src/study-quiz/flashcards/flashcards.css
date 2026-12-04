@@ -152,6 +152,10 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 .reveal b{color:var(--good)}
 .submitbar{position:sticky;bottom:12px;margin-top:4px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:12px 16px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));
   display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:var(--shadow)}
+.pick-box{flex-basis:100%;display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--sunken)}
+.pick-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pick-row .eyebrow{margin:0 4px 0 0}
+.pick-n{font-size:13px}
 .result{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center}
 @media (max-width:560px){.result{grid-template-columns:1fr}}
 .score{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;text-align:center;
@@ -350,16 +354,46 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 
 /* History */
 .history-now{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+.history-now > div{display:flex;flex-direction:column;gap:8px;flex:1 1 320px;min-width:0}
+.history-now .split-bar{max-width:560px}
+.history-h .count{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--line);color:var(--muted);font-size:12px;font-weight:600;vertical-align:2px}
 .rounds{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.rounds > li{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.rounds > li.open{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
-.round-head{width:100%;display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;padding:12px 16px;border:0;background:none;cursor:pointer;text-align:left;font-size:14px}
-.round-head:hover{background:var(--raised)}
-.round-no{font-weight:700}
-.round-detail{margin:0;padding:4px 16px 14px 40px;display:flex;flex-direction:column;gap:6px;font-size:14px}
-.round-detail li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-.rd-q{overflow-wrap:anywhere;min-width:0}
-.rd-pick{font-size:13px}
+.rounds > li{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:border-color .15s}
+.rounds > li:hover{border-color:var(--line-strong)}
+
+/* One finished test / round: score | title, when, bar, numbers | › */
+.hist-row{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:14px 16px;
+  border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.hist-row:hover{background:var(--raised)}
+.hist-score{width:56px;height:56px;border-radius:14px;display:flex;align-items:baseline;justify-content:center;padding-top:15px;
+  background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
+.hist-score b{font-size:21px;line-height:1;font-weight:700}
+.hist-score small{font-size:11px;font-weight:600;margin-left:1px}
+.hist-score.good{--c:var(--ok)}
+.hist-score.warn{--c:var(--warn)}
+.hist-score.bad{--c:var(--bad)}
+.hist-main{display:flex;flex-direction:column;gap:7px;min-width:0}
+.hist-title{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap;font-size:14px}
+.hist-title b{font-size:15px}
+.hist-title .muted{font-size:13px}
+.split-bar{display:flex;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.split-bar > i{display:block;height:100%;transition:width .3s}
+.split-bar > .ok{background:var(--ok)}
+.split-bar > .no{background:color-mix(in srgb,var(--bad) 75%,transparent)}
+.hist-stats{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.hist-stats > span{display:inline-flex;align-items:center;gap:6px}
+.hist-stats b{color:var(--text);font-weight:600}
+.hist-stats .dot{width:8px;height:8px;border-radius:50%;background:var(--line-strong)}
+.hist-stats .dot.ok{background:var(--ok)}
+.hist-stats .dot.no{background:var(--bad)}
+.hist-go{font-size:22px;line-height:1;color:var(--faint);transition:transform .15s,color .15s}
+.hist-row:hover .hist-go{color:var(--accent-text,var(--accent));transform:translateX(2px)}
+.hist-row.open .hist-go{transform:rotate(90deg)}
+@media (max-width:560px){
+  .hist-row{gap:12px;padding:12px}
+  .hist-score{width:46px;height:46px;padding-top:12px;border-radius:12px}
+  .hist-score b{font-size:17px}
+}
 }
 
 /* ---- study: question list sidebar + flags ---- */

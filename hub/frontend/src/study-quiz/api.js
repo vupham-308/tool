@@ -64,6 +64,7 @@ export function createApi(auth) {
     unflag: (id, questionId) => call('DELETE', `/${id}/flags/${questionId}`),
     rounds: (id) => call('GET', `/${id}/rounds`),
     round: (id, roundId) => call('GET', `/${id}/rounds/${roundId}`),
+    restoreRound: (id, roundId) => call('POST', `/${id}/rounds/${roundId}/restore`),   // current -> history, that round -> current
     // Tests ("Kiểm tra"): apart from the study progress; saved while being done, graded on the server, history
     testCurrent: (id) => call('GET', `/${id}/tests/current`),
     testStart: (id, settings, questions) => call('POST', `/${id}/tests`, { settings, questions }),
@@ -97,6 +98,7 @@ export function createSubsetApi(auth) {
     resetProgress: (id, save = true) => call('DELETE', `/subsets/${id}/progress` + (save ? '' : '?save=false')),
     rounds: (id) => call('GET', `/subsets/${id}/rounds`),
     round: (id, roundId) => call('GET', `/subsets/${id}/rounds/${roundId}`),
+    restoreRound: (id, roundId) => call('POST', `/subsets/${id}/rounds/${roundId}/restore`),
     // Tests ("Kiểm tra"): apart from the study progress; saved while being done, graded on the server, history
     testCurrent: (id) => call('GET', `/subsets/${id}/tests/current`),
     testStart: (id, settings, questions) => call('POST', `/subsets/${id}/tests`, { settings, questions }),

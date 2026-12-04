@@ -1,6 +1,7 @@
 package com.kai.flashcard.controller;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,6 +25,7 @@ import com.kai.flashcard.dto.request.ProgressRequest;
 import com.kai.flashcard.dto.request.SharePermissionRequest;
 import com.kai.flashcard.dto.request.ShareRequest;
 import com.kai.flashcard.dto.request.UpdateSetRequest;
+import com.kai.flashcard.dto.response.ProgressResponse;
 import com.kai.flashcard.dto.response.RoundDetailResponse;
 import com.kai.flashcard.dto.response.RoundResponse;
 import com.kai.flashcard.dto.response.SetDetailResponse;
@@ -49,6 +51,7 @@ import com.kai.flashcard.service.StudyScopes;
  * DELETE /api/sets/{id}/progress          reset progress (current round saved to history)            (VIEW)
  * GET    /api/sets/{id}/rounds            finished rounds, newest first                              (VIEW)
  * GET    /api/sets/{id}/rounds/{r}        one round: summary + final answer of each question         (VIEW)
+ * POST   /api/sets/{id}/rounds/{r}/restore  current progress -> history, that round's answers become current (VIEW)
  * POST   /api/sets/{id}/shares            share with an email {email, permission: VIEW|EDIT}         (owner)
  * GET    /api/sets/{id}/shares            list of people it is shared with                           (owner)
  * PATCH  /api/sets/{id}/shares/{s}        change permission {permission}                             (owner)
@@ -154,6 +157,14 @@ public class SetController {
                                      @PathVariable UUID roundId) {
         Caller c = caller(jwt);
         return progress.round(c, scopes.forSet(c, id), roundId);
+    }
+
+    /** Replaces the current progress with a finished round's answers (the current one is saved to history first). */
+    @PostMapping("/{id}/rounds/{roundId}/restore")
+    public Map<UUID, ProgressResponse> restoreRound(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                                    @PathVariable UUID roundId) {
+        Caller c = caller(jwt);
+        return progress.restore(c, scopes.forSet(c, id), roundId);
     }
 
     // ---------- sharing ----------

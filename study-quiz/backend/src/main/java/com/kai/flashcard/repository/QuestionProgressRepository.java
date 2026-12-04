@@ -24,7 +24,8 @@ public interface QuestionProgressRepository extends JpaRepository<QuestionProgre
             + "from QuestionProgress p where p.userId = :userId group by p.setId")
     List<CorrectCount> countAnsweredBySet(@Param("userId") UUID userId);
 
-    @Modifying
+    /** Clears the persistence context: rows can be inserted again with the same ids in the same transaction. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from QuestionProgress p where p.userId = :userId and p.setId = :setId")
     int deleteByUserIdAndSetId(@Param("userId") UUID userId, @Param("setId") UUID setId);
 

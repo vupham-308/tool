@@ -149,6 +149,42 @@ public class ProgressService {
         }
     }
 
+    /**
+     * "Thay tiến độ hiện tại bằng lượt này": the current progress is saved as a new round (if it has answers), then
+     * the answers of the given round become the current progress. The old round stays in history.
+     * Questions no longer in the scope are skipped; CHOICE answers are graded again against the current answer key.
+     * Returns the new progress by id (same shape as GET /api/sets/{id}).
+     */
+    @Transactional
+    public Map<UUID, ProgressResponse> restore(Caller caller, StudyScope scope, UUID roundId) {
+        UUID userId = caller.userId();
+        UUID setId = scope.id();
+        rounds.findByIdAndUserIdAndSetId(roundId, userId, setId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Round not found."));
+        List<ProgressHistory> old = history.findByRoundId(roundId);   // read before reset (which may trim old rounds)
+        Map<UUID, Question> byId = scope.lookup().apply(old.stream().map(ProgressHistory::getQuestionId).toList());
+
+        reset(caller, scope, true);
+
+        List<QuestionProgress> fresh = new ArrayList<>();
+        for (ProgressHistory h : old) {
+            Question q = byId.get(h.getQuestionId());
+            if (q == null) continue;
+            QuestionProgress p = new QuestionProgress(userId, h.getQuestionId(), setId);
+            if (q.getType() == QuestionType.CHOICE) {
+                List<String> selected = h.getSelected() == null ? List.of() : List.copyOf(h.getSelected());
+                p.record(selected, QuestionRules.grade(q.getContent(), selected), h.getAnsweredAt());
+            } else {
+                p.record(null, h.isCorrect(), h.getAnsweredAt());
+            }
+            fresh.add(p);
+        }
+        progress.saveAll(fresh);
+        Map<UUID, ProgressResponse> out = new LinkedHashMap<>();
+        fresh.forEach(p -> out.put(p.getQuestionId(), ProgressResponse.from(p)));
+        return out;
+    }
+
     /** The user's finished rounds in the set, newest first. */
     @Transactional
     public List<RoundResponse> rounds(Caller caller, StudyScope scope) {

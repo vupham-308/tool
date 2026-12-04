@@ -4,7 +4,7 @@ import Extras from './Extras.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
 import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, isTyping, norm, readShuffle, shuffle, writeShuffle } from './utils.js';
 
-const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm' };
+const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm', flash: 'Thẻ ghi nhớ' };
 
 /**
  * Red button that only acts on the 2nd click (within 3 s): the 1st click asks "Bấm lần nữa để tạo lại", so a stray click
@@ -46,6 +46,7 @@ const writeLocal = (id, v) => {
 
 /** Answer as the server keeps it (null = blank). mc: the picked card's id (its key). */
 const toWire = (q) => {
+  if (q.type === 'flash') return true;   // a study round's flashcard (Lịch sử): known / not yet
   if (q.type === 'choice') return q.user.length ? q.user : null;
   if (q.type === 'mc' || q.type === 'tf') return q.user ?? null;
   const s = String(q.user ?? '').trim();
@@ -53,7 +54,7 @@ const toWire = (q) => {
 };
 
 /** One question of the test from its saved form (it: { questionId, type, dir, truth }) and the answer kept. */
-function makeQ(c, it, pos, cards, mixOpts, user, at) {
+export function makeQ(c, it, pos, cards, mixOpts, user, at) {
   if (it.type === 'choice') {
     const ids = Array.isArray(user) ? user.filter((id) => c.options.some((o) => o.id === id)) : [];
     return { pos, at, card: c, type: 'choice', dir: 'k2a', prompt: c.k, answer: answerText(c), opts: mixOpts ? shuffle(c.options) : [...c.options], user: ids, ok: null };
@@ -127,7 +128,7 @@ function Elapsed({ get }) {
   return <span className="mono">{fmtTime(get())}</span>;
 }
 
-export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead, navTitle, active, api, toast }) {
+export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead, navTitle, active, api, toast, request }) {
   const [TS, setTS] = useState({ count: null, types: { mc: true, tf: true, written: true }, dir: 'mix' });
   const [T, setT] = useState(null);
   const [loading, setLoading] = useState(!!api);
@@ -241,6 +242,18 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
     return () => window.removeEventListener('keydown', onKey);
   }, [doing, active]);
 
+  // A test asked for from elsewhere ("Lịch sử": redo the wrong ones / a new test); waits until the saved test is restored
+  const startRef = useRef(null);
+  const handledReq = useRef(request?.n ?? 0);
+  useEffect(() => {
+    if (!request || loading || request.n === handledReq.current) return;
+    handledReq.current = request.n;
+    const t = TRef.current;
+    if (t && !t.submitted) { toast?.('Đang có bài kiểm tra làm dở, hãy nộp hoặc huỷ bài đó trước'); return; }
+    if (request.mode === 'retry') startRef.current?.(request.types, request.keys.length, request.dir, request.keys).catch((e) => toast?.(e.message));
+    else setT(null);
+  }, [request, loading, toast]);
+
   if (!set.cards.length) return <EmptyState message="Bộ thẻ đang trống" onTab={onTab} />;
 
   const flashPool = set.cards.filter(isFlash);
@@ -278,6 +291,7 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
     writeLocal(set.id, null);
     window.scrollTo({ top: 0 });
   };
+  startRef.current = startTest;
 
   if (loading) return <div className="panel muted" role="status">Đang mở bài kiểm tra…</div>;
   if (!T) return <TestSetup set={set} TS={TS} setTS={setTS} onStart={startTest} kind={kind} busy={busy} />;
@@ -369,25 +383,10 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
   );
 
   if (T.submitted) {
-    const wrongKeys = T.qs.filter((q) => !q.ok).map((q) => q.card.key);
     return (
-      <TestResult T={T} navTitle={navTitle} navHead={navHead} onOverride={accept} resultRef={resultRef}>
-        {wrongKeys.length > 0 && (
-          <>
-            <button className="btn primary" type="button" disabled={busy} onClick={() => startTest(T.types, wrongKeys.length, T.dir, wrongKeys).catch((e) => toast?.(e.message))}>
-              Làm lại {wrongKeys.length} câu sai
-            </button>
-            {studyCards && (
-              <button className="btn" type="button" disabled={busy} title="Tạo bộ con gồm các câu sai rồi mở bộ con đó"
-                onClick={async () => {
-                  setBusy(true);
-                  try { await studyCards([...new Set(wrongKeys)]); } catch (e) { toast?.(e.message); } finally { setBusy(false); }
-                }}>
-                Ôn câu sai bằng thẻ
-              </button>
-            )}
-          </>
-        )}
+      <TestResult T={T} navTitle={navTitle} navHead={navHead} onOverride={accept} resultRef={resultRef} onFlag={onFlag}>
+        <PickActions qs={T.qs} busy={busy} setBusy={setBusy} toast={toast} label="Kiểm tra"
+          onRetest={(keys) => startTest(T.types, keys.length, T.dir, keys)} studyCards={studyCards} />
         <button className="btn" type="button" onClick={() => setT(null)}>Tạo bài mới</button>
       </TestResult>
     );
@@ -458,10 +457,10 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
 
 /**
  * A handed-in test: score, time, every question with the right / wrong answer (left list: right / wrong).
- * Used after handing in (children = the actions: redo the wrong ones...) and to open a test again from "Lịch sử".
- * No flag button here: flagging is for studying, not for a test already handed in.
+ * Used after handing in (children = the actions: redo the wrong ones...) and to open a test / a study round again
+ * from "Lịch sử". The flag shown is the question's flag now (flags are kept per question, not per test).
  */
-export function TestResult({ T, navTitle, navHead, onOverride, resultRef, eyebrow = 'Kết quả', children }) {
+export function TestResult({ T, navTitle, navHead, onOverride, onFlag, resultRef, eyebrow = 'Kết quả', children }) {
   const N = T.qs.length;
   const answered = T.qs.filter((q) => toWire(q) != null).length;
   const right = T.qs.filter((q) => q.ok).length;
@@ -480,7 +479,7 @@ export function TestResult({ T, navTitle, navHead, onOverride, resultRef, eyebro
           </>
         ) : navHead}
         onJump={jumpTo}
-        items={T.qs.map((q, i) => ({ id: i, n: i + 1, state: q.ok ? 'right' : 'wrong' }))}
+        items={T.qs.map((q, i) => ({ id: i, n: i + 1, state: q.ok ? 'right' : 'wrong', flagged: !!q.card.flagged }))}
       />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
         <div className="panel result" ref={resultRef}>
@@ -497,7 +496,7 @@ export function TestResult({ T, navTitle, navHead, onOverride, resultRef, eyebro
                 const qs = T.qs.filter((q) => q.type === t);
                 return qs.length ? <span key={t}>{TYPE_LABEL[t]}: <b className="mono">{qs.filter((q) => q.ok).length}/{qs.length}</b></span> : null;
               })}
-              <span>Thời gian: <b className="mono">{fmtTime(T.durationMs)}</b></span>
+              {T.durationMs != null && <span>Thời gian: <b className="mono">{fmtTime(T.durationMs)}</b></span>}
             </div>
             {children && <div className="actions">{children}</div>}
           </div>
@@ -505,9 +504,57 @@ export function TestResult({ T, navTitle, navHead, onOverride, resultRef, eyebro
         <div className="qlist">
           {T.qs.map((q, i) => (
             <Question key={i} q={q} i={i} N={N} submitted
-              onAnswer={() => {}} onEnter={() => {}} onOverride={() => onOverride?.(i)} />
+              onAnswer={() => {}} onEnter={() => {}} onOverride={() => onOverride?.(i)} onFlag={onFlag} />
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Result-page "ôn lại" box: pick which questions (the wrong ones, the ones flagged now, or both: no duplicates),
+ * then make a new test of them or a subset of them.
+ * label: where they come from, in the subset's name ("Kiểm tra", "Bài 2", "Lượt 3").
+ */
+export function PickActions({ qs, busy, setBusy, toast, label, onRetest, studyCards }) {
+  const [use, setUse] = useState({ wrong: true, flag: true });
+  const uniq = (list) => [...new Set(list.map((q) => q.card.key))];
+  const wrong = uniq(qs.filter((q) => !q.ok));
+  const flagged = uniq(qs.filter((q) => q.card.flagged));
+  if (!wrong.length && !flagged.length) return null;
+  const on = { wrong: use.wrong && wrong.length > 0, flag: use.flag && flagged.length > 0 };
+  const keys = [...new Set([...(on.wrong ? wrong : []), ...(on.flag ? flagged : [])])];
+  const name = (on.wrong && on.flag ? 'Câu sai + gắn cờ' : on.flag ? 'Câu gắn cờ' : 'Câu sai') + ' · ' + label;
+  const run = (fn) => async () => {
+    setBusy(true);
+    try { await fn(); } catch (e) { toast?.(e.message); } finally { setBusy(false); }
+  };
+  const chip = (k, text) => (
+    <button type="button" className="btn sm toggle" aria-pressed={on[k]} onClick={() => setUse((u) => ({ ...u, [k]: !on[k] }))}>
+      <span aria-hidden="true">{on[k] ? '✓' : '+'}</span> {text}
+    </button>
+  );
+  return (
+    <div className="pick-box">
+      <div className="pick-row">
+        <span className="eyebrow">Ôn lại</span>
+        {wrong.length > 0 && chip('wrong', wrong.length + ' câu sai')}
+        {flagged.length > 0 && chip('flag', '⚑ ' + flagged.length + ' câu gắn cờ')}
+        <span className="muted pick-n">{keys.length ? '= ' + keys.length + ' câu' : 'Chưa chọn câu nào'}</span>
+      </div>
+      <div className="pick-row">
+        {onRetest && (
+          <button className="btn primary" type="button" disabled={busy || !keys.length} onClick={run(() => onRetest(keys))}>
+            Kiểm tra {keys.length || ''} câu này
+          </button>
+        )}
+        {studyCards && (
+          <button className="btn" type="button" disabled={busy || !keys.length} title="Tạo bộ con gồm các câu đã chọn rồi mở bộ con đó"
+            onClick={run(() => studyCards(keys, name))}>
+            Tạo bộ con {keys.length || ''} câu
+          </button>
+        )}
       </div>
     </div>
   );
@@ -593,10 +640,11 @@ function TestSetup({ set, TS, setTS, onStart, kind, busy }) {
 
 function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag, card }) {
   const fieldLbl = q.type === 'choice' ? 'Câu hỏi' : q.dir === 'k2a' ? 'Key' : 'Đáp án';
+  const okText = q.type === 'flash' ? ['Đã thuộc', 'Chưa thuộc'] : ['Đúng', 'Sai'];
   const ansLbl = q.dir === 'k2a' ? 'đáp án' : 'Key';
   const st = submitted ? (q.ok ? ' is-right' : ' is-wrong') : '';
   const verdict = submitted
-    ? <span className={'chip ' + (q.ok ? 'good' : 'bad')}>{q.ok ? 'Đúng' : 'Sai'}</span>
+    ? <span className={'chip ' + (q.ok ? 'good' : 'bad')}>{q.ok ? okText[0] : okText[1]}</span>
     : <span className="chip">{TYPE_LABEL[q.type]}</span>;
 
   let body;
@@ -645,6 +693,8 @@ function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag, c
         </div>
       </>
     );
+  } else if (q.type === 'flash') {
+    body = <div className="tf-statement"><span className="eyebrow">Đáp án</span><span>{q.answer}</span></div>;
   } else if (q.type === 'tf') {
     const btn = (val, label) => {
       let cls = '';
@@ -684,7 +734,7 @@ function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag, c
   }
 
   let reveal = null;
-  if (submitted && !q.ok) {
+  if (submitted && !q.ok && q.type !== 'flash') {
     reveal = (
       <div className="reveal">
         <span>Đáp án đúng: <b>{q.answer}</b></span>

@@ -581,6 +581,21 @@ class ServerStore {
     this.bump();
   }
 
+  /** "Thay tiến độ hiện tại bằng lượt này": the server keeps the current round in history, then that round's answers become current. */
+  async restoreRound(set, roundId) {
+    await this.flush();
+    const p = await this.apiFor(set).restoreRound(set.id, roundId);
+    this.pending = this.pending.filter((e) => !(e.userId === this.userId && e.setId === set.id));
+    writePending(this.pending);
+    set.cards.forEach((c) => {
+      const x = p[c.id];
+      c.known = !!x?.isCorrect; c.selected = x?.selected || null; c.answered = !!x; c.answeredAt = x?.answeredAt || null;
+      this.cardSnap.set(c, progKey(c));
+    });
+    try { localStorage.removeItem('study-quiz.learn:' + set.id); } catch { /* ignore */ }
+    this.bump();
+  }
+
   /** Upload the sets saved on this device (while signed out) to the account, with their "known" state. */
   async uploadLocal() {
     let done = 0;

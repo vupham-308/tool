@@ -1,6 +1,7 @@
 package com.kai.flashcard.controller;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kai.flashcard.dto.request.ProgressRequest;
 import com.kai.flashcard.dto.request.SubsetRequest;
+import com.kai.flashcard.dto.response.ProgressResponse;
 import com.kai.flashcard.dto.response.RoundDetailResponse;
 import com.kai.flashcard.dto.response.RoundResponse;
 import com.kai.flashcard.dto.response.SubsetDetailResponse;
@@ -111,6 +113,13 @@ public class SubsetController {
     public RoundDetailResponse round(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @PathVariable UUID roundId) {
         Caller c = caller(jwt);
         return progress.round(c, scopes.forSubset(c, id), roundId);
+    }
+
+    @PostMapping("/subsets/{id}/rounds/{roundId}/restore")
+    public Map<UUID, ProgressResponse> restoreRound(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                                    @PathVariable UUID roundId) {
+        Caller c = caller(jwt);
+        return progress.restore(c, scopes.forSubset(c, id), roundId);
     }
 
     @PutMapping("/subsets/{id}/flags/{itemId}")

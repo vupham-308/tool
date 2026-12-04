@@ -20,6 +20,7 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
   const s = ctrl.subs.get(id);
   const [round, setRound] = useState(0);
   const [preset, setPreset] = useState(null);
+  const [testReq, setTestReq] = useState(null);   // a test asked for from "Lịch sử", handed to the Kiểm tra tab
 
   useEffect(() => { if (!s || (!s.loaded && !s.loading && !s.loadError)) ctrl.loadSubset(id); }, [ctrl, id, s]);
 
@@ -51,12 +52,15 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
     toast, editable: false, kind, onFlag: (c) => ctrl.toggleFlag(c), navHead: null,
   };
   /** "Ôn câu sai bằng thẻ" after a test: a new subset of the parent with the wrong questions, opened right away. */
-  const studyCards = async (keys) => {
+  const studyCards = async (keys, label) => {
     const ids = keys.map((k) => s.sources[k]).filter(Boolean);   // item ids of this subset -> the parent's question ids
-    const n = await ctrl.createSubset(s.parentId, wrongSubsetName(), ids);
+    const n = await ctrl.createSubset(s.parentId, wrongSubsetName(label), ids);
     toast('Đã tạo bộ con “' + n.name + '” (' + n.cards.length + ' ' + unit + ')');
     onTab('sub/' + n.id);
   };
+  const onRetest = (keys, { types, dir }) => { setTestReq((r) => ({ mode: 'retry', keys, types, dir, n: (r?.n ?? 0) + 1 })); go('test'); };
+  const restoreRound = async (roundId) => { await ctrl.restoreRound(s, roundId); restart(); };
+  const onNewTest = () => { setTestReq((r) => ({ mode: 'new', n: (r?.n ?? 0) + 1 })); go('test'); };
   const known = s.cards.filter((c) => c.known).length;
   const total = s.cards.length;
   const answered = s.cards.filter((c) => c.answered).length;
@@ -103,7 +107,7 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
           <LearnView key={s.id + ':' + round} {...common} active={view === 'quiz'} onReset={reset} />
         </section>
         <section hidden={view !== 'test'}>
-          <TestView key={s.id + ':' + round} {...common} navTitle={navTitle} api={ctrl.subApi} active={view === 'test'} studyCards={studyCards} />
+          <TestView key={s.id + ':' + round} {...common} navTitle={navTitle} api={ctrl.subApi} active={view === 'test'} studyCards={studyCards} request={testReq} />
         </section>
         {view === 'cards' && (
           <section>
@@ -111,7 +115,7 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
           </section>
         )}
         <section hidden={view !== 'history'}>
-          <HistoryView key={s.id} set={s} api={ctrl.subApi} active={view === 'history'} onReset={reset} toast={toast} />
+          <HistoryView key={s.id} set={s} api={ctrl.subApi} active={view === 'history'} onReset={reset} toast={toast} studyCards={studyCards} onRetest={onRetest} onNewTest={onNewTest} onRestore={restoreRound} onFlag={common.onFlag} />
         </section>
       </main>
     </>

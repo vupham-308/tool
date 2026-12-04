@@ -1,18 +1,70 @@
 import { useEffect, useState } from 'react';
-import { TestResult, testFromServer } from './TestView.jsx';
+import { PickActions, TestResult, makeQ, testFromServer } from './TestView.jsx';
 import { fmtDateTime, fmtTime, isChoice } from './utils.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const level = (p) => (p >= 80 ? 'good' : p >= 50 ? 'warn' : 'bad');
+
+/** Right / wrong / not done, as one bar (widths out of total). */
+function SplitBar({ total, answered, correct }) {
+  const w = (n) => (total ? (Math.max(0, n) / total) * 100 : 0) + '%';
+  return (
+    <div className="split-bar" role="img" aria-label={`Đúng ${correct}, sai ${answered - correct}, chưa làm ${total - answered} trên ${total} câu`}>
+      <i className="ok" style={{ width: w(correct) }} />
+      <i className="no" style={{ width: w(answered - correct) }} />
+    </div>
+  );
+}
+
+/**
+ * One finished test / round: score (coloured by level), title, when, the bar, the numbers.
+ * score: % shown on the left; base: what it is out of (the whole test, or the answered questions of a round).
+ */
+function HistRow({ title, when, total, answered, correct, score, open, onClick, label }) {
+  return (
+    <button type="button" className={'hist-row' + (open ? ' open' : '')} aria-expanded={open} title={label} onClick={onClick}>
+      <span className={'hist-score ' + level(score)}><b className="mono">{score}</b><small>%</small></span>
+      <span className="hist-main">
+        <span className="hist-title"><b>{title}</b><span className="muted">{when}</span></span>
+        <SplitBar total={total} answered={answered} correct={correct} />
+        <span className="hist-stats">
+          <span><i className="dot ok" />Đúng <b className="mono">{correct}</b></span>
+          <span><i className="dot no" />Sai <b className="mono">{answered - correct}</b></span>
+          <span><i className="dot" />Chưa làm <b className="mono">{total - answered}</b></span>
+        </span>
+      </span>
+      <span className="hist-go" aria-hidden="true">›</span>
+    </button>
+  );
+}
 
 /**
  * History (signed in only), only of the person viewing it:
  *  - handed-in tests ("Kiểm tra"): score, time, each question with the answer given;
  *  - study rounds: every progress reset, the server saves the current round as one entry.
  */
-export default function HistoryView({ set, api, active, onReset, toast }) {
+/** A finished study round (GET …/rounds/{r}) as shown by TestResult: its answered questions still in the set, in answer order. */
+function roundToT(progress, cards) {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const qs = [];
+  let gone = 0;
+  Object.entries(progress).forEach(([qid, p], pos) => {
+    const c = byId.get(qid);
+    if (!c) { gone++; return; }
+    const q = isChoice(c)
+      ? makeQ(c, { type: 'choice' }, pos, cards, false, p.selected || [], p.answeredAt)
+      : { pos, at: p.answeredAt, card: c, type: 'flash', dir: 'k2a', prompt: c.k, answer: c.a, user: true };
+    qs.push({ ...q, ok: !!p.isCorrect });
+  });
+  return { T: { qs, submitted: true, durationMs: null, types: [], dir: 'mix' }, gone };
+}
+
+const ALL_TYPES = ['mc', 'tf', 'written'];
+
+export default function HistoryView({ set, api, active, onReset, toast, studyCards, onRetest, onNewTest, onRestore, onFlag }) {
   const [rounds, setRounds] = useState(null);
   const [err, setErr] = useState('');
-  const [open, setOpen] = useState(null);       // { round, progress } being viewed
+  const [open, setOpen] = useState(null);       // { round, T, gone }: a finished study round opened as a full page
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
   const [tests, setTests] = useState(null);
@@ -53,14 +105,63 @@ export default function HistoryView({ set, api, active, onReset, toast }) {
         <TestResult
           T={T}
           onOverride={accept}
+          onFlag={onFlag}
           eyebrow={'Bài ' + no + ' · ' + fmtDateTime(t.submittedAt)}
           navTitle={<><p className="eyebrow">Bài kiểm tra {no}</p><h2 className="qnav-set" title={set.name}>{set.name}</h2></>}
-        />
+        >
+          <PickActions qs={T.qs} busy={busy} setBusy={setBusy} toast={toast} label={'Bài ' + no} studyCards={studyCards}
+            onRetest={onRetest && ((keys) => onRetest(keys, { types: T.types.length ? T.types : ALL_TYPES, dir: T.dir }))} />
+          {onNewTest && <button className="btn" type="button" onClick={onNewTest}>Tạo bài mới</button>}
+        </TestResult>
+      </div>
+    );
+  }
+
+  if (open) {
+    const { round: r, T, gone } = open;
+    const run = (fn) => async () => {
+      setBusy(true);
+      try { await fn(); } catch (e) { toast(e.message); } finally { setBusy(false); }
+    };
+    const back = <div><button className="btn sm" type="button" onClick={() => setOpen(null)}>← Lịch sử</button></div>;
+    if (!T.qs.length) {
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {back}
+          <p className="panel muted">Các câu của lượt {r.roundNo} không còn trong bộ.</p>
+        </div>
+      );
+    }
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {back}
+        <TestResult
+          T={T}
+          onFlag={onFlag}
+          eyebrow={'Lượt ' + r.roundNo + ' · ' + fmtDateTime(r.startedAt) + ' – ' + fmtDateTime(r.resetAt) + (gone ? ' · ' + gone + ' câu đã bị xoá khỏi bộ' : '')}
+          navTitle={<><p className="eyebrow">Lượt làm bài {r.roundNo}</p><h2 className="qnav-set" title={set.name}>{set.name}</h2></>}
+        >
+          <PickActions qs={T.qs} busy={busy} setBusy={setBusy} toast={toast} label={'Lượt ' + r.roundNo} studyCards={studyCards}
+            onRetest={onRetest && ((keys) => onRetest(keys, { types: ALL_TYPES, dir: 'mix' }))} />
+          {onRestore && (
+            <button className="btn" type="button" disabled={busy}
+              title="Tiến độ đang học được lưu vào lịch sử thành một lượt mới, rồi các câu trả lời của lượt này thành tiến độ hiện tại"
+              onClick={run(async () => {
+                await onRestore(r.id);
+                toast('Đã thay tiến độ hiện tại bằng lượt ' + r.roundNo + ' (tiến độ trước đó đã lưu vào lịch sử)');
+                setOpen(null);
+                setTick((t) => t + 1);
+              })}>
+              Thay tiến độ hiện tại bằng lượt làm bài này
+            </button>
+          )}
+        </TestResult>
       </div>
     );
   }
 
   const known = set.cards.filter((c) => c.known).length;
+  const answeredNow = set.cards.filter((c) => c.answered || c.known).length;
 
   const endRound = async () => {
     setBusy(true);
@@ -75,10 +176,12 @@ export default function HistoryView({ set, api, active, onReset, toast }) {
     }
   };
 
+  /** Opens a finished study round as a result page (every answered question, right / wrong). */
   const show = async (r) => {
-    if (open?.round.id === r.id) { setOpen(null); return; }
     try {
-      setOpen(await api.round(set.id, r.id));
+      const d = await api.round(set.id, r.id);
+      setOpen({ round: d.round, ...roundToT(d.progress, set.cards) });
+      window.scrollTo({ top: 0 });
     } catch (e) {
       toast(e.message);
     }
@@ -89,46 +192,45 @@ export default function HistoryView({ set, api, active, onReset, toast }) {
       <div className="panel history-now">
         <div>
           <p className="eyebrow">Lượt đang học</p>
-          <h3 style={{ fontSize: 18, marginTop: 4 }}>Đã thuộc / đang đúng {known} / {set.cards.length} câu</h3>
-          <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
+          <h3 style={{ fontSize: 18, marginTop: 4 }}>Đã thuộc / đang đúng <span className="mono">{known} / {set.cards.length}</span> câu</h3>
+          <SplitBar total={set.cards.length} answered={answeredNow} correct={known} />
+          <span className="hist-stats">
+            <span><i className="dot ok" />Đúng <b className="mono">{known}</b></span>
+            <span><i className="dot no" />Sai <b className="mono">{answeredNow - known}</b></span>
+            <span><i className="dot" />Chưa làm <b className="mono">{set.cards.length - answeredNow}</b></span>
+          </span>
+          <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
             Kết thúc lượt sẽ lưu kết quả hiện tại vào lịch sử rồi bắt đầu lượt mới (giống nút “Đặt lại tiến độ”).
           </p>
         </div>
-        <button className="btn" type="button" disabled={busy || !known} onClick={endRound}>Kết thúc lượt này</button>
+        <button className="btn" type="button" disabled={busy || !answeredNow} onClick={endRound}>Kết thúc lượt này</button>
       </div>
 
       {err && <p className="status err" role="alert">{err}</p>}
 
-      <h3 className="history-h">Bài kiểm tra đã nộp</h3>
+      <h3 className="history-h">Bài kiểm tra đã nộp {tests?.length > 0 && <span className="count">{tests.length}</span>}</h3>
       {tests && !tests.length && <p className="muted">Chưa nộp bài kiểm tra nào. Bài nộp ở tab Kiểm tra sẽ hiện ở đây.</p>}
       {tests && tests.length > 0 && (
         <ul className="rounds">
           {tests.map((t, i) => (
             <li key={t.id}>
-              <button type="button" className="round-head" title="Xem lại bài này" onClick={() => showTest(t, tests.length - i)}>
-                <span className="round-no">Bài {tests.length - i}</span>
-                <span className="muted">{fmtDateTime(t.submittedAt)} · {fmtTime(t.durationMs)}</span>
-                <span>Đã làm <b className="mono">{t.answeredCount}/{t.totalQuestions}</b></span>
-                <span>Đúng <b className="mono">{t.correctCount}/{t.totalQuestions}</b> <span className="muted">({pct(t.correctCount, t.totalQuestions)}%)</span></span>
-              </button>
+              <HistRow title={'Bài ' + (tests.length - i)} when={fmtDateTime(t.submittedAt) + ' · ' + fmtTime(t.durationMs)} label="Xem lại bài này"
+                total={t.totalQuestions} answered={t.answeredCount} correct={t.correctCount} score={pct(t.correctCount, t.totalQuestions)}
+                onClick={() => showTest(t, tests.length - i)} />
             </li>
           ))}
         </ul>
       )}
 
-      <h3 className="history-h">Lượt Làm bài</h3>
+      <h3 className="history-h">Lượt Làm bài {rounds?.length > 0 && <span className="count">{rounds.length}</span>}</h3>
       {rounds && !rounds.length && <p className="muted">Chưa có lượt nào kết thúc. Mỗi lần đặt lại tiến độ, kết quả lượt cũ sẽ hiện ở đây.</p>}
       {rounds && rounds.length > 0 && (
         <ul className="rounds">
           {rounds.map((r) => (
-            <li key={r.id} className={open?.round.id === r.id ? 'open' : ''}>
-              <button type="button" className="round-head" aria-expanded={open?.round.id === r.id} onClick={() => show(r)}>
-                <span className="round-no">Lượt {r.roundNo}</span>
-                <span className="muted">{fmtDateTime(r.startedAt)} – {fmtDateTime(r.resetAt)}</span>
-                <span>Đã làm <b className="mono">{r.answeredCount}/{r.totalQuestions}</b></span>
-                <span>Đúng <b className="mono">{r.correctCount}</b> <span className="muted">({pct(r.correctCount, r.answeredCount)}%)</span></span>
-              </button>
-              {open?.round.id === r.id && <RoundDetail set={set} progress={open.progress} />}
+            <li key={r.id}>
+              <HistRow title={'Lượt ' + r.roundNo} when={fmtDateTime(r.startedAt) + ' – ' + fmtDateTime(r.resetAt)}
+                label="Xem các câu của lượt này" total={r.totalQuestions} answered={r.answeredCount} correct={r.correctCount}
+                score={pct(r.correctCount, r.answeredCount)} onClick={() => show(r)} />
             </li>
           ))}
         </ul>
@@ -136,28 +238,3 @@ export default function HistoryView({ set, api, active, onReset, toast }) {
     </div>
   );
 }
-
-function RoundDetail({ set, progress }) {
-  const byId = new Map(set.cards.map((c) => [c.id, c]));
-  const items = Object.entries(progress);
-  if (!items.length) return <p className="muted" style={{ padding: '0 16px 12px' }}>Không có câu nào.</p>;
-  return (
-    <ol className="round-detail">
-      {items.map(([qid, p]) => {
-        const c = byId.get(qid);
-        let picked = null;
-        if (c && isChoice(c) && p.selected) {
-          picked = p.selected.map((id) => c.options.find((o) => o.id === id)?.text).filter(Boolean).join(' · ') || '(không chọn)';
-        }
-        return (
-          <li key={qid}>
-            <span className={'chip ' + (p.isCorrect ? 'good' : 'bad')}>{p.isCorrect ? (c && !isChoice(c) ? 'Thuộc' : 'Đúng') : (c && !isChoice(c) ? 'Chưa thuộc' : 'Sai')}</span>
-            <span className="rd-q">{c ? c.k : <i className="muted">(câu đã bị xoá hoặc sửa khỏi bộ)</i>}</span>
-            {picked && <span className="muted rd-pick">Đã chọn: {picked}</span>}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-

@@ -182,6 +182,8 @@ export default function FlashcardsApp({ tab, onTab }) {
     setKeys((k) => ({ flash: keepFlash ? k.flash : k.flash + 1, lt: k.lt + 1 }));
   }, []);
   const [flashPreset, setFlashPreset] = useState(null);
+  // A test asked for from "Lịch sử" (redo the wrong ones / a new one), handed to the Kiểm tra tab
+  const [testReq, setTestReq] = useState(null);
   // "+ Thêm bộ mới" from a group: the new set is added to this group (id), then we go back to it
   const [importGroup, setImportGroup] = useState(null);
 
@@ -289,10 +291,18 @@ export default function FlashcardsApp({ tab, onTab }) {
     }
   };
   /** "Ôn câu sai bằng thẻ" after a test: a subset ("bộ con") of the wrong questions, opened right away. */
-  const studyCards = async (ids) => {
-    const s = await ctrl.createSubset(cur.id, wrongSubsetName(), ids);
+  const studyCards = async (ids, label) => {
+    const s = await ctrl.createSubset(cur.id, wrongSubsetName(label), ids);
     toast('Đã tạo bộ con “' + s.name + '” (' + s.cards.length + ' ' + K.unit + ')');
     onTab('sub/' + s.id);
+  };
+  const onRetest = (keys, { types, dir }) => { setTestReq((r) => ({ mode: 'retry', keys, types, dir, n: (r?.n ?? 0) + 1 })); onTab('test'); };
+  const onNewTest = () => { setTestReq((r) => ({ mode: 'new', n: (r?.n ?? 0) + 1 })); onTab('test'); };
+  /** "Thay tiến độ hiện tại bằng lượt này" (Lịch sử): the current round goes to history first. */
+  const restoreRound = async (roundId) => {
+    await ctrl.restoreRound(cur, roundId);
+    setFlashPreset(null);
+    resetModes();
   };
   const resetProgress = async (save = true) => {
     await ctrl.resetProgress(cur, save);
@@ -409,7 +419,7 @@ export default function FlashcardsApp({ tab, onTab }) {
               <LearnView key={cur.id + ':' + keys.lt} {...common} active={view === 'quiz'} onReset={resetProgress} />
             </section>
             <section hidden={view !== 'test'}>
-              <TestView key={cur.id + ':' + keys.lt} {...common} navTitle={navTitle} api={ctrl.api} active={view === 'test'} studyCards={studyCards} />
+              <TestView key={cur.id + ':' + keys.lt} {...common} navTitle={navTitle} api={ctrl.api} active={view === 'test'} studyCards={studyCards} request={testReq} />
             </section>
             {/* Drawn only while open: a big set (hundreds of editable rows) would otherwise be redrawn on every answer */}
             {view === 'cards' && <section>
@@ -427,7 +437,7 @@ export default function FlashcardsApp({ tab, onTab }) {
             </section>}
             {server && (
               <section hidden={view !== 'history'}>
-                <HistoryView key={cur.id} set={cur} api={ctrl.api} active={view === 'history'} onReset={resetProgress} toast={toast} />
+                <HistoryView key={cur.id} set={cur} api={ctrl.api} active={view === 'history'} onReset={resetProgress} toast={toast} studyCards={studyCards} onRetest={onRetest} onNewTest={onNewTest} onRestore={restoreRound} onFlag={onFlag} />
               </section>
             )}
           </>

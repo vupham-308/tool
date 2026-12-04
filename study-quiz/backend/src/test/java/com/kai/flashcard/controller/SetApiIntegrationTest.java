@@ -248,6 +248,23 @@ class SetApiIntegrationTest {
         assertThat(call(get("/api/sets/" + setId), ALICE, null, 200).get("progress").size()).isZero();
         assertThat(call(get(rounds), ALICE, null, 200).at("/0/roundNo").asInt()).isEqualTo(3);
 
+        // ---- restore a finished round: the current progress goes to history, that round's answers become current ----
+        String round3 = r3.at("/0/id").asText();
+        call(put("/api/sets/" + setId + "/progress"), ALICE, List.of(Map.of("questionId", choiceId, "selected", List.of("o3"))), 204);
+        JsonNode restored = call(post(rounds + "/" + round3 + "/restore"), ALICE, null, 200);
+        assertThat(restored.at("/" + choiceId + "/isCorrect").asBoolean()).isTrue();
+        assertThat(call(get("/api/sets/" + setId), ALICE, null, 200).at("/progress/" + choiceId + "/selected/0").asText()).isEqualTo("o2");
+        JsonNode r4 = call(get(rounds), ALICE, null, 200);
+        assertThat(r4.at("/0/roundNo").asInt()).isEqualTo(4);                 // the o3 progress, saved first
+        assertThat(r4.at("/0/correctCount").asInt()).isZero();
+        assertThat(r4.at("/1/id").asText()).isEqualTo(round3);                // the restored round stays in history
+        // restoring the oldest round when saving the current one trims it: still restored (read before trimming)
+        JsonNode again = call(post(rounds + "/" + round3 + "/restore"), ALICE, null, 200);
+        assertThat(again.at("/" + choiceId + "/isCorrect").asBoolean()).isTrue();
+        call(get(rounds + "/" + round3), ALICE, null, 404);
+        call(post(rounds + "/" + round3 + "/restore"), ALICE, null, 404);
+        call(post(rounds + "/" + r4.at("/0/id").asText() + "/restore"), BOB, null, 404);
+
         // ---- delete the set: history goes too ----
         call(delete("/api/sets/" + setId), BOB, null, 404);
         call(delete("/api/sets/" + setId), ALICE, null, 204);
