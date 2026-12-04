@@ -24,6 +24,8 @@ export default function EditCardDialog({ card, index, onClose, onSave }) {
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
+    // The boxes measured their height while the dialog was still closed (0): measure again now it is shown
+    d?.querySelectorAll('textarea').forEach((t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
   }, []);
 
   const save = () => {

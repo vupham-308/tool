@@ -289,13 +289,14 @@ export const ChoiceRow = memo(function ChoiceRow({ c, i, editable, focus, api, n
                 aria-label={'Đáp án ' + (j + 1) + ' là đáp án đúng'}
                 onChange={() => toggleCorrect(o.id)}
               />
-              <input
-                type="text"
+              {/* Grows with a long answer; one paragraph, so Enter does not add a line */}
+              <AutoText
                 value={o.text}
                 placeholder={'Đáp án ' + (j + 1)}
                 readOnly={!editable}
                 aria-label={'Nội dung đáp án ' + (j + 1)}
-                onChange={(e) => { o.text = e.target.value; onChange(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                onText={(v) => { o.text = v.replace(/\s*\n\s*/g, ' '); onChange(); }}
               />
               {editable && c.options.length > 2
                 ? <button className="del sm" type="button" aria-label={'Xóa đáp án ' + (j + 1)} onClick={() => removeOption(o.id)}>×</button>
