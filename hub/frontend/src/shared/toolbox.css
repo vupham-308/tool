@@ -1,5 +1,5 @@
 /* Toolbox: colors, fonts and top bar shared by the home page + every tool.
-      Each app sets its own --accent: Answer sheet = amber, Study quiz = rose, File transfer = sky blue. */
+      Each app sets its own --accent: Answer sheet = amber, Study quiz = rose, File transfer = sky blue, PDF tools = lilac. */
 :root {
   --bg: #1A1F35;
   --surface: #222944;
@@ -18,6 +18,7 @@
   --sky: #9FCDF6;
   --mint: #93DDB8;
   --coral: #F4978E;
+  --lilac: #C3B5F5;
 
   --accent: var(--sky);
   --accent-ink: #1A1F35;
@@ -66,6 +67,7 @@ tb-topbar { display: block; border-bottom: 1px solid var(--line); }
 .tb-tool[data-tool="pdf"] { --dot: var(--amber); }
 .tb-tool[data-tool="cards"] { --dot: var(--rose); }
 .tb-tool[data-tool="send"] { --dot: var(--sky); }
+.tb-tool[data-tool="pdftools"] { --dot: var(--lilac); }
 .tb-tool:hover { color: var(--text); background: rgba(233, 236, 247, .05); }
 .tb-tool[aria-current="page"] { color: var(--text); background: var(--surface); }
 .tb-tool[aria-current="page"]::before { opacity: 1; }
@@ -116,7 +118,7 @@ tb-topbar { display: block; border-bottom: 1px solid var(--line); }
 .tb-err { margin: 0; font-size: 13px; color: var(--coral); }
 .tb-hint { margin: 0; font-size: 12.5px; color: var(--faint); }
 
-@media (max-width: 860px) {
+@media (max-width: 1000px) {
   .tb-tools { display: none; }
 }
 @media (max-width: 760px) {

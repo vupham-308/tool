@@ -5,10 +5,11 @@ README riêng; file này là bản đồ chung: kiến trúc, cổng, thứ tự
 
 | Công cụ | Đường dẫn | Làm gì |
 |---|---|---|
-| Trang chủ | `/` | Lối vào 3 công cụ, đăng nhập |
+| Trang chủ | `/` | Lối vào 4 công cụ, đăng nhập |
 | Khung viết đáp án | `/answer-sheet/` | Thêm khung kẻ dòng bên phải mỗi trang PDF |
 | Thẻ ôn tập | `/study-quiz/` | Học thẻ Key – Đáp án, trắc nghiệm; lưu tiến độ, chia sẻ bộ |
 | Chuyển file | `/file-transfer/` | Gửi file giữa các máy (P2P mã hoá đầu cuối), kho lưu trữ R2 |
+| Công cụ PDF | `/pdf-tools/` | Gộp, tách, nén, chuyển ảnh, mật khẩu, đóng dấu, OCR (máy xử lý: Stirling-PDF, cần đăng nhập) |
 | Tài khoản của tôi | `/account/` | Đổi tên hiển thị, đổi mật khẩu, đăng xuất thiết bị khác |
 | Quản trị | `/admin/` | Tài khoản, phiên đăng nhập, số liệu (chỉ ADMIN) |
 
@@ -16,12 +17,13 @@ README riêng; file này là bản đồ chung: kiến trúc, cổng, thứ tự
 
 ```
 Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùng tên miền), api.kaidz.xyz (chỉ API)
-                      ├─ /, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/ ─► file tĩnh /var/www/toolbox/current  (hub)
+                      ├─ /, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/, /pdf-tools/ ─► file tĩnh /var/www/toolbox/current  (hub)
                       └─ API ─► gateway 127.0.0.1:8000  (kiểm tra JWT, chặn API admin, giới hạn request)
                                  ├─ /answer-sheet/api/**          ─► answer-sheet   127.0.0.1:8020
                                  ├─ /study-quiz/api/**            ─► study-quiz     127.0.0.1:8010 ─┐
                                  ├─ /user-service/**              ─► user-service   127.0.0.1:8002 ─┼─► postgres (mạng chung)
-                                 └─ /file-transfer/api/**, /ws    ─► file-transfer  127.0.0.1:8030 ─┘
+                                 ├─ /file-transfer/api/**, /ws    ─► file-transfer  127.0.0.1:8030 ─┘
+                                 └─ /pdf-tools/api/v1/<công cụ>   ─► Stirling-PDF   127.0.0.1:8050  (chỉ các công cụ đã chọn)
 ```
 
 - **Giao diện** là một dự án Vite duy nhất (`hub/frontend`), build ra file tĩnh; nginx phục vụ thẳng, không qua gateway.
@@ -42,6 +44,7 @@ Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùn
 | `file-transfer/` | API + WebSocket Chuyển file, kho R2 | Spring Boot 3.5 | 8030 | GitHub Actions `file-transfer.yml` | [file-transfer/README.md](file-transfer/README.md) |
 | `mail-service/` | Gửi email qua Brevo cho các service khác (nội bộ) | Spring Boot 3.5 | 8040 (127.0.0.1, không qua gateway) | GitHub Actions `mail-service.yml` | [mail-service/README.md](mail-service/README.md) |
 | `pdf-add-blank-space/` | API Khung viết đáp án | Spring Boot 3.5, PDFBox | 8020 | GitHub Actions `pdf-add-blank-space.yml` | [pdf-add-blank-space/README.md](pdf-add-blank-space/README.md) |
+| `stirling-pdf/` | Máy xử lý PDF cho trang Công cụ PDF (chỉ API, giao diện gốc bị ẩn) | Stirling-PDF (Docker) | 8050 | Tay, một lần | [stirling-pdf/README.md](stirling-pdf/README.md) |
 | `redis/` | Redis dùng chung: mã OTP đổi mật khẩu, giới hạn gửi mã | Docker | — (chỉ trong mạng Docker) | Tay, một lần | [redis/README.md](redis/README.md) |
 | `postgres/` | PostgreSQL 17 dùng chung | Docker | 5432 (127.0.0.1) | Tay, một lần | [postgres/README.md](postgres/README.md) |
 | `.github/workflows/` | 7 workflow deploy | GitHub Actions | | | mục [Deploy tự động](#deploy-tự-động-github-actions) |
@@ -69,7 +72,7 @@ Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository
 7. **Redis** (khi bật email) — [redis/README.md](redis/README.md): chạy một lần, ghi lại mật khẩu vào secret `REDIS_PASSWORD`.
    **mail-service** (khi cần gửi email) — tạo API key Brevo, đặt secret `MAIL_CLIENTS` + `BREVO_API_KEY`, *Run workflow*
    `mail-service.yml` (xem [mail-service/README.md](mail-service/README.md)).
-8. **gateway** — *Run workflow* `gateway.yml`.
+8. **gateway** — *Run workflow* `gateway.yml`. **Stirling-PDF** (trang Công cụ PDF) — [stirling-pdf/README.md](stirling-pdf/README.md): chạy một lần.
 9. **Giao diện + nginx** — `sudo mkdir -p /var/www/toolbox && sudo chown ubuntu: /var/www/toolbox`, *Run workflow*
    `hub.yml`, rồi thêm 2 khối `kaidz.xyz` và `api.kaidz.xyz` trong [gateway/deploy/nginx-host.conf](gateway/deploy/nginx-host.conf)
    vào cấu hình nginx của VPS (chứng chỉ `/etc/nginx/ssl/kaidz.crt` có sẵn).
@@ -127,7 +130,7 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `R2_BUCKET`, `R2_ENDPOINT`, `TEMP_TTL`, `MAX_RETENTION`, `USER_QUOTA` | trống, trống, `5m`, `90d`, `20GB` | file-transfer |
 | `MAX_TRANSFER`, `MAX_FILES`, `RELAY_QUOTA`, `MAX_ROOMS`, `MAX_ROOMS_PER_IP` | `100MB`, 200, `50MB`, 1000, 10 | file-transfer |
 | `ALLOWED_ORIGINS`, `STUN_URLS`, `TURN_URL`, `TURN_USERNAME` | trống, STUN của Google, trống, trống | file-transfer |
-| `ANSWER_SHEET_PORT`, `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT` | 8020, 8010, 8002, 8030 | gateway |
+| `ANSWER_SHEET_PORT`, `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT`, `PDF_TOOLS_PORT` | 8020, 8010, 8002, 8030, 8050 | gateway |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND` | `true`, 60, 10 | gateway |
 | `GATEWAY_PORT`, `GATEWAY_MANAGEMENT_PORT` | 8000, 8001 | gateway |
 | `GATEWAY_JAVA_OPTS`, `USER_SERVICE_JAVA_OPTS`, `STUDY_QUIZ_JAVA_OPTS`, `FILE_TRANSFER_JAVA_OPTS`, `MAIL_SERVICE_JAVA_OPTS` | (mặc định riêng từng service) | từng service |

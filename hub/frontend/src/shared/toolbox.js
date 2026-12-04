@@ -1,7 +1,7 @@
 // Toolbox: shared parts for the home page, the admin page and every tool (all in the hub/frontend build).
 // Imports no packages, only defines 2 HTML elements:
-//   <tb-topbar current="pdf|cards|send" home="/" auth-url="/user-service">
-//   <tb-art name="pdf|cards|send">   illustration of each tool
+//   <tb-topbar current="pdf|cards|send|pdftools" home="/" auth-url="/user-service">
+//   <tb-art name="pdf|cards|send|tools">   illustration of each tool
 // Sign-in: src/shared/auth.js (refresh token in an HttpOnly cookie, access token in localStorage['tb-auth']).
 // Every sign-in state change: window fires the 'tb-auth' event.
 import { login as authLogin, logout as authLogout, readAuth, setAuthBase } from './auth.js';
@@ -14,6 +14,7 @@ export const TOOLS = [
   { id: 'pdf', path: 'answer-sheet/', name: 'Khung viết đáp án' },
   { id: 'cards', path: 'study-quiz/', name: 'Thẻ ôn tập' },
   { id: 'send', path: 'file-transfer/', name: 'Chuyển file' },
+  { id: 'pdftools', path: 'pdf-tools/', name: 'Công cụ PDF' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,6 +62,21 @@ const ART = {
     <g transform="rotate(-10 89 18)">
       <path d="M80 6h13l6 6v18h-19z" fill="var(--pen)" stroke="var(--line)" stroke-width="2.6" stroke-linejoin="round"/>
       <path d="M93 6v6h6" fill="none" stroke="var(--line)" stroke-width="2.6" stroke-linejoin="round"/>
+    </g></svg>`,
+  tools: `<svg viewBox="0 0 160 116" aria-hidden="true">
+    <g transform="rotate(-8 52 60)">
+      <rect x="20" y="20" width="62" height="80" rx="4" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+      <path d="M30 36h36M30 46h42M30 56h30M30 66h40" stroke="var(--line)" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+    </g>
+    <rect x="66" y="12" width="62" height="80" rx="4" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+    <path d="M100 12v16h16" fill="none" stroke="var(--line)" stroke-width="2.6" stroke-linejoin="round" opacity=".35"/>
+    <rect x="74" y="54" width="34" height="16" rx="4" fill="var(--pen)" stroke="var(--line)" stroke-width="2.6"/>
+    <text x="91" y="66" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#fff">PDF</text>
+    <path d="M76 30h20M76 40h40" stroke="var(--line)" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+    <g transform="rotate(-38 132 84)">
+      <circle cx="122" cy="84" r="9" fill="none" stroke="var(--line)" stroke-width="3"/>
+      <circle cx="142" cy="84" r="9" fill="none" stroke="var(--line)" stroke-width="3"/>
+      <path d="M128 78l22-30M136 78l-22-30" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
     </g></svg>`,
 };
 

@@ -26,6 +26,7 @@ class GatewayRoutingTest {
     static final StubService QUIZ_API = StubService.start("quiz-api");
     static final StubService USERS = StubService.start("users");
     static final StubService FILES = StubService.start("files");
+    static final StubService PDF = StubService.start("pdf");
 
     @DynamicPropertySource
     static void targets(DynamicPropertyRegistry r) {
@@ -33,6 +34,7 @@ class GatewayRoutingTest {
         r.add("app.targets.study-quiz-api", QUIZ_API::url);
         r.add("app.targets.user-service", USERS::url);
         r.add("app.targets.file-transfer", FILES::url);
+        r.add("app.targets.pdf-tools", PDF::url);
         r.add("app.auth.jwks-url", () -> "http://127.0.0.1:9/khong-dung");
     }
 
@@ -41,6 +43,7 @@ class GatewayRoutingTest {
         QUIZ_API.close();
         USERS.close();
         FILES.close();
+        PDF.close();
     }
 
     @Autowired
@@ -139,6 +142,39 @@ class GatewayRoutingTest {
 
         get("/user-service/api/admin/users", admin).expectStatus().isOk().expectBody().jsonPath("$.server").isEqualTo("users");
         get("/study-quiz/api/admin/stats", admin).expectStatus().isOk().expectBody().jsonPath("$.path").isEqualTo("/api/admin/stats");
+    }
+
+    private WebTestClient.ResponseSpec post(String path, String token) {
+        return web.post().uri(path)
+                .headers(h -> {
+                    if (token != null) h.setBearerAuth(token);
+                    h.set("X-Real-IP", "10.0.0.1");
+                    h.set("Cookie", "tb_refresh=secret");
+                })
+                .exchange();
+    }
+
+    @Test
+    void pdfToolsNeedSignInAndOnlyAllowedTools() {
+        // No token: 401 at the door
+        post("/pdf-tools/api/v1/misc/compress-pdf", null).expectStatus().isUnauthorized();
+
+        // Signed in: forwarded to Stirling without the prefix, without the toolbox token
+        String token = TestTokens.token("user-1", "USER");
+        post("/pdf-tools/api/v1/misc/compress-pdf", token).expectStatus().isOk().expectBody()
+                .jsonPath("$.server").isEqualTo("pdf")
+                .jsonPath("$.path").isEqualTo("/api/v1/misc/compress-pdf")
+                .jsonPath("$.method").isEqualTo("POST")
+                .jsonPath("$.auth").isEqualTo("");
+        post("/pdf-tools/api/v1/convert/pdf/img", token).expectStatus().isOk().expectBody()
+                .jsonPath("$.path").isEqualTo("/api/v1/convert/pdf/img");
+
+        // Other Stirling paths / methods are not forwarded
+        for (String p : new String[] {"/pdf-tools/api/v1/admin/settings", "/pdf-tools/api/v1/convert/pdf/word",
+                "/pdf-tools/api/v1/misc/compress-pdf/x", "/pdf-tools/swagger-ui/index.html"}) {
+            post(p, token).expectStatus().isNotFound();
+        }
+        get("/pdf-tools/api/v1/misc/compress-pdf", token).expectStatus().isNotFound();
     }
 
     @Test

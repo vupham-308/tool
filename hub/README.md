@@ -13,6 +13,7 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 | `/answer-sheet/` Khung viết đáp án | `answer-sheet/`, `src/answer-sheet/` | `/answer-sheet/api/**` |
 | `/study-quiz/` Thẻ ôn tập | `study-quiz/`, `src/study-quiz/` | `/study-quiz/api/**` |
 | `/file-transfer/` Chuyển file | `file-transfer/`, `src/file-transfer/` | `/file-transfer/api/**`, WebSocket `/file-transfer/ws` |
+| `/pdf-tools/` Công cụ PDF (đã đăng nhập) | `pdf-tools/`, `src/pdf-tools/` | `/pdf-tools/api/v1/**` (Stirling-PDF qua gateway) |
 | (mọi trang) đăng nhập | `src/shared/` | `/user-service/**` |
 
 Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang chủ và quản trị không dùng React). Code chung:
@@ -23,13 +24,13 @@ Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang ch
 ```
 hub/                                   (workflow: .github/workflows/hub.yml ở gốc repo tool)
 └── frontend/
-    ├── index.html, admin/, answer-sheet/, study-quiz/, file-transfer/   trang HTML (điểm vào)
+    ├── index.html, admin/, answer-sheet/, study-quiz/, file-transfer/, pdf-tools/   trang HTML (điểm vào)
     ├── src/
     │   ├── shared/                    thanh trên, màu, đăng nhập dùng chung
     │   ├── home/  admin/              trang chủ, quản trị (JS thuần)
-    │   └── answer-sheet/  study-quiz/  file-transfer/   React 19 của từng công cụ
+    │   └── answer-sheet/  study-quiz/  file-transfer/  pdf-tools/   React 19 của từng công cụ
     ├── test/file-transfer.test.js       npm test: giao thức Chuyển file (không cần trình duyệt)
-    └── vite.config.js                 5 trang, proxy API khi chạy thử
+    └── vite.config.js                 6 trang, proxy API khi chạy thử
 ```
 
 ## Trang quản trị `/admin/`
@@ -48,18 +49,29 @@ chặn nếu không phải ADMIN.
 Không hiển thị nội dung của người dùng. Service nào đang tắt thì chỉ phần của service đó báo lỗi. Thao tác không hoàn
 tác được (xoá tài khoản, xoá file, đăng xuất phiên) đều hỏi xác nhận trước.
 
+## Công cụ PDF `/pdf-tools/`
+
+Giao diện riêng cho [Stirling-PDF](../stirling-pdf/README.md): trình duyệt gọi `api/v1/<công cụ>` (multipart, file ở
+trường `fileInput`) → gateway (bắt đăng nhập, chỉ cho các công cụ trong `PDF_TOOLS`) → Stirling. Giao diện gốc của
+Stirling không bao giờ lộ ra.
+
+Mỗi công cụ là một mục trong `src/pdf-tools/tools.js` (đường dẫn API, loại file, gửi chung một lần hay từng file, tham số
+cố định, các tuỳ chọn hiện cho người dùng). Thêm công cụ: thêm mục ở đó **và** đường dẫn vào `PDF_TOOLS` trong
+`gateway/.../RoutesConfig.java`; tham số xem trong Swagger của Stirling. File kết quả chỉ nằm trong trang (tải về bằng
+nút *Tải về*), không lưu trên máy chủ.
+
 ## Chạy thử
 
 ```bash
 cd frontend
 npm install
-npm run dev          # http://localhost:5170  (/, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/)
+npm run dev          # http://localhost:5170  (/, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/, /pdf-tools/)
 npm test             # test giao thức Chuyển file
 npm run build        # ra dist/
 ```
 
 API khi chạy thử đi thẳng tới backend ở cổng mặc định (answer-sheet 8020, study-quiz 8010, user-service 8002,
-file-transfer 8030) — chỉ cần chạy backend của trang đang thử. Muốn đi qua gateway như trên VPS (kiểm tra token, admin):
+file-transfer 8030, Stirling-PDF 8050) — chỉ cần chạy backend của trang đang thử. Muốn đi qua gateway như trên VPS (kiểm tra token, admin):
 chạy thêm gateway (`gateway/`, cổng 8000) rồi
 
 ```bash
@@ -70,7 +82,7 @@ GATEWAY_URL=http://127.0.0.1:8000 npm run dev
 
 Workflow `.github/workflows/hub.yml` (gốc repo `tool`) chạy khi push lên `main` có thay đổi trong `hub/` (trừ `.md`)
 hoặc bấm *Run workflow*:
-`npm ci` + `npm test` + `npm run build` trên GitHub → kiểm tra đủ 5 trang → chép lên VPS vào
+`npm ci` + `npm test` + `npm run build` trên GitHub → kiểm tra đủ 6 trang → chép lên VPS vào
 `/var/www/toolbox/releases/<bản>` → đổi liên kết `/var/www/toolbox/current` sang bản mới (nginx phục vụ
 `current`, đổi tức thì, không cần reload). Giữ 5 bản gần nhất; quay về bản trước bằng cách trỏ lại `current`.
 

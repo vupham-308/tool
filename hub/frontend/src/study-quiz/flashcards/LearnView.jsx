@@ -43,7 +43,7 @@ function saveRound(id, L) {
 
 export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead, onReset, toast }) {
   const [L, setL] = useState(null);
-  const [mix, setMix] = useState(() => readShuffle(kind));   // { q: shuffle question order, opts: shuffle answers }
+  const [mix, setMix] = useState(() => readShuffle(kind, 'learn'));   // { q: shuffle question order, opts: shuffle answers }
   const [autoNext, setAutoNext] = useState(readAutoNext);   // ms after a right answer, 0 = off
   const [wrongMode, setWrongMode] = useState(readWrongMode); // 'retry' | 'skip'
   const [showSettings, setShowSettings] = useState(false);  // the ⚙ settings panel
@@ -347,9 +347,9 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
                   </div>
                 )}
                 <Switch label="Xáo câu hỏi" hint="Chỉ đổi thứ tự các câu chưa làm" on={mix.q}
-                  onChange={() => { const m = { ...mix, q: !mix.q }; setMix(m); writeShuffle(kind, m); setL((x) => reorder(x, m.q)); }} />
+                  onChange={() => { const m = { ...mix, q: !mix.q }; setMix(m); writeShuffle(kind, m, 'learn'); setL((x) => reorder(x, m.q)); }} />
                 <Switch label="Xáo đáp án" on={mix.opts}
-                  onChange={() => { const m = { ...mix, opts: !mix.opts }; setMix(m); writeShuffle(kind, m); setL((x) => (x.answered ? x : withOpts(x, m))); }} />
+                  onChange={() => { const m = { ...mix, opts: !mix.opts }; setMix(m); writeShuffle(kind, m, 'learn'); setL((x) => (x.answered ? x : withOpts(x, m))); }} />
                 <div className="set-row col">
                   <span className="set-lbl">Câu trả lời sai</span>
                   <span className="seg">

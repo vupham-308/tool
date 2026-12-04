@@ -1,0 +1,28 @@
+// Small stroke icons (24×24, currentColor) for the PDF tools page.
+const P = {
+  merge: <><path d="M7 4v5a4 4 0 0 0 4 4h0a4 4 0 0 1 4 4v3" /><path d="M17 4v5a4 4 0 0 1-4 4" /><path d="m12 17 3 3 3-3" /></>,
+  split: <><path d="M12 4v16" strokeDasharray="2 3" /><rect x="3" y="5" width="6" height="14" rx="1.5" /><rect x="15" y="5" width="6" height="14" rx="1.5" /></>,
+  remove: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M9 14h6" /></>,
+  rotate: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></>,
+  compress: <><path d="M4 14h6v6" /><path d="M20 10h-6V4" /><path d="m14 10 7-7" /><path d="m3 21 7-7" /></>,
+  ocr: <><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" /><path d="M8 9h8M12 9v7" /></>,
+  image: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="m21 16-5-5-9 9" /></>,
+  topdf: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="m8 17 2.5-3 2 2 1.5-2 2 3" /></>,
+  lock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></>,
+  unlock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 7.5-2" /></>,
+  stamp: <><path d="M5 21h14" /><path d="M6 17h12v-2a2 2 0 0 0-2-2h-2.5l.8-4.2A2.5 2.5 0 1 0 9.7 8.8l.8 4.2H8a2 2 0 0 0-2 2z" /></>,
+  upload: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M12 17v-6" /><path d="m9.5 13.5 2.5-2.5 2.5 2.5" /></>,
+  up: <path d="m6 15 6-6 6 6" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  x: <path d="M6 6l12 12M18 6 6 18" />,
+  download: <><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></>,
+};
+
+export default function Icon({ name, size = 20 }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {P[name]}
+    </svg>
+  );
+}

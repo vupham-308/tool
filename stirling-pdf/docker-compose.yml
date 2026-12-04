@@ -1,0 +1,26 @@
+# Stirling-PDF: the PDF engine behind the "Công cụ PDF" page (/pdf-tools/ in hub). API only for the toolbox:
+# the browser never sees Stirling's own UI. nginx -> gateway (sign-in required, only the allowed tools)
+# -> 127.0.0.1:8050 here. Run once on the VPS, in this folder (see README.md):  docker compose -p stirling-pdf up -d
+#
+# Sign-in of Stirling itself is off: the port is only open on 127.0.0.1, the gateway checks the toolbox token.
+services:
+  stirling-pdf:
+    # Pin a version (e.g. STIRLING_TAG=1.2.3 in .env): the API of a tool may change between versions
+    image: stirlingtools/stirling-pdf:${STIRLING_TAG:-latest}
+    container_name: stirling-pdf
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${STIRLING_PORT:-8050}:8080"
+    volumes:
+      - ./data/configs:/configs              # settings.yml written by Stirling on first run
+      - ./data/tessdata:/usr/share/tessdata  # OCR languages: vie.traineddata + eng.traineddata (see README.md)
+      - ./data/logs:/logs
+    environment:
+      SECURITY_ENABLELOGIN: "false"
+      DOCKER_ENABLE_SECURITY: "false"        # older versions read this name
+      SYSTEM_DEFAULTLOCALE: vi-VN
+      SYSTEM_ENABLEANALYTICS: "false"
+      LANGS: vi_VN
+      JAVA_TOOL_OPTIONS: ${STIRLING_JAVA_OPTS:--XX:MaxRAMPercentage=70}
+    # Compressing / OCR of large files is memory hungry: adjust to the free RAM of the VPS
+    mem_limit: ${STIRLING_MEM:-2g}

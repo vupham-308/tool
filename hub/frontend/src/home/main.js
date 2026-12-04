@@ -19,7 +19,7 @@ function paint() {
 paint();
 window.addEventListener('tb-auth', paint);
 
-// Keys 1, 2, 3 open a tool quickly
+// Keys 1–4 open a tool quickly
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   if (/^(input|textarea|select)$/i.test(e.target.tagName) || e.target.isContentEditable) return;

@@ -19,7 +19,7 @@ export default function TestView({ set, commit, onTab, studyCards, kind, onFlag,
     let pool = set.cards;
     if (onlyKeys) pool = pool.filter((c) => onlyKeys.includes(c.key));
     if (flagOnly) pool = pool.filter((c) => c.flagged);
-    const mix = readShuffle(kind);
+    const mix = readShuffle(kind, 'test');
     const picked = (mix.q ? shuffle(pool) : pool).slice(0, count);
     const typeSeq = shuffle(picked.map((_, i) => types[i % types.length]));
     const qs = picked.map((c, i) => {
@@ -190,8 +190,8 @@ function TestSetup({ set, TS, setTS, onStart, kind }) {
   const [dir, setDir] = useState(TS.dir);
   const [err, setErr] = useState('');
   const flaggedN = set.cards.filter((c) => c.flagged).length;
-  const [mix, setMix] = useState(() => readShuffle(kind));
-  const setMixPref = (k) => (e) => { const m = { ...mix, [k]: e.target.checked }; setMix(m); writeShuffle(kind, m); };
+  const [mix, setMix] = useState(() => readShuffle(kind, 'test'));
+  const setMixPref = (k) => (e) => { const m = { ...mix, [k]: e.target.checked }; setMix(m); writeShuffle(kind, m, 'test'); };
   const [flagOnly, setFlagOnly] = useState(false);
   const max = flagOnly && flaggedN ? flaggedN : n;
 

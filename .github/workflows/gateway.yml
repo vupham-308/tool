@@ -8,7 +8,7 @@ name: Deploy Gateway to Oracle VPS
 #   Secrets  (required): ORACLE_HOST, ORACLE_SSH_KEY
 #   Secrets  (optional): ORACLE_USER (default ubuntu), ORACLE_PORT (default 22)
 #   Variables (optional): GATEWAY_APP_DIR, AUTH_ISSUER, ANSWER_SHEET_PORT, STUDY_QUIZ_PORT,
-#                         USER_SERVICE_PORT, FILE_TRANSFER_PORT, RATE_LIMIT_ENABLED, RATE_LIMIT_BURST,
+#                         USER_SERVICE_PORT, FILE_TRANSFER_PORT, PDF_TOOLS_PORT, RATE_LIMIT_ENABLED, RATE_LIMIT_BURST,
 #                         RATE_LIMIT_PER_SECOND, GATEWAY_PORT, GATEWAY_MANAGEMENT_PORT, GATEWAY_JAVA_OPTS
 # Values are sent to the VPS base64-encoded (masked in logs), decoded only inside the deploy session, never written to the VPS disk.
 
@@ -84,6 +84,7 @@ jobs:
           STUDY_QUIZ_PORT: ${{ vars.STUDY_QUIZ_PORT }}
           USER_SERVICE_PORT: ${{ vars.USER_SERVICE_PORT }}
           FILE_TRANSFER_PORT: ${{ vars.FILE_TRANSFER_PORT }}
+          PDF_TOOLS_PORT: ${{ vars.PDF_TOOLS_PORT }}
           RATE_LIMIT_ENABLED: ${{ vars.RATE_LIMIT_ENABLED }}
           RATE_LIMIT_BURST: ${{ vars.RATE_LIMIT_BURST }}
           RATE_LIMIT_PER_SECOND: ${{ vars.RATE_LIMIT_PER_SECOND }}
@@ -95,7 +96,7 @@ jobs:
           umask 077
           : > runtime.env
           for k in AUTH_ISSUER ANSWER_SHEET_PORT STUDY_QUIZ_PORT USER_SERVICE_PORT \
-                   FILE_TRANSFER_PORT RATE_LIMIT_ENABLED RATE_LIMIT_BURST RATE_LIMIT_PER_SECOND PORT MANAGEMENT_PORT JAVA_OPTS; do
+                   FILE_TRANSFER_PORT PDF_TOOLS_PORT RATE_LIMIT_ENABLED RATE_LIMIT_BURST RATE_LIMIT_PER_SECOND PORT MANAGEMENT_PORT JAVA_OPTS; do
             v="${!k:-}"
             if [ -n "$v" ]; then printf '%s=%q\n' "$k" "$v" >> runtime.env; fi
           done

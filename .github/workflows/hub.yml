@@ -73,7 +73,7 @@ jobs:
       - name: Package release
         run: |
           set -eu
-          for p in index.html admin/index.html account/index.html answer-sheet/index.html study-quiz/index.html file-transfer/index.html; do
+          for p in index.html admin/index.html account/index.html answer-sheet/index.html study-quiz/index.html file-transfer/index.html pdf-tools/index.html; do
             test -s "dist/$p" || { echo "Thieu trang dist/$p" >&2; exit 1; }
           done
           echo "${GITHUB_SHA::7} $(date -u +%Y-%m-%dT%H:%MZ)" > dist/VERSION
@@ -114,7 +114,7 @@ jobs:
             chmod -R a+rX "$REL"                         # readable by nginx (www-data)
 
             echo "2. Kiem tra du trang..."
-            for p in index.html admin/index.html account/index.html answer-sheet/index.html study-quiz/index.html file-transfer/index.html; do
+            for p in index.html admin/index.html account/index.html answer-sheet/index.html study-quiz/index.html file-transfer/index.html pdf-tools/index.html; do
               if [ ! -s "$REL/$p" ]; then
                 echo "Ban moi thieu $p, giu nguyen ban dang chay." >&2
                 rm -rf "$REL"

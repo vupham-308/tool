@@ -1,9 +1,13 @@
 package com.kai.gateway.config;
 
+import java.util.Arrays;
+
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 
 /**
  * Routing table: the gateway only receives API calls. The UI (home, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/)
@@ -14,6 +18,7 @@ import org.springframework.context.annotation.Configuration;
  *   /user-service/**      -> user-service (sign-in, JWKS)      127.0.0.1:8002
  *   /file-transfer/api/**   -> file-transfer                     127.0.0.1:8030
  *   /file-transfer/ws       -> file-transfer (WebSocket)         127.0.0.1:8030
+ *   /pdf-tools/api/v1/{tool} -> Stirling-PDF                      127.0.0.1:8050  (only the tools in PDF_TOOLS)
  * </pre>
  * The gateway strips the first prefix (e.g. /study-quiz/api/sets -> /api/sets) and forwards. WebSocket (Upgrade) is
  * switched to ws:// on the same address automatically. Any other path: 404 JSON.
@@ -24,6 +29,16 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 public class RoutesConfig {
+
+    /**
+     * Stirling-PDF endpoints the /pdf-tools/ page may call (POST, multipart). Any other path of Stirling (its own UI,
+     * settings, other tools) is not forwarded: 404. Keep in sync with hub/frontend/src/pdf-tools/tools.js.
+     */
+    static final String[] PDF_TOOLS = {
+            "general/merge-pdfs", "general/split-pages", "general/remove-pages", "general/rotate-pdf",
+            "misc/compress-pdf", "convert/pdf/img", "convert/img/pdf",
+            "security/add-password", "security/remove-password", "security/add-watermark", "misc/ocr-pdf",
+    };
 
     @Bean
     public RouteLocator routes(RouteLocatorBuilder builder, AppProperties props) {
@@ -37,6 +52,12 @@ public class RoutesConfig {
                         .filters(f -> f.stripPrefix(1).preserveHostHeader()).uri(t.userService()))
                 .route("file-transfer", r -> r.path("/file-transfer/api/**", "/file-transfer/ws")
                         .filters(f -> f.stripPrefix(1).preserveHostHeader()).uri(t.fileTransfer()))
+                // Stirling has its own sign-in turned off: the toolbox token and cookies are not its business
+                .route("pdf-tools", r -> r.method(HttpMethod.POST)
+                        .and().path(Arrays.stream(PDF_TOOLS).map(p -> "/pdf-tools/api/v1/" + p).toArray(String[]::new))
+                        .filters(f -> f.stripPrefix(1).removeRequestHeader(HttpHeaders.AUTHORIZATION)
+                                .removeRequestHeader(HttpHeaders.COOKIE))
+                        .uri(t.pdfTools()))
                 .build();
     }
 }

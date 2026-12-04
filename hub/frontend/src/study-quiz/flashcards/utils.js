@@ -137,21 +137,23 @@ export function gradeWritten(q, cards) {
 export const isTyping = (e) => !!e.target.closest?.('input,textarea,select,[contenteditable]');
 
 /*
- * Shuffle preferences (this browser, per kind of set): q = question order, opts = order of a question's answers.
+ * Shuffle preferences (this browser, per kind of set and per mode): q = question order, opts = order of a question's answers.
+ * mode 'learn' ("Làm bài") and 'test' ("Kiểm tra") are kept apart: changing one never touches the other.
  * Default: Quiz in order (off), Flashcard shuffled (on).
  */
 const SHUFFLE_KEY = 'study-quiz.shuffle.';
-export function readShuffle(kind) {
+const shuffleKey = (kind, mode) => SHUFFLE_KEY + (mode === 'test' ? 'test.' : '') + (kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD');
+export function readShuffle(kind, mode = 'learn') {
   const def = kind !== 'QUIZ';
   try {
-    const v = JSON.parse(localStorage.getItem(SHUFFLE_KEY + (kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD')) || 'null');
+    const v = JSON.parse(localStorage.getItem(shuffleKey(kind, mode)) || 'null');
     return { q: typeof v?.q === 'boolean' ? v.q : def, opts: typeof v?.opts === 'boolean' ? v.opts : def };
   } catch {
     return { q: def, opts: def };
   }
 }
-export function writeShuffle(kind, v) {
-  try { localStorage.setItem(SHUFFLE_KEY + (kind === 'QUIZ' ? 'QUIZ' : 'FLASHCARD'), JSON.stringify(v)); } catch { /* ignore */ }
+export function writeShuffle(kind, v, mode = 'learn') {
+  try { localStorage.setItem(shuffleKey(kind, mode), JSON.stringify(v)); } catch { /* ignore */ }
 }
 
 /* After a right answer in "Làm bài": go to the next question by itself after this many ms (0 = off). */
