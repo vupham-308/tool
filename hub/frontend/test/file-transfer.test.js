@@ -163,6 +163,9 @@ test('huy giua chung tu may nhan', async () => {
 
 test('mat duong truyen thi luot dang chay bao loi', async () => {
   const { A, itemsA, chA } = await setup();
+  // Keep the batch in 'sending': a full send buffer makes the sender wait (a fast machine would otherwise finish
+  // the whole file between two checks of until() and never be seen 'sending')
+  chA.bufferedAmount = Infinity;
   A.send([randomFile('big', 900_000)]);
   await until(() => itemsA[0].status === 'sending');
   chA.open = false;
