@@ -17,7 +17,7 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 | (mọi trang) đăng nhập | `src/shared/` | `/user-service/**` |
 
 Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang chủ và quản trị không dùng React). Code chung:
-`src/shared/toolbox.css` (màu, chữ, thanh trên), `src/shared/toolbox.js` (`<tb-topbar>`, `<tb-art>`),
+`src/shared/toolbox.css` (màu, chữ, thanh trên; hai giao diện tối / sáng theo `html[data-theme]`: lựa chọn lưu ở `localStorage["tb-theme"]`, chưa chọn thì theo hệ điều hành, đổi bằng nút mặt trời / mặt trăng trên thanh trên; mỗi trang HTML có đoạn script nhỏ trong `<head>` đặt giao diện trước khi vẽ để không bị nháy), `src/shared/toolbox.js` (`<tb-topbar>`, `<tb-art>`),
 `src/shared/auth.js` (đăng nhập: refresh token trong cookie HttpOnly do user-service đặt, access token trong
 `localStorage["tb-auth"]`, dùng chung mọi tab; mở tab mới hay tắt trình duyệt vẫn giữ đăng nhập tới khi phiên hết hạn). Mọi trang gọi API bằng đường dẫn tương đối (`api/...`) nên không cần cấu hình địa chỉ.
 

@@ -81,13 +81,50 @@ const ART = {
 };
 
 const BOX = `<svg class="tb-box" viewBox="0 0 32 32" aria-hidden="true">
-  <path d="M11 9V6.5A1.5 1.5 0 0 1 12.5 5h7A1.5 1.5 0 0 1 21 6.5V9" fill="none" stroke="#E9ECF7" stroke-width="2.4"/>
-  <rect x="3.5" y="9" width="25" height="18" rx="3.5" fill="#F7D58B" stroke="#E9ECF7" stroke-width="2.4"/>
+  <path d="M11 9V6.5A1.5 1.5 0 0 1 12.5 5h7A1.5 1.5 0 0 1 21 6.5V9" fill="none" stroke="currentColor" stroke-width="2.4"/>
+  <rect x="3.5" y="9" width="25" height="18" rx="3.5" fill="#F7D58B" stroke="currentColor" stroke-width="2.4"/>
   <path d="M3.5 16h25" stroke="#1A1F35" stroke-width="2.2"/>
   <rect x="13" y="13.5" width="6" height="5" rx="1.2" fill="#fff" stroke="#1A1F35" stroke-width="1.8"/></svg>`;
 
 const CHECK = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.6 8.2l2.2 2.2l4.6-4.8" fill="none" stroke="#1A1F35" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const CHEV = `<svg class="tb-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4l4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>`;
+const MOON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>`;
+
+/* ---------------- light / dark ---------------- */
+// The page's <head> script already set html[data-theme] before the first paint (no flash); this keeps it in sync.
+const THEME_KEY = 'tb-theme';
+const THEME_BG = { dark: '#1A1F35', light: '#F4F5F9' };
+
+export function currentTheme() {
+  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+}
+
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_BG[t]);
+  window.dispatchEvent(new CustomEvent('tb-theme', { detail: { theme: t } }));
+}
+
+/** Saves the choice for every page of the site and applies it. */
+export function setTheme(t) {
+  try { localStorage.setItem(THEME_KEY, t); } catch { /* storage blocked: this page only */ }
+  applyTheme(t);
+}
+
+if (typeof window !== 'undefined') {
+  const saved = () => { try { return localStorage.getItem(THEME_KEY); } catch { return null; } };
+  applyTheme(currentTheme());
+  // No saved choice: follow the system setting when it changes
+  window.matchMedia?.('(prefers-color-scheme: light)').addEventListener?.('change', (e) => {
+    if (!saved()) applyTheme(e.matches ? 'light' : 'dark');
+  });
+  // Another tab switched
+  window.addEventListener('storage', (e) => {
+    if (e.key === THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) applyTheme(e.newValue);
+  });
+}
 
 class TbArt extends HTMLElement {
   static observedAttributes = ['name'];
@@ -105,6 +142,7 @@ class TbTopbar extends HTMLElement {
     this.busy = false;
     this.email = '';
     this.onAuth = () => this.render();
+    this.onTheme = () => this.render();
     this.onDocClick = (e) => { if (this.open && !this.contains(e.target)) this.setOpen(null); };
     this.onKey = (e) => {
       if (e.key === 'Escape' && this.open) {
@@ -115,6 +153,7 @@ class TbTopbar extends HTMLElement {
     this.onClick = this.onClick.bind(this);
     this.onSubmit = this.onSubmit.bind(this);
     window.addEventListener('tb-auth', this.onAuth);
+    window.addEventListener('tb-theme', this.onTheme);
     document.addEventListener('click', this.onDocClick);
     document.addEventListener('keydown', this.onKey);
     this.addEventListener('click', this.onClick);
@@ -124,6 +163,7 @@ class TbTopbar extends HTMLElement {
 
   disconnectedCallback() {
     window.removeEventListener('tb-auth', this.onAuth);
+    window.removeEventListener('tb-theme', this.onTheme);
     document.removeEventListener('click', this.onDocClick);
     document.removeEventListener('keydown', this.onKey);
     this.removeEventListener('click', this.onClick);
@@ -145,6 +185,10 @@ class TbTopbar extends HTMLElement {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'toggle') { e.stopPropagation(); this.setOpen(this.open ? null : (readAuth()?.user ? 'menu' : 'login')); }
     if (act === 'logout') this.logout();
+    if (act === 'theme') {
+      setTheme(currentTheme() === 'light' ? 'dark' : 'light');
+      this.querySelector('[data-act="theme"]')?.focus();
+    }
   }
 
   async onSubmit(e) {
@@ -183,6 +227,10 @@ class TbTopbar extends HTMLElement {
 
     const nav = TOOLS.map((t) => `<a class="tb-tool" data-tool="${t.id}" href="${base + t.path}"${t.id === current ? ' aria-current="page"' : ''}>${t.name}</a>`).join('');
 
+    const light = currentTheme() === 'light';
+    const themeLabel = light ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng';
+    const themeBtn = `<button class="tb-theme" type="button" data-act="theme" aria-label="${themeLabel}" title="${themeLabel}">${light ? MOON : SUN}</button>`;
+
     let account = '';
     if (this.hasAttribute('auth-url')) {
       if (user) {
@@ -219,7 +267,7 @@ class TbTopbar extends HTMLElement {
       <div class="tb-bar">
         <a class="tb-brand" href="${home}">${BOX}<span>Hộp đồ nghề</span></a>
         <nav class="tb-tools" aria-label="Công cụ">${nav}</nav>
-        <div class="tb-acct">${account}</div>
+        <div class="tb-acct">${themeBtn}${account}</div>
       </div>`;
   }
 }

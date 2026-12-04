@@ -34,7 +34,7 @@
 .adm-btn.danger:not(.ghost) { background: var(--coral); color: var(--ink); }
 .adm-btn.ghost { border-color: var(--line-strong); }
 .adm-btn.ghost:hover:not([disabled]) { background: var(--surface-2); }
-.adm-btn.ghost.danger { color: var(--coral); }
+.adm-btn.ghost.danger { color: var(--bad); }
 .adm-btn.sm { font-size: 13px; padding: 5px 11px; font-weight: 500; }
 .adm-btn[disabled] { opacity: .45; cursor: default; }
 
@@ -69,7 +69,7 @@
 .adm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .adm-table th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 11px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .adm-table td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.adm-table tbody tr:hover { background: rgba(233, 236, 247, .025); }
+.adm-table tbody tr:hover { background: color-mix(in srgb, var(--text) 2.5%, transparent); }
 .adm-table .act { text-align: right; width: 1%; }
 .adm-acts { display: flex; gap: 6px; justify-content: flex-end; }
 .adm-who { display: flex; flex-direction: column; min-width: 190px; }
@@ -79,20 +79,20 @@
 time { white-space: nowrap; }
 
 .adm-role { display: inline-block; font-size: 12.5px; font-weight: 500; padding: 2px 9px; border-radius: 99px; white-space: nowrap; border: 1px solid var(--line); color: var(--muted); }
-.adm-role.r-ADMIN { color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); border-color: transparent; }
-.adm-role.r-VERIFIED_USER { color: var(--mint); background: var(--ok-soft); border-color: transparent; }
-.adm-chip { font-size: 11.5px; font-weight: 500; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.adm-role.r-ADMIN { color: var(--warn); background: color-mix(in srgb, var(--amber) 12%, transparent); border-color: transparent; }
+.adm-role.r-VERIFIED_USER { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+.adm-chip { font-size: 11.5px; font-weight: 500; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text, var(--accent)); white-space: nowrap; }
 .adm-dot { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .adm-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.adm-dot.ok { color: var(--mint); }
-.adm-dot.bad { color: var(--coral); }
+.adm-dot.ok { color: var(--ok); }
+.adm-dot.bad { color: var(--bad); }
 
 .adm-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13px; color: var(--muted); }
 .adm-pager-btns { display: flex; gap: 6px; }
 .adm-loading, .adm-empty { padding: 28px 18px; color: var(--muted); text-align: center; }
 .adm-card .adm-loading { padding: 18px 0; text-align: left; }
 .adm-fail { padding: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 14px; }
-.adm-fail b { color: var(--coral); font-weight: 600; }
+.adm-fail b { color: var(--bad); font-weight: 600; }
 .adm-card .adm-fail { padding: 4px 0 0; }
 .adm-note { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); }
 
@@ -112,11 +112,11 @@ time { white-space: nowrap; }
 .adm-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .adm-form label small { font-weight: 400; color: var(--faint); font-size: 12.5px; }
 .adm-check { grid-template-columns: auto 1fr; align-items: start; gap: 10px !important; color: var(--text) !important; font-size: 14px !important; }
-.adm-check input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--coral); }
+.adm-check input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--bad); }
 .adm-check span { display: grid; gap: 2px; }
 .adm-pw { display: flex; gap: 8px; }
 .adm-pw input { flex: 1; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
-.adm-err { color: var(--coral) !important; font-size: 13.5px; }
+.adm-err { color: var(--bad) !important; font-size: 13.5px; }
 .adm-dlg-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .adm-dlg-actions [data-all] { margin-right: auto; }
 .adm-sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 50vh; overflow: auto; }

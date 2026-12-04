@@ -1,4 +1,7 @@
 /* Toolbox: colors, fonts and top bar shared by the home page + every tool.
+      Two themes: dark (default values below) and light (html[data-theme="light"]). The theme is chosen by a small
+      script in each page's <head> (saved choice in localStorage 'tb-theme', else the system setting) and switched
+      with the sun / moon button of the top bar. Translucent tints are mixed from --text so they work on both.
       Each app sets its own --accent: Answer sheet = amber, Study quiz = rose, File transfer = sky blue, PDF tools = lilac. */
 :root {
   --bg: #1A1F35;
@@ -27,6 +30,7 @@
   --ok-soft: color-mix(in srgb, var(--mint) 13%, transparent);
   --bad: var(--coral);
   --bad-soft: color-mix(in srgb, var(--coral) 14%, transparent);
+  --warn: var(--amber);
 
   --r-lg: 20px;
   --r-md: 14px;
@@ -34,6 +38,36 @@
   --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --max: 1120px;
   color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #F4F5F9;
+  --surface: #FFFFFF;
+  --surface-2: #F7F8FB;
+  --raised: #EEF0F6;
+  --sunken: #EBEDF3;
+  --line: rgba(26, 31, 53, .10);
+  --line-strong: rgba(26, 31, 53, .18);
+  --text: #1A1F35;
+  --muted: #586080;
+  --faint: #868DA8;
+
+  /* the pastel colors, a bit deeper so they still stand out on white */
+  --amber: #F2C65C;
+  --rose: #EF93AE;
+  --sky: #72B5EE;
+  --mint: #62C99A;
+  --coral: #EF8076;
+  --lilac: #A897F1;
+
+  --ok: #2F9E6A;
+  --bad: #D9544A;
+  --warn: #A97A10;
+  color-scheme: light;
+}
+/* Text in the tool's own color: the pastel mixed with ink, readable on white. On every element because each tool
+   sets --accent on its own root (.fc, :root...). */
+:root[data-theme="light"] *, :root[data-theme="light"] *::before, :root[data-theme="light"] *::after {
+  --accent-text: color-mix(in srgb, var(--accent) 50%, #1A1F35);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -56,7 +90,7 @@ tb-topbar { display: block; border-bottom: 1px solid var(--line); }
   display: flex; align-items: center; gap: 28px;
 }
 .tb-brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; }
-.tb-box { width: 26px; height: 26px; flex: none; }
+.tb-box { width: 26px; height: 26px; flex: none; color: var(--text); }
 .tb-tools { display: flex; gap: 4px; min-width: 0; }
 .tb-tool {
   display: flex; align-items: center; gap: 8px;
@@ -68,11 +102,17 @@ tb-topbar { display: block; border-bottom: 1px solid var(--line); }
 .tb-tool[data-tool="cards"] { --dot: var(--rose); }
 .tb-tool[data-tool="send"] { --dot: var(--sky); }
 .tb-tool[data-tool="pdftools"] { --dot: var(--lilac); }
-.tb-tool:hover { color: var(--text); background: rgba(233, 236, 247, .05); }
+.tb-tool:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
 .tb-tool[aria-current="page"] { color: var(--text); background: var(--surface); }
 .tb-tool[aria-current="page"]::before { opacity: 1; }
 
-.tb-acct { margin-left: auto; position: relative; }
+.tb-acct { margin-left: auto; position: relative; display: flex; align-items: center; gap: 8px; }
+.tb-theme {
+  flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  background: none; border: 1px solid transparent; border-radius: 50%; color: var(--muted);
+}
+.tb-theme:hover { color: var(--text); background: var(--surface); border-color: var(--line); }
+.tb-theme svg { width: 19px; height: 19px; }
 .tb-acct-btn {
   display: flex; align-items: center; gap: 10px; font: inherit; color: inherit; cursor: pointer;
   background: none; border: 1px solid transparent; border-radius: 99px; padding: 4px 12px 4px 4px;
@@ -82,7 +122,7 @@ tb-topbar { display: block; border-bottom: 1px solid var(--line); }
 .tb-acct-name { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; text-align: left; }
 .tb-acct-name b { font-weight: 600; font-size: 14px; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-acct-name small { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
-.tb-acct-name small.ok { color: var(--mint); }
+.tb-acct-name small.ok { color: var(--ok); }
 .tb-acct-name small svg { width: 12px; height: 12px; }
 .tb-chev { width: 16px; height: 16px; color: var(--muted); transition: transform .15s; }
 .tb-acct-btn[aria-expanded="true"] .tb-chev { transform: rotate(180deg); }
@@ -101,7 +141,7 @@ tb-topbar { display: block; border-bottom: 1px solid var(--line); }
 .tb-menu { min-width: 230px; padding: 6px; }
 .tb-who { padding: 8px 12px 10px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 6px; overflow-wrap: anywhere; }
 .tb-item { display: block; width: 100%; text-align: left; font: inherit; font-size: 14px; color: var(--text); text-decoration: none; background: none; border: 0; border-radius: 8px; padding: 9px 12px; cursor: pointer; }
-.tb-item:hover { background: rgba(233, 236, 247, .06); }
+.tb-item:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .tb-login { width: min(320px, calc(100vw - 32px)); padding: 18px; }
 .tb-login form { display: grid; gap: 12px; }
 .tb-login label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -115,7 +155,7 @@ tb-topbar { display: block; border-bottom: 1px solid var(--line); }
   background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 99px; padding: 10px 16px;
 }
 .tb-submit[disabled] { opacity: .6; cursor: default; }
-.tb-err { margin: 0; font-size: 13px; color: var(--coral); }
+.tb-err { margin: 0; font-size: 13px; color: var(--bad); }
 .tb-hint { margin: 0; font-size: 12.5px; color: var(--faint); }
 
 @media (max-width: 1000px) {

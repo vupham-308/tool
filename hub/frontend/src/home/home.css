@@ -29,7 +29,7 @@ kbd {
 .body h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
 .desc { color: var(--muted); font-size: 14.5px; }
 .meta { margin-top: auto; padding-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font-size: 12.5px; padding: 3px 9px; border-radius: 99px; background: rgba(233, 236, 247, .05); border: 1px solid var(--line); color: var(--muted); }
+.chip { font-size: 12.5px; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--text) 5%, transparent); border: 1px solid var(--line); color: var(--muted); }
 
 .foot {
   max-width: var(--max); margin: 56px auto 0;

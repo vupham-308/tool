@@ -26,7 +26,7 @@
 .acc-otp-info { font-size: 14px; }
 .acc-otp input[name=code] { width: 100%; font-size: 22px; letter-spacing: 8px; text-align: center; font-family: ui-monospace, Consolas, monospace; }
 .acc-otp-timer { font-size: 13px; color: var(--muted); }
-.acc-otp-timer.bad { color: var(--coral); }
+.acc-otp-timer.bad { color: var(--bad); }
 .acc-otp .acc-actions { gap: 8px; flex-wrap: wrap; }
 .acc-otp .acc-actions [data-otp=cancel] { margin-right: auto; }
 
