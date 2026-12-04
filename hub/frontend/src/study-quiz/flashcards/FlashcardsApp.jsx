@@ -323,6 +323,7 @@ export default function FlashcardsApp({ tab, onTab }) {
 
   const known = cur ? cur.cards.filter((c) => c.known).length : 0;
   const total = cur ? cur.cards.length : 0;
+  const answered = cur ? cur.cards.filter((c) => c.answered).length : 0;
   const onFlag = ctrl?.toggleFlag ? (c) => ctrl.toggleFlag(c) : undefined;
   const navHead = cur && (
     <>
@@ -331,6 +332,12 @@ export default function FlashcardsApp({ tab, onTab }) {
       <div className="mastery">
         <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
         <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
+        {cur.kind === 'QUIZ' && (
+          <>
+            <div className="row"><span>Đã trả lời</span><span className="mono">{answered} / {total}</span></div>
+            <div className="bar answered"><i style={{ width: (total ? (answered / total) * 100 : 0) + '%' }} /></div>
+          </>
+        )}
       </div>
     </>
   );

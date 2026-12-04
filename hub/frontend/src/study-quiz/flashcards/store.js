@@ -31,7 +31,7 @@ const CURRENT = 'study-quiz.current.';
     }
   } catch { /* storage blocked or full */ }
 })();
-const FLUSH_EVERY = 5_000;
+const FLUSH_EVERY = 7_000;
 const FLUSH_AT = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -390,7 +390,7 @@ class ServerStore {
 
   /**
    * Every FLUSH_EVERY: send only if there is something to send, and only if a new answer came in since the last
-   * try or the wait after a failed send (5 s, 10 s, 20 s… up to 60 s) is over. No answers = no request.
+   * try or the wait after a failed send (7 s, 14 s, 28 s, 56 s, then 60 s) is over. No answers = no request.
    */
   tick() {
     if (!this.pending.some((e) => e.userId === this.userId)) return;
@@ -433,7 +433,7 @@ class ServerStore {
       }
     } finally {
       this.flushing = false;
-      // Wait longer after each failed send in a row, so being offline does not mean a request every 5 s
+      // Wait longer after each failed send in a row, so being offline does not mean a request every 7 s
       this.failures = failed ? (this.failures || 0) + 1 : 0;
       this.retryAt = failed ? Date.now() + Math.min(60_000, FLUSH_EVERY * 2 ** (this.failures - 1)) : 0;
     }

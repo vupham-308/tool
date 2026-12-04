@@ -58,6 +58,7 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
   };
   const known = s.cards.filter((c) => c.known).length;
   const total = s.cards.length;
+  const answered = s.cards.filter((c) => c.answered).length;
   common.navHead = (
     <>
       <p className="eyebrow">Bộ con của “{s.parentName}” · {total} {unit}</p>
@@ -65,6 +66,12 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
       <div className="mastery">
         <div className="row"><span>Đã thuộc</span><span className="mono">{known} / {total}</span></div>
         <div className="bar"><i style={{ width: (total ? (known / total) * 100 : 0) + '%' }} /></div>
+        {kind === 'QUIZ' && (
+          <>
+            <div className="row"><span>Đã trả lời</span><span className="mono">{answered} / {total}</span></div>
+            <div className="bar answered"><i style={{ width: (total ? (answered / total) * 100 : 0) + '%' }} /></div>
+          </>
+        )}
       </div>
     </>
   );

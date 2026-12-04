@@ -309,7 +309,6 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   if (!canStart) return <EmptyState message="Cần ít nhất 2 thẻ để làm trắc nghiệm" onTab={onTab} />;
   if (!L) return null;
 
-  const pct = L.total ? (L.mastered.length / L.total) * 100 : 0;
   const flaggedN = set.cards.filter((x) => x.flagged).length;
   const nav = (
     <QuestionNav
@@ -403,9 +402,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
           )}
           {L.flagOnly && <span className="chip flag">⚑ Chỉ câu có cờ</span>}
         </span>
-        <span className="mono muted" style={{ fontSize: 13 }}>{L.mastered.length} / {L.total} đã đúng</span>
       </div>
-      <div className="bar"><i style={{ width: pct + '%' }} /></div>
     </>
   );
 
@@ -474,7 +471,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
           <span className="eyebrow">{choice ? (c.multi ? 'Câu hỏi nhiều đáp án' : 'Câu hỏi') : L.dir === 'k2a' ? 'Key' : 'Đáp án'}</span>
           <span className="q-head-r">
             <FlagBtn card={c} onFlag={onFlag} />
-            <span className="mono">Còn {L.queue.length} lượt</span>
+            {L.order.includes(c.key) && <span className="mono">Câu {L.order.indexOf(c.key) + 1}</span>}
           </span>
         </div>
         <div className="prompt">{prompt}</div>
