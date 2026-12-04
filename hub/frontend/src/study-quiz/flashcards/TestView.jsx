@@ -7,7 +7,7 @@ import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice,
 const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm' };
 
 /**
- * Red button that only acts on the 2nd click (within 3 s): the 1st click asks "Bấm lần nữa để hủy", so a stray click
+ * Red button that only acts on the 2nd click (within 3 s): the 1st click asks "Bấm lần nữa để tạo lại", so a stray click
  * does not throw away the test being done.
  */
 function ConfirmTwiceBtn({ onConfirm, children }) {
@@ -20,7 +20,7 @@ function ConfirmTwiceBtn({ onConfirm, children }) {
   return (
     <button className={'btn danger solid sm' + (armed ? ' armed' : '')} type="button" aria-live="polite"
       onClick={() => { if (armed) onConfirm(); else setArmed(true); }} onBlur={() => setArmed(false)}>
-      {armed ? 'Bấm lần nữa để hủy' : children}
+      {armed ? 'Bấm lần nữa để tạo lại' : children}
     </button>
   );
 }
@@ -348,13 +348,6 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
       if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
     });
   };
-  const jumpTo = (i) => {
-    if (!T.submitted) { go(i); return; }
-    const el = document.getElementById('fcq' + i);
-    if (!el) return;
-    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    el.querySelector('input:not([disabled]),button.opt:not([disabled])')?.focus({ preventScroll: true });
-  };
   const nav = (
     <QuestionNav
       head={navTitle ? (
@@ -367,131 +360,165 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
           </div>
         </>
       ) : navHead}
-      onJump={jumpTo}
+      onJump={go}
       items={T.qs.map((q, i) => ({
-        id: i, n: i + 1, flagged: !!q.card.flagged, current: !T.submitted && i === T.cur,
-        state: T.submitted ? (q.ok ? 'right' : 'wrong') : isAnswered(q) ? 'done' : 'todo',
+        id: i, n: i + 1, flagged: !!q.card.flagged, current: i === T.cur,
+        state: isAnswered(q) ? 'done' : 'todo',
       }))}
     />
   );
 
-  let top;
   if (T.submitted) {
-    const right = T.qs.filter((q) => q.ok).length;
-    const p = Math.round((right / N) * 100);
     const wrongKeys = T.qs.filter((q) => !q.ok).map((q) => q.card.key);
-    top = (
-      <div className="panel result" ref={resultRef}>
-        <div className="score" style={{ '--p': p }}>
-          <div><strong className="mono">{p}%</strong><span className="muted" style={{ fontSize: 12 }}>{right}/{N} câu</span></div>
-        </div>
-        <div className="stats">
-          <p className="eyebrow">Kết quả</p>
-          <h2 style={{ fontSize: 22 }}>
-            {p >= 90 ? 'Xuất sắc, bạn nắm rất chắc' : p >= 70 ? 'Khá tốt, ôn thêm vài thẻ nữa' : p >= 50 ? 'Đạt, nhưng cần ôn thêm' : 'Cần ôn lại bộ thẻ này'}
-          </h2>
-          <div className="line">
-            {Object.keys(TYPE_LABEL).map((t) => {
-              const qs = T.qs.filter((q) => q.type === t);
-              return qs.length ? <span key={t}>{TYPE_LABEL[t]}: <b className="mono">{qs.filter((q) => q.ok).length}/{qs.length}</b></span> : null;
-            })}
-            <span>Thời gian: <b className="mono">{fmtTime(T.durationMs)}</b></span>
-          </div>
-          <div className="actions">
-            {wrongKeys.length > 0 && (
-              <>
-                <button className="btn primary" type="button" disabled={busy} onClick={() => startTest(T.types, wrongKeys.length, T.dir, wrongKeys).catch((e) => toast?.(e.message))}>
-                  Làm lại {wrongKeys.length} câu sai
-                </button>
-                <button className="btn" type="button" onClick={() => studyCards([...new Set(wrongKeys)])}>Ôn câu sai bằng thẻ</button>
-              </>
-            )}
-            <button className="btn" type="button" onClick={() => setT(null)}>Tạo bài mới</button>
-          </div>
-        </div>
-      </div>
-    );
-  } else {
-    top = (
-      <div className="learn-head test-head">
-        <div>
-          <p className="eyebrow">Đang làm bài · <b className="mono">{answered}/{N}</b> câu đã trả lời · <Elapsed get={elapsed} /></p>
-          <h2 style={{ fontSize: 20, marginTop: 2 }}>{N} câu hỏi</h2>
-        </div>
-        <div className="test-head-r">
-          {T.confirm ? (
-            <span className="inline-confirm">
-              Còn {N - answered} câu chưa làm.
-              <button className="btn primary sm" type="button" disabled={busy} onClick={submit}>{busy ? 'Đang nộp…' : 'Vẫn nộp bài'}</button>
-              <button className="btn sm" type="button" onClick={() => setT({ ...T, confirm: false })}>Làm tiếp</button>
-            </span>
-          ) : (
-            <>
-              <ConfirmTwiceBtn onConfirm={cancel}>Hủy và tạo lại</ConfirmTwiceBtn>
-              <button className="btn primary sm" type="button" disabled={busy} onClick={askSubmit}>
-                {busy ? 'Đang nộp…' : 'Nộp bài'}
+    return (
+      <TestResult T={T} navTitle={navTitle} navHead={navHead} onOverride={accept} resultRef={resultRef}>
+        {wrongKeys.length > 0 && (
+          <>
+            <button className="btn primary" type="button" disabled={busy} onClick={() => startTest(T.types, wrongKeys.length, T.dir, wrongKeys).catch((e) => toast?.(e.message))}>
+              Làm lại {wrongKeys.length} câu sai
+            </button>
+            {studyCards && (
+              <button className="btn" type="button" disabled={busy} title="Tạo bộ con gồm các câu sai rồi mở bộ con đó"
+                onClick={async () => {
+                  setBusy(true);
+                  try { await studyCards([...new Set(wrongKeys)]); } catch (e) { toast?.(e.message); } finally { setBusy(false); }
+                }}>
+                Ôn câu sai bằng thẻ
               </button>
-            </>
-          )}
-        </div>
-      </div>
+            )}
+          </>
+        )}
+        <button className="btn" type="button" onClick={() => setT(null)}>Tạo bài mới</button>
+      </TestResult>
     );
   }
+
+  const top = (
+    <div className="learn-head test-head">
+      <div>
+        <p className="eyebrow">Đang làm bài · <b className="mono">{answered}/{N}</b> câu đã trả lời · <Elapsed get={elapsed} /></p>
+        <h2 style={{ fontSize: 20, marginTop: 2 }}>{N} câu hỏi</h2>
+      </div>
+      <div className="test-head-r">
+        {T.confirm ? (
+          <span className="inline-confirm">
+            Còn {N - answered} câu chưa làm.
+            <button className="btn primary sm" type="button" disabled={busy} onClick={submit}>{busy ? 'Đang nộp…' : 'Vẫn nộp bài'}</button>
+            <button className="btn sm" type="button" onClick={() => setT({ ...T, confirm: false })}>Làm tiếp</button>
+          </span>
+        ) : (
+          <>
+            <ConfirmTwiceBtn onConfirm={cancel}>Hủy và tạo lại</ConfirmTwiceBtn>
+            <button className="btn primary sm" type="button" disabled={busy} onClick={askSubmit}>
+              {busy ? 'Đang nộp…' : 'Nộp bài'}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div className="study-split">
     {nav}
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
       {top}
-      {T.submitted ? (
-        <div className="qlist">
-          {T.qs.map((q, i) => (
-            <Question
-              key={i}
-              q={q}
-              i={i}
-              N={N}
-              submitted
-              onFlag={onFlag}
-              onAnswer={() => {}}
-              onEnter={() => {}}
-              onOverride={() => accept(i)}
-            />
-          ))}
-        </div>
-      ) : (
-        // One question at a time, in the test's order (already shuffled when the setting says so)
-        <div className="learn test-one">
-          <Question
-            key={T.cur}
-            q={T.qs[T.cur]}
-            i={T.cur}
-            N={N}
-            card
-            submitted={false}
-            onFlag={onFlag}
-            onAnswer={(v) => setAnswer(T.cur, v)}
-            onEnter={() => go(T.cur + 1)}
-            onOverride={() => {}}
-          />
-          <div className="q-nav-btns">
-            <button className="btn" type="button" disabled={T.cur === 0} onClick={() => go(T.cur - 1)} title="Câu trước (phím ←)">
-              <span aria-hidden="true">←</span> Câu trước
+      {/* One question at a time, in the test's order (already shuffled when the setting says so) */}
+      <div className="learn test-one">
+        <Question
+          key={T.cur}
+          q={T.qs[T.cur]}
+          i={T.cur}
+          N={N}
+          card
+          submitted={false}
+          onFlag={onFlag}
+          onAnswer={(v) => setAnswer(T.cur, v)}
+          onEnter={() => go(T.cur + 1)}
+          onOverride={() => {}}
+        />
+        <div className="q-nav-btns">
+          <button className="btn" type="button" disabled={T.cur === 0} onClick={() => go(T.cur - 1)} title="Câu trước (phím ←)">
+            <span aria-hidden="true">←</span> Câu trước
+          </button>
+          <span className="mono muted">{T.cur + 1} / {N}</span>
+          {T.cur < N - 1 ? (
+            <button className={'btn' + (isAnswered(T.qs[T.cur]) ? ' primary' : '')} type="button" onClick={() => go(T.cur + 1)} title="Câu sau (phím →)">
+              Câu sau <span aria-hidden="true">→</span>
             </button>
-            <span className="mono muted">{T.cur + 1} / {N}</span>
-            {T.cur < N - 1 ? (
-              <button className={'btn' + (isAnswered(T.qs[T.cur]) ? ' primary' : '')} type="button" onClick={() => go(T.cur + 1)} title="Câu sau (phím →)">
-                Câu sau <span aria-hidden="true">→</span>
-              </button>
-            ) : (
-              <button className="btn primary" type="button" disabled={busy} onClick={askSubmit}>Nộp bài</button>
-            )}
-          </div>
+          ) : (
+            <button className="btn primary" type="button" disabled={busy} onClick={askSubmit}>Nộp bài</button>
+          )}
         </div>
-      )}
+      </div>
     </div>
     </div>
   );
+}
+
+/**
+ * A handed-in test: score, time, every question with the right / wrong answer (left list: right / wrong).
+ * Used after handing in (children = the actions: redo the wrong ones...) and to open a test again from "Lịch sử".
+ * No flag button here: flagging is for studying, not for a test already handed in.
+ */
+export function TestResult({ T, navTitle, navHead, onOverride, resultRef, eyebrow = 'Kết quả', children }) {
+  const N = T.qs.length;
+  const answered = T.qs.filter((q) => toWire(q) != null).length;
+  const right = T.qs.filter((q) => q.ok).length;
+  const p = N ? Math.round((right / N) * 100) : 0;
+  const jumpTo = (i) => document.getElementById('fcq' + i)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  return (
+    <div className="study-split">
+      <QuestionNav
+        head={navTitle ? (
+          <>
+            {navTitle}
+            <div className="mastery">
+              <div className="row"><span>Đã trả lời</span><span className="mono">{answered} / {N}</span></div>
+              <div className="bar answered"><i style={{ width: (N ? (answered / N) * 100 : 0) + '%' }} /></div>
+            </div>
+          </>
+        ) : navHead}
+        onJump={jumpTo}
+        items={T.qs.map((q, i) => ({ id: i, n: i + 1, state: q.ok ? 'right' : 'wrong' }))}
+      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+        <div className="panel result" ref={resultRef}>
+          <div className="score" style={{ '--p': p }}>
+            <div><strong className="mono">{p}%</strong><span className="muted" style={{ fontSize: 12 }}>{right}/{N} câu</span></div>
+          </div>
+          <div className="stats">
+            <p className="eyebrow">{eyebrow}</p>
+            <h2 style={{ fontSize: 22 }}>
+              {p >= 90 ? 'Xuất sắc, bạn nắm rất chắc' : p >= 70 ? 'Khá tốt, ôn thêm vài thẻ nữa' : p >= 50 ? 'Đạt, nhưng cần ôn thêm' : 'Cần ôn lại bộ thẻ này'}
+            </h2>
+            <div className="line">
+              {Object.keys(TYPE_LABEL).map((t) => {
+                const qs = T.qs.filter((q) => q.type === t);
+                return qs.length ? <span key={t}>{TYPE_LABEL[t]}: <b className="mono">{qs.filter((q) => q.ok).length}/{qs.length}</b></span> : null;
+              })}
+              <span>Thời gian: <b className="mono">{fmtTime(T.durationMs)}</b></span>
+            </div>
+            {children && <div className="actions">{children}</div>}
+          </div>
+        </div>
+        <div className="qlist">
+          {T.qs.map((q, i) => (
+            <Question key={i} q={q} i={i} N={N} submitted
+              onAnswer={() => {}} onEnter={() => {}} onOverride={() => onOverride?.(i)} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A handed-in test from the server (GET …/tests/{id}) as shown by TestResult; null if none of its questions is left. */
+export function testFromServer(d, cards) {
+  const t = restoreDoc(docFromServer(d, null).doc, cards);
+  if (!t) return null;
+  const ok = new Map(d.answers.map((a) => [a.position, !!a.isCorrect]));
+  return { ...t, submitted: true, durationMs: d.test.durationMs, qs: t.qs.map((q) => ({ ...q, ok: ok.get(q.pos) || false })) };
 }
 
 function TestSetup({ set, TS, setTS, onStart, kind, busy }) {

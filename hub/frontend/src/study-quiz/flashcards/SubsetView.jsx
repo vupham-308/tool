@@ -5,7 +5,7 @@ import TestView from './TestView.jsx';
 import HistoryView from './HistoryView.jsx';
 import SubsetPicker from './SubsetPicker.jsx';
 import { FlagBtn } from './QuestionNav.jsx';
-import { answerText } from './utils.js';
+import { answerText, wrongSubsetName } from './utils.js';
 
 const TABS = {
   FLASHCARD: [['flashcard', 'Thẻ ghi nhớ'], ['quiz', 'Trắc nghiệm'], ['test', 'Kiểm tra'], ['cards', 'Danh sách thẻ'], ['history', 'Lịch sử']],
@@ -50,11 +50,12 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
     set: s, commit: () => ctrl.commitProgress([s]), onTab: (t) => { if (tabs.some(([x]) => x === t)) go(t); },
     toast, editable: false, kind, onFlag: (c) => ctrl.toggleFlag(c), navHead: null,
   };
-  const studyCards = (keys) => {
-    if (kind !== 'FLASHCARD') return;
-    setPreset(keys);
-    setRound((r) => r + 1);
-    go('flashcard');
+  /** "Ôn câu sai bằng thẻ" after a test: a new subset of the parent with the wrong questions, opened right away. */
+  const studyCards = async (keys) => {
+    const ids = keys.map((k) => s.sources[k]).filter(Boolean);   // item ids of this subset -> the parent's question ids
+    const n = await ctrl.createSubset(s.parentId, wrongSubsetName(), ids);
+    toast('Đã tạo bộ con “' + n.name + '” (' + n.cards.length + ' ' + unit + ')');
+    onTab('sub/' + n.id);
   };
   const known = s.cards.filter((c) => c.known).length;
   const total = s.cards.length;

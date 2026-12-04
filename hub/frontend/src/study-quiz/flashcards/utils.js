@@ -179,3 +179,9 @@ export function readWrongMode() {
 export function writeWrongMode(v) {
   try { localStorage.setItem(WRONG_KEY, v); } catch { /* ignore */ }
 }
+
+/** Name of the subset made from a test's wrong questions ("Ôn câu sai bằng thẻ"), e.g. "Câu sai · Kiểm tra 04/12 22:47". */
+export function wrongSubsetName(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `Câu sai · Kiểm tra ${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}

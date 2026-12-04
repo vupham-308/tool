@@ -6,6 +6,7 @@ import { useConfirm } from './Confirm.jsx';
 import FlashView from './FlashView.jsx';
 import LearnView from './LearnView.jsx';
 import TestView from './TestView.jsx';
+import { wrongSubsetName } from './utils.js';
 import ListView from './ListView.jsx';
 import ImportView from './ImportView.jsx';
 import HistoryView from './HistoryView.jsx';
@@ -287,10 +288,11 @@ export default function FlashcardsApp({ tab, onTab }) {
       return null;
     }
   };
-  const studyCards = (ids) => {
-    setFlashPreset(ids);
-    setKeys((k) => ({ ...k, flash: k.flash + 1 }));
-    onTab('flashcard');
+  /** "Ôn câu sai bằng thẻ" after a test: a subset ("bộ con") of the wrong questions, opened right away. */
+  const studyCards = async (ids) => {
+    const s = await ctrl.createSubset(cur.id, wrongSubsetName(), ids);
+    toast('Đã tạo bộ con “' + s.name + '” (' + s.cards.length + ' ' + K.unit + ')');
+    onTab('sub/' + s.id);
   };
   const resetProgress = async (save = true) => {
     await ctrl.resetProgress(cur, save);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TestResult, testFromServer } from './TestView.jsx';
 import { fmtDateTime, fmtTime, isChoice } from './utils.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -15,7 +16,7 @@ export default function HistoryView({ set, api, active, onReset, toast }) {
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
   const [tests, setTests] = useState(null);
-  const [openTest, setOpenTest] = useState(null);   // test (with its answers) being viewed
+  const [review, setReview] = useState(null);      // { test, T }: a handed-in test opened as a full page
 
   useEffect(() => {
     if (!active) return;
@@ -25,14 +26,39 @@ export default function HistoryView({ set, api, active, onReset, toast }) {
     return () => { stop = true; };
   }, [active, api, set.id, tick]);
 
-  const showTest = async (t) => {
-    if (openTest?.test.id === t.id) { setOpenTest(null); return; }
+  /** Opens a handed-in test as the result page of "Kiểm tra" (score, every question with its answer). */
+  const showTest = async (t, no) => {
     try {
-      setOpenTest(await api.test(set.id, t.id));
+      const T = testFromServer(await api.test(set.id, t.id), set.cards);
+      if (!T) { toast('Các câu của bài này không còn trong bộ.'); return; }
+      setReview({ test: t, no, T });
+      window.scrollTo({ top: 0 });
     } catch (e) {
       toast(e.message);
     }
   };
+
+  /** "Tính là đúng" for a typed answer, from the opened test. */
+  const accept = (i) => {
+    const q = review.T.qs[i];
+    setReview((r) => ({ ...r, T: { ...r.T, qs: r.T.qs.map((x, j) => (j === i ? { ...x, ok: true, near: null } : x)) } }));
+    api.testAccept(set.id, review.test.id, q.pos).then(() => setTick((t) => t + 1), (e) => toast(e.message));
+  };
+
+  if (review) {
+    const { test: t, no, T } = review;
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div><button className="btn sm" type="button" onClick={() => setReview(null)}>← Lịch sử</button></div>
+        <TestResult
+          T={T}
+          onOverride={accept}
+          eyebrow={'Bài ' + no + ' · ' + fmtDateTime(t.submittedAt)}
+          navTitle={<><p className="eyebrow">Bài kiểm tra {no}</p><h2 className="qnav-set" title={set.name}>{set.name}</h2></>}
+        />
+      </div>
+    );
+  }
 
   const known = set.cards.filter((c) => c.known).length;
 
@@ -78,14 +104,13 @@ export default function HistoryView({ set, api, active, onReset, toast }) {
       {tests && tests.length > 0 && (
         <ul className="rounds">
           {tests.map((t, i) => (
-            <li key={t.id} className={openTest?.test.id === t.id ? 'open' : ''}>
-              <button type="button" className="round-head" aria-expanded={openTest?.test.id === t.id} onClick={() => showTest(t)}>
+            <li key={t.id}>
+              <button type="button" className="round-head" title="Xem lại bài này" onClick={() => showTest(t, tests.length - i)}>
                 <span className="round-no">Bài {tests.length - i}</span>
                 <span className="muted">{fmtDateTime(t.submittedAt)} · {fmtTime(t.durationMs)}</span>
                 <span>Đã làm <b className="mono">{t.answeredCount}/{t.totalQuestions}</b></span>
                 <span>Đúng <b className="mono">{t.correctCount}/{t.totalQuestions}</b> <span className="muted">({pct(t.correctCount, t.totalQuestions)}%)</span></span>
               </button>
-              {openTest?.test.id === t.id && <TestDetail set={set} answers={openTest.answers} />}
             </li>
           ))}
         </ul>
@@ -136,35 +161,3 @@ function RoundDetail({ set, progress }) {
   );
 }
 
-/** The answer given, as text (null = blank). */
-function answerLabel(a, c, cards) {
-  if (a.answer == null) return null;
-  if (a.type === 'choice') return (a.answer || []).map((id) => c?.options?.find((o) => o.id === id)?.text).filter(Boolean).join(' · ') || null;
-  if (a.type === 'mc') {
-    const p = cards.find((x) => x.key === a.answer);
-    return p ? (a.dir === 'k2a' ? p.a : p.k) : null;
-  }
-  if (a.type === 'tf') return a.answer ? 'Đúng' : 'Sai';
-  return String(a.answer);
-}
-
-function TestDetail({ set, answers }) {
-  const byId = new Map(set.cards.map((c) => [c.id, c]));
-  if (!answers.length) return <p className="muted" style={{ padding: '0 16px 12px' }}>Không có câu nào.</p>;
-  return (
-    <ol className="round-detail">
-      {answers.map((a) => {
-        const c = byId.get(a.questionId);
-        const given = answerLabel(a, c, set.cards);
-        const prompt = c && (a.type === 'choice' || a.dir === 'k2a' ? c.k : c.a);
-        return (
-          <li key={a.position}>
-            <span className={'chip ' + (a.isCorrect ? 'good' : 'bad')}>{a.isCorrect ? 'Đúng' : given == null ? 'Bỏ trống' : 'Sai'}</span>
-            <span className="rd-q">{c ? prompt : <i className="muted">(câu đã bị xoá khỏi bộ)</i>}</span>
-            {given != null && <span className="muted rd-pick">Đã trả lời: {given}</span>}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
