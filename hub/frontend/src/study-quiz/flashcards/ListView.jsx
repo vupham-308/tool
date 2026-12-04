@@ -233,10 +233,10 @@ function AutoText({ value, focus, onFocused, onText, ...rest }) {
  * Rows edit the card object in place, then redraw themselves and tell the list (api.changed). They are memoized on the
  * card / position / permissions, so editing one row (or answering in another tab) does not redraw the others.
  */
-const sameRow = (a, b) => a.c === b.c && a.i === b.i && a.editable === b.editable && a.focus === b.focus;
+const sameRow = (a, b) => a.c === b.c && a.i === b.i && a.editable === b.editable && a.focus === b.focus && a.noDel === b.noDel;
 
-/** One Key - Answer card. */
-const FlashRow = memo(function FlashRow({ c, i, editable, focus, api }) {
+/** One Key - Answer card. noDel: no delete button (editing one card in a dialog). */
+export const FlashRow = memo(function FlashRow({ c, i, editable, focus, api, noDel }) {
   const [, redraw] = useReducer((x) => x + 1, 0);
   const set = (field) => (v) => { c[field] = v; redraw(); api.changed(); };
   return (
@@ -245,13 +245,13 @@ const FlashRow = memo(function FlashRow({ c, i, editable, focus, api }) {
       <AutoText aria-label={'Key thẻ ' + (i + 1)} placeholder="Key" value={c.k} readOnly={!editable}
         focus={focus} onFocused={api.focused} onText={set('k')} />
       <AutoText aria-label={'Đáp án thẻ ' + (i + 1)} placeholder="Đáp án" value={c.a} readOnly={!editable} onText={set('a')} />
-      {editable ? <button className="del" type="button" aria-label={'Xóa thẻ ' + (i + 1)} onClick={() => api.remove(c)}>×</button> : <span />}
+      {editable && !noDel ? <button className="del" type="button" aria-label={'Xóa thẻ ' + (i + 1)} onClick={() => api.remove(c)}>×</button> : <span />}
     </div>
   );
 }, sameRow);
 
 /** One multiple-choice question: question, options (tick the correct ones), multi-select, explanation, theory. */
-const ChoiceRow = memo(function ChoiceRow({ c, i, editable, focus, api }) {
+export const ChoiceRow = memo(function ChoiceRow({ c, i, editable, focus, api, noDel }) {
   const [, redraw] = useReducer((x) => x + 1, 0);
   const onChange = () => { redraw(); api.changed(); };
   const toggleCorrect = (id) => {
@@ -321,7 +321,7 @@ const ChoiceRow = memo(function ChoiceRow({ c, i, editable, focus, api }) {
             </label>
           ))}
       </div>
-      {editable ? <button className="del" type="button" aria-label={'Xóa câu ' + (i + 1)} onClick={() => api.remove(c)}>×</button> : <span />}
+      {editable && !noDel ? <button className="del" type="button" aria-label={'Xóa câu ' + (i + 1)} onClick={() => api.remove(c)}>×</button> : <span />}
     </div>
   );
 }, sameRow);

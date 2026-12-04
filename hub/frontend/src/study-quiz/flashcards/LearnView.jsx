@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import EditCardDialog from './EditCardDialog.jsx';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
@@ -41,8 +42,9 @@ function saveRound(id, L) {
   } catch { /* full or blocked: the round just is not kept */ }
 }
 
-export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead, onReset, toast }) {
+export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead, onReset, toast, editable, onSaveSet }) {
   const [L, setL] = useState(null);
+  const [editing, setEditing] = useState(false);   // the pencil: the question on screen is being edited in a dialog
   const [mix, setMix] = useState(() => readShuffle(kind, 'learn'));   // { q: shuffle question order, opts: shuffle answers }
   const [autoNext, setAutoNext] = useState(readAutoNext);   // ms after a right answer, 0 = off
   const [wrongMode, setWrongMode] = useState(readWrongMode); // 'retry' | 'skip'
@@ -291,7 +293,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   useEffect(() => {
     if (!active || !L) return undefined;
     const onKey = (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
+      if (editing || e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
       if (/^[1-9]$/.test(e.key)) choose(+e.key - 1);
       else if ((e.key === 'f' || e.key === 'F') && onFlag && L.queue.length) { const c = byKey(L.queue[0]); if (c) onFlag(c); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
@@ -304,6 +306,31 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   });
+
+  /**
+   * After editing the question on screen: its options are re-read from the card (same order as shown, new ones at the
+   * end, removed ones gone), also in the answer kept for ← / the sidebar. Key - Answer cards not answered yet get new
+   * options (their texts come from the cards).
+   */
+  const afterEdit = (key) => setL((s) => {
+    const head = byKey(key);
+    if (!head) return s;
+    if (!isChoice(head)) return s.queue[0] === key && !s.answered ? withOpts(s) : s;
+    const fresh = (opts) => {
+      const byId = new Map(head.options.map((o) => [o.id, o]));
+      const kept = (opts || []).map((o) => byId.get(o.id)).filter(Boolean);
+      return [...kept, ...head.options.filter((o) => !kept.includes(o))];
+    };
+    const answers = s.answers?.[key] ? { ...s.answers, [key]: { ...s.answers[key], opts: fresh(s.answers[key].opts) } } : s.answers;
+    return { ...s, answers, opts: s.queue[0] === key ? fresh(s.opts) : s.opts };
+  });
+  const saveEdit = (card) => {
+    setEditing(false);
+    commit();
+    afterEdit(card.key);
+    onSaveSet?.();
+    toast?.('Đã sửa câu ' + (set.cards.indexOf(card) + 1));
+  };
 
   if (!set.cards.length) return <EmptyState message="Bộ thẻ đang trống" onTab={onTab} />;
   if (!canStart) return <EmptyState message="Cần ít nhất 2 thẻ để làm trắc nghiệm" onTab={onTab} />;
@@ -466,10 +493,18 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     {nav}
     <div className="learn">
       {head}
+      {editing && (
+        <EditCardDialog card={c} index={set.cards.indexOf(c)} onClose={() => setEditing(false)} onSave={() => saveEdit(c)} />
+      )}
       <div className="qcard">
         <div className="q-head">
           <span className="eyebrow">{choice ? (c.multi ? 'Câu hỏi nhiều đáp án' : 'Câu hỏi') : L.dir === 'k2a' ? 'Key' : 'Đáp án'}</span>
           <span className="q-head-r">
+            {editable && (
+              <button className="icon-btn" type="button" onClick={() => setEditing(true)} aria-label={'Sửa câu ' + (set.cards.indexOf(c) + 1)} title="Sửa câu này">
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg>
+              </button>
+            )}
             <FlagBtn card={c} onFlag={onFlag} />
             {L.order.includes(c.key) && <span className="mono">Câu {L.order.indexOf(c.key) + 1}</span>}
           </span>

@@ -341,7 +341,7 @@ export default function FlashcardsApp({ tab, onTab }) {
       </div>
     </>
   );
-  const common = { set: cur, commit, onTab, toast, active: false, editable, kind, onFlag, navHead };
+  const common = { set: cur, commit, onTab, toast, active: false, editable, kind, onFlag, navHead, onSaveSet: server ? () => ctrl.save() : undefined };
   const save = ctrl.saving;
   // Content is saved only with this button / Ctrl+S (not on every edit)
   const canSave = server && editable && cur?.loaded && (save.state === 'dirty' || save.state === 'error');
