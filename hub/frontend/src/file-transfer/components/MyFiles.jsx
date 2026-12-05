@@ -250,6 +250,7 @@ function MyFilesBody({ auth, cloud, config }) {
               </div>
               <div className="my-actions-col icons">
                 {it.kind === 'text' && <CopyIconButton text={it.n.text} label="Chép" icon="copy" />}
+                {it.kind === 'text' && <OpenTabButton text={it.n.text} />}
                 {ready && (
                   <a className="btn icon ghost" href={downloadUrl(it.f.shareToken)} title="Tải về" aria-label="Tải về">
                     <Icon name="download" />
@@ -294,7 +295,30 @@ const ICON_PATHS = {
   clock: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5" /><path d="M10 2h4" /></>,
   trash: <><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" /><path d="M9 7V4h6v3" /></>,
   check: <path d="m5 12 5 5 9-10" />,
+  external: <><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></>,
 };
+
+/**
+ * Where a saved text goes when "pasted" into a new tab's address bar: a link (with or without https://) opens as is,
+ * any other text is searched for (Google).
+ */
+function textToUrl(text) {
+  const t = text.trim();
+  if (/^https?:\/\/\S+$/i.test(t)) return { url: t, link: true };
+  if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(:\d+)?([/?#]\S*)?$/i.test(t)) return { url: 'https://' + t, link: true };
+  return { url: 'https://www.google.com/search?q=' + encodeURIComponent(t), link: false };
+}
+
+/** Opens the text in a new tab, as if pasted into its address bar. */
+function OpenTabButton({ text }) {
+  const { url, link } = textToUrl(text);
+  const label = link ? 'Mở link trong tab mới' : 'Tìm trên Google trong tab mới';
+  return (
+    <a className="btn icon ghost" href={url} target="_blank" rel="noopener noreferrer" title={label} aria-label={label}>
+      <Icon name="external" />
+    </a>
+  );
+}
 
 function Icon({ name }) {
   return (
