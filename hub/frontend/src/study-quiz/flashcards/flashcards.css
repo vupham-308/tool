@@ -410,7 +410,7 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 .fc{
 .study-split{display:grid;grid-template-columns:236px minmax(0,1fr);gap:24px;align-items:start}
 .study-split > .learn{margin:0;max-width:760px}
-.qnav{position:sticky;top:calc(var(--tabs-h) + 14px);max-height:calc(100vh - var(--tabs-h) - 28px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
+.qnav{position:sticky;top:calc(var(--topbar-h) + var(--tabs-h) + 14px);max-height:calc(100vh - var(--topbar-h) - var(--tabs-h) - 28px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
 .qnav-toggle{display:none}
 .qnav-body{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:0;overflow:auto}
 .qnav-title{margin:0;font-weight:600;font-size:14px}
@@ -503,7 +503,7 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 /* ---- set page without a header box: back + tabs in one row, set name above the question list ---- */
 .fc{
 .set-tabs{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);min-width:0;min-height:var(--tabs-h);box-sizing:border-box;
-  position:sticky;top:0;z-index:30;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
+  position:sticky;top:var(--topbar-h);z-index:30;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
 &{--tabs-h:40px}
 .set-tabs .tabs{border-bottom:0;flex:0 1 auto;min-width:0}
 .set-tabs .back{flex:none;padding:5px 12px;font-size:13px}
@@ -576,3 +576,8 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 .order-btn[disabled]{opacity:.3;cursor:default}
 }
 .fc .pick-n{color:var(--accent-text, var(--accent));font-weight:700}
+
+/* The site's top bar stays on screen in "Thẻ ôn tập" (the set's tab bar sticks right under it) */
+:root{--topbar-h:69px}
+@media (max-width:760px){:root{--topbar-h:61px}}
+tb-topbar{position:sticky;top:0;z-index:40;background:var(--bg)}
