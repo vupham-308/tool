@@ -184,6 +184,8 @@ export default function FlashcardsApp({ tab, onTab }) {
   const [flashPreset, setFlashPreset] = useState(null);
   // A test asked for from "Lịch sử" (redo the wrong ones / a new one), handed to the Kiểm tra tab
   const [testReq, setTestReq] = useState(null);
+  const [tabAgain, setTabAgain] = useState(0);   // the shown tab clicked again: "Lịch sử" goes back to its list
+  const [histDetail, setHistDetail] = useState(false);   // "Lịch sử" shows one test / round: back button = "← Lịch sử"
   // "+ Thêm bộ mới" from a group: the new set is added to this group (id), then we go back to it
   const [importGroup, setImportGroup] = useState(null);
 
@@ -437,7 +439,7 @@ export default function FlashcardsApp({ tab, onTab }) {
             </section>}
             {server && (
               <section hidden={view !== 'history'}>
-                <HistoryView key={cur.id} set={cur} api={ctrl.api} active={view === 'history'} onReset={resetProgress} toast={toast} studyCards={studyCards} onRetest={onRetest} onNewTest={onNewTest} onRestore={restoreRound} onFlag={onFlag} />
+                <HistoryView key={cur.id} set={cur} api={ctrl.api} active={view === 'history'} onReset={resetProgress} toast={toast} studyCards={studyCards} onRetest={onRetest} onNewTest={onNewTest} onRestore={restoreRound} onFlag={onFlag} again={tabAgain} onDetail={setHistDetail} />
               </section>
             )}
           </>
@@ -497,10 +499,13 @@ export default function FlashcardsApp({ tab, onTab }) {
 
       {view !== 'import' && tabs.length > 0 && (
         <div className="set-tabs">
-          <button className="btn sm back" type="button" onClick={toLibrary} title="Về thư viện">← Thư viện</button>
+          {view === 'history' && histDetail
+            ? <button className="btn sm back" type="button" onClick={() => setTabAgain((n) => n + 1)} title="Về danh sách lịch sử">← Lịch sử</button>
+            : <button className="btn sm back" type="button" onClick={toLibrary} title="Về thư viện">← Thư viện</button>}
           <nav className="tabs" role="tablist" aria-label="Chế độ học">
             {tabs.map((t) => (
-              <button key={t.id} className="tab" role="tab" type="button" aria-selected={view === t.id} onClick={() => onTab(t.id)}>
+              <button key={t.id} className="tab" role="tab" type="button" aria-selected={view === t.id}
+                onClick={() => { if (view === t.id) setTabAgain((n) => n + 1); onTab(t.id); }}>
                 {t.label}
               </button>
             ))}

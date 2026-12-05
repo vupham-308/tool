@@ -21,6 +21,8 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
   const [round, setRound] = useState(0);
   const [preset, setPreset] = useState(null);
   const [testReq, setTestReq] = useState(null);   // a test asked for from "Lịch sử", handed to the Kiểm tra tab
+  const [tabAgain, setTabAgain] = useState(0);   // the shown tab clicked again: "Lịch sử" goes back to its list
+  const [histDetail, setHistDetail] = useState(false);   // "Lịch sử" shows one test / round: back button = "← Lịch sử"
 
   useEffect(() => { if (!s || (!s.loaded && !s.loading && !s.loadError)) ctrl.loadSubset(id); }, [ctrl, id, s]);
 
@@ -89,10 +91,13 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
   return (
     <>
       <div className="set-tabs">
-        <button className="btn sm back" type="button" onClick={onBack} title="Về bộ cha">← Bộ cha</button>
+        {view === 'history' && histDetail
+          ? <button className="btn sm back" type="button" onClick={() => setTabAgain((n) => n + 1)} title="Về danh sách lịch sử">← Lịch sử</button>
+          : <button className="btn sm back" type="button" onClick={onBack} title="Về bộ cha">← Bộ cha</button>}
         <nav className="tabs" role="tablist" aria-label="Chế độ học">
           {tabs.map(([t, label]) => (
-            <button key={t} className="tab" role="tab" type="button" aria-selected={view === t} onClick={() => go(t)}>{label}</button>
+            <button key={t} className="tab" role="tab" type="button" aria-selected={view === t}
+              onClick={() => { if (view === t) setTabAgain((n) => n + 1); go(t); }}>{label}</button>
           ))}
         </nav>
         {view !== 'quiz' && view !== 'test' && <span className="set-tabs-name" title={s.name}>{s.name}</span>}
@@ -115,7 +120,7 @@ export default function SubsetView({ ctrl, id, tab, onTab, onBack, toast, confir
           </section>
         )}
         <section hidden={view !== 'history'}>
-          <HistoryView key={s.id} set={s} api={ctrl.subApi} active={view === 'history'} onReset={reset} toast={toast} studyCards={studyCards} onRetest={onRetest} onNewTest={onNewTest} onRestore={restoreRound} onFlag={common.onFlag} />
+          <HistoryView key={s.id} set={s} api={ctrl.subApi} active={view === 'history'} onReset={reset} toast={toast} studyCards={studyCards} onRetest={onRetest} onNewTest={onNewTest} onRestore={restoreRound} onFlag={common.onFlag} again={tabAgain} onDetail={setHistDetail} />
         </section>
       </main>
     </>

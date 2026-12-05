@@ -115,7 +115,7 @@ function roundToT(progress, cards) {
 
 const ALL_TYPES = ['mc', 'tf', 'written'];
 
-export default function HistoryView({ set, api, active, onReset, toast, studyCards, onRetest, onNewTest, onRestore, onFlag }) {
+export default function HistoryView({ set, api, active, onReset, toast, studyCards, onRetest, onNewTest, onRestore, onFlag, again, onDetail }) {
   const [rounds, setRounds] = useState(null);
   const [err, setErr] = useState('');
   const [open, setOpen] = useState(null);       // { round, T, gone }: a finished study round opened as a full page
@@ -123,6 +123,19 @@ export default function HistoryView({ set, api, active, onReset, toast, studyCar
   const [tick, setTick] = useState(0);
   const [tests, setTests] = useState(null);
   const [review, setReview] = useState(null);      // { test, T }: a handed-in test opened as a full page
+
+  // A test / round opened as a page: the tab bar's first button becomes "← Lịch sử" (back to the lists)
+  const detail = !!(review || open);
+  useEffect(() => { onDetail?.(detail); }, [detail, onDetail]);
+  useEffect(() => () => onDetail?.(false), [onDetail]);
+
+  // "Lịch sử" tab clicked again, or "← Lịch sử" in the tab bar: back to the lists
+  useEffect(() => {
+    if (!again) return;
+    setReview(null);
+    setOpen(null);
+    window.scrollTo({ top: 0 });
+  }, [again]);
 
   useEffect(() => {
     if (!active) return;
@@ -155,7 +168,6 @@ export default function HistoryView({ set, api, active, onReset, toast, studyCar
     const { test: t, no, T } = review;
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div><button className="btn sm" type="button" onClick={() => setReview(null)}>← Lịch sử</button></div>
         <TestResult
           T={T}
           onOverride={accept}
@@ -177,18 +189,15 @@ export default function HistoryView({ set, api, active, onReset, toast, studyCar
       setBusy(true);
       try { await fn(); } catch (e) { toast(e.message); } finally { setBusy(false); }
     };
-    const back = <div><button className="btn sm" type="button" onClick={() => setOpen(null)}>← Lịch sử</button></div>;
     if (!T.qs.length) {
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {back}
           <p className="panel muted">Các câu của lượt {r.roundNo} không còn trong bộ.</p>
         </div>
       );
     }
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {back}
         <TestResult
           T={T}
           onFlag={onFlag}
