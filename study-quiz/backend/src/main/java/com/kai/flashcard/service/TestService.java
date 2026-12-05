@@ -49,6 +49,9 @@ public class TestService {
     private static final Duration CLOCK_SKEW = Duration.ofMinutes(1);
     private static final int MAX_SETTINGS = 2000;
 
+    /** Most ids in one "delete from history" request. */
+    static final int MAX_DELETE = 500;
+
     private final TestAttemptRepository tests;
     private final TestAnswerRepository answers;
     private final AppProperties.Limits limits;
@@ -180,6 +183,24 @@ public class TestService {
         TestAttempt t = own(caller, scope, testId);
         answers.deleteByAttemptIdIn(List.of(t.getId()));
         tests.delete(t);
+    }
+
+    /**
+     * Deletes handed-in tests from the history ("Xoá" with a selection / "Chọn tất cả").
+     * Ids that are not the caller's handed-in tests of this scope are ignored. Returns how many were deleted.
+     */
+    @Transactional
+    public int deleteMany(Caller caller, StudyScope scope, List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) return 0;
+        if (ids.size() > MAX_DELETE) throw bad("At most " + MAX_DELETE + " tests per request.");
+        List<TestAttempt> mine = tests.findAllById(new HashSet<>(ids)).stream()
+                .filter(t -> t.getUserId().equals(caller.userId()) && t.getSetId().equals(scope.id())
+                        && t.getStatus() == TestStatus.SUBMITTED)
+                .toList();
+        if (mine.isEmpty()) return 0;
+        answers.deleteByAttemptIdIn(mine.stream().map(TestAttempt::getId).toList());
+        tests.deleteAllInBatch(mine);
+        return mine.size();
     }
 
     /** Handed-in tests, newest first. */

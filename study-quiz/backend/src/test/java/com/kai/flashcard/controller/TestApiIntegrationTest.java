@@ -169,6 +169,16 @@ class TestApiIntegrationTest {
         assertThat(call(get(base), YOU, null, 200).size()).isEqualTo(2);
         call(get(base + "/" + tid), YOU, null, 404);   // the oldest one went
 
+        // ---- delete from history (a selection / all); others' ids and tests in progress are ignored ----
+        List<String> handed = call(get(base), YOU, null, 200).findValuesAsText("id");
+        String inProgress = call(post(base), YOU, Map.of("questions", List.of(item(q.get(0), "choice", null, null))), 201).at("/test/id").asText();
+        call(post(base + "/delete"), AN, handed, 404);                         // no access to the set
+        assertThat(call(post(base + "/delete"), YOU, List.of(handed.get(0), inProgress), 200).at("/deleted").asInt()).isEqualTo(1);
+        assertThat(call(get(base), YOU, null, 200).findValuesAsText("id")).containsExactly(handed.get(1));
+        assertThat(call(get(base + "/current"), YOU, null, 200).at("/test/id").asText()).isEqualTo(inProgress);
+        assertThat(call(post(base + "/delete"), YOU, handed, 200).at("/deleted").asInt()).isEqualTo(1);
+        assertThat(call(get(base), YOU, null, 200).size()).isZero();
+
         // ---- deleting the set deletes its tests ----
         call(delete("/api/sets/" + sid), YOU, null, 204);
         call(get(base), YOU, null, 404);

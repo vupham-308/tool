@@ -265,6 +265,15 @@ class SetApiIntegrationTest {
         call(post(rounds + "/" + round3 + "/restore"), ALICE, null, 404);
         call(post(rounds + "/" + r4.at("/0/id").asText() + "/restore"), BOB, null, 404);
 
+        // ---- delete rounds from history: only the caller's own ----
+        List<String> ids = call(get(rounds), ALICE, null, 200).findValuesAsText("id");
+        assertThat(ids).hasSize(2);
+        call(post(rounds + "/delete"), BOB, ids, 404);                         // no access to the set
+        assertThat(call(post(rounds + "/delete"), ALICE, List.of(ids.get(1), UUID.randomUUID()), 200).at("/deleted").asInt()).isEqualTo(1);
+        assertThat(call(get(rounds), ALICE, null, 200).findValuesAsText("id")).containsExactly(ids.get(0));
+        assertThat(call(post(rounds + "/delete"), ALICE, ids, 200).at("/deleted").asInt()).isEqualTo(1);
+        assertThat(call(get(rounds), ALICE, null, 200).size()).isZero();
+
         // ---- delete the set: history goes too ----
         call(delete("/api/sets/" + setId), BOB, null, 404);
         call(delete("/api/sets/" + setId), ALICE, null, 204);

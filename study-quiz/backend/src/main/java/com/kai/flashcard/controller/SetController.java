@@ -51,6 +51,7 @@ import com.kai.flashcard.service.StudyScopes;
  * DELETE /api/sets/{id}/progress          reset progress (current round saved to history)            (VIEW)
  * GET    /api/sets/{id}/rounds            finished rounds, newest first                              (VIEW)
  * GET    /api/sets/{id}/rounds/{r}        one round: summary + final answer of each question         (VIEW)
+ * POST   /api/sets/{id}/rounds/delete   delete finished rounds from history, body [ids]           (VIEW)
  * POST   /api/sets/{id}/rounds/{r}/restore  current progress -> history, that round's answers become current (VIEW)
  * POST   /api/sets/{id}/shares            share with an email {email, permission: VIEW|EDIT}         (owner)
  * GET    /api/sets/{id}/shares            list of people it is shared with                           (owner)
@@ -157,6 +158,13 @@ public class SetController {
                                      @PathVariable UUID roundId) {
         Caller c = caller(jwt);
         return progress.round(c, scopes.forSet(c, id), roundId);
+    }
+
+    /** Deletes finished rounds from the history, body [ids] (the caller's own only). */
+    @PostMapping("/{id}/rounds/delete")
+    public Map<String, Integer> deleteRounds(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody List<UUID> ids) {
+        Caller c = caller(jwt);
+        return Map.of("deleted", progress.deleteRounds(c, scopes.forSet(c, id), ids));
     }
 
     /** Replaces the current progress with a finished round's answers (the current one is saved to history first). */

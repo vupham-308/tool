@@ -42,6 +42,8 @@ public class ProgressService {
 
     /** If the client's answeredAt is further than this in the future, the server time is used. */
     private static final Duration CLOCK_SKEW = Duration.ofMinutes(1);
+    /** Most ids in one "delete from history" request. */
+    private static final int MAX_DELETE = 500;
 
     private final QuestionProgressRepository progress;
     private final ProgressRoundRepository rounds;
@@ -183,6 +185,23 @@ public class ProgressService {
         Map<UUID, ProgressResponse> out = new LinkedHashMap<>();
         fresh.forEach(p -> out.put(p.getQuestionId(), ProgressResponse.from(p)));
         return out;
+    }
+
+    /**
+     * Deletes finished rounds (and their answers) from the history. Ids that are not the caller's rounds of this
+     * scope are ignored. Round numbers of the others are kept. Returns how many were deleted.
+     */
+    @Transactional
+    public int deleteRounds(Caller caller, StudyScope scope, List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) return 0;
+        if (ids.size() > MAX_DELETE) throw new ApiException(HttpStatus.BAD_REQUEST, "At most " + MAX_DELETE + " rounds per request.");
+        List<ProgressRound> mine = rounds.findAllById(new HashSet<>(ids)).stream()
+                .filter(r -> r.getUserId().equals(caller.userId()) && r.getSetId().equals(scope.id()))
+                .toList();
+        if (mine.isEmpty()) return 0;
+        history.deleteByRoundIdIn(mine.stream().map(ProgressRound::getId).toList());
+        rounds.deleteAllInBatch(mine);
+        return mine.size();
     }
 
     /** The user's finished rounds in the set, newest first. */

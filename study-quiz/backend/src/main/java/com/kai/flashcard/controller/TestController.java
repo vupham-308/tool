@@ -1,6 +1,7 @@
 package com.kai.flashcard.controller;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -38,6 +39,7 @@ import com.kai.flashcard.service.TestService;
  * POST   …/tests/{t}/submit           hand it in (graded on the server)                    -> test + questions
  * PUT    …/tests/{t}/answers/{pos}/accept   "Tính là đúng" for a typed answer, after handing in
  * DELETE …/tests/{t}                  cancel it / delete it from history                   -> 204
+ * POST   …/tests/delete               delete handed-in tests from history, body [ids]     -> { deleted }
  * GET    …/tests                      handed-in tests, newest first
  * GET    …/tests/{t}                  one test with its questions and answers
  */
@@ -96,6 +98,13 @@ public class TestController {
                        @PathVariable UUID testId) {
         Caller c = caller(jwt);
         tests.delete(c, scope(c, kind, id), testId);
+    }
+
+    @PostMapping("/delete")
+    public Map<String, Integer> deleteMany(@AuthenticationPrincipal Jwt jwt, @PathVariable String kind, @PathVariable UUID id,
+                                           @RequestBody List<UUID> ids) {
+        Caller c = caller(jwt);
+        return Map.of("deleted", tests.deleteMany(c, scope(c, kind, id), ids));
     }
 
     @GetMapping

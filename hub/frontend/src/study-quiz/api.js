@@ -73,6 +73,8 @@ export function createApi(auth) {
     testAccept: (id, testId, position) => call('PUT', `/${id}/tests/${testId}/answers/${position}/accept`),
     testDelete: (id, testId) => call('DELETE', `/${id}/tests/${testId}`),
     tests: (id) => call('GET', `/${id}/tests`),
+    testDeleteMany: (id, ids) => call('POST', `/${id}/tests/delete`, ids),   // handed-in tests, from history
+    deleteRounds: (id, ids) => call('POST', `/${id}/rounds/delete`, ids),
     test: (id, testId) => call('GET', `/${id}/tests/${testId}`),
     shares: (id) => call('GET', `/${id}/shares`),
     share: (id, email, permission) => call('POST', `/${id}/shares`, { email, permission }),
@@ -107,6 +109,8 @@ export function createSubsetApi(auth) {
     testAccept: (id, testId, position) => call('PUT', `/subsets/${id}/tests/${testId}/answers/${position}/accept`),
     testDelete: (id, testId) => call('DELETE', `/subsets/${id}/tests/${testId}`),
     tests: (id) => call('GET', `/subsets/${id}/tests`),
+    testDeleteMany: (id, ids) => call('POST', `/subsets/${id}/tests/delete`, ids),   // handed-in tests, from history
+    deleteRounds: (id, ids) => call('POST', `/subsets/${id}/rounds/delete`, ids),
     test: (id, testId) => call('GET', `/subsets/${id}/tests/${testId}`),
     flag: (id, itemId) => call('PUT', `/subsets/${id}/flags/${itemId}`),
     unflag: (id, itemId) => call('DELETE', `/subsets/${id}/flags/${itemId}`),

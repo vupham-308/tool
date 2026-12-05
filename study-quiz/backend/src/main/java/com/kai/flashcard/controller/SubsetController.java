@@ -115,6 +115,13 @@ public class SubsetController {
         return progress.round(c, scopes.forSubset(c, id), roundId);
     }
 
+    /** Deletes finished rounds from the history, body [ids] (the caller's own only). */
+    @PostMapping("/subsets/{id}/rounds/delete")
+    public Map<String, Integer> deleteRounds(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id, @RequestBody List<UUID> ids) {
+        Caller c = caller(jwt);
+        return Map.of("deleted", progress.deleteRounds(c, scopes.forSubset(c, id), ids));
+    }
+
     @PostMapping("/subsets/{id}/rounds/{roundId}/restore")
     public Map<UUID, ProgressResponse> restoreRound(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                                     @PathVariable UUID roundId) {

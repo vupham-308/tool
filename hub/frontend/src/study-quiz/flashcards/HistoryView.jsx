@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { PickActions, TestResult, makeQ, testFromServer } from './TestView.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { ConfirmTwiceBtn, PickActions, TestResult, makeQ, testFromServer } from './TestView.jsx';
 import { fmtDateTime, fmtTime, isChoice } from './utils.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -20,9 +20,12 @@ function SplitBar({ total, answered, correct }) {
  * One finished test / round: score (coloured by level), title, when, the bar, the numbers.
  * score: % shown on the left; base: what it is out of (the whole test, or the answered questions of a round).
  */
-function HistRow({ title, when, total, answered, correct, score, open, onClick, label }) {
+function HistRow({ title, when, total, answered, correct, score, onClick, label, checked }) {
+  const picking = checked !== undefined;   // choosing rows to delete: a click selects instead of opening
   return (
-    <button type="button" className={'hist-row' + (open ? ' open' : '')} aria-expanded={open} title={label} onClick={onClick}>
+    <button type="button" className={'hist-row' + (picking ? ' picking' : '') + (checked ? ' checked' : '')}
+      aria-pressed={picking ? checked : undefined} title={picking ? (checked ? 'Bỏ chọn' : 'Chọn') : label} onClick={onClick}>
+      {picking && <span className="hist-check" aria-hidden="true">{checked ? '✓' : ''}</span>}
       <span className={'hist-score ' + level(score)}><b className="mono">{score}</b><small>%</small></span>
       <span className="hist-main">
         <span className="hist-title"><b>{title}</b><span className="muted">{when}</span></span>
@@ -33,8 +36,59 @@ function HistRow({ title, when, total, answered, correct, score, open, onClick, 
           <span><i className="dot" />Chưa làm <b className="mono">{total - answered}</b></span>
         </span>
       </span>
-      <span className="hist-go" aria-hidden="true">›</span>
+      {!picking && <span className="hist-go" aria-hidden="true">›</span>}
     </button>
+  );
+}
+
+/**
+ * One list of the history (handed-in tests / study rounds) with "Chọn để xoá": pick rows (or "Chọn tất cả"), then
+ * delete them (2 clicks). row(item, i, checked, onClick) draws one row.
+ */
+function HistSection({ title, items, empty, row, onDelete }) {
+  const [sel, setSel] = useState(null);   // null: not choosing; else the ids chosen
+  const [busy, setBusy] = useState(false);
+  const allRef = useRef(null);
+  const ids = (items || []).map((x) => x.id);
+  const chosen = sel ? ids.filter((x) => sel.has(x)) : [];
+  const all = ids.length > 0 && chosen.length === ids.length;
+  useEffect(() => { if (allRef.current) allRef.current.indeterminate = chosen.length > 0 && !all; });
+  useEffect(() => { if (sel && !ids.length) setSel(null); }, [sel, ids.length]);
+  const toggle = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const remove = async () => {
+    setBusy(true);
+    try { await onDelete(chosen); setSel(null); } catch { /* shown as a toast, the choice is kept */ } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <div className="history-bar">
+        <h3 className="history-h">{title} {ids.length > 0 && <span className="count">{ids.length}</span>}</h3>
+        {ids.length > 0 && (sel ? (
+          <div className="history-tools">
+            <label className="check-all">
+              <input ref={allRef} type="checkbox" checked={all} onChange={() => setSel(all ? new Set() : new Set(ids))} />
+              Chọn tất cả
+            </label>
+            <ConfirmTwiceBtn onConfirm={remove} disabled={busy || !chosen.length} armedText={'Bấm lần nữa để xoá ' + chosen.length + ' mục'}>
+              Xoá {chosen.length || ''} mục
+            </ConfirmTwiceBtn>
+            <button className="btn sm" type="button" onClick={() => setSel(null)}>Huỷ</button>
+          </div>
+        ) : (
+          <button className="btn sm" type="button" onClick={() => setSel(new Set())}>Chọn để xoá</button>
+        ))}
+      </div>
+      {items && !items.length && <p className="muted">{empty}</p>}
+      {items && items.length > 0 && (
+        <ul className="rounds">
+          {items.map((x, i) => (
+            <li key={x.id} className={sel?.has(x.id) ? 'checked' : ''}>
+              {row(x, i, sel ? sel.has(x.id) : undefined, sel ? () => toggle(x.id) : undefined)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -176,6 +230,18 @@ export default function HistoryView({ set, api, active, onReset, toast, studyCar
     }
   };
 
+  /** Deletes the chosen tests / rounds from the history (for good), then reloads the lists. */
+  const deleteMany = async (call, ids, what) => {
+    try {
+      const r = await call(set.id, ids);
+      toast('Đã xoá ' + (r?.deleted ?? ids.length) + ' ' + what + ' khỏi lịch sử');
+      setTick((t) => t + 1);
+    } catch (e) {
+      toast(e.message);
+      throw e;
+    }
+  };
+
   /** Opens a finished study round as a result page (every answered question, right / wrong). */
   const show = async (r) => {
     try {
@@ -208,33 +274,25 @@ export default function HistoryView({ set, api, active, onReset, toast, studyCar
 
       {err && <p className="status err" role="alert">{err}</p>}
 
-      <h3 className="history-h">Bài kiểm tra đã nộp {tests?.length > 0 && <span className="count">{tests.length}</span>}</h3>
-      {tests && !tests.length && <p className="muted">Chưa nộp bài kiểm tra nào. Bài nộp ở tab Kiểm tra sẽ hiện ở đây.</p>}
-      {tests && tests.length > 0 && (
-        <ul className="rounds">
-          {tests.map((t, i) => (
-            <li key={t.id}>
-              <HistRow title={'Bài ' + (tests.length - i)} when={fmtDateTime(t.submittedAt) + ' · ' + fmtTime(t.durationMs)} label="Xem lại bài này"
-                total={t.totalQuestions} answered={t.answeredCount} correct={t.correctCount} score={pct(t.correctCount, t.totalQuestions)}
-                onClick={() => showTest(t, tests.length - i)} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <HistSection
+        title="Bài kiểm tra đã nộp" items={tests} onDelete={(ids) => deleteMany(api.testDeleteMany, ids, 'bài kiểm tra')}
+        empty="Chưa nộp bài kiểm tra nào. Bài nộp ở tab Kiểm tra sẽ hiện ở đây."
+        row={(t, i, checked, pick) => (
+          <HistRow title={'Bài ' + (tests.length - i)} when={fmtDateTime(t.submittedAt) + ' · ' + fmtTime(t.durationMs)} label="Xem lại bài này"
+            total={t.totalQuestions} answered={t.answeredCount} correct={t.correctCount} score={pct(t.correctCount, t.totalQuestions)}
+            checked={checked} onClick={pick || (() => showTest(t, tests.length - i))} />
+        )}
+      />
 
-      <h3 className="history-h">Lượt Làm bài {rounds?.length > 0 && <span className="count">{rounds.length}</span>}</h3>
-      {rounds && !rounds.length && <p className="muted">Chưa có lượt nào kết thúc. Mỗi lần đặt lại tiến độ, kết quả lượt cũ sẽ hiện ở đây.</p>}
-      {rounds && rounds.length > 0 && (
-        <ul className="rounds">
-          {rounds.map((r) => (
-            <li key={r.id}>
-              <HistRow title={'Lượt ' + r.roundNo} when={fmtDateTime(r.startedAt) + ' – ' + fmtDateTime(r.resetAt)}
-                label="Xem các câu của lượt này" total={r.totalQuestions} answered={r.answeredCount} correct={r.correctCount}
-                score={pct(r.correctCount, r.answeredCount)} onClick={() => show(r)} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <HistSection
+        title="Lượt Làm bài" items={rounds} onDelete={(ids) => deleteMany(api.deleteRounds, ids, 'lượt làm bài')}
+        empty="Chưa có lượt nào kết thúc. Mỗi lần đặt lại tiến độ, kết quả lượt cũ sẽ hiện ở đây."
+        row={(r, i, checked, pick) => (
+          <HistRow title={'Lượt ' + r.roundNo} when={fmtDateTime(r.startedAt) + ' – ' + fmtDateTime(r.resetAt)}
+            label="Xem các câu của lượt này" total={r.totalQuestions} answered={r.answeredCount} correct={r.correctCount}
+            score={pct(r.correctCount, r.answeredCount)} checked={checked} onClick={pick || (() => show(r))} />
+        )}
+      />
     </div>
   );
 }

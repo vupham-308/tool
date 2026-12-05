@@ -7,10 +7,10 @@ import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice,
 const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm', flash: 'Thẻ ghi nhớ' };
 
 /**
- * Red button that only acts on the 2nd click (within 3 s): the 1st click asks "Bấm lần nữa để tạo lại", so a stray click
- * does not throw away the test being done.
+ * Red button that only acts on the 2nd click (within 3 s): the 1st click asks again (armedText), so a stray click
+ * does not throw anything away (the test being done, history...).
  */
-function ConfirmTwiceBtn({ onConfirm, children }) {
+export function ConfirmTwiceBtn({ onConfirm, children, armedText = 'Bấm lần nữa để tạo lại', disabled }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return undefined;
@@ -18,9 +18,9 @@ function ConfirmTwiceBtn({ onConfirm, children }) {
     return () => clearTimeout(t);
   }, [armed]);
   return (
-    <button className={'btn danger solid sm' + (armed ? ' armed' : '')} type="button" aria-live="polite"
-      onClick={() => { if (armed) onConfirm(); else setArmed(true); }} onBlur={() => setArmed(false)}>
-      {armed ? 'Bấm lần nữa để tạo lại' : children}
+    <button className={'btn danger solid sm' + (armed ? ' armed' : '')} type="button" aria-live="polite" disabled={disabled}
+      onClick={() => { if (armed) { setArmed(false); onConfirm(); } else setArmed(true); }} onBlur={() => setArmed(false)}>
+      {armed ? armedText : children}
     </button>
   );
 }
@@ -364,16 +364,24 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
   };
   const nav = (
     <QuestionNav
-      head={navTitle ? (
-        // The test's own progress: answered in this test (starts at 0 with each new test), not the set's
+      head={(
         <>
-          {navTitle}
-          <div className="mastery">
-            <div className="row"><span>Đã trả lời</span><span className="mono">{answered} / {N}</span></div>
-            <div className="bar answered"><i style={{ width: (N ? (answered / N) * 100 : 0) + '%' }} /></div>
+          {navTitle ? (
+            // The test's own progress: answered in this test (starts at 0 with each new test), not the set's
+            <>
+              {navTitle}
+              <div className="mastery">
+                <div className="row"><span>Đã trả lời</span><span className="mono">{answered} / {N}</span></div>
+                <div className="bar answered"><i style={{ width: (N ? (answered / N) * 100 : 0) + '%' }} /></div>
+              </div>
+            </>
+          ) : navHead}
+          <div className="test-timer" title="Chỉ đếm khi tab Kiểm tra đang mở trên màn hình">
+            <span className="test-timer-l"><span aria-hidden="true">⏱</span> Thời gian làm bài</span>
+            <span className="mono test-timer-v"><Elapsed get={elapsed} /></span>
           </div>
         </>
-      ) : navHead}
+      )}
       onJump={go}
       items={T.qs.map((q, i) => ({
         id: i, n: i + 1, flagged: !!q.card.flagged, current: i === T.cur,
@@ -395,7 +403,6 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
   const top = (
     <div className="learn-head test-head">
       <div>
-        <p className="eyebrow">Đang làm bài · <b className="mono">{answered}/{N}</b> câu đã trả lời · <Elapsed get={elapsed} /></p>
         <h2 style={{ fontSize: 20, marginTop: 2 }}>{N} câu hỏi</h2>
       </div>
       <div className="test-head-r">
