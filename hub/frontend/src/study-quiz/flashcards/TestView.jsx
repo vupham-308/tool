@@ -377,7 +377,7 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
             </>
           ) : navHead}
           <div className="test-timer" title="Chỉ đếm khi tab Kiểm tra đang mở trên màn hình">
-            <span className="test-timer-l"><span aria-hidden="true">⏱</span> Thời gian làm bài</span>
+            <span className="test-timer-l"><span aria-hidden="true">⏱</span> Thời gian</span>
             <span className="mono test-timer-v"><Elapsed get={elapsed} /></span>
           </div>
         </>

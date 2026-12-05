@@ -153,8 +153,8 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 .submitbar{position:sticky;bottom:12px;margin-top:4px;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:12px 16px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));
   display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:var(--shadow)}
 .test-timer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:8px 12px;border-radius:12px;background:var(--sunken);border:1px solid var(--line)}
-.test-timer-l{font-size:13px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
-.test-timer-v{font-size:18px;font-weight:700;color:var(--accent-text, var(--accent));letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.test-timer-l{font-size:13px;color:var(--muted);display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.test-timer-v{font-size:15px;font-weight:700;line-height:1;white-space:nowrap;text-align:right;color:var(--accent-text, var(--accent));letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .pick-box{flex-basis:100%;display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--sunken)}
 .pick-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pick-row .eyebrow{margin:0 4px 0 0}
