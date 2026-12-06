@@ -35,7 +35,7 @@ public class RoutesConfig {
      * settings, other tools) is not forwarded: 404. Keep in sync with hub/frontend/src/pdf-tools/tools.js.
      */
     static final String[] PDF_TOOLS = {
-            "general/merge-pdfs", "general/split-pages", "general/remove-pages", "general/rotate-pdf",
+            // merge / split / remove / rotate pages: done in the browser ("Sửa PDF"), not forwarded
             "misc/compress-pdf", "convert/pdf/img", "convert/img/pdf",
             "security/add-password", "security/remove-password", "security/add-watermark", "misc/ocr-pdf",
     };

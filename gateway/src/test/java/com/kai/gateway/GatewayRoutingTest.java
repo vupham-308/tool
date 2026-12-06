@@ -171,7 +171,8 @@ class GatewayRoutingTest {
 
         // Other Stirling paths / methods are not forwarded
         for (String p : new String[] {"/pdf-tools/api/v1/admin/settings", "/pdf-tools/api/v1/convert/pdf/word",
-                "/pdf-tools/api/v1/misc/compress-pdf/x", "/pdf-tools/swagger-ui/index.html"}) {
+                "/pdf-tools/api/v1/misc/compress-pdf/x", "/pdf-tools/swagger-ui/index.html",
+                "/pdf-tools/api/v1/general/merge-pdfs"}) {
             post(p, token).expectStatus().isNotFound();
         }
         get("/pdf-tools/api/v1/misc/compress-pdf", token).expectStatus().isNotFound();

@@ -27,6 +27,8 @@ services:
       SYSTEM_ENABLESCARF: "false"
       SYSTEM_SHOWUPDATE: "false"
       SYSTEM_SHOWUPDATEONLYADMIN: "true"
+      # PDF -> image up to 600 dpi (settings.yml: maxDPI 500). A4 page at 600 dpi = 4960x7016 px, ~140 MB RAM while drawn
+      SYSTEM_MAXDPI: "600"
       # No heap dump on out-of-memory (it would hold PDF content). The image turns it on in JAVA_TOOL_OPTIONS;
       # JDK_JAVA_OPTIONS goes on the command line, which wins over JAVA_TOOL_OPTIONS
       JDK_JAVA_OPTIONS: "-XX:-HeapDumpOnOutOfMemoryError"

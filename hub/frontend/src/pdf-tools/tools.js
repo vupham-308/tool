@@ -11,44 +11,11 @@
 
 export const TOOLS = [
   {
-    id: 'merge', group: 'Sắp xếp', name: 'Gộp PDF', icon: 'merge',
-    desc: 'Ghép nhiều file PDF thành một, theo thứ tự bạn sắp.',
-    path: 'general/merge-pdfs', accept: 'pdf', together: true, min: 2, suffix: 'gop',
-    fixed: { sortType: 'orderProvided', removeCertSign: 'false', generateToc: 'false' },
-    fields: [],
-  },
-  {
-    // Done in the browser (EditPdf.jsx, pdf.js + pdf-lib): no Stirling endpoint, no sign-in needed
-    id: 'edit', group: 'Sắp xếp', name: 'Sửa PDF', icon: 'edit', local: true,
+    // Done in the browser (EditPdf.jsx, pdf.js + pdf-lib): no Stirling endpoint, no sign-in needed.
+    // Covers merging (add more files), splitting (save the ticked pages), deleting and rotating pages
+    id: 'edit', group: 'Chỉnh sửa', name: 'Sửa PDF', icon: 'edit', local: true,
     desc: 'Xem từng trang, xoá, xoay, gộp thêm file khác rồi lưu thành file mới.',
     accept: 'pdf', fields: [],
-  },
-  {
-    id: 'split', group: 'Sắp xếp', name: 'Tách PDF', icon: 'split',
-    desc: 'Cắt một file thành nhiều file nhỏ sau các trang bạn chọn. Kết quả là file ZIP.',
-    path: 'general/split-pages', accept: 'pdf', suffix: 'tach',
-    fields: [
-      { key: 'pageNumbers', label: 'Tách sau trang', type: 'text', required: true, placeholder: 'vd: 3,7',
-        hint: '“3,7” cho ra 3 file: trang 1–3, 4–7, 8 đến hết. “all” tách từng trang.' },
-    ],
-  },
-  {
-    id: 'remove', group: 'Sắp xếp', name: 'Xoá trang', icon: 'remove',
-    desc: 'Bỏ những trang không cần khỏi file PDF.',
-    path: 'general/remove-pages', accept: 'pdf', suffix: 'da_xoa_trang',
-    fields: [
-      { key: 'pageNumbers', label: 'Trang cần xoá', type: 'text', required: true, placeholder: 'vd: 2,5-7',
-        hint: 'Số trang cách nhau bằng dấu phẩy, khoảng trang dùng dấu gạch: 1,4-6.' },
-    ],
-  },
-  {
-    id: 'rotate', group: 'Sắp xếp', name: 'Xoay trang', icon: 'rotate',
-    desc: 'Xoay mọi trang của file theo chiều kim đồng hồ.',
-    path: 'general/rotate-pdf', accept: 'pdf', suffix: 'da_xoay',
-    fields: [
-      { key: 'angle', label: 'Góc xoay', type: 'select', value: '90',
-        options: [['90', '90° sang phải'], ['180', '180° lộn ngược'], ['270', '90° sang trái']] },
-    ],
   },
   {
     id: 'compress', group: 'Tối ưu', name: 'Nén PDF', icon: 'compress',
@@ -77,9 +44,12 @@ export const TOOLS = [
     path: 'convert/pdf/img', accept: 'pdf', suffix: 'anh',
     fixed: { singleOrMultiple: 'multiple', colorType: 'color' },
     fields: [
-      { key: 'imageFormat', label: 'Định dạng', type: 'select', value: 'png', options: [['png', 'PNG (nét)'], ['jpg', 'JPG (nhẹ)']] },
-      { key: 'dpi', label: 'Độ phân giải', type: 'select', value: '150',
-        options: [['100', '100 dpi: xem trên màn hình'], ['150', '150 dpi: vừa'], ['300', '300 dpi: để in']] },
+      { key: 'imageFormat', label: 'Định dạng', type: 'segment', value: 'png',
+        options: [['png', 'PNG', 'Nét, không mất chất lượng, file nặng'], ['jpg', 'JPG', 'Nhẹ, ảnh hơi mất chi tiết'],
+          ['webp', 'WebP', 'Nhẹ hơn JPG, nét hơn; ảnh cũ có thể không mở được'], ['gif', 'GIF', 'Ít màu (256), hợp với trang chỉ có chữ']] },
+      // 600 needs SYSTEM_MAXDPI=600 on Stirling (stirling-pdf/docker-compose.yml): its default limit is 500
+      { key: 'dpi', label: 'Độ phân giải', type: 'range', value: 600, min: 100, max: 600, step: 50, unit: ' dpi',
+        note: (v) => (v <= 150 ? 'Xem trên màn hình' : v < 300 ? 'Vừa đủ đọc, file nhẹ' : v < 600 ? 'Đủ nét để in' : 'Nét nhất, phóng to chi tiết nhỏ, file rất nặng') },
     ],
   },
   {

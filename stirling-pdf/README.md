@@ -76,10 +76,6 @@ và [hub/frontend/src/pdf-tools/tools.js](../hub/frontend/src/pdf-tools/tools.js
 
 | Công cụ | API Stirling |
 |---|---|
-| Gộp PDF | `general/merge-pdfs` |
-| Tách PDF | `general/split-pages` |
-| Xoá trang | `general/remove-pages` |
-| Xoay trang | `general/rotate-pdf` |
 | Nén PDF | `misc/compress-pdf` |
 | PDF → ảnh | `convert/pdf/img` |
 | Ảnh → PDF | `convert/img/pdf` |
@@ -87,6 +83,9 @@ và [hub/frontend/src/pdf-tools/tools.js](../hub/frontend/src/pdf-tools/tools.js
 | Gỡ mật khẩu | `security/remove-password` |
 | Đóng dấu chữ | `security/add-watermark` |
 | Nhận dạng chữ (OCR) | `misc/ocr-pdf` |
+
+Gộp, tách, xoá và xoay trang không dùng Stirling: trang **Sửa PDF** làm ngay trên trình duyệt (pdf.js + pdf-lib, file không
+gửi lên máy chủ), xem [EditPdf.jsx](../hub/frontend/src/pdf-tools/EditPdf.jsx).
 
 Thêm công cụ: thêm đường dẫn vào cả hai nơi trên, kiểm tra tham số trong Swagger. Chuyển Word/Excel ↔ PDF cần
 LibreOffice: dùng image `-fat` (nặng hơn nhiều).

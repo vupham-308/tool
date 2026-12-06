@@ -42,8 +42,29 @@ function Field({ f, value, onChange }) {
       <div className="opt range">
         <label htmlFor={id}>{f.label}</label>
         <output htmlFor={id}>{value}{f.unit}</output>
-        <input id={id} type="range" min={f.min} max={f.max} step={f.step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+        <input id={id} type="range" min={f.min} max={f.max} step={f.step} value={value} onChange={(e) => onChange(Number(e.target.value))}
+          style={{ '--fill': `${((value - f.min) / (f.max - f.min)) * 100}%` }} />
+        {f.note && <small className="range-note">{f.note(value)}</small>}
       </div>
+    );
+  }
+  if (f.type === 'segment') {
+    // Sliding switch: one button per choice, the highlight slides to the chosen one
+    const at = Math.max(0, f.options.findIndex(([v]) => v === value));
+    return (
+      <fieldset className="opt">
+        <legend>{f.label}</legend>
+        <div className="seg" role="radiogroup" aria-label={f.label} style={{ '--n': f.options.length, '--at': at }}>
+          <span className="seg-pill" aria-hidden="true" />
+          {f.options.map(([v, t]) => (
+            <label key={v} className={'seg-opt' + (v === value ? ' on' : '')}>
+              <input type="radio" name={id} value={v} checked={v === value} onChange={() => onChange(v)} />
+              {t}
+            </label>
+          ))}
+        </div>
+        {f.options[at][2] && <small>{f.options[at][2]}</small>}
+      </fieldset>
     );
   }
   if (f.type === 'checks') {
@@ -162,7 +183,7 @@ export default function App() {
           <div className="tb-tile"><tb-art name="tools" /></div>
           <div>
             <h1>Công cụ PDF</h1>
-            <p>Gộp, tách, nén, chuyển đổi, đặt mật khẩu cho file PDF. File được xử lý trên máy chủ và không lưu lại.</p>
+            <p>Sửa trang (gộp, tách, xoá, xoay), nén, chuyển đổi, đặt mật khẩu cho file PDF. File không được lưu lại trên máy chủ.</p>
           </div>
         </header>
 

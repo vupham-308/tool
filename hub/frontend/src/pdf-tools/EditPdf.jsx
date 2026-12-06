@@ -263,9 +263,9 @@ export default function EditPdf({ tool, onDone }) {
           <span className="drop-ico"><Icon name="upload" size={22} /></span>
           <span className="drop-txt">
             <strong>{busy ? 'Đang đọc file…' : 'Chọn hoặc kéo thả file PDF'}</strong>
-            <span>Xoá, xoay từng trang, gộp thêm file khác. Làm ngay trên trình duyệt, file không gửi lên máy chủ.</span>
+            <span>Chọn nhiều file để gộp. Làm ngay trên trình duyệt, file không gửi lên máy chủ.</span>
           </span>
-          <input type="file" accept={ACCEPT.pdf.attr} onChange={(e) => { add(e.target.files, false); e.target.value = ''; }} />
+          <input type="file" accept={ACCEPT.pdf.attr} multiple onChange={(e) => { add(e.target.files, false); e.target.value = ''; }} />
         </label>
         {msg && <p className="warn" role="status">{msg}</p>}
       </>
