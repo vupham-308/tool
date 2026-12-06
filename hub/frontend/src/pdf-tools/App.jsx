@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readAuth } from '../shared/auth.js';
 import { downloadBlob, runTool } from './api.js';
 import Icon from './Icon.jsx';
 import PagePreview from './PagePreview.jsx';
+// pdf-lib (~200 KB) loads only when "Sửa PDF" is opened
+const EditPdf = lazy(() => import('./EditPdf.jsx'));
 import { ACCEPT, defaults, GROUPS, TOOLS } from './tools.js';
 
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
@@ -118,6 +120,10 @@ export default function App() {
 
   const patch = (id, p) => setResults((prev) => prev.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
+  const addLocal = ({ name, blob, pages }) => {
+    setResults((prev) => [{ id: nextId++, name, status: 'done', blob, meta: `${tool.name} · ${pages} trang · ${kb(blob.size)}` }, ...prev]);
+  };
+
   const run = async (e) => {
     e.preventDefault();
     if (!ready) return;
@@ -153,7 +159,7 @@ export default function App() {
           </div>
         </header>
 
-        {!user && (
+        {!user && !tool.local && (
           <p className="notice">Công cụ PDF cần đăng nhập. Bấm <b>Đăng nhập</b> ở góc trên bên phải.</p>
         )}
 
@@ -176,6 +182,18 @@ export default function App() {
             ))}
           </nav>
 
+          {tool.local ? (
+            <div className="work" ref={workRef}>
+            <div className="work-head">
+              <span className="work-ico"><Icon name={tool.icon} size={22} /></span>
+              <div>
+                <h2>{tool.name}</h2>
+                <p>{tool.desc}</p>
+              </div>
+            </div>
+              <Suspense fallback={<p className="pp-note">Đang tải…</p>}><EditPdf key={tool.id} onDone={addLocal} /></Suspense>
+            </div>
+          ) : (
           <form className="work" ref={workRef} onSubmit={run}>
             <div className="work-head">
               <span className="work-ico"><Icon name={tool.icon} size={22} /></span>
@@ -236,6 +254,7 @@ export default function App() {
               {why && <span className="why">{why}</span>}
             </div>
           </form>
+          )}
         </div>
 
         <section className="results" aria-live="polite">

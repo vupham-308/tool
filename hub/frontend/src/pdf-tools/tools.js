@@ -18,6 +18,12 @@ export const TOOLS = [
     fields: [],
   },
   {
+    // Done in the browser (EditPdf.jsx, pdf.js + pdf-lib): no Stirling endpoint, no sign-in needed
+    id: 'edit', group: 'Sắp xếp', name: 'Sửa PDF', icon: 'edit', local: true,
+    desc: 'Xem từng trang, xoá, xoay, gộp thêm file khác rồi lưu thành file mới.',
+    accept: 'pdf', fields: [],
+  },
+  {
     id: 'split', group: 'Sắp xếp', name: 'Tách PDF', icon: 'split',
     desc: 'Cắt một file thành nhiều file nhỏ sau các trang bạn chọn. Kết quả là file ZIP.',
     path: 'general/split-pages', accept: 'pdf', suffix: 'tach',

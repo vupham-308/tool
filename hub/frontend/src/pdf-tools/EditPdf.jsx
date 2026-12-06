@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { degrees, PDFDocument } from 'pdf-lib';
+import Icon from './Icon.jsx';
+import { openPdf, PageImage, readError } from './PagePreview.jsx';
+import { ACCEPT } from './tools.js';
+
+// "Sửa PDF": everything happens in the browser (pdf.js draws the pages, pdf-lib writes the new file),
+// the file is never sent to the server. Pages: [{ key, src, n, rot, del }], src = id of an opened file.
+
+let nextSrc = 1;
+const base = (name) => name.replace(/\.[^.]+$/, '');
+
+function PageCard({ doc, page, no, onRotate, onDelete, onZoom }) {
+  return (
+    <li className="pe-page">
+      <div className="pe-frame">
+        <PageImage doc={doc} n={page.n} width={150} rot={page.rot} />
+        <button type="button" className="pe-zoom" onClick={onZoom} aria-label={`Xem lớn trang ${no}`}><Icon name="search" size={20} /></button>
+        <div className="pe-acts">
+          <button type="button" className="pe-act" onClick={onRotate} aria-label={`Xoay trang ${no}`} title="Xoay phải 90°"><Icon name="rotate" size={16} /></button>
+          <button type="button" className="pe-act del" onClick={onDelete} aria-label={`Xoá trang ${no}`} title="Xoá trang"><Icon name="trash" size={16} /></button>
+        </div>
+      </div>
+      <span className="pp-n">{no}</span>
+    </li>
+  );
+}
+
+function Zoom({ docs, pages, at, onGo, onClose, onRotate, onDelete }) {
+  const page = pages[at];
+  const ref = useRef(null);
+  useEffect(() => {
+    const key = (e) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowLeft' && at > 0) onGo(at - 1);
+      else if (e.key === 'ArrowRight' && at < pages.length - 1) onGo(at + 1);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [at, pages.length, onGo, onClose]);
+  useEffect(() => { ref.current?.focus(); }, []);
+  const w = Math.min(1000, window.innerWidth - 130);
+  const h = window.innerHeight - 90;
+  return (
+    <div className="pe-lb" role="dialog" aria-modal="true" aria-label={`Trang ${at + 1}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="pe-lb-bar">
+        <span className="mono">Trang {at + 1} / {pages.length}</span>
+        <button type="button" className="pe-act" onClick={() => onRotate(page.key)} aria-label="Xoay trang" title="Xoay phải 90°"><Icon name="rotate" size={18} /></button>
+        <button type="button" className="pe-act del" onClick={() => onDelete(page.key)} aria-label="Xoá trang" title="Xoá trang"><Icon name="trash" size={18} /></button>
+        <button type="button" className="pe-act" ref={ref} onClick={onClose} aria-label="Đóng" title="Đóng (Esc)"><Icon name="x" size={18} /></button>
+      </div>
+      <button type="button" className="pe-lb-nav prev" disabled={at === 0} onClick={() => onGo(at - 1)} aria-label="Trang trước"><Icon name="left" size={22} /></button>
+      <div className="pe-lb-page" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <PageImage key={page.key} doc={docs[page.src]} n={page.n} width={w} height={h} rot={page.rot} lazy={false} className="pe-lb-sheet" />
+      </div>
+      <button type="button" className="pe-lb-nav next" disabled={at === pages.length - 1} onClick={() => onGo(at + 1)} aria-label="Trang sau"><Icon name="right" size={22} /></button>
+    </div>
+  );
+}
+
+export default function EditPdf({ onDone }) {
+  const [srcs, setSrcs] = useState({});      // id -> { file, doc, destroy }
+  const [pages, setPages] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [over, setOver] = useState(false);
+  const [zoom, setZoom] = useState(null);    // index in the visible pages
+  const srcRef = useRef(srcs);
+  srcRef.current = srcs;
+
+  useEffect(() => () => Object.values(srcRef.current).forEach((s) => s.destroy()), []);
+
+  const add = async (list, append) => {
+    const all = [...list];
+    const ok = all.filter(ACCEPT.pdf.test);
+    const notes = ok.length < all.length ? [`Đã bỏ qua ${all.length - ok.length} file không phải PDF.`] : [];
+    if (!ok.length) { setMsg(notes.join(' ')); return; }
+    setBusy(true);
+    const opened = {};
+    const added = [];
+    for (const file of ok) {
+      try {
+        const p = await openPdf(file);
+        const id = nextSrc++;
+        opened[id] = { file, ...p };
+        for (let n = 1; n <= p.doc.numPages; n++) added.push({ key: `${id}-${n}`, src: id, n, rot: 0, del: false });
+      } catch (e) {
+        notes.push(`${file.name}: ${readError(e)}`);
+      }
+    }
+    if (!append) Object.values(srcRef.current).forEach((s) => s.destroy());
+    setSrcs((prev) => ({ ...(append ? prev : {}), ...opened }));
+    setPages((prev) => [...(append ? prev : []), ...added]);
+    setMsg(notes.join(' '));
+    setBusy(false);
+  };
+
+  const clear = () => {
+    Object.values(srcs).forEach((s) => s.destroy());
+    setSrcs({});
+    setPages([]);
+    setMsg('');
+  };
+
+  const visible = pages.filter((p) => !p.del);
+  const deleted = pages.length - visible.length;
+  const rotate = useCallback((key) => setPages((ps) => ps.map((p) => (p.key === key ? { ...p, rot: (p.rot + 90) % 360 } : p))), []);
+  const remove = (key) => {
+    setPages((ps) => ps.map((p) => (p.key === key ? { ...p, del: true } : p)));
+    if (zoom != null) {
+      const left = visible.length - 1;
+      setZoom(left ? Math.min(zoom, left - 1) : null);
+    }
+  };
+  const restore = () => setPages((ps) => ps.map((p) => ({ ...p, del: false })));
+
+  const save = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      const out = await PDFDocument.create();
+      // Copy each file's pages in one go (shared fonts/images copied once), then add them in the shown order
+      const copied = {};
+      for (const id of new Set(visible.map((p) => p.src))) {
+        const src = await PDFDocument.load(await srcs[id].file.arrayBuffer());
+        const nums = [...new Set(visible.filter((p) => p.src === id).map((p) => p.n))];
+        const got = await out.copyPages(src, nums.map((n) => n - 1));
+        nums.forEach((n, i) => { copied[`${id}-${n}`] = got[i]; });
+      }
+      for (const p of visible) {
+        const pg = copied[p.key];
+        pg.setRotation(degrees((pg.getRotation().angle + p.rot) % 360));
+        out.addPage(pg);
+      }
+      const blob = new Blob([await out.save()], { type: 'application/pdf' });
+      const first = srcs[visible[0].src].file.name;
+      onDone({ name: `${base(first)}_da_sua.pdf`, blob, pages: visible.length });
+    } catch (e) {
+      setMsg(e?.message?.includes('encrypted') ? 'File có mật khẩu: gỡ mật khẩu trước (công cụ Gỡ mật khẩu) rồi sửa.' : 'Không tạo được file PDF mới.');
+    }
+    setBusy(false);
+  };
+
+  const files = Object.values(srcs);
+  const dropProps = (append) => ({
+    onDragEnter: (e) => { e.preventDefault(); setOver(true); },
+    onDragOver: (e) => { e.preventDefault(); setOver(true); },
+    onDragLeave: (e) => { e.preventDefault(); if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); },
+    onDrop: (e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files, append); },
+  });
+
+  if (!files.length) {
+    return (
+      <>
+        <label className={'drop' + (over ? ' over' : '')} {...dropProps(false)}>
+          <span className="drop-ico"><Icon name="upload" size={22} /></span>
+          <span className="drop-txt">
+            <strong>{busy ? 'Đang đọc file…' : 'Chọn hoặc kéo thả file PDF'}</strong>
+            <span>Xoá, xoay từng trang, gộp thêm file khác. Làm ngay trên trình duyệt, file không gửi lên máy chủ.</span>
+          </span>
+          <input type="file" accept={ACCEPT.pdf.attr} onChange={(e) => { add(e.target.files, false); e.target.value = ''; }} />
+        </label>
+        {msg && <p className="warn" role="status">{msg}</p>}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className={'pe-bar' + (over ? ' over' : '')} {...dropProps(true)}>
+        <div className="pe-files">
+          <strong>{files.length === 1 ? files[0].file.name : `${files.length} file`}</strong>
+          <span>{visible.length} trang{deleted ? ` · đã xoá ${deleted}` : ''}</span>
+        </div>
+        <label className="btn ghost small pe-add" title="Thêm trang của file PDF khác vào cuối">
+          <Icon name="merge" size={16} /> Gộp thêm PDF
+          <input type="file" accept={ACCEPT.pdf.attr} multiple onChange={(e) => { add(e.target.files, true); e.target.value = ''; }} />
+        </label>
+        {deleted > 0 && <button type="button" className="btn ghost small" onClick={restore}>Khôi phục {deleted} trang</button>}
+        <button type="button" className="ib" onClick={clear} aria-label="Bỏ file, chọn file khác" title="Bỏ file, chọn file khác"><Icon name="x" size={16} /></button>
+      </div>
+      {msg && <p className="warn" role="status">{msg}</p>}
+
+      {visible.length ? (
+        <ol className="pe-pages">
+          {visible.map((p, i) => (
+            <PageCard key={p.key} doc={srcs[p.src].doc} page={p} no={i + 1}
+              onRotate={() => rotate(p.key)} onDelete={() => remove(p.key)} onZoom={() => setZoom(i)} />
+          ))}
+        </ol>
+      ) : <p className="empty">Đã xoá hết trang. Bấm “Khôi phục” để lấy lại.</p>}
+
+      <div className="go">
+        <button className="btn" type="button" disabled={busy || !visible.length} onClick={save}>
+          {busy ? 'Đang tạo file…' : 'Lưu PDF'}
+        </button>
+        <span className="why">File mới nằm ở phần Kết quả bên dưới.</span>
+      </div>
+
+      {zoom != null && visible[zoom] && (
+        <Zoom docs={Object.fromEntries(Object.entries(srcs).map(([k, v]) => [k, v.doc]))} pages={visible} at={zoom}
+          onGo={setZoom} onClose={() => setZoom(null)} onRotate={rotate} onDelete={remove} />
+      )}
+    </>
+  );
+}
