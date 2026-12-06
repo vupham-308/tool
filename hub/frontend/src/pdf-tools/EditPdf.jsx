@@ -9,6 +9,7 @@ import { ACCEPT } from './tools.js';
 
 let nextSrc = 1;
 const base = (name) => name.replace(/\.[^.]+$/, '');
+const size = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 
 /** Delete needs two clicks: the first arms the button (red, "Bấm lần nữa để xoá"), it disarms after 3 s. */
 function DelBtn({ label, size, onDelete }) {
@@ -216,8 +217,9 @@ export default function EditPdf({ tool, onDone }) {
     }
     setBusy(false);
   };
-  const save = () => build(visible, 'da_sua');
-  const extract = () => build(picked, 'tach');
+  // Nothing ticked: save every page. Some ticked: save only those (in their order)
+  const toSave = picked.length ? picked : visible;
+  const save = () => build(toSave, picked.length && picked.length < visible.length ? 'tach' : 'da_sua');
 
   const files = Object.values(srcs);
   const loaded = files.length > 0;
@@ -277,30 +279,25 @@ export default function EditPdf({ tool, onDone }) {
       <div className={'pe-bar' + (over ? ' over' : '')} {...dropProps(true)}>
         <div className="pe-files">
           <strong>{files.length === 1 ? files[0].file.name : `${files.length} file`}</strong>
-          <span>{visible.length} trang{deleted ? ` · đã xoá ${deleted}` : ''}</span>
+          <span>{visible.length} trang · {size(files.reduce((t, f) => t + f.file.size, 0))}{deleted ? ` · đã xoá ${deleted} trang` : ''}</span>
         </div>
         {deleted > 0 && <button type="button" className="btn ghost small" onClick={restore}>Khôi phục {deleted} trang</button>}
         <button type="button" className="ib" onClick={clear} aria-label="Bỏ file, chọn file khác" title="Bỏ file, chọn file khác"><Icon name="x" size={16} /></button>
       </div>
       {msg && <p className="warn" role="status">{msg}</p>}
 
-      {visible.length > 0 && (
-        <div className={'pe-sel' + (picked.length ? ' on' : '')}>
+      {picked.length > 0 && (
+        <div className="pe-sel">
           <label className="check">
-            <input type="checkbox" checked={allPicked} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && !allPicked; }}
-              onChange={pickAll} />
-            {picked.length ? `Đã chọn ${picked.length} / ${visible.length} trang` : 'Chọn tất cả'}
+            <input type="checkbox" checked={allPicked} ref={(el) => { if (el) el.indeterminate = !allPicked; }} onChange={pickAll} />
+            Chọn tất cả
           </label>
-          {picked.length > 0 && (
-            <div className="pe-sel-acts">
-              <button type="button" className="btn ghost small" onClick={rotatePicked}><Icon name="rotate" size={15} /> Xoay</button>
-              <button type="button" className="btn ghost small" disabled={busy} onClick={extract} title="Tạo file PDF mới chỉ gồm các trang đã chọn">
-                <Icon name="split" size={15} /> Tách ra file mới
-              </button>
-              <ArmBtn onConfirm={removePicked} armedText={`Bấm lần nữa để xoá ${picked.length} trang`}>Xoá {picked.length} trang</ArmBtn>
-              <button type="button" className="ib" onClick={() => setSel(new Set())} aria-label="Bỏ chọn" title="Bỏ chọn"><Icon name="x" size={16} /></button>
-            </div>
-          )}
+          <span className="pe-sel-n">Đã chọn {picked.length} / {visible.length} trang</span>
+          <div className="pe-sel-acts">
+            <button type="button" className="btn ghost small" onClick={rotatePicked}><Icon name="rotate" size={15} /> Xoay</button>
+            <ArmBtn onConfirm={removePicked} armedText={`Bấm lần nữa để xoá ${picked.length} trang`}>Xoá {picked.length} trang</ArmBtn>
+            <button type="button" className="ib" onClick={() => setSel(new Set())} aria-label="Bỏ chọn" title="Bỏ chọn"><Icon name="x" size={16} /></button>
+          </div>
         </div>
       )}
 
@@ -323,9 +320,11 @@ export default function EditPdf({ tool, onDone }) {
 
       <div className="go">
         <button className="btn" type="button" disabled={busy || !visible.length} onClick={save}>
-          {busy ? 'Đang tạo file…' : 'Lưu PDF'}
+          {busy ? 'Đang tạo file…' : `Lưu ${toSave.length} trang`}
         </button>
-        <span className="why">File mới nằm ở phần Kết quả bên dưới.</span>
+        <span className="why">
+          {picked.length && !allPicked ? 'Chỉ lưu các trang đã chọn thành file mới.' : 'Lưu mọi trang thành file mới.'} File nằm ở phần Kết quả bên dưới.
+        </span>
       </div>
 
       {zoom != null && visible[zoom] && (

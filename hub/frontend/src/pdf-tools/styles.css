@@ -255,7 +255,7 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 /* select all + bulk actions */
 .pe-sel { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; min-height: 36px; margin: -4px 0; }
 .pe-sel .check { font-weight: 500; }
-.pe-sel.on .check { color: var(--accent-text, var(--accent)); font-weight: 600; }
+.pe-sel-n { font-size: 13.5px; font-weight: 600; color: var(--accent-text, var(--accent)); }
 .pe-sel-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .btn.danger { background: transparent; color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
 .btn.danger:hover { background: color-mix(in srgb, var(--bad) 14%, transparent); filter: none; }
