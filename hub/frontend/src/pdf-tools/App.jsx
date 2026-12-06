@@ -184,14 +184,7 @@ export default function App() {
 
           {tool.local ? (
             <div className="work" ref={workRef}>
-            <div className="work-head">
-              <span className="work-ico"><Icon name={tool.icon} size={22} /></span>
-              <div>
-                <h2>{tool.name}</h2>
-                <p>{tool.desc}</p>
-              </div>
-            </div>
-              <Suspense fallback={<p className="pp-note">Đang tải…</p>}><EditPdf key={tool.id} onDone={addLocal} /></Suspense>
+              <Suspense fallback={<p className="pp-note">Đang tải…</p>}><EditPdf key={tool.id} tool={tool} onDone={addLocal} /></Suspense>
             </div>
           ) : (
           <form className="work" ref={workRef} onSubmit={run}>

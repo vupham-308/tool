@@ -15,7 +15,7 @@ function PageCard({ doc, page, no, onRotate, onDelete, onZoom }) {
     <li className="pe-page">
       <div className="pe-frame">
         <PageImage doc={doc} n={page.n} width={150} rot={page.rot} />
-        <button type="button" className="pe-zoom" onClick={onZoom} aria-label={`Xem lớn trang ${no}`}><Icon name="search" size={20} /></button>
+        <button type="button" className="pe-zoom" onClick={onZoom} aria-label={`Xem lớn trang ${no}`}><Icon name="search" size={17} /></button>
         <div className="pe-acts">
           <button type="button" className="pe-act" onClick={onRotate} aria-label={`Xoay trang ${no}`} title="Xoay phải 90°"><Icon name="rotate" size={16} /></button>
           <button type="button" className="pe-act del" onClick={onDelete} aria-label={`Xoá trang ${no}`} title="Xoá trang"><Icon name="trash" size={16} /></button>
@@ -39,8 +39,19 @@ function Zoom({ docs, pages, at, onGo, onClose, onRotate, onDelete }) {
     return () => window.removeEventListener('keydown', key);
   }, [at, pages.length, onGo, onClose]);
   useEffect(() => { ref.current?.focus(); }, []);
-  const w = Math.min(1000, window.innerWidth - 130);
-  const h = window.innerHeight - 90;
+  const strip = useRef(null);
+  useEffect(() => {
+    strip.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [at]);
+  // The page fits the space left between the top bar and the page strip (measured, so no scroll bar)
+  const area = useRef(null);
+  const [fit, setFit] = useState(null);
+  useEffect(() => {
+    const el = area.current;
+    const ro = new ResizeObserver(() => setFit({ w: Math.min(1000, el.clientWidth), h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
     <div className="pe-lb" role="dialog" aria-modal="true" aria-label={`Trang ${at + 1}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="pe-lb-bar">
@@ -50,21 +61,37 @@ function Zoom({ docs, pages, at, onGo, onClose, onRotate, onDelete }) {
         <button type="button" className="pe-act" ref={ref} onClick={onClose} aria-label="Đóng" title="Đóng (Esc)"><Icon name="x" size={18} /></button>
       </div>
       <button type="button" className="pe-lb-nav prev" disabled={at === 0} onClick={() => onGo(at - 1)} aria-label="Trang trước"><Icon name="left" size={22} /></button>
-      <div className="pe-lb-page" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <PageImage key={page.key} doc={docs[page.src]} n={page.n} width={w} height={h} rot={page.rot} lazy={false} className="pe-lb-sheet" />
+      <div className="pe-lb-page" ref={area} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        {fit && <PageImage key={page.key} doc={docs[page.src]} n={page.n} width={fit.w} height={fit.h} rot={page.rot} lazy={false} className="pe-lb-sheet" />}
       </div>
       <button type="button" className="pe-lb-nav next" disabled={at === pages.length - 1} onClick={() => onGo(at + 1)} aria-label="Trang sau"><Icon name="right" size={22} /></button>
+      <ol className="pe-strip" ref={strip} aria-label="Các trang">
+        {pages.map((p, i) => (
+          <li key={p.key}>
+            <button type="button" aria-current={i === at ? 'true' : undefined} onClick={() => onGo(i)} aria-label={`Trang ${i + 1}`}>
+              <PageImage doc={docs[p.src]} n={p.n} width={56} rot={p.rot} />
+              <span>{i + 1}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
 
-export default function EditPdf({ onDone }) {
+const MIN_W = 130;  // = minmax(130px, 1fr) of .pe-pages in styles.css
+const GAP = 14;     // = its column gap
+
+export default function EditPdf({ tool, onDone }) {
   const [srcs, setSrcs] = useState({});      // id -> { file, doc, destroy }
   const [pages, setPages] = useState([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [over, setOver] = useState(false);
   const [zoom, setZoom] = useState(null);    // index in the visible pages
+  const [all, setAll] = useState(false);     // false: only the first row of pages
+  const [cols, setCols] = useState(5);
+  const grid = useRef(null);
   const srcRef = useRef(srcs);
   srcRef.current = srcs;
 
@@ -142,6 +169,14 @@ export default function EditPdf({ onDone }) {
   };
 
   const files = Object.values(srcs);
+  const loaded = files.length > 0;
+  useEffect(() => {
+    const el = grid.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setCols(Math.max(1, Math.floor((el.clientWidth + GAP) / (MIN_W + GAP)))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [loaded, visible.length > 0]);
   const dropProps = (append) => ({
     onDragEnter: (e) => { e.preventDefault(); setOver(true); },
     onDragOver: (e) => { e.preventDefault(); setOver(true); },
@@ -149,9 +184,27 @@ export default function EditPdf({ onDone }) {
     onDrop: (e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files, append); },
   });
 
-  if (!files.length) {
+  const head = (
+    <div className="work-head">
+      <span className="work-ico"><Icon name={tool.icon} size={22} /></span>
+      <div className="pe-head-txt">
+        <h2>{tool.name}</h2>
+        <p>{tool.desc}</p>
+      </div>
+      {loaded && (
+        <label className="pe-add" data-tip="Gộp thêm PDF: thêm trang của file khác vào cuối">
+          <Icon name="merge" size={20} />
+          <input type="file" accept={ACCEPT.pdf.attr} multiple aria-label="Gộp thêm PDF"
+            onChange={(e) => { add(e.target.files, true); e.target.value = ''; }} />
+        </label>
+      )}
+    </div>
+  );
+
+  if (!loaded) {
     return (
       <>
+        {head}
         <label className={'drop' + (over ? ' over' : '')} {...dropProps(false)}>
           <span className="drop-ico"><Icon name="upload" size={22} /></span>
           <span className="drop-txt">
@@ -165,29 +218,34 @@ export default function EditPdf({ onDone }) {
     );
   }
 
+  const shown = all ? visible : visible.slice(0, cols);
   return (
     <>
+      {head}
       <div className={'pe-bar' + (over ? ' over' : '')} {...dropProps(true)}>
         <div className="pe-files">
           <strong>{files.length === 1 ? files[0].file.name : `${files.length} file`}</strong>
           <span>{visible.length} trang{deleted ? ` · đã xoá ${deleted}` : ''}</span>
         </div>
-        <label className="btn ghost small pe-add" title="Thêm trang của file PDF khác vào cuối">
-          <Icon name="merge" size={16} /> Gộp thêm PDF
-          <input type="file" accept={ACCEPT.pdf.attr} multiple onChange={(e) => { add(e.target.files, true); e.target.value = ''; }} />
-        </label>
         {deleted > 0 && <button type="button" className="btn ghost small" onClick={restore}>Khôi phục {deleted} trang</button>}
         <button type="button" className="ib" onClick={clear} aria-label="Bỏ file, chọn file khác" title="Bỏ file, chọn file khác"><Icon name="x" size={16} /></button>
       </div>
       {msg && <p className="warn" role="status">{msg}</p>}
 
       {visible.length ? (
-        <ol className="pe-pages">
-          {visible.map((p, i) => (
+        <div>
+        <ol className="pe-pages" ref={grid}>
+          {shown.map((p, i) => (
             <PageCard key={p.key} doc={srcs[p.src].doc} page={p} no={i + 1}
               onRotate={() => rotate(p.key)} onDelete={() => remove(p.key)} onZoom={() => setZoom(i)} />
           ))}
         </ol>
+        {visible.length > cols && (
+          <button type="button" className="pp-more" onClick={() => setAll((v) => !v)} aria-expanded={all}>
+            {all ? 'Thu gọn' : `Xem tất cả ${visible.length} trang`}
+          </button>
+        )}
+        </div>
       ) : <p className="empty">Đã xoá hết trang. Bấm “Khôi phục” để lấy lại.</p>}
 
       <div className="go">
