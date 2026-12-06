@@ -13,14 +13,27 @@ services:
       - "127.0.0.1:${STIRLING_PORT:-8050}:8080"
     volumes:
       - ./data/configs:/configs              # settings.yml written by Stirling on first run
-      - ./data/tessdata:/usr/share/tessdata  # OCR languages: vie.traineddata + eng.traineddata (see README.md)
+      - ./data/tessdata:/usr/share/tessdata  # extra OCR languages (vie.traineddata), copied in at start-up (see README.md)
       - ./data/logs:/logs
     environment:
       SECURITY_ENABLELOGIN: "false"
       DOCKER_ENABLE_SECURITY: "false"        # older versions read this name
       SYSTEM_DEFAULTLOCALE: vi-VN
-      SYSTEM_ENABLEANALYTICS: "false"
       LANGS: vi_VN
-      JAVA_TOOL_OPTIONS: ${STIRLING_JAVA_OPTS:--XX:MaxRAMPercentage=70}
-    # Compressing / OCR of large files is memory hungry: adjust to the free RAM of the VPS
+      # Nothing leaves the VPS: no analytics (PostHog, Scarf pixel), no update check against GitHub.
+      # settings.yml keeps "null" for these (= on once analytics is on): the env vars below win over it.
+      SYSTEM_ENABLEANALYTICS: "false"
+      SYSTEM_ENABLEPOSTHOG: "false"
+      SYSTEM_ENABLESCARF: "false"
+      SYSTEM_SHOWUPDATE: "false"
+      SYSTEM_SHOWUPDATEONLYADMIN: "true"
+      # No heap dump on out-of-memory (it would hold PDF content). The image turns it on in JAVA_TOOL_OPTIONS;
+      # JDK_JAVA_OPTIONS goes on the command line, which wins over JAVA_TOOL_OPTIONS
+      JDK_JAVA_OPTIONS: "-XX:-HeapDumpOnOutOfMemoryError"
+    # Backup: the dump folder lives in RAM (1 MB, gone on restart), never on disk. chmod does not hold: the
+    # start-up script resets the permissions
+    tmpfs:
+      - /configs/heap_dumps:size=1m
+    # JVM options come from the image (heap = 65% of mem_limit). Compressing / OCR of large files is memory hungry:
+    # adjust to the free RAM of the VPS
     mem_limit: ${STIRLING_MEM:-2g}

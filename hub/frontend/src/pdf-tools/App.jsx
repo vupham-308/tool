@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readAuth } from '../shared/auth.js';
 import { downloadBlob, runTool } from './api.js';
 import Icon from './Icon.jsx';
+import PagePreview from './PagePreview.jsx';
 import { ACCEPT, defaults, GROUPS, TOOLS } from './tools.js';
 
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const toolFromHash = () => TOOLS.find((t) => t.id === location.hash.slice(1)) || TOOLS[0];
+
+const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
 let nextId = 1;
 
@@ -212,6 +215,7 @@ export default function App() {
                       </>
                     )}
                     <button type="button" className="ib" onClick={() => drop(x.id)} aria-label={'Bỏ “' + x.file.name + '”'}><Icon name="x" size={16} /></button>
+                    {isPdf(x.file) && <PagePreview file={x.file} />}
                   </li>
                 ))}
               </ol>

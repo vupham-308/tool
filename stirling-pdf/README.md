@@ -24,12 +24,11 @@ Chép thư mục `stirling-pdf/` lên VPS (vd. `/home/ubuntu/app/stirling-pdf`),
 
 ```bash
 mkdir -p data/configs data/tessdata data/logs
-# Dữ liệu OCR (thư mục này thay thư mục có sẵn trong image, nên tải cả tiếng Anh)
-for l in vie eng osd; do
-  curl -fsSL -o data/tessdata/$l.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/$l.traineddata
-done
-# Nên ghim phiên bản (xem tag mới nhất trên Docker Hub stirlingtools/stirling-pdf)
-echo 'STIRLING_TAG=latest' > .env
+# OCR tiếng Việt: image chỉ có sẵn eng, deu, fra, por, chi_sim, osd. Khi khởi động, Stirling chép các file trong
+# thư mục này vào thư mục tessdata của nó (không đè file có sẵn), nên chỉ cần thêm vie
+curl -fsSL -o data/tessdata/vie.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/vie.traineddata
+# Ghim phiên bản đã thử (tham số API có thể đổi giữa các bản). Đang chạy: 3.5.0
+echo 'STIRLING_TAG=3.5.0' > .env
 docker compose -p stirling-pdf up -d
 ```
 
@@ -37,6 +36,7 @@ Kiểm tra (đợi khoảng 1 phút cho Java khởi động):
 
 ```bash
 curl -s http://127.0.0.1:8050/api/v1/info/status          # {"status":"UP",...}
+docker exec stirling-pdf ls /usr/share/tesseract-ocr/5/tessdata   # phải có vie.traineddata cạnh eng.traineddata
 curl -s -o /tmp/out.pdf -F fileInput=@mot-file.pdf -F optimizeLevel=2 \
   http://127.0.0.1:8050/api/v1/misc/compress-pdf && ls -l /tmp/out.pdf
 ```
@@ -45,8 +45,28 @@ Xem đủ API của phiên bản đang chạy: mở SSH tunnel `ssh -N -L 8050:1
 `http://localhost:8050/swagger-ui/index.html`.
 
 Sau đó deploy lại **gateway** (có route `/pdf-tools/api/**`) và **hub** (có trang `/pdf-tools/`), và thêm `pdf-tools` vào
-dòng `location ~ ^/(answer-sheet|study-quiz|file-transfer|pdf-tools)/api/` trong nginx (xem
-[gateway/deploy/nginx-host.conf](../gateway/deploy/nginx-host.conf)), rồi `sudo nginx -t && sudo systemctl reload nginx`.
+dòng `location` gửi `…/api/` sang gateway trong nginx (mẫu: [gateway/deploy/nginx-host.conf](../gateway/deploy/nginx-host.conf);
+trên VPS hiện là dòng `location ~ ^/(?:(?:answer-sheet|study-quiz|file-transfer|pdf-tools)/api/|…)` trong
+`/etc/nginx/conf.d/lumive.conf`), rồi `sudo nginx -t && sudo systemctl reload nginx`. Kiểm tra:
+`curl -s -o /dev/null -w '%{http_code}\n' -X POST https://kaidz.xyz/pdf-tools/api/v1/misc/compress-pdf` phải ra `401`
+(tới gateway, chưa đăng nhập); `404` từ nginx là thiếu dòng trên.
+
+## Riêng tư: file PDF đi đâu
+
+- Trình duyệt gửi file trong một request, kết quả chỉ nằm trong tab (nút *Tải về*), không lưu trên máy chủ.
+- nginx (`proxy_request_buffering off`, `proxy_buffering off`) và gateway chỉ chuyển tiếp, không ghi file. Gateway bỏ
+  token và cookie trước khi gửi sang Stirling.
+- Stirling ghi file tạm khi xử lý (`/tmp/stirling-pdf` trong container) và tự dọn sau đó. Kiểm tra:
+  `docker exec stirling-pdf find /tmp/stirling-pdf -type f` không ra file nào.
+- Không gửi gì ra ngoài: thống kê (PostHog, Scarf) và kiểm tra cập nhật tắt bằng biến môi trường trong
+  `docker-compose.yml` (`settings.yml` để `null` cho các mục này). Kiểm tra kết nối ra ngoài:
+  `sudo nsenter -t $(docker inspect -f '{{.State.Pid}}' stirling-pdf) -n ss -tnp | grep -v 127.0.0.1` chỉ được có
+  kết nối từ gateway (172.x).
+- Heap dump khi hết RAM (bản sao bộ nhớ, có thể chứa nội dung PDF): tắt bằng `JDK_JAVA_OPTIONS`, và thư mục
+  `/configs/heap_dumps` nằm trên RAM (`tmpfs`), không bao giờ ghi ra đĩa. Không dùng `chmod`: script khởi động
+  của Stirling đặt lại quyền. Kiểm tra: `docker logs stirling-pdf 2>&1 | grep JDK_JAVA_OPTIONS` ra dòng
+  `Picked up JDK_JAVA_OPTIONS: -XX:-HeapDumpOnOutOfMemoryError`.
+- `kaidz.xyz` đang bật proxy Cloudflare: HTTPS được mở tại Cloudflare rồi mới về VPS (Cloudflare không lưu file).
 
 ## Công cụ đang mở
 
