@@ -10,15 +10,52 @@ import { ACCEPT } from './tools.js';
 let nextSrc = 1;
 const base = (name) => name.replace(/\.[^.]+$/, '');
 
-function PageCard({ doc, page, no, onRotate, onDelete, onZoom }) {
+/** Delete needs two clicks: the first arms the button (red, "Bấm lần nữa để xoá"), it disarms after 3 s. */
+function DelBtn({ label, size, onDelete }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
   return (
-    <li className="pe-page">
-      <div className="pe-frame">
+    <button type="button" className={'pe-act del' + (armed ? ' armed' : '')}
+      onClick={() => { if (armed) { setArmed(false); onDelete(); } else setArmed(true); }}
+      onBlur={() => setArmed(false)}
+      aria-label={armed ? 'Bấm lần nữa để xoá' : label} title={armed ? 'Bấm lần nữa để xoá' : 'Xoá trang'}>
+      <Icon name="trash" size={size} />
+    </button>
+  );
+}
+
+/** Button that needs a second click within 3 s (bulk delete). */
+function ArmBtn({ onConfirm, armedText, children }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <button type="button" className={'btn small danger' + (armed ? ' armed' : '')} onBlur={() => setArmed(false)}
+      onClick={() => { if (armed) { setArmed(false); onConfirm(); } else setArmed(true); }}>
+      <Icon name="trash" size={15} /> {armed ? armedText : children}
+    </button>
+  );
+}
+
+function PageCard({ doc, page, no, picked, picking, onPick, onRotate, onDelete, onZoom }) {
+  return (
+    <li className={'pe-page' + (picked ? ' picked' : '')}>
+      <div className={'pe-frame' + (picking ? ' picking' : '')}>
         <PageImage doc={doc} n={page.n} width={150} rot={page.rot} />
+        <label className="pe-tick" title={picked ? 'Bỏ chọn' : 'Chọn trang'}>
+          <input type="checkbox" checked={picked} onChange={onPick} aria-label={`Chọn trang ${no}`} />
+        </label>
         <button type="button" className="pe-zoom" onClick={onZoom} aria-label={`Xem lớn trang ${no}`}><Icon name="search" size={17} /></button>
         <div className="pe-acts">
           <button type="button" className="pe-act" onClick={onRotate} aria-label={`Xoay trang ${no}`} title="Xoay phải 90°"><Icon name="rotate" size={16} /></button>
-          <button type="button" className="pe-act del" onClick={onDelete} aria-label={`Xoá trang ${no}`} title="Xoá trang"><Icon name="trash" size={16} /></button>
+          <DelBtn label={`Xoá trang ${no}`} size={16} onDelete={onDelete} />
         </div>
       </div>
       <span className="pp-n">{no}</span>
@@ -57,7 +94,7 @@ function Zoom({ docs, pages, at, onGo, onClose, onRotate, onDelete }) {
       <div className="pe-lb-bar">
         <span className="mono">Trang {at + 1} / {pages.length}</span>
         <button type="button" className="pe-act" onClick={() => onRotate(page.key)} aria-label="Xoay trang" title="Xoay phải 90°"><Icon name="rotate" size={18} /></button>
-        <button type="button" className="pe-act del" onClick={() => onDelete(page.key)} aria-label="Xoá trang" title="Xoá trang"><Icon name="trash" size={18} /></button>
+        <DelBtn key={page.key} label="Xoá trang" size={18} onDelete={() => onDelete(page.key)} />
         <button type="button" className="pe-act" ref={ref} onClick={onClose} aria-label="Đóng" title="Đóng (Esc)"><Icon name="x" size={18} /></button>
       </div>
       <button type="button" className="pe-lb-nav prev" disabled={at === 0} onClick={() => onGo(at - 1)} aria-label="Trang trước"><Icon name="left" size={22} /></button>
@@ -92,6 +129,7 @@ export default function EditPdf({ tool, onDone }) {
   const [all, setAll] = useState(false);     // false: only the first row of pages
   const [cols, setCols] = useState(5);
   const grid = useRef(null);
+  const [sel, setSel] = useState(() => new Set()); // keys of ticked pages
   const srcRef = useRef(srcs);
   srcRef.current = srcs;
 
@@ -126,6 +164,7 @@ export default function EditPdf({ tool, onDone }) {
     Object.values(srcs).forEach((s) => s.destroy());
     setSrcs({});
     setPages([]);
+    setSel(new Set());
     setMsg('');
   };
 
@@ -139,34 +178,46 @@ export default function EditPdf({ tool, onDone }) {
       setZoom(left ? Math.min(zoom, left - 1) : null);
     }
   };
+  const togglePick = (key) => setSel((s) => { const n = new Set(s); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  const picked = visible.filter((p) => sel.has(p.key));
+  const allPicked = visible.length > 0 && picked.length === visible.length;
+  const pickAll = () => setSel(allPicked ? new Set() : new Set(visible.map((p) => p.key)));
+  const rotatePicked = () => setPages((ps) => ps.map((p) => (sel.has(p.key) && !p.del ? { ...p, rot: (p.rot + 90) % 360 } : p)));
+  const removePicked = () => {
+    setPages((ps) => ps.map((p) => (sel.has(p.key) ? { ...p, del: true } : p)));
+    setSel(new Set());
+  };
   const restore = () => setPages((ps) => ps.map((p) => ({ ...p, del: false })));
 
-  const save = async () => {
+  // Writes the given pages (in order, with their rotation) to a new PDF and hands it to the results list
+  const build = async (list, suffix) => {
     setBusy(true);
     setMsg('');
     try {
       const out = await PDFDocument.create();
       // Copy each file's pages in one go (shared fonts/images copied once), then add them in the shown order
       const copied = {};
-      for (const id of new Set(visible.map((p) => p.src))) {
+      for (const id of new Set(list.map((p) => p.src))) {
         const src = await PDFDocument.load(await srcs[id].file.arrayBuffer());
-        const nums = [...new Set(visible.filter((p) => p.src === id).map((p) => p.n))];
+        const nums = [...new Set(list.filter((p) => p.src === id).map((p) => p.n))];
         const got = await out.copyPages(src, nums.map((n) => n - 1));
         nums.forEach((n, i) => { copied[`${id}-${n}`] = got[i]; });
       }
-      for (const p of visible) {
+      for (const p of list) {
         const pg = copied[p.key];
         pg.setRotation(degrees((pg.getRotation().angle + p.rot) % 360));
         out.addPage(pg);
       }
       const blob = new Blob([await out.save()], { type: 'application/pdf' });
-      const first = srcs[visible[0].src].file.name;
-      onDone({ name: `${base(first)}_da_sua.pdf`, blob, pages: visible.length });
+      const first = srcs[list[0].src].file.name;
+      onDone({ name: `${base(first)}_${suffix}.pdf`, blob, pages: list.length });
     } catch (e) {
       setMsg(e?.message?.includes('encrypted') ? 'File có mật khẩu: gỡ mật khẩu trước (công cụ Gỡ mật khẩu) rồi sửa.' : 'Không tạo được file PDF mới.');
     }
     setBusy(false);
   };
+  const save = () => build(visible, 'da_sua');
+  const extract = () => build(picked, 'tach');
 
   const files = Object.values(srcs);
   const loaded = files.length > 0;
@@ -192,8 +243,9 @@ export default function EditPdf({ tool, onDone }) {
         <p>{tool.desc}</p>
       </div>
       {loaded && (
-        <label className="pe-add" data-tip="Gộp thêm PDF: thêm trang của file khác vào cuối">
+        <label className="pe-add">
           <Icon name="merge" size={20} />
+          <span className="pe-add-txt">Gộp thêm PDF</span>
           <input type="file" accept={ACCEPT.pdf.attr} multiple aria-label="Gộp thêm PDF"
             onChange={(e) => { add(e.target.files, true); e.target.value = ''; }} />
         </label>
@@ -232,11 +284,32 @@ export default function EditPdf({ tool, onDone }) {
       </div>
       {msg && <p className="warn" role="status">{msg}</p>}
 
+      {visible.length > 0 && (
+        <div className={'pe-sel' + (picked.length ? ' on' : '')}>
+          <label className="check">
+            <input type="checkbox" checked={allPicked} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && !allPicked; }}
+              onChange={pickAll} />
+            {picked.length ? `Đã chọn ${picked.length} / ${visible.length} trang` : 'Chọn tất cả'}
+          </label>
+          {picked.length > 0 && (
+            <div className="pe-sel-acts">
+              <button type="button" className="btn ghost small" onClick={rotatePicked}><Icon name="rotate" size={15} /> Xoay</button>
+              <button type="button" className="btn ghost small" disabled={busy} onClick={extract} title="Tạo file PDF mới chỉ gồm các trang đã chọn">
+                <Icon name="split" size={15} /> Tách ra file mới
+              </button>
+              <ArmBtn onConfirm={removePicked} armedText={`Bấm lần nữa để xoá ${picked.length} trang`}>Xoá {picked.length} trang</ArmBtn>
+              <button type="button" className="ib" onClick={() => setSel(new Set())} aria-label="Bỏ chọn" title="Bỏ chọn"><Icon name="x" size={16} /></button>
+            </div>
+          )}
+        </div>
+      )}
+
       {visible.length ? (
         <div>
         <ol className="pe-pages" ref={grid}>
           {shown.map((p, i) => (
             <PageCard key={p.key} doc={srcs[p.src].doc} page={p} no={i + 1}
+              picked={sel.has(p.key)} picking={picked.length > 0} onPick={() => togglePick(p.key)}
               onRotate={() => rotate(p.key)} onDelete={() => remove(p.key)} onZoom={() => setZoom(i)} />
           ))}
         </ol>

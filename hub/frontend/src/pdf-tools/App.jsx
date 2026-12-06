@@ -8,6 +8,7 @@ const EditPdf = lazy(() => import('./EditPdf.jsx'));
 import { ACCEPT, defaults, GROUPS, TOOLS } from './tools.js';
 
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+const EDIT_TOOL = TOOLS.find((t) => t.local);
 const toolFromHash = () => TOOLS.find((t) => t.id === location.hash.slice(1)) || TOOLS[0];
 
 const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
@@ -71,8 +72,15 @@ function Field({ f, value, onChange }) {
 export default function App() {
   const user = useSignedIn();
   const [tool, setTool] = useState(toolFromHash);
-  const [files, setFiles] = useState([]);           // [{ id, file }]
-  const [values, setValues] = useState(() => defaults(tool));
+  // Each tool keeps its own files and options: switching tools and back finds them as they were
+  const [filesBy, setFilesBy] = useState({});      // tool id -> [{ id, file }]
+  const [valuesBy, setValuesBy] = useState({});    // tool id -> option values
+  const files = filesBy[tool.id] || [];
+  const values = valuesBy[tool.id] || defaults(tool);
+  const setFiles = (fn) => setFilesBy((m) => ({ ...m, [tool.id]: typeof fn === 'function' ? fn(m[tool.id] || []) : fn }));
+  const setValues = (fn) => setValuesBy((m) => ({ ...m, [tool.id]: typeof fn === 'function' ? fn(m[tool.id] || defaults(tool)) : fn }));
+  // "Sửa PDF" stays mounted (hidden) once opened, so its pages and edits survive a switch to another tool
+  const [editOpened, setEditOpened] = useState(tool.local);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState([]);       // [{ id, name, status, meta, blob }]
@@ -83,8 +91,7 @@ export default function App() {
 
   const pick = useCallback((t, scroll) => {
     setTool(t);
-    setFiles([]);
-    setValues(defaults(t));
+    if (t.local) setEditOpened(true);
     setWarn('');
     if (location.hash !== '#' + t.id) history.replaceState(null, '', '#' + t.id);
     if (scroll && window.matchMedia('(max-width: 860px)').matches) {
@@ -121,7 +128,7 @@ export default function App() {
   const patch = (id, p) => setResults((prev) => prev.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
   const addLocal = ({ name, blob, pages }) => {
-    setResults((prev) => [{ id: nextId++, name, status: 'done', blob, meta: `${tool.name} · ${pages} trang · ${kb(blob.size)}` }, ...prev]);
+    setResults((prev) => [{ id: nextId++, name, status: 'done', blob, meta: `${EDIT_TOOL.name} · ${pages} trang · ${kb(blob.size)}` }, ...prev]);
   };
 
   const run = async (e) => {
@@ -182,11 +189,12 @@ export default function App() {
             ))}
           </nav>
 
-          {tool.local ? (
-            <div className="work" ref={workRef}>
-              <Suspense fallback={<p className="pp-note">Đang tải…</p>}><EditPdf key={tool.id} tool={tool} onDone={addLocal} /></Suspense>
+          {editOpened && (
+            <div className="work" ref={tool.local ? workRef : undefined} hidden={!tool.local}>
+              <Suspense fallback={<p className="pp-note">Đang tải…</p>}><EditPdf tool={EDIT_TOOL} onDone={addLocal} /></Suspense>
             </div>
-          ) : (
+          )}
+          {!tool.local && (
           <form className="work" ref={workRef} onSubmit={run}>
             <div className="work-head">
               <span className="work-ico"><Icon name={tool.icon} size={22} /></span>
