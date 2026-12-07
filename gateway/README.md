@@ -43,6 +43,7 @@ Internet ─HTTPS─► nginx trên VPS (kaidz.xyz: giao diện + API; api.kaidz
 | Đường dẫn | Quy tắc |
 |---|---|
 | `/*/api/admin/**` (quy ước chung cho API quản trị của mọi service) | Chỉ role `ADMIN` (không token: 401, không phải ADMIN: 403) |
+| `GET /gateway/api/admin/status` | API của chính gateway (ADMIN): kiểm tra song song từng service (HTTP) và Postgres (TCP), trả `up`, thời gian phản hồi, lý do lỗi — không trả địa chỉ. Tab **Hệ thống** ở `/admin/` dùng API này |
 | `/file-transfer/api/files/s/**` | Công khai (link tải file chia sẻ) |
 | `/study-quiz/api/sets/**`, `/file-transfer/api/files/**`, `/file-transfer/api/jobs/**`, `/user-service/api/me/**`, `/pdf-tools/api/**` | Bắt buộc đăng nhập |
 | `/user-service/api/auth/**` | Công khai, **bỏ qua** header `Authorization` (làm mới token khi access token đã hết hạn) |
@@ -101,6 +102,7 @@ kiểm tra `127.0.0.1:8001/actuator/health`; không được thì tự quay về
 | Variable | `AUTH_ISSUER` | `user-service` (khoá công khai lấy từ user-service ở `USER_SERVICE_PORT`) |
 | Variable | `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT`, `PDF_TOOLS_PORT` | `8010`, `8002`, `8030`, `8050` (chỉ cổng; địa chỉ luôn là `127.0.0.1`) |
 | Variable | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND` | `true`, `60`, `10` |
+| Variable | `MAIL_SERVICE_PORT`, `POSTGRES_PORT`, `HEALTH_TIMEOUT` | `8040`, `5432`, `3s` (chỉ dùng cho kiểm tra sức khoẻ; mail-service không đi qua gateway) |
 | Variable | `GATEWAY_PORT`, `GATEWAY_MANAGEMENT_PORT`, `GATEWAY_JAVA_OPTS` | `8000`, `8001`, `-XX:MaxRAMPercentage=60 -Dreactor.netty.http.server.accessLogEnabled=true` |
 
 **Chuẩn bị VPS một lần:**

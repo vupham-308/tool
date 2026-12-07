@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
 import { answerText, isChoice, isTyping, shuffle, sizeClass } from './utils.js';
 
@@ -12,6 +12,10 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
   };
   const [st, setSt] = useState(() => ({ order: preset && preset.length ? preset : build(opts), i: 0, flipped: false, done: false }));
   const [resetting, setResetting] = useState(false);
+  // Drag the card: right = known, left = not known. dx is the live offset; fly is the side it is leaving to.
+  const [drag, setDrag] = useState({ dx: 0, fly: 0 });
+  const ptr = useRef(null);
+  const dragged = useRef(false); // the click that follows a drag must not flip the card
 
   const byKey = (key) => set.cards.find((c) => c.key === key);
   const order = st.order.filter(byKey);
@@ -119,10 +123,57 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
     move(1);
   };
 
+  const SWIPE = 110; // px past which letting go marks the card
+  const onDown = (e) => {
+    if (e.button !== 0 || drag.fly) return;
+    ptr.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  };
+  const onMove = (e) => {
+    const p = ptr.current;
+    if (!p || p.id !== e.pointerId) return;
+    const dx = e.clientX - p.x;
+    if (!p.moved) {
+      if (Math.abs(dx) < 8) return;
+      if (Math.abs(e.clientY - p.y) > Math.abs(dx)) { ptr.current = null; return; } // vertical: let the page scroll
+      p.moved = true;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    setDrag({ dx, fly: 0 });
+  };
+  const onUp = (e) => {
+    const p = ptr.current;
+    ptr.current = null;
+    if (!p || !p.moved) return;
+    dragged.current = true;
+    setTimeout(() => { dragged.current = false; }, 0);
+    const dx = e.clientX - p.x;
+    if (Math.abs(dx) < SWIPE || e.type === 'pointercancel') { setDrag({ dx: 0, fly: 0 }); return; }
+    const dir = dx > 0 ? 1 : -1;
+    setDrag({ dx, fly: dir });
+    setTimeout(() => { setDrag({ dx: 0, fly: 0 }); mark(dir > 0); }, 220);
+  };
+  // A drag must not also flip the card
+  const onClick = (e) => {
+    if (dragged.current || drag.fly) { e.preventDefault(); return; }
+    flip();
+  };
+  const dx = drag.fly ? drag.fly * (window.innerWidth || 800) : drag.dx;
+  const pull = Math.min(1, Math.abs(drag.dx) / SWIPE);
+  const swipeStyle = drag.dx || drag.fly
+    ? { transform: `translateX(${dx}px) rotate(${dx / 22}deg)`, transition: drag.fly ? 'transform .22s ease-in' : 'none' }
+    : undefined;
+
   return (
     <div className="fc-wrap">
       {tools}
-      <button className={'flash' + (st.flipped ? ' flipped' : '')} type="button" aria-label="Lật thẻ" onClick={flip}>
+      <button className={'flash' + (st.flipped ? ' flipped' : '') + (drag.dx || drag.fly ? ' dragging' : '')} type="button"
+        aria-label="Lật thẻ" onClick={onClick} style={swipeStyle}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        {drag.dx !== 0 && (
+          <span className={'swipe-stamp ' + (drag.dx > 0 ? 'yes' : 'no')} style={{ opacity: pull }} aria-hidden="true">
+            {drag.dx > 0 ? 'Đã thuộc' : 'Chưa thuộc'}
+          </span>
+        )}
         <span className="flash-inner">
           <span className="face front">
             <span className="face-top"><span className="eyebrow">{fl}</span>{tag}</span>
@@ -134,7 +185,7 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
           </span>
         </span>
       </button>
-      <p className="hint">Bấm vào thẻ hoặc <kbd>Space</kbd> để lật · <kbd>←</kbd> <kbd>→</kbd> để chuyển thẻ</p>
+      <p className="hint">Bấm vào thẻ hoặc <kbd>Space</kbd> để lật · kéo thẻ sang phải: đã thuộc, sang trái: chưa thuộc · <kbd>←</kbd> <kbd>→</kbd> để chuyển thẻ</p>
       <div className="fc-nav">
         <button className="btn" type="button" aria-label="Thẻ trước" disabled={i === 0} onClick={() => move(-1)}>←</button>
         <button className="btn mark-no" type="button" onClick={() => mark(false)}>Chưa thuộc</button>

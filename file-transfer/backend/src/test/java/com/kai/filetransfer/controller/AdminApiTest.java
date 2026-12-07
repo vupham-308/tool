@@ -65,6 +65,30 @@ class AdminApiTest {
     }
 
     @Test
+    void storageOverviewIsAdminOnlyAndCachesTheBucketListing() throws Exception {
+        when(files.enabled()).thenReturn(true);
+        when(files.bucketName()).thenReturn("toolbox");
+        when(files.bucketUsage(org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(new com.kai.filetransfer.client.R2Client.Usage(3, 3_000_000, 1, false));
+
+        mvc.perform(get("/api/admin/storage")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/storage").with(as("VERIFIED_USER"))).andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/admin/storage").with(as("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bucket").value("toolbox"))
+                .andExpect(jsonPath("$.limitBytes").value(10L * 1024 * 1024 * 1024))
+                .andExpect(jsonPath("$.r2.objects").value(3))
+                .andExpect(jsonPath("$.r2.bytes").value(3_000_000))
+                .andExpect(jsonPath("$.r2.pendingUploads").value(1))
+                .andExpect(jsonPath("$.database.files").value(0))
+                .andExpect(jsonPath("$.redis.status").value("off"));
+        // Cached: listing the bucket again right away (even with refresh) is not repeated
+        mvc.perform(get("/api/admin/storage?refresh=true").with(as("ADMIN"))).andExpect(status().isOk());
+        verify(files, org.mockito.Mockito.times(1)).bucketUsage(org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
     void userListIgnoresOldScopeParameter() throws Exception {
         when(files.mine(any())).thenReturn(List.of());
         when(files.usage(any())).thenReturn(new FileService.Usage(0, 100));

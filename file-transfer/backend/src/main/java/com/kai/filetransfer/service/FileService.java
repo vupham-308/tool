@@ -119,6 +119,16 @@ public class FileService {
         return r2 != null;
     }
 
+    /** What the bucket really holds (admin storage page; billed per page, see StorageStatsService's cache). */
+    public R2Client.Usage bucketUsage(int maxPages) {
+        if (r2 == null) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "File storage is not configured.");
+        return r2.usage(maxPages);
+    }
+
+    public String bucketName() {
+        return cfg == null ? null : cfg.bucket();
+    }
+
     // ---------- upload ----------
 
     /**

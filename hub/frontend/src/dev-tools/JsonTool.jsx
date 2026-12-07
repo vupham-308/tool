@@ -3,14 +3,6 @@ import Copy from './Copy.jsx';
 import { errorIndex, lineCol, printJson, repairJson } from './jsonRepair.js';
 
 const STORE = 'dev-tools.json';
-const SAMPLE = `// Dán JSON vào đây. Ví dụ JSON lỗi:
-{
-  name: 'Kai',
-  "tags": ["a", "b",, "c",]
-  "active": True,
-  "profile": {"age": 20, "city": "Hà Nội"
-  "note": "thiếu dấu đóng
-}}`;
 const INDENTS = { 2: '2 dấu cách', 4: '4 dấu cách', tab: 'Tab', 0: 'Một dòng' };
 
 export default function JsonTool() {
@@ -58,7 +50,6 @@ export default function JsonTool() {
         </label>
         <label className="check"><input type="checkbox" checked={sortKeys} onChange={(e) => setSortKeys(e.target.checked)} /> Sắp xếp khoá A–Z</label>
         <span className="grow" />
-        {!src && <button type="button" className="btn ghost small" onClick={() => setSrc(SAMPLE)}>Thử ví dụ lỗi</button>}
         {src && <button type="button" className="btn ghost small" onClick={() => setSrc('')}>Xoá</button>}
       </div>
 

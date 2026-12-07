@@ -2,11 +2,11 @@
 // to ADMIN). Shows management data only (accounts, sessions, file names / sizes, counts) — never user content.
 import '../shared/toolbox.css';
 import { readAuth } from '../shared/toolbox.js';
-import { api, qs, USERS, QUIZ, FILES } from './api.js';
+import { api, qs, USERS, QUIZ, FILES, GATEWAY } from './api.js';
 import './admin.css';
 
 const ROLES = { ADMIN: 'Quản trị', VERIFIED_USER: 'Đã xác minh', USER: 'Chưa xác minh' };
-const TABS = { overview: 'overview', users: 'users', sessions: 'sessions', quizzes: 'quizzes', files: 'files' };
+const TABS = { overview: 'overview', users: 'users', sessions: 'sessions', quizzes: 'quizzes', files: 'files', system: 'system' };
 const MIN_PASSWORD = 8;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -570,8 +570,166 @@ async function showSet(s) {
   }
 }
 
+/* ---------------- system: service health + storage ---------------- */
+const STATUS_LABEL = { PENDING: 'Đang tải lên', READY: 'Sẵn sàng', EXPIRED: 'Hết hạn', DELETED: 'Đã xoá' };
+let healthTimer;
+
+function duration(sec) {
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return d ? `${d} ngày ${h} giờ` : h ? `${h} giờ ${m} phút` : `${m} phút`;
+}
+
+const msClass = (ms) => (ms >= 1500 ? 'slow' : ms >= 400 ? 'mid' : '');
+
+function meter(used, limit) {
+  const pct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+  const tone = pct >= 90 ? 'bad' : pct >= 70 ? 'warn' : 'ok';
+  return `<div class="adm-meter ${tone}" role="meter" aria-valuemin="0" aria-valuemax="${limit}" aria-valuenow="${used}"
+      aria-label="Dung lượng R2 đã dùng"><i style="width:${pct.toFixed(1)}%"></i></div>
+    <p class="adm-meter-cap"><b>${bytes(used)}</b> / ${bytes(limit)} · ${pct.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%</p>`;
+}
+
+async function system(view) {
+  view.innerHTML = `
+    <div class="adm-sys-head">
+      <h2>Tình trạng service</h2>
+      <span class="adm-faint" data-checked></span>
+      <label class="adm-auto"><input type="checkbox" data-auto> Tự kiểm tra mỗi 30 giây</label>
+      <button type="button" class="adm-btn ghost sm" data-health>Kiểm tra lại</button>
+    </div>
+    <div class="adm-health">${loading()}</div>
+    <div class="adm-sys-head">
+      <h2>Dung lượng lưu trữ</h2>
+      <span class="adm-faint" data-r2-checked></span>
+      <button type="button" class="adm-btn ghost sm" data-storage>Đếm lại R2</button>
+    </div>
+    <div class="adm-storage">${loading()}</div>`;
+  const healthBox = $('.adm-health', view);
+  const storeBox = $('.adm-storage', view);
+
+  async function health() {
+    const btn = $('[data-health]', view);
+    btn.disabled = true;
+    try {
+      const s = await api(GATEWAY + '/api/admin/status');
+      const down = s.services.filter((x) => !x.up).length;
+      const g = s.gateway;
+      healthBox.innerHTML = `
+        <p class="adm-sys-sum ${down ? 'bad' : 'ok'}">${down ? `${down}/${s.services.length + 1} service đang lỗi` : 'Mọi service đều hoạt động'}</p>
+        <ul class="adm-svcs">
+          <li class="up"><span class="adm-dot ok">Cổng API (gateway)</span>
+            <small>Chạy ${esc(duration(g.uptimeSeconds))} · bộ nhớ ${bytes(g.heapUsed)} / ${bytes(g.heapMax)}</small></li>
+          ${s.services.map((x) => `
+          <li class="${x.up ? 'up' : 'down'}">
+            <span class="adm-dot ${x.up ? 'ok' : 'bad'}">${esc(x.name)}</span>
+            <small>${x.up ? `<span class="adm-ms ${msClass(x.ms)}">${num(x.ms)} ms</span>` : esc(x.detail || 'Không phản hồi')}</small>
+          </li>`).join('')}
+        </ul>`;
+      $('[data-checked]', view).textContent = `Kiểm tra lúc ${new Date(s.checkedAt).toLocaleTimeString('vi-VN')}`;
+    } catch (ex) {
+      if (handleAuthError(ex)) return;
+      healthBox.innerHTML = failBox(ex, false);
+      if (ex.status === 404 || ex.status === 0 || ex.status >= 500) {
+        healthBox.querySelector('.adm-fail').insertAdjacentHTML('beforeend',
+          '<span>Cổng API không trả lời: gateway có thể đang tắt (khi đó các tab khác cũng không tải được).</span>');
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function storage(refresh = false) {
+    const btn = $('[data-storage]', view);
+    btn.disabled = true;
+    if (refresh) storeBox.classList.add('busy');
+    try {
+      const s = await api(FILES + '/api/admin/storage' + (refresh ? '?refresh=true' : ''));
+      const r2 = s.r2;
+      const db = s.database;
+      const gap = r2 && r2.bytes != null ? r2.bytes - db.bytes : 0;
+      const gapNote = r2 && r2.bytes != null && Math.abs(gap) > Math.max(1024 * 1024, db.bytes * 0.05)
+        ? `<p class="adm-hint">R2 ${gap > 0 ? 'nhiều hơn' : 'ít hơn'} số app ghi nhận ${bytes(Math.abs(gap))}${gap > 0
+          ? ' — có thể là file tải lên dở hoặc file đã xoá trong app nhưng chưa xoá khỏi R2.' : ' — có file trong app đã mất trên R2.'}</p>` : '';
+      const byStatus = Object.entries(db.byStatus || {});
+      const redis = s.redis || { status: 'off' };
+      const redisText = redis.status === 'up' ? `<span class="adm-dot ok">Hoạt động</span> <small class="adm-faint">${num(redis.ms)} ms</small>`
+        : redis.status === 'down' ? `<span class="adm-dot bad">Không kết nối được</span>${redis.detail ? ` <small class="adm-faint">${esc(redis.detail)}</small>` : ''}`
+          : '<span class="adm-faint">Không dùng (hết hạn file chạy theo lịch)</span>';
+
+      storeBox.innerHTML = `
+        <div class="adm-cards">
+          <article class="adm-card" style="--svc: var(--sky)">
+            <h2>Cloudflare R2${s.bucket ? ` <span class="adm-chip mono">${esc(s.bucket)}</span>` : ''}</h2>
+            ${!s.enabled ? '<p class="adm-faint">R2 chưa được cấu hình cho file-transfer.</p>'
+              : r2.bytes == null ? `<p class="adm-err">${esc(r2.error || 'Không đọc được R2.')}</p>`
+                : `${meter(r2.bytes, s.limitBytes)}
+            <div class="adm-stats">
+              ${statTile('Object', num(r2.objects), r2.truncated ? 'Mới đếm một phần (quá 50 000)' : '')}
+              ${statTile('Tải lên dở', num(r2.pendingUploads), r2.pendingUploads ? 'Multipart chưa hoàn tất' : 'Không có')}
+            </div>
+            ${r2.error ? `<p class="adm-hint">${esc(r2.error)} — đang hiện số lần trước.</p>` : ''}`}
+          </article>
+          <article class="adm-card" style="--svc: var(--lilac)">
+            <h2>App ghi nhận</h2>
+            <div class="adm-stats">
+              ${statTile('File', num(db.files))}
+              ${statTile('Dung lượng', bytes(db.bytes))}
+            </div>
+            ${byStatus.length ? `<ul class="adm-split">${byStatus.map(([k, v]) => `
+              <li><span>${esc(STATUS_LABEL[k] || k)}</span><b>${num(v.files)} · ${bytes(v.bytes)}</b></li>`).join('')}</ul>` : ''}
+            ${gapNote}
+          </article>
+          <article class="adm-card" style="--svc: var(--rose)">
+            <h2>Redis</h2>
+            <p>${redisText}</p>
+            <p class="adm-faint adm-small">Redis chỉ nằm trong mạng docker nên được kiểm tra qua file-transfer.</p>
+          </article>
+        </div>
+        <h3 class="adm-sub-h">Người dùng nhiều dung lượng nhất</h3>
+        <div class="adm-list">${s.topUsers.length ? `
+          <table class="adm-table">
+            <thead><tr><th>#</th><th>Người dùng</th><th>File</th><th>Dung lượng</th><th class="md-hide">Tỉ lệ</th></tr></thead>
+            <tbody>${s.topUsers.map((u, i) => `
+              <tr>
+                <td class="num adm-faint">${i + 1}</td>
+                <td data-label="Người dùng">${esc(u.email || u.id)}</td>
+                <td data-label="File" class="num">${num(u.files)}</td>
+                <td data-label="Dung lượng" class="num">${bytes(u.bytes)}</td>
+                <td class="md-hide"><div class="adm-bar"><i style="width:${db.bytes ? ((u.bytes / db.bytes) * 100).toFixed(1) : 0}%"></i></div></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>` : '<div class="adm-empty">Chưa có file nào.</div>'}
+        </div>`;
+      $('[data-r2-checked]', view).innerHTML = r2?.checkedAt
+        ? `R2 đếm ${when(r2.checkedAt)} · lưu tạm 10 phút` : '';
+    } catch (ex) {
+      if (handleAuthError(ex)) return;
+      storeBox.innerHTML = failBox(ex);
+      $('[data-retry]', storeBox)?.addEventListener('click', () => storage());
+    } finally {
+      btn.disabled = false;
+      storeBox.classList.remove('busy');
+    }
+  }
+
+  $('[data-health]', view).addEventListener('click', health);
+  $('[data-storage]', view).addEventListener('click', () => storage(true));
+  const auto = $('[data-auto]', view);
+  auto.checked = localStorage.getItem('adm.autoHealth') === '1';
+  const schedule = () => {
+    clearInterval(healthTimer);
+    if (auto.checked) healthTimer = setInterval(() => { if (view.isConnected && location.hash === '#system' && !document.hidden) health(); }, 30000);
+  };
+  auto.addEventListener('change', () => { localStorage.setItem('adm.autoHealth', auto.checked ? '1' : '0'); schedule(); });
+  schedule();
+  health();
+  storage();
+}
+
 /* ---------------- navigation + permission check ---------------- */
-const VIEWS = { overview, users, sessions, quizzes, files };
+const VIEWS = { overview, users, sessions, quizzes, files, system };
 let shownFor = null; // "id:role" currently shown, avoids re-rendering when only the token was refreshed
 
 /** 401/403 from an API: session expired or role just downgraded -> show the gate again. */

@@ -93,6 +93,11 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 .flash{perspective:1400px;width:100%;max-width:700px;border:0;background:none;padding:0;cursor:pointer;text-align:center;display:block}
 .flash-inner{display:block;position:relative;height:clamp(260px,44vw,380px);transition:transform .5s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}
 .flash.flipped .flash-inner{transform:rotateY(180deg)}
+.flash{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.flash.dragging{cursor:grabbing}
+.swipe-stamp{position:absolute;top:22px;z-index:5;font-size:20px;font-weight:800;letter-spacing:.02em;padding:6px 14px;border:3px solid currentColor;border-radius:10px;background:color-mix(in srgb,#fff 85%,transparent);pointer-events:none}
+.swipe-stamp.yes{left:22px;color:var(--good);transform:rotate(-10deg)}
+.swipe-stamp.no{right:22px;color:var(--bad);transform:rotate(10deg)}
 .face{position:absolute;inset:0;display:flex;flex-direction:column;backface-visibility:hidden;-webkit-backface-visibility:hidden;
   background-color:var(--card);color:var(--card-ink);border:0;border-radius:14px;box-shadow:var(--shadow);overflow:hidden;
   background-image:linear-gradient(var(--card-margin),var(--card-margin)),repeating-linear-gradient(to bottom,transparent 0 31px,var(--card-rule) 31px 32px);

@@ -124,7 +124,7 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `MAX_LOGIN_FAILS`, `LOGIN_FAIL_WINDOW`, `ADMIN_NAME`, `CORS_ORIGINS` | `10`, `15m`, Quản trị viên, trống | user-service |
 | `AUTH_JWKS_URL`, `AUTH_PUBLIC_URL` | `http://user-service:8080/.well-known/jwks.json`, `/user-service` | study-quiz, file-transfer |
 | `MAX_SETS_PER_USER`, `MAX_QUESTIONS_PER_SET`, `MAX_OPTIONS`, `MAX_PROGRESS_BATCH`, `MAX_ROUNDS_PER_SET`, `MAX_SHARES_PER_SET` | 500, 2000, 20, 500, 50, 100 | study-quiz |
-| `R2_BUCKET`, `R2_ENDPOINT`, `TEMP_TTL`, `MAX_RETENTION`, `USER_QUOTA` | trống, trống, `5m`, `90d`, `20GB` | file-transfer |
+| `R2_BUCKET`, `R2_ENDPOINT`, `TEMP_TTL`, `MAX_RETENTION`, `USER_QUOTA`, `R2_BUCKET_LIMIT` | trống, trống, `5m`, `90d`, `20GB`, `10GB` | file-transfer |
 | `MAX_TRANSFER`, `MAX_FILES`, `RELAY_QUOTA`, `MAX_ROOMS`, `MAX_ROOMS_PER_IP` | `100MB`, 200, `50MB`, 1000, 10 | file-transfer |
 | `ALLOWED_ORIGINS`, `STUN_URLS`, `TURN_URL`, `TURN_USERNAME` | trống, STUN của Google, trống, trống | file-transfer |
 | `STIRLING_URL`, `JOB_WORKERS`, `JOB_PER_USER`, `JOB_MAX_QUEUE`, `JOB_MAX_INPUT`, `JOB_TIMEOUT`, `APP_URL` | `http://stirling-pdf:8080`, 1, 3, 20, `100MB`, `30m`, `https://kaidz.xyz` | file-transfer (chạy nền cho Edit file) |

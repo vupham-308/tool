@@ -36,6 +36,16 @@ public class R2Client {
 
     private static final Pattern UPLOAD_ID = Pattern.compile("<UploadId>([^<]+)</UploadId>");
     private static final Pattern ERROR_CODE = Pattern.compile("<Code>([^<]+)</Code>");
+    private static final Pattern SIZE = Pattern.compile("<Size>([0-9]+)</Size>");
+    private static final Pattern NEXT_TOKEN = Pattern.compile("<NextContinuationToken>([^<]+)</NextContinuationToken>");
+    private static final Pattern UPLOAD = Pattern.compile("<Upload>");
+
+    /**
+     * What the bucket really holds: objects, total bytes, unfinished multipart uploads (their parts take space too).
+     * truncated: stopped after the page limit, the numbers are a lower bound.
+     */
+    public record Usage(long objects, long bytes, int pendingUploads, boolean truncated) {
+    }
 
     private final SigV4 signer;
     private final String scheme;
@@ -150,11 +160,49 @@ public class R2Client {
         if (r.statusCode() != 404) check(r, "deleting file");
     }
 
+    /**
+     * Adds up every object of the bucket (ListObjectsV2, 1000 per page, at most maxPages pages) and counts unfinished
+     * multipart uploads. Each page is one billed "Class A" operation: callers should cache the result.
+     */
+    public Usage usage(int maxPages) {
+        long objects = 0;
+        long bytes = 0;
+        String token = null;
+        int pages = 0;
+        do {
+            Map<String, String> q = new LinkedHashMap<>();
+            q.put("list-type", "2");
+            q.put("max-keys", "1000");
+            if (token != null) q.put("continuation-token", token);
+            HttpResponse<String> r = sendPath("GET", "/" + bucket, q, Map.of(), new byte[0]);
+            check(r, "listing files");
+            Matcher m = SIZE.matcher(r.body());
+            while (m.find()) {
+                objects++;
+                bytes += Long.parseLong(m.group(1));
+            }
+            Matcher next = NEXT_TOKEN.matcher(r.body());
+            token = r.body().contains("<IsTruncated>true</IsTruncated>") && next.find() ? xmlText(next.group(1)) : null;
+            pages++;
+        } while (token != null && pages < maxPages);
+
+        HttpResponse<String> u = sendPath("GET", "/" + bucket, Map.of("uploads", ""), Map.of(), new byte[0]);
+        check(u, "listing unfinished uploads");
+        int pending = 0;
+        Matcher m = UPLOAD.matcher(u.body());
+        while (m.find()) pending++;
+        return new Usage(objects, bytes, pending, token != null);
+    }
+
     // ---------- internals ----------
 
     private HttpResponse<String> send(String method, String key, Map<String, String> query,
                                       Map<String, String> headers, byte[] body) {
-        String p = path(key);
+        return sendPath(method, path(key), query, headers, body);
+    }
+
+    private HttpResponse<String> sendPath(String method, String p, Map<String, String> query,
+                                          Map<String, String> headers, byte[] body) {
         SigV4.Signed s = signer.sign(method, host, p, query, headers, SigV4.sha256Hex(body), Instant.now());
         String q = query.isEmpty() ? "" : "?" + SigV4.canonicalQuery(query);
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(scheme + "://" + host + SigV4.encodePath(p) + q))
@@ -188,6 +236,10 @@ public class R2Client {
         if (body == null) return "";
         Matcher m = ERROR_CODE.matcher(body);
         return m.find() ? m.group(1) : "";
+    }
+
+    private static String xmlText(String s) {
+        return s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
     }
 
     private static String escapeXml(String s) {

@@ -26,6 +26,15 @@ public interface StoredFileRepository extends JpaRepository<StoredFile, UUID> {
     @Query("select coalesce(sum(f.sizeBytes), 0) from StoredFile f where f.ownerId = :owner and f.status <> :deleted")
     long usedBytes(@Param("owner") UUID owner, @Param("deleted") StoredFile.Status deleted);
 
+    /** Admin storage page: [status, file count, total bytes] per status (deleted files left out). */
+    @Query("select f.status, count(f), coalesce(sum(f.sizeBytes), 0) from StoredFile f where f.status <> :deleted group by f.status")
+    List<Object[]> totalsByStatus(@Param("deleted") StoredFile.Status deleted);
+
+    /** Admin storage page: [owner id, owner e-mail, file count, total bytes], biggest users first. */
+    @Query("select f.ownerId, max(f.ownerEmail), count(f), coalesce(sum(f.sizeBytes), 0) from StoredFile f "
+            + "where f.status <> :deleted group by f.ownerId order by coalesce(sum(f.sizeBytes), 0) desc")
+    List<Object[]> topOwners(@Param("deleted") StoredFile.Status deleted, Pageable limit);
+
     /** Files not yet deleted that are past their expiry, oldest first. */
     @Query("select f from StoredFile f where f.status <> :deleted and f.expiresAt < :now order by f.expiresAt")
     List<StoredFile> findExpired(@Param("deleted") StoredFile.Status deleted, @Param("now") Instant now, Pageable limit);

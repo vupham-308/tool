@@ -144,6 +144,7 @@ file: tối đa 20.000 ký tự mỗi text, 200 text còn hạn mỗi tài kho�
 |---|---|
 | `GET /api/admin/files?page=0&size=50` | Mọi file còn hiệu lực (`size` ≤ 100): `{items, total, page, size}`, mỗi file có `ownerId`, `ownerEmail`, tên, kích thước, hạn; **không** trả link chia sẻ |
 | `DELETE /api/admin/files/{id}` | Xoá file của bất kỳ ai (vd. file vi phạm) |
+| `GET /api/admin/storage[?refresh=true]` | Dung lượng thật trong bucket R2 (liệt kê bucket, lưu tạm 10 phút vì mỗi lần liệt kê tính phí; `refresh` cách nhau ít nhất 30 giây), số app ghi nhận theo trạng thái, 10 người dùng nhiều dung lượng nhất, trạng thái Redis |
 
 **Lưu ý bảo mật**: file trên kho được mã hoá khi truyền (HTTPS) và khi lưu trên R2 (Cloudflare tự mã hoá), nhưng **không mã hoá đầu-cuối** như khi gửi trực tiếp: ai có link (hoặc có quyền vào bucket) đều đọc được. Giao diện có ghi chú điều này.
 
@@ -266,6 +267,7 @@ nginx trên VPS phục vụ giao diện (file tĩnh của `hub/frontend`) và ch
 | `AUTH_ISSUER` | `user-service` | Phải trùng `JWT_ISSUER` của user-service |
 | `AUTH_PUBLIC_URL` | `/user-service` | Trình duyệt gọi để đăng nhập; để trống = ẩn nút đăng nhập |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | *(trống = tắt kho)* | `R2_ENDPOINT` để dùng S3/MinIO khác |
+| `R2_BUCKET_LIMIT` | 10GB | Mốc để vẽ thanh dung lượng ở trang quản trị (gói miễn phí của R2 là 10 GB); không chặn tải lên |
 | `VERIFIED_DIRECT_MAX` | 500MB | Mức nhận trực tiếp tối đa từ tài khoản đã xác minh (bản cũ của giao diện). Giao diện hiện tại gửi mọi file của tài khoản đã xác minh qua kho R2 |
 | `TEMP_TTL` | 5m | File tạm tự xoá sau khoảng này nếu không gia hạn |
 | `MAX_RETENTION` | 90d | Thời gian lưu tối đa người dùng chọn được |

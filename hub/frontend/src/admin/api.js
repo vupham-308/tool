@@ -5,6 +5,7 @@ import { authFetch, readAuth } from '../shared/auth.js';
 export const USERS = '/user-service';
 export const QUIZ = '/study-quiz';
 export const FILES = '/file-transfer';
+export const GATEWAY = '/gateway';
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
