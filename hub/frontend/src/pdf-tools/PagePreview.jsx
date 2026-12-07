@@ -21,8 +21,9 @@ export const readError = (e) => (e?.name === 'PasswordException'
 /**
  * Page n of a pdf.js document drawn on a canvas, width css px, turned by rot degrees (on top of the page's own
  * rotation). height: also fit in this many css px (big view). lazy: draw only once it scrolls into view.
- * paint(ctx, pxPerPt, widthPt, heightPt): drawn on top of the page (e.g. a watermark preview); a new paint redraws
- * from a kept copy of the page, without rendering the PDF again.
+ * paint(ctx, pxPerPt, widthPt, heightPt, { page, vp, n, live }): drawn on top of the page (preview of a tool, see
+ * previews.js); a new paint redraws from a kept copy of the page, without rendering the PDF again. It may be async
+ * (reads the page text): live() is false once a newer paint started.
  */
 export function PageImage({ doc, n, width, height, rot = 0, lazy = true, className = 'pp-sheet', paint }) {
   const box = useRef(null);
@@ -30,12 +31,18 @@ export function PageImage({ doc, n, width, height, rot = 0, lazy = true, classNa
   const drawn = useRef(null); // { canvas, base, k, w, h }
   const paintRef = useRef(paint);
   paintRef.current = paint;
+  const turn = useRef(0); // which repaint is the latest (a paint may still be reading the page text)
   const repaint = () => {
     const d = drawn.current;
     if (!d) return;
+    const me = ++turn.current;
     const ctx = d.canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(d.base, 0, 0);
-    if (paintRef.current) { ctx.save(); paintRef.current(ctx, d.k, d.w, d.h); ctx.restore(); }
+    if (!paintRef.current) return;
+    ctx.save();
+    const r = paintRef.current(ctx, d.k, d.w, d.h, { page: d.page, vp: d.vp1, n, live: () => me === turn.current });
+    if (r?.then) r.catch(() => {}).finally(() => ctx.restore()); else ctx.restore();
   };
   useEffect(repaint, [paint]);
 
@@ -50,7 +57,10 @@ export function PageImage({ doc, n, width, height, rot = 0, lazy = true, classNa
         const rotation = (page.rotate + rot) % 360;
         const vp1 = page.getViewport({ scale: 1, rotation });
         const css = height ? Math.min(width / vp1.width, height / vp1.height) : width / vp1.width;
-        const vp = page.getViewport({ scale: css * Math.min(2, window.devicePixelRatio || 1), rotation });
+        // Zoomed in or a very long page: keep the canvas within what browsers draw (side 16k px, ~24 M pixels)
+        let px = css * Math.min(2, window.devicePixelRatio || 1);
+        px = Math.min(px, 16000 / vp1.width, 16000 / vp1.height, Math.sqrt(24e6 / (vp1.width * vp1.height)));
+        const vp = page.getViewport({ scale: px, rotation });
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(vp.width);
         canvas.height = Math.round(vp.height);
@@ -67,7 +77,7 @@ export function PageImage({ doc, n, width, height, rot = 0, lazy = true, classNa
         base.width = canvas.width;
         base.height = canvas.height;
         base.getContext('2d').drawImage(canvas, 0, 0);
-        drawn.current = { canvas, base, k: vp.width / vp1.width, w: vp1.width, h: vp1.height };
+        drawn.current = { canvas, base, k: vp.width / vp1.width, w: vp1.width, h: vp1.height, page, vp1 };
         repaint();
         setState('done');
       } catch (e) {
@@ -133,22 +143,49 @@ export function PageViewer({ docs, pages, at, onGo, onClose, actions, paint, pai
   const strip = useRef(null);
   const area = useRef(null);
   const [fit, setFit] = useState(null);
+  // Zoom: mode 'page' = whole page in view, 'width' = page as wide as the view (scroll down), times z.
+  // Until the user picks, a very long page (Gộp thành 1 trang dài) opens as wide as the view.
+  const [zoom, setZoom] = useState(null); // { mode, z } once picked
+  const [tall, setTall] = useState(false);
+  const { mode, z } = zoom || { mode: tall ? 'width' : 'page', z: 1 };
+  const zoomBy = (k) => setZoom((p) => {
+    const cur = p || { mode: tall ? 'width' : 'page', z: 1 };
+    return { mode: cur.mode, z: Math.min(8, Math.max(0.25, Math.round(cur.z * k * 100) / 100)) };
+  });
+  useEffect(() => {
+    let gone = false;
+    docs[page.src]?.getPage(page.n).then((pg) => {
+      const vp = pg.getViewport({ scale: 1, rotation: (pg.rotate + (page.rot || 0)) % 360 });
+      if (!gone) setTall(vp.height / vp.width > 2.2);
+    }).catch(() => {});
+    return () => { gone = true; };
+  }, [docs, page.src, page.n, page.rot]);
+  useEffect(() => {
+    const el = area.current;
+    // Ctrl + wheel (and pinch on a touchpad) zooms the page instead of the whole browser
+    const wheel = (e) => { if (!e.ctrlKey || crop) return; e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15); };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  });
   useEffect(() => {
     const key = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (!crop && (e.key === '+' || e.key === '=')) zoomBy(1.25);
+      else if (!crop && e.key === '-') zoomBy(0.8);
+      else if (!crop && e.key === '0') setZoom({ mode: 'page', z: 1 });
+      else if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowLeft' && at > 0) onGo(at - 1);
       else if (e.key === 'ArrowRight' && at < pages.length - 1) onGo(at + 1);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [at, pages.length, onGo, onClose]);
+  });
   useEffect(() => { close.current?.focus(); }, []);
   useEffect(() => {
     strip.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   }, [at]);
   useEffect(() => {
     const el = area.current;
-    const ro = new ResizeObserver(() => setFit({ w: Math.min(1000, el.clientWidth), h: el.clientHeight }));
+    const ro = new ResizeObserver(() => setFit({ w: Math.min(1000, el.clientWidth), h: el.clientHeight, all: el.clientWidth }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -157,12 +194,22 @@ export function PageViewer({ docs, pages, at, onGo, onClose, actions, paint, pai
     <div className="pe-lb" role="dialog" aria-modal="true" aria-label={`Trang ${at + 1}`} onClick={out}>
       <div className="pe-lb-bar">
         <span className="mono">{title ? title(page, at) : `Trang ${at + 1} / ${pages.length}`}</span>
+        {!crop && (
+          <span className="pe-zoomer" role="group" aria-label="Phóng to, thu nhỏ">
+            <button type="button" className="pe-act" onClick={() => zoomBy(0.8)} aria-label="Thu nhỏ" title="Thu nhỏ (-)"><Icon name="zoomout" size={17} /></button>
+            <button type="button" className="pe-zoom-v mono" onClick={() => setZoom({ mode: 'page', z: 1 })} title="Về vừa trang (0)">{Math.round(z * 100)}%</button>
+            <button type="button" className="pe-act" onClick={() => zoomBy(1.25)} aria-label="Phóng to" title="Phóng to (+, Ctrl + lăn chuột)"><Icon name="search" size={17} /></button>
+            <button type="button" className={'pe-act' + (mode === 'page' && z === 1 ? ' on' : '')} onClick={() => setZoom({ mode: 'page', z: 1 })} aria-label="Vừa trang" title="Thấy cả trang"><Icon name="fitp" size={17} /></button>
+            <button type="button" className={'pe-act' + (mode === 'width' && z === 1 ? ' on' : '')} onClick={() => setZoom({ mode: 'width', z: 1 })} aria-label="Vừa chiều rộng" title="Vừa chiều rộng, cuộn xuống để đọc"><Icon name="fitw" size={17} /></button>
+          </span>
+        )}
         {actions?.(page, at)}
         <button type="button" className="pe-act" ref={close} onClick={onClose} aria-label="Đóng" title="Đóng (Esc)"><Icon name="x" size={18} /></button>
       </div>
       <button type="button" className="pe-lb-nav prev" disabled={at === 0} onClick={() => onGo(at - 1)} aria-label="Trang trước"><Icon name="left" size={22} /></button>
-      <div className="pe-lb-page" ref={area} onClick={out}>
-        {fit && !crop && <PageImage key={page.key} doc={docs[page.src]} n={page.n} width={fit.w} height={fit.h} rot={page.rot || 0} lazy={false} className="pe-lb-sheet" paint={paintOf ? paintOf(page) : paint} />}
+      <div className={'pe-lb-page' + (!crop && (mode === 'width' || z > 1) ? ' zoomed' : '')} ref={area} onClick={out}>
+        {fit && !crop && <PageImage key={page.key} doc={docs[page.src]} n={page.n} width={(mode === 'width' ? fit.all - 40 : fit.w) * z}
+          height={mode === 'width' ? 1e7 : fit.h * z} rot={page.rot || 0} lazy={false} className="pe-lb-sheet" paint={paintOf ? paintOf(page) : paint} />}
         {fit && crop && (
           <div className="pe-lb-crop">
             <CropArea value={crop.value} onChange={crop.onChange}>

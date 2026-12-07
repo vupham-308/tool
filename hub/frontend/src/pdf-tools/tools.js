@@ -9,36 +9,7 @@
 //   fields   options shown to the user: { key, label, type: 'text'|'password'|'select'|'range'|'checks', ... }
 //   suffix   added to the output file name when the server does not give one
 
-/**
- * Preview of Stirling's text watermark (security/add-watermark): the text tiled over the page from the bottom-left
- * corner, every tile turned by `rotation`, spaced by widthSpacer/heightSpacer (pt). Close to the real output, not exact
- * (Stirling uses its own font).
- */
-function watermarkPaint(v) {
-  const text = v.watermarkText.trim();
-  const fs = v.fontSize;
-  const rad = (v.rotation * Math.PI) / 180;
-  return (ctx, k, w, h) => {
-    ctx.font = `${fs * k}px "Noto Sans", Arial, sans-serif`;
-    ctx.fillStyle = '#9AA2C2';
-    ctx.globalAlpha = v.opacity / 100;
-    ctx.textBaseline = 'alphabetic';
-    const tw = ctx.measureText(text).width / k;
-    const W = 50 + tw;
-    const H = 50 + fs;
-    const rows = Math.floor(h / H + 1);
-    const cols = Math.floor(w / W + 1);
-    for (let i = 0; i <= rows; i++) {
-      for (let j = 0; j <= cols; j++) {
-        ctx.save();
-        ctx.translate(j * W * k, (h - i * H) * k);
-        ctx.rotate(-rad);
-        ctx.fillText(text, 0, 0);
-        ctx.restore();
-      }
-    }
-  };
-}
+import { colorsPaint, redactPaint, scannerPaint, watermarkPaint } from './previews.js';
 
 // ---------- helpers of the Bảo mật / Tiện ích tools ----------
 
@@ -108,6 +79,8 @@ export const TOOLS = [
       { key: 'per', label: 'Số trang mỗi tờ', type: 'segment', value: '4',
         options: [['2', '2'], ['4', '4'], ['6', '6'], ['9', '9'], ['16', '16']] },
       { key: 'sheet', label: 'Khổ giấy', type: 'segment', value: 'A4', options: [['A4', 'A4'], ['A3', 'A3']] },
+      { key: 'orient', label: 'Hướng tờ sau khi gộp', type: 'segment', value: 'landscape',
+        options: [['portrait', 'Dọc'], ['landscape', 'Ngang']] },
       { key: 'border', label: 'Kẻ khung quanh mỗi trang', type: 'toggle', value: 'true' },
     ],
   },
@@ -131,21 +104,20 @@ export const TOOLS = [
     ],
   },
   {
-    id: 'sections', group: 'Trang và bố cục', name: 'Cắt trang thành ô', icon: 'split', run: 'sections',
-    desc: 'Chia mỗi trang thành nhiều trang nhỏ, ví dụ bản scan 2 trang sách trên một mặt giấy.',
-    accept: 'pdf', suffix: 'cat_o',
+    id: 'sections', group: 'Trang và bố cục', name: 'Cắt trang, in poster', icon: 'poster', run: 'sections',
+    desc: 'Cắt mỗi trang thành nhiều mảnh: tách bản scan 2 trang sách trên một mặt giấy, hoặc phóng to ra nhiều tờ để in rồi ghép thành poster.',
+    accept: 'pdf', suffix: 'cat_trang',
     fields: [
-      { key: 'cols', label: 'Chia theo chiều ngang', type: 'segment', value: '2', options: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] },
-      { key: 'rows', label: 'Chia theo chiều dọc', type: 'segment', value: '1', options: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] },
-    ],
-  },
-  {
-    id: 'poster', group: 'Trang và bố cục', name: 'In poster', icon: 'poster', run: 'poster',
-    desc: 'Phóng to mỗi trang ra nhiều tờ giấy, in rồi ghép lại thành poster.',
-    accept: 'pdf', suffix: 'poster',
-    fields: [
-      { key: 'cols', label: 'Rộng bao nhiêu tờ', type: 'segment', value: '2', options: [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']] },
-      { key: 'paper', label: 'Khổ giấy in', type: 'segment', value: 'A4', options: [['A4', 'A4'], ['A3', 'A3']] },
+      { key: 'mode', label: 'Cách cắt', type: 'segment', value: 'split',
+        options: [['split', 'Giữ kích thước'], ['poster', 'Phóng to in poster']] },
+      { key: 'cols', label: 'Chia theo chiều ngang', type: 'segment', value: '2', when: (v) => v.mode !== 'poster',
+        options: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] },
+      { key: 'rows', label: 'Chia theo chiều dọc', type: 'segment', value: '1', when: (v) => v.mode !== 'poster',
+        options: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] },
+      { key: 'wide', label: 'Poster rộng bao nhiêu tờ', type: 'segment', value: '2', when: (v) => v.mode === 'poster',
+        options: [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']] },
+      { key: 'paper', label: 'Khổ giấy in', type: 'segment', value: 'A4', when: (v) => v.mode === 'poster',
+        options: [['A4', 'A4'], ['A3', 'A3']] },
     ],
   },
   {
@@ -362,7 +334,7 @@ export const TOOLS = [
     id: 'watermark', group: 'Bảo mật', name: 'Đóng dấu chữ', icon: 'stamp',
     desc: 'In chìm một dòng chữ lên mọi trang (vd: tên bạn, “Bản nháp”).',
     path: 'security/add-watermark', accept: 'pdf', suffix: 'dong_dau',
-    paint: (v) => (v.watermarkText.trim() ? watermarkPaint(v) : null), // live preview drawn on the page thumbnails
+    paint: watermarkPaint, // live preview drawn on the page thumbnails (previews.js)
     fixed: { watermarkType: 'text', alphabet: 'roman', widthSpacer: '50', heightSpacer: '50', customColor: '#9AA2C2',
       convertPDFToImage: 'false' },
     fields: [
@@ -376,6 +348,7 @@ export const TOOLS = [
     id: 'autoredact', group: 'Bảo mật', name: 'Tự bôi đen', icon: 'redact',
     desc: 'Tìm rồi xoá hẳn các chữ cần giấu (tên, số tài khoản, email, số điện thoại…), phủ ô màu lên chỗ đó.',
     path: 'security/auto-redact', accept: 'pdf', suffix: 'boi_den',
+    paint: (v) => redactPaint(v, redactList(v)),
     // Plain words are escaped, the ticked kinds are patterns: all sent as one list of patterns
     fixed: (v) => ({ useRegex: 'true', listOfText: redactList(v) }),
     check: (v) => (redactList(v) ? null : 'chữ cần bôi đen hoặc chọn một loại thông tin'),
@@ -404,24 +377,29 @@ export const TOOLS = [
     ],
   },
   {
-    id: 'stamp', group: 'Bảo mật', name: 'Con dấu, mã QR', icon: 'seal',
-    desc: 'Đóng một dấu chữ, ảnh (con dấu, chữ ký) hoặc mã QR ở vị trí chọn. Tick trang để chỉ đóng các trang đó.',
-    path: 'misc/add-stamp', accept: 'pdf', suffix: 'dau', pagePick: 'pageNumbers',
-    fixed: { alphabet: 'roman', customMargin: 'medium' },
-    check: (v) => (v.stampType === 'image' ? (v.stampImage ? null : 'ảnh con dấu') : v.stampText.trim() ? null : 'nội dung dấu'),
+    id: 'stamp', group: 'Bảo mật', name: 'Con dấu, mã QR', icon: 'seal', run: 'stamp',
+    desc: 'Đóng dấu chữ, ảnh (con dấu, chữ ký) hoặc mã QR ở một góc, hay kéo thả tới bao nhiêu chỗ tuỳ ý. Tick trang để chỉ đóng các trang đó.',
+    accept: 'pdf', suffix: 'dau', pagePick: 'pages',
+    check: (v) => (v.stampType === 'image' ? (v.stampImage ? null : 'ảnh con dấu')
+      : v.stampType === 'qr' ? (v.qrText.trim() ? null : 'nội dung mã QR') : v.stampText.trim() ? null : 'nội dung dấu'),
     fields: [
       { key: 'stampType', label: 'Loại dấu', type: 'segment', value: 'text', options: [['text', 'Chữ'], ['image', 'Ảnh'], ['qr', 'Mã QR']] },
-      { key: 'stampText', label: 'Nội dung', type: 'text', value: '', placeholder: 'vd: ĐÃ THANH TOÁN', when: (v) => v.stampType !== 'image',
-        hint: 'Dùng được @page (số trang), @total_pages, @date, @filename.' },
+      { key: 'stampText', label: 'Nội dung', type: 'pattern', value: '', placeholder: 'vd: ĐÃ THANH TOÁN', when: (v) => v.stampType === 'text',
+        tokens: [['{date}', 'Ngày hôm nay'], ['{currentPage}', 'Số trang'], ['{totalPage}', 'Tổng số trang']],
+        sample: (t) => t.replaceAll('{date}', new Date().toLocaleDateString('vi-VN')).replaceAll('{currentPage}', '3').replaceAll('{totalPage}', '12') },
+      { key: 'qrText', label: 'Nội dung mã QR', type: 'text', value: '', placeholder: 'Link hoặc chữ bất kỳ', when: (v) => v.stampType === 'qr' },
       { key: 'stampImage', label: 'Ảnh con dấu, chữ ký', type: 'file', accept: 'image/png,image/jpeg,image/webp', when: (v) => v.stampType === 'image',
         hint: 'Ảnh PNG nền trong suốt cho đẹp nhất.' },
-      { key: 'position', label: 'Vị trí', type: 'corner', value: '9',
-        options: [['7', 'Trên trái', 'tl'], ['8', 'Trên giữa', 'tc'], ['9', 'Trên phải', 'tr'], ['4', 'Giữa trái', 'ml'], ['5', 'Chính giữa', 'mc'],
-          ['6', 'Giữa phải', 'mr'], ['1', 'Dưới trái', 'bl'], ['2', 'Dưới giữa', 'bc'], ['3', 'Dưới phải', 'br']] },
-      { key: 'fontSize', label: 'Cỡ', type: 'range', value: 40, min: 10, max: 160, step: 2, unit: ' pt' },
+      { key: 'font', label: 'Font chữ', type: 'font', value: 'roboto', when: (v) => v.stampType === 'text' },
+      { key: 'bold', label: 'Chữ đậm', type: 'toggle', value: 'true', when: (v) => v.stampType === 'text' },
+      { key: 'pos', label: 'Vị trí', type: 'place', value: 'tr', multi: true,
+        options: [['tl', 'Trên trái'], ['tc', 'Trên giữa'], ['tr', 'Trên phải'], ['ml', 'Giữa trái'], ['mc', 'Chính giữa'],
+          ['mr', 'Giữa phải'], ['bl', 'Dưới trái'], ['bc', 'Dưới giữa'], ['br', 'Dưới phải']] },
+      { key: 'size', label: 'Cỡ chữ', type: 'range', value: 40, min: 10, max: 160, step: 2, unit: ' pt', when: (v) => v.stampType === 'text' },
+      { key: 'width', label: 'Chiều rộng', type: 'range', value: 120, min: 30, max: 400, step: 5, unit: ' pt', when: (v) => v.stampType !== 'text' },
       { key: 'rotation', label: 'Góc xoay', type: 'range', value: 0, min: -90, max: 90, step: 5, unit: '°' },
-      { key: 'opacity', label: 'Độ đậm', type: 'range', value: 80, min: 10, max: 100, step: 5, unit: '%', send: (v) => String(v / 100) },
-      { key: 'customColor', label: 'Màu chữ', type: 'color', value: '#d0021b', when: (v) => v.stampType !== 'image' },
+      { key: 'opacity', label: 'Độ đậm', type: 'range', value: 80, min: 10, max: 100, step: 5, unit: '%' },
+      { key: 'customColor', label: 'Màu chữ', type: 'color', value: '#d0021b', when: (v) => v.stampType === 'text' },
     ],
   },
   {
@@ -510,7 +488,7 @@ export const TOOLS = [
   {
     id: 'colors', group: 'Tiện ích', name: 'Đổi màu', icon: 'palette',
     desc: 'Đảo màu, chuyển sang đen trắng hoặc tương phản cao cho dễ đọc.',
-    path: 'misc/replace-invert-pdf', accept: 'pdf', suffix: 'doi_mau', slow: true,
+    path: 'misc/replace-invert-pdf', accept: 'pdf', suffix: 'doi_mau', slow: true, paint: colorsPaint,
     fields: [
       { key: 'replaceAndInvertOption', label: 'Kiểu', type: 'segment', value: 'COLOR_SPACE_CONVERSION',
         options: [['COLOR_SPACE_CONVERSION', 'Đen trắng'], ['FULL_INVERSION', 'Đảo màu'], ['HIGH_CONTRAST_COLOR', 'Tương phản'], ['CUSTOM_COLOR', 'Tự chọn']] },
@@ -524,7 +502,7 @@ export const TOOLS = [
   {
     id: 'scanner', group: 'Tiện ích', name: 'Giả lập bản scan', icon: 'scanner',
     desc: 'Làm file trông như được in ra rồi scan lại (hơi nghiêng, có nhiễu).',
-    path: 'misc/scanner-effect', accept: 'pdf', suffix: 'ban_scan', slow: true,
+    path: 'misc/scanner-effect', accept: 'pdf', suffix: 'ban_scan', slow: true, paint: scannerPaint,
     fixed: { border: '20', rotate: '0', rotateVariance: '2', advancedEnabled: 'false' },
     fields: [
       { key: 'quality', label: 'Chất lượng', type: 'segment', value: 'high', options: [['high', 'Cao'], ['medium', 'Vừa'], ['low', 'Thấp']] },

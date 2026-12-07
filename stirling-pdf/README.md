@@ -99,7 +99,6 @@ và [hub/frontend/src/pdf-tools/tools.js](../hub/frontend/src/pdf-tools/tools.js
 | Đặt mật khẩu (thêm quyền: chặn in, chép…) | `security/add-password` (`ownerPassword` + các cờ `prevent*`) |
 | Tự bôi đen | `security/auto-redact` (luôn gửi `useRegex=true`: chữ gõ vào được escape, các loại email/SĐT/CCCD là regex) |
 | Làm sạch file | `security/sanitize-pdf` |
-| Con dấu, mã QR | `misc/add-stamp` |
 | Ký số | `security/cert-sign` (chỉ P12/PFX và PEM, chứng thư người dùng tải lên) |
 | Gỡ chữ ký số, Kiểm tra chữ ký số | `security/remove-cert-sign`, `security/validate-signature` (JSON) |
 | Thông tin file | `security/get-info-on-pdf` (JSON) |
@@ -112,7 +111,8 @@ và [hub/frontend/src/pdf-tools/tools.js](../hub/frontend/src/pdf-tools/tools.js
 
 Gộp, tách, xoá, xoay, cắt lề trang không dùng Stirling: trang **Sửa PDF** làm ngay trên trình duyệt (pdf.js + pdf-lib, file
 không gửi lên máy chủ), xem [EditPdf.jsx](../hub/frontend/src/pdf-tools/EditPdf.jsx). Nhóm **Trang và bố cục** (đánh số
-trang, nhiều trang trên một tờ, đổi khổ, in sách, cắt ô, poster, trang dài, chồng 2 PDF) cũng vậy:
+trang, nhiều trang trên một tờ, đổi khổ, in sách, cắt trang và in poster, trang dài, chồng 2 PDF) và **Con dấu, mã QR**
+(nhóm Bảo mật, để kéo thả nhiều vị trí) cũng vậy:
 [pdfOps.js](../hub/frontend/src/pdf-tools/pdfOps.js).
 
 Thêm công cụ: thêm đường dẫn vào cả hai nơi trên, kiểm tra tham số trong Swagger. Chuyển Office ↔ PDF cần

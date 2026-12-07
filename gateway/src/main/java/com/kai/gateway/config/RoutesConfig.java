@@ -47,7 +47,7 @@ public class RoutesConfig {
             // pages and layout (the other layout tools run in the browser)
             "misc/auto-rotate-pdf", "general/edit-table-of-contents",
             // security
-            "security/auto-redact", "security/sanitize-pdf", "misc/add-stamp", "security/cert-sign",
+            "security/auto-redact", "security/sanitize-pdf", "security/cert-sign",
             "security/remove-cert-sign", "security/validate-signature", "security/get-info-on-pdf",
             // utilities
             "misc/update-metadata", "misc/flatten", "misc/repair", "misc/extract-images", "misc/extract-image-scans",

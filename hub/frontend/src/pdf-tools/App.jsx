@@ -260,6 +260,9 @@ export default function App() {
             </label>
             {warn && <p className="warn" role="status">{warn}</p>}
 
+            {files.length > 0 && paint && !tool.run && (
+              <p className="prev-note"><Icon name="eye" size={14} /> Ảnh các trang đang hiện kết quả xem trước, làm ngay trên trình duyệt. File thật do máy chủ làm có thể lệch chút ít.</p>
+            )}
             {files.length > 0 && (
               <ol className="files">
                 {files.map((x, i) => (

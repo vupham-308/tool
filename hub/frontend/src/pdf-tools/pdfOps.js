@@ -1,6 +1,7 @@
 import fontkit from '@pdf-lib/fontkit';
 import { degrees, PDFDocument, rgb } from 'pdf-lib';
 import { fontBytes } from './fonts.js';
+import { cornerAt, qrPath, spotsOf, stampText } from './stamp.js';
 
 // Page layout tools done in the browser with pdf-lib (group "Trang và bố cục" of tools.js and "Sửa PDF"):
 // nothing is sent to the server. Every op takes the chosen files and options and returns a PDF Blob.
@@ -119,11 +120,17 @@ async function pagenum([file], v, extra) {
 
 const NUP = { 2: [2, 1, true], 4: [2, 2, false], 6: [3, 2, true], 9: [3, 3, false], 16: [4, 4, false] }; // cols, rows, landscape
 
-/** Several pages on one sheet. v: { per, sheet, border }. */
+/**
+ * Several pages on one sheet. v: { per, sheet, orient: portrait|landscape, border }.
+ * NUP gives the grid for the sheet that fits it best; the other sheet swaps rows and columns,
+ * so 2 per sheet on a portrait sheet = one page above the other.
+ */
 async function nup([file], v) {
   const src = await load(file);
   const out = await PDFDocument.create();
-  const [cols, rows, land] = NUP[v.per] || NUP[4];
+  const [c0, r0, best] = NUP[v.per] || NUP[4];
+  const land = v.orient !== 'portrait';
+  const [cols, rows] = land === best ? [c0, r0] : [r0, c0];
   const [a, b] = SIZES[v.sheet] || SIZES.A4;
   const [SW, SH] = land ? [b, a] : [a, b];
   const M = 20;
@@ -190,8 +197,9 @@ async function booklet([file], v) {
   return save(out);
 }
 
-/** Each page cut into cols x rows pieces, each piece a page (reading order). v: { cols, rows }. */
+/** Each page cut into cols x rows pieces, each piece a page (reading order). v: { mode: split|poster, cols, rows, wide, paper }. */
 async function sections([file], v) {
+  if (v.mode === 'poster') return poster([file], { cols: v.wide, paper: v.paper });
   const src = await load(file);
   const out = await PDFDocument.create();
   const cols = Number(v.cols) || 2;
@@ -282,7 +290,91 @@ async function overlay([file, layerFile], v) {
   return save(doc);
 }
 
-const OPS = { pagenum, nup, fit, booklet, sections, poster, longpage, overlay };
+/** Image file as PNG or JPEG bytes for pdf-lib (other formats, e.g. WebP, drawn on a canvas first). */
+async function imageOf(doc, file) {
+  const bytes = await file.arrayBuffer();
+  const head = new Uint8Array(bytes.slice(0, 4));
+  if (head[0] === 0x89 && head[1] === 0x50) return doc.embedPng(bytes);
+  if (head[0] === 0xff && head[1] === 0xd8) return doc.embedJpg(bytes);
+  const bmp = await createImageBitmap(file);
+  const c = document.createElement('canvas');
+  c.width = bmp.width;
+  c.height = bmp.height;
+  c.getContext('2d').drawImage(bmp, 0, 0);
+  const png = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+  if (!png) throw new Error('Không đọc được ảnh con dấu.');
+  return doc.embedPng(await png.arrayBuffer());
+}
+
+const hexRgb = (h) => {
+  const n = parseInt(String(h || '#000').slice(1), 16) || 0;
+  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+};
+
+/**
+ * Stamp: text, image or QR code at one corner spot or at any number of places dragged by the user.
+ * v: { stampType: text|image|qr, stampText, qrText, stampImage (File), font, bold, pos (tl … br, or spots of
+ * stamp.js: centres as fractions of the page shown), size (text, pt), width (image, QR: pt), rotation (degrees,
+ * counter-clockwise), opacity (%), customColor }. extra.pages: ticked.
+ */
+async function stamp([file], v, extra) {
+  const doc = await load(file);
+  const kind = v.stampType;
+  const pages = doc.getPages();
+  const only = pageSet(extra.pages);
+  const opacity = (Number(v.opacity) || 100) / 100;
+  const a = Number(v.rotation) || 0;
+  const cos = Math.cos((a * Math.PI) / 180);
+  const sin = Math.sin((a * Math.PI) / 180);
+  const turn = (dx, dy) => [dx * cos - dy * sin, dx * sin + dy * cos];
+  let font = null;
+  let img = null;
+  let qr = null;
+  if (kind === 'image') {
+    if (!v.stampImage) throw new Error('Chọn ảnh con dấu.');
+    img = await imageOf(doc, v.stampImage);
+  } else if (kind === 'qr') {
+    qr = qrPath(v.qrText);
+  } else {
+    doc.registerFontkit(fontkit);
+    font = await doc.embedFont(await fontBytes(v.font || 'roboto', v.bold === 'true'), { subset: true });
+  }
+  const spots = spotsOf(v.pos);
+  for (let i = 0; i < pages.length; i++) {
+    if (only && !only.has(i + 1)) continue;
+    const p = pages[i];
+    const r = rotOf(p);
+    const [W, H] = vsize(p);
+    const text = font ? stampText(v.stampText, i + 1, pages.length) : '';
+    if (font && !text.trim()) continue;
+    const size = Number(v.size) || 40;
+    const width = Number(v.width) || 120;
+    // Stamp size as shown, in points
+    const w = font ? font.widthOfTextAtSize(text, size) : width;
+    const h = font ? size * 0.72 : img ? (width * img.height) / img.width : width;
+    const m = Math.min(28, W * 0.05, H * 0.05);
+    const list = spots || [cornerAt(v.pos || 'mc', W, H, w, h, m)];
+    // Visual point (x, y in points from the bottom-left of the page shown) -> page coordinates
+    const at = (x, y) => { const q = toPageRect(p, { x0: x / W, y0: y / H, x1: x / W, y1: y / H }); return { x: q.x, y: q.y }; };
+    const rotate = degrees(a + r);
+    for (const s of list) {
+      const cx = s.x * W;
+      const cy = s.y * H;
+      const [bx, by] = turn(-w / 2, -h / 2); // bottom-left corner of the stamp, from its centre
+      const bl = at(cx + bx, cy + by);
+      if (font) p.drawText(text, { ...bl, size, font, color: hexRgb(v.customColor), opacity, rotate });
+      else if (img) p.drawImage(img, { ...bl, width: w, height: h, opacity, rotate });
+      else {
+        p.drawRectangle({ ...bl, width: w, height: h, color: rgb(1, 1, 1), opacity, rotate });
+        const [tx, ty] = turn(-w / 2, h / 2); // SVG paths start at the top-left corner
+        p.drawSvgPath(qr.d, { ...at(cx + tx, cy + ty), scale: w / qr.n, color: rgb(0, 0, 0), opacity, rotate });
+      }
+    }
+  }
+  return save(doc);
+}
+
+const OPS = { pagenum, stamp, nup, fit, booklet, sections, longpage, overlay };
 
 /** Runs the layout tool `op` (tools.js `run`) on the files. extra: { pages: "1,3" } for ticked pages. */
 export function runLocal(op, files, values, extra = {}) {
