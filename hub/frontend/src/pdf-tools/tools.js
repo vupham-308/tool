@@ -238,6 +238,8 @@ export const TOOLS = [
 ];
 
 export const GROUPS = [...new Set(TOOLS.map((t) => t.group))];
+// Icon of each group header in the tool list
+export const GROUP_ICON = { 'Chỉnh sửa': 'edit', 'Tối ưu': 'sliders', 'Từ PDF': 'export', 'Sang PDF': 'import', 'Bảo mật': 'shield' };
 
 export const ACCEPT = {
   pdf: { attr: 'application/pdf,.pdf', test: (f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf', word: 'file PDF' },

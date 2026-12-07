@@ -1,12 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { readAuth } from '../shared/auth.js';
 import { downloadBlob, runTool } from './api.js';
 import Icon from './Icon.jsx';
-import PagePreview from './PagePreview.jsx';
+import PagePreview, { canView, ResultViewer } from './PagePreview.jsx';
 import ImagePreview from './ImagePreview.jsx';
 // pdf-lib (~200 KB) loads only when "Sửa PDF" is opened
 const EditPdf = lazy(() => import('./EditPdf.jsx'));
-import { ACCEPT, defaults, GROUPS, TOOLS } from './tools.js';
+import { ACCEPT, defaults, GROUP_ICON, GROUPS, TOOLS } from './tools.js';
 
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const EDIT_TOOL = TOOLS.find((t) => t.local);
@@ -24,6 +24,43 @@ function useSignedIn() {
     return () => window.removeEventListener('tb-auth', on);
   }, []);
   return user;
+}
+
+// Sliding switch: one button per choice, the highlight slides to the chosen one.
+// Choices may differ in width (e.g. "Markdown" vs "TXT"), so the pill is placed
+// by measuring the chosen button rather than assuming equal columns.
+function Segment({ f, id, value, onChange }) {
+  const at = Math.max(0, f.options.findIndex(([v]) => v === value));
+  const box = useRef(null);
+  const [pill, setPill] = useState(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const place = () => {
+      const opt = el.querySelectorAll('.seg-opt')[at];
+      if (opt) setPill({ left: opt.offsetLeft, width: opt.offsetWidth });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [at, f.options.length]);
+  return (
+    <fieldset className="opt">
+      <legend>{f.label}</legend>
+      <div ref={box} className="seg" role="radiogroup" aria-label={f.label} style={{ '--n': f.options.length }}>
+        <span className="seg-pill" aria-hidden="true"
+          style={pill ? { translate: `${pill.left}px 0`, width: pill.width } : { opacity: 0 }} />
+        {f.options.map(([v, t]) => (
+          <label key={v} className={'seg-opt' + (v === value ? ' on' : '')}>
+            <input type="radio" name={id} value={v} checked={v === value} onChange={() => onChange(v)} />
+            {t}
+          </label>
+        ))}
+      </div>
+      {f.options[at][2] && <small>{f.options[at][2]}</small>}
+    </fieldset>
+  );
 }
 
 function Field({ f, value, onChange }) {
@@ -57,25 +94,7 @@ function Field({ f, value, onChange }) {
       </div>
     );
   }
-  if (f.type === 'segment') {
-    // Sliding switch: one button per choice, the highlight slides to the chosen one
-    const at = Math.max(0, f.options.findIndex(([v]) => v === value));
-    return (
-      <fieldset className="opt">
-        <legend>{f.label}</legend>
-        <div className="seg" role="radiogroup" aria-label={f.label} style={{ '--n': f.options.length, '--at': at }}>
-          <span className="seg-pill" aria-hidden="true" />
-          {f.options.map(([v, t]) => (
-            <label key={v} className={'seg-opt' + (v === value ? ' on' : '')}>
-              <input type="radio" name={id} value={v} checked={v === value} onChange={() => onChange(v)} />
-              {t}
-            </label>
-          ))}
-        </div>
-        {f.options[at][2] && <small>{f.options[at][2]}</small>}
-      </fieldset>
-    );
-  }
+  if (f.type === 'segment') return <Segment f={f} id={id} value={value} onChange={onChange} />;
   if (f.type === 'checks') {
     const toggle = (v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
     return (
@@ -114,7 +133,18 @@ export default function App() {
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState([]);       // [{ id, name, status, meta, blob }]
+  const [viewing, setViewing] = useState(null);     // the result shown in "Xem trước"
+  const closeViewer = useCallback(() => setViewing(null), []);
   const [warn, setWarn] = useState('');
+  // Groups the user opened in the tool list (the group of the open tool is always open); kept for the next visit
+  const [shown, setShown] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('pdf-tools.groups')) || []; } catch { return []; }
+  });
+  const toggleGroup = (g) => setShown((prev) => {
+    const next = prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g];
+    try { localStorage.setItem('pdf-tools.groups', JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
   const workRef = useRef(null);
 
   const accept = ACCEPT[tool.accept];
@@ -213,11 +243,23 @@ export default function App() {
 
         <div className="bench">
           <nav className="picker" aria-label="Chọn công cụ">
-            {GROUPS.map((g) => (
-              <section key={g}>
-                <h2>{g}</h2>
-                <ul>
-                  {TOOLS.filter((t) => t.group === g).map((t) => (
+            {GROUPS.map((g) => {
+              const list = TOOLS.filter((t) => t.group === g);
+              const here = tool.group === g;
+              const open = here || shown.includes(g);
+              return (
+              <section key={g} className={open ? undefined : 'shut'}>
+                <h2>
+                  <button type="button" className="grp" aria-expanded={open} disabled={here}
+                    title={here ? 'Nhóm của công cụ đang mở' : undefined} onClick={() => toggleGroup(g)}>
+                    <span className="grp-ico"><Icon name={GROUP_ICON[g] || 'edit'} size={15} /></span>
+                    <span className="grp-name">{g}</span>
+                    {!open && <span className="grp-n">{list.length}</span>}
+                    <span className="grp-chev"><Icon name="down" size={14} /></span>
+                  </button>
+                </h2>
+                <div className="grp-body"><ul>
+                  {list.map((t) => (
                     <li key={t.id}>
                       <button type="button" className="pick" aria-current={t.id === tool.id ? 'true' : undefined} onClick={() => pick(t, true)}>
                         <span className="pick-ico"><Icon name={t.icon} size={18} /></span>
@@ -225,9 +267,10 @@ export default function App() {
                       </button>
                     </li>
                   ))}
-                </ul>
+                </ul></div>
               </section>
-            ))}
+              );
+            })}
           </nav>
 
           {editOpened && (
@@ -310,8 +353,12 @@ export default function App() {
 
         <section className="results" aria-live="polite">
           <h2>Kết quả</h2>
+          <p className="results-note">
+            <Icon name="shield" size={15} />
+            <span>Kết quả sẽ mất khi bạn đóng tab, hãy tải về những file cần giữ. File chỉ được gửi lên máy chủ riêng của trang này để xử lý, không được lưu lại và không chuyển cho bên thứ ba nào.</span>
+          </p>
           {results.length === 0 ? (
-            <p className="empty">Chưa có file nào. File kết quả nằm ở đây cho tới khi bạn đóng trang.</p>
+            <p className="empty">Chưa có file nào.</p>
           ) : (
             <ul className="items">
               {results.map((r) => (
@@ -321,15 +368,24 @@ export default function App() {
                     <div className="meta">{r.meta}</div>
                   </div>
                   {r.status === 'done' && (
-                    <button type="button" className="btn small" onClick={() => downloadBlob(r.blob, r.name)}>
-                      <Icon name="download" size={16} /> Tải về
-                    </button>
+                    <div className="item-acts">
+                      {canView(r.name) && (
+                        <button type="button" className="btn small ghost icon-only" onClick={() => setViewing(r)}
+                          aria-label={`Xem trước ${r.name}`} title="Xem trước">
+                          <Icon name="eye" size={17} />
+                        </button>
+                      )}
+                      <button type="button" className="btn small" onClick={() => downloadBlob(r.blob, r.name)}>
+                        <Icon name="download" size={16} /> Tải về
+                      </button>
+                    </div>
                   )}
                 </li>
               ))}
             </ul>
           )}
         </section>
+        {viewing && <ResultViewer blob={viewing.blob} name={viewing.name} onClose={closeViewer} />}
       </main>
     </>
   );

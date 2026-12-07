@@ -176,6 +176,54 @@ export function PageViewer({ docs, pages, at, onGo, onClose, actions, paint }) {
   );
 }
 
+const IMG = /\.(png|jpe?g|webp|gif)$/i;
+/** Whether a result file can be shown by ResultViewer (PDF pages, or one image). */
+export const canView = (name) => /\.pdf$/i.test(name) || IMG.test(name);
+
+/** Big view of a result file before it is downloaded: every page of a PDF, or the image. All in the browser. */
+export function ResultViewer({ blob, name, onClose }) {
+  const isImg = IMG.test(name);
+  const [doc, setDoc] = useState(null);
+  const [err, setErr] = useState('');
+  const [at, setAt] = useState(0);
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (isImg) {
+      const u = URL.createObjectURL(blob);
+      setUrl(u);
+      return () => URL.revokeObjectURL(u);
+    }
+    let pdf = null;
+    let gone = false;
+    openPdf(blob).then((p) => { if (gone) p.destroy(); else { pdf = p; setDoc(p.doc); } })
+      .catch((e) => { if (!gone) setErr(readError(e)); });
+    return () => { gone = true; pdf?.destroy(); };
+  }, [blob, isImg]);
+  useEffect(() => {
+    if (doc) return undefined; // PageViewer handles its own keys
+    const key = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [doc, onClose]);
+
+  if (doc) {
+    const pages = Array.from({ length: doc.numPages }, (_, i) => ({ key: i + 1, src: 0, n: i + 1 }));
+    return <PageViewer docs={{ 0: doc }} pages={pages} at={at} onGo={setAt} onClose={onClose} />;
+  }
+  const out = (e) => { if (e.target === e.currentTarget) onClose(); };
+  return (
+    <div className="pe-lb rv" role="dialog" aria-modal="true" aria-label={name} onClick={out}>
+      <div className="pe-lb-bar">
+        <span className="rv-name">{name}</span>
+        <button type="button" className="pe-act" onClick={onClose} aria-label="Đóng" title="Đóng (Esc)" autoFocus><Icon name="x" size={18} /></button>
+      </div>
+      <div className="pe-lb-page rv-body" onClick={out}>
+        {isImg ? (url && <img src={url} alt={name} />) : <p className="rv-note">{err || 'Đang đọc file…'}</p>}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Page thumbnails of one PDF: one row (as many pages as fit), "Xem tất cả N trang" shows the rest.
  * Every page has a magnifier (big view). Optional quick actions:
