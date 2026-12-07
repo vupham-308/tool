@@ -14,6 +14,7 @@ export const TOOLS = [
   { id: 'cards', path: 'study-quiz/', name: 'Thẻ ôn tập' },
   { id: 'send', path: 'file-transfer/', name: 'Chuyển file' },
   { id: 'pdftools', path: 'pdf-tools/', name: 'Edit file' },
+  { id: 'qr', path: 'qr/', name: 'Tạo QR' },
   { id: 'dev', path: 'dev-tools/', name: 'Dev tool' },
 ];
 
@@ -67,6 +68,18 @@ const ART = {
       <circle cx="142" cy="84" r="9" fill="none" stroke="var(--line)" stroke-width="3"/>
       <path d="M128 78l22-30M136 78l-22-30" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
     </g></svg>`,
+  qr: `<svg viewBox="0 0 160 116" aria-hidden="true">
+    <rect x="34" y="10" width="92" height="92" rx="8" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+    <g fill="var(--line)">
+      <path fill-rule="evenodd" d="M44 20h24v24H44zM49 25v14h14V25zM92 20h24v24H92zM97 25v14h14V25zM44 68h24v24H44zM49 73v14h14V73z"/>
+      <rect x="53" y="29" width="6" height="6"/><rect x="101" y="29" width="6" height="6"/><rect x="53" y="77" width="6" height="6"/>
+      <rect x="74" y="20" width="6" height="6"/><rect x="80" y="32" width="6" height="6"/><rect x="74" y="44" width="12" height="6"/>
+      <rect x="44" y="50" width="6" height="6"/><rect x="56" y="56" width="12" height="6"/><rect x="92" y="50" width="12" height="6"/>
+      <rect x="110" y="56" width="6" height="6"/><rect x="74" y="62" width="6" height="12"/><rect x="86" y="74" width="12" height="6"/>
+      <rect x="104" y="68" width="12" height="6"/><rect x="80" y="86" width="6" height="6"/><rect x="98" y="86" width="18" height="6"/><rect x="110" y="80" width="6" height="6"/>
+    </g>
+    <path d="M18 58h124" stroke="var(--pen)" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+    <path d="M16 30v-14h14M144 30v-14h-14M16 82v14h14M144 82v14h-14" fill="none" stroke="var(--line)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   code: `<svg viewBox="0 0 160 116" aria-hidden="true">
     <rect x="16" y="14" width="112" height="80" rx="8" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
     <path d="M16 30h112" stroke="var(--line)" stroke-width="3"/>

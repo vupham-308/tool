@@ -10,11 +10,12 @@ import react from '@vitejs/plugin-react';
 //   /file-transfer/  File transfer          file-transfer/index.html  src/file-transfer/  API: /file-transfer/api/**, /file-transfer/ws
 //   /pdf-tools/      PDF tools              pdf-tools/index.html      src/pdf-tools/      API: /pdf-tools/api/v1/** (Stirling-PDF)
 //   /dev-tools/      Dev tool               dev-tools/index.html      src/dev-tools/      (no API: all in the browser)
+//   /qr/             QR generator           qr/index.html             src/qr/             (no API: all in the browser)
 // Shared: src/shared/ (top bar, colors, illustrations, sign-in).
 //
 // Local run (npm run dev, http://localhost:5170): API calls are proxied straight to each backend on its default port.
 // GATEWAY_URL=http://127.0.0.1:8000 npm run dev  -> API calls go through the gateway like on the VPS.
-const PAGES = ['admin', 'account', 'study-quiz', 'file-transfer', 'pdf-tools', 'dev-tools'];
+const PAGES = ['admin', 'account', 'study-quiz', 'file-transfer', 'pdf-tools', 'dev-tools', 'qr'];
 const page = (p) => fileURLToPath(new URL(p, import.meta.url));
 
 const gateway = process.env.GATEWAY_URL;

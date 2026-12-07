@@ -1,4 +1,4 @@
-/* Home page: greeting + 4 tools */
+/* Home page: greeting + 5 tools */
 .home {
   max-width: var(--max); margin: 0 auto;
   padding: 0 max(32px, env(safe-area-inset-right, 0px)) 0 max(32px, env(safe-area-inset-left, 0px));
@@ -12,7 +12,7 @@ kbd {
   border-radius: 6px; background: var(--raised); border: 1px solid var(--line-strong); border-bottom-width: 2px; color: var(--text); vertical-align: 1px;
 }
 
-.tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 @media (max-width: 1060px) { .tools { grid-template-columns: repeat(2, 1fr); } }
 .tool {
   display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none;
