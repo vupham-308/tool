@@ -9,6 +9,37 @@
 //   fields   options shown to the user: { key, label, type: 'text'|'password'|'select'|'range'|'checks', ... }
 //   suffix   added to the output file name when the server does not give one
 
+/**
+ * Preview of Stirling's text watermark (security/add-watermark): the text tiled over the page from the bottom-left
+ * corner, every tile turned by `rotation`, spaced by widthSpacer/heightSpacer (pt). Close to the real output, not exact
+ * (Stirling uses its own font).
+ */
+function watermarkPaint(v) {
+  const text = v.watermarkText.trim();
+  const fs = v.fontSize;
+  const rad = (v.rotation * Math.PI) / 180;
+  return (ctx, k, w, h) => {
+    ctx.font = `${fs * k}px "Noto Sans", Arial, sans-serif`;
+    ctx.fillStyle = '#9AA2C2';
+    ctx.globalAlpha = v.opacity / 100;
+    ctx.textBaseline = 'alphabetic';
+    const tw = ctx.measureText(text).width / k;
+    const W = 50 + tw;
+    const H = 50 + fs;
+    const rows = Math.floor(h / H + 1);
+    const cols = Math.floor(w / W + 1);
+    for (let i = 0; i <= rows; i++) {
+      for (let j = 0; j <= cols; j++) {
+        ctx.save();
+        ctx.translate(j * W * k, (h - i * H) * k);
+        ctx.rotate(-rad);
+        ctx.fillText(text, 0, 0);
+        ctx.restore();
+      }
+    }
+  };
+}
+
 export const TOOLS = [
   {
     // Done in the browser (EditPdf.jsx, pdf.js + pdf-lib): no Stirling endpoint, no sign-in needed.
@@ -42,6 +73,9 @@ export const TOOLS = [
     id: 'pdf2img', group: 'Chuyển đổi', name: 'PDF sang ảnh', icon: 'image',
     desc: 'Mỗi trang thành một ảnh. Kết quả là file ZIP.',
     path: 'convert/pdf/img', accept: 'pdf', suffix: 'anh',
+    // tick pages -> pageNumbers "1,3,5" (only those pages); download icon on each page = that page as an image,
+    // made in the browser at the chosen format/dpi (not GIF)
+    pagePick: 'pageNumbers', pageDownload: true,
     fixed: { singleOrMultiple: 'multiple', colorType: 'color' },
     fields: [
       { key: 'imageFormat', label: 'Định dạng', type: 'segment', value: 'png',
@@ -56,6 +90,7 @@ export const TOOLS = [
     id: 'img2pdf', group: 'Chuyển đổi', name: 'Ảnh sang PDF', icon: 'topdf',
     desc: 'Gom nhiều ảnh (JPG, PNG…) thành một file PDF, mỗi ảnh một trang.',
     path: 'convert/img/pdf', accept: 'image', together: true, min: 1, suffix: 'tu_anh',
+    imagePreview: 'fitOption', // ImagePreview.jsx: the PDF pages these images will become, for the chosen page size
     fixed: { colorType: 'color', autoRotate: 'false' },
     fields: [
       { key: 'fitOption', label: 'Khổ trang', type: 'select', value: 'fitDocumentToImage',
@@ -84,6 +119,7 @@ export const TOOLS = [
     id: 'watermark', group: 'Bảo mật', name: 'Đóng dấu chữ', icon: 'stamp',
     desc: 'In chìm một dòng chữ lên mọi trang (vd: tên bạn, “Bản nháp”).',
     path: 'security/add-watermark', accept: 'pdf', suffix: 'dong_dau',
+    paint: (v) => (v.watermarkText.trim() ? watermarkPaint(v) : null), // live preview drawn on the page thumbnails
     fixed: { watermarkType: 'text', alphabet: 'roman', widthSpacer: '50', heightSpacer: '50', customColor: '#9AA2C2',
       convertPDFToImage: 'false' },
     fields: [

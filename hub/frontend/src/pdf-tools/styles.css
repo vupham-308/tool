@@ -293,3 +293,30 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
   width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface);
 }
 .range-note { grid-column: 1 / -1; }
+
+/* quick actions on the page thumbnails of the file list (PagePreview) */
+.pp .pe-frame { aspect-ratio: 1 / 1.414; }
+.pp .pe-tick { width: 26px; height: 26px; top: 4px; left: 4px; }
+.pp .pe-tick input { width: 15px; height: 15px; }
+.pp .pe-acts { top: 4px; right: 4px; }
+.pp .pe-act { width: 26px; height: 26px; }
+.pp .pe-zoom { width: 30px; height: 30px; }
+.pp .pe-act[disabled] { opacity: .5; cursor: default; }
+.pp-picked { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 10px; font-size: 13px; }
+.pp-picked > span { font-weight: 600; color: var(--accent-text, var(--accent)); }
+.pp-picked .ib { width: 26px; height: 26px; }
+.pe-lb-tick { cursor: pointer; }
+.pe-lb-tick input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+/* "Ảnh sang PDF": preview of the output pages */
+.ip { display: grid; gap: 8px; margin-top: -4px; }
+.ip-head { font-size: 13px; font-weight: 500; color: var(--muted); }
+.ip-pages { list-style: none; margin: 0; padding: 0; display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; align-items: end; }
+.ip-pages li { flex: none; display: grid; gap: 4px; justify-items: center; }
+.ip-page {
+  display: block; overflow: hidden; background: #fff;
+  border-radius: 4px; box-shadow: 0 1px 3px rgb(0 0 0 / .3);
+}
+.ip-page img { display: block; width: 100%; height: 100%; }
+.ip-page.maintainAspectRatio img { object-fit: contain; }
+.ip-page.fillPage img, .ip-page.fitDocumentToImage img { object-fit: fill; }

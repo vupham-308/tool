@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import Icon from './Icon.jsx';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -20,10 +21,23 @@ export const readError = (e) => (e?.name === 'PasswordException'
 /**
  * Page n of a pdf.js document drawn on a canvas, width css px, turned by rot degrees (on top of the page's own
  * rotation). height: also fit in this many css px (big view). lazy: draw only once it scrolls into view.
+ * paint(ctx, pxPerPt, widthPt, heightPt): drawn on top of the page (e.g. a watermark preview); a new paint redraws
+ * from a kept copy of the page, without rendering the PDF again.
  */
-export function PageImage({ doc, n, width, height, rot = 0, lazy = true, className = 'pp-sheet' }) {
+export function PageImage({ doc, n, width, height, rot = 0, lazy = true, className = 'pp-sheet', paint }) {
   const box = useRef(null);
   const [state, setState] = useState('wait'); // wait | done | fail
+  const drawn = useRef(null); // { canvas, base, k, w, h }
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
+  const repaint = () => {
+    const d = drawn.current;
+    if (!d) return;
+    const ctx = d.canvas.getContext('2d');
+    ctx.drawImage(d.base, 0, 0);
+    if (paintRef.current) { ctx.save(); paintRef.current(ctx, d.k, d.w, d.h); ctx.restore(); }
+  };
+  useEffect(repaint, [paint]);
 
   useEffect(() => {
     const el = box.current;
@@ -49,6 +63,12 @@ export function PageImage({ doc, n, width, height, rot = 0, lazy = true, classNa
         if (gone) return;
         el.querySelector('canvas')?.remove();
         el.prepend(canvas);
+        const base = document.createElement('canvas');
+        base.width = canvas.width;
+        base.height = canvas.height;
+        base.getContext('2d').drawImage(canvas, 0, 0);
+        drawn.current = { canvas, base, k: vp.width / vp1.width, w: vp1.width, h: vp1.height };
+        repaint();
         setState('done');
       } catch (e) {
         if (!gone && e?.name !== 'RenderingCancelledException') setState('fail');
@@ -67,12 +87,110 @@ export function PageImage({ doc, n, width, height, rot = 0, lazy = true, classNa
   return <div className={className + ' ' + state} ref={box}>{state === 'fail' && <span>Lỗi</span>}</div>;
 }
 
-/** Page thumbnails of one PDF: one row (as many pages as fit), "Xem tất cả N trang" shows the rest. */
-export default function PagePreview({ file }) {
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+
+/**
+ * Page n drawn at dpi and encoded in the browser (no server): returns a Blob, or throws. GIF is not encodable here.
+ * A browser that refuses so big a canvas (Safari: ~16.7 M pixels, an A4 page above ~420 dpi) gets a smaller image.
+ */
+export async function pageToImage(doc, n, dpi, format) {
+  try {
+    return await drawPage(doc, n, dpi, format, Infinity);
+  } catch {
+    return drawPage(doc, n, dpi, format, 16_000_000);
+  }
+}
+
+async function drawPage(doc, n, dpi, format, max) {
+  const page = await doc.getPage(n);
+  let scale = dpi / 72;
+  const vp1 = page.getViewport({ scale: 1 });
+  if (vp1.width * vp1.height * scale * scale > max) scale = Math.sqrt(max / (vp1.width * vp1.height));
+  const vp = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.floor(vp.width);
+  canvas.height = Math.floor(vp.height);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  const blob = await new Promise((ok) => canvas.toBlob(ok, MIME[format] || 'image/png', 0.92));
+  canvas.width = canvas.height = 0; // free the memory now
+  if (!blob) throw new Error('canvas');
+  return blob;
+}
+
+/**
+ * Big view of pages: page fitted between the top bar and a strip of all pages, ← → and Esc keys.
+ * pages: [{ key, src, n, rot }], docs: src -> pdf.js document, actions(page): extra buttons in the top bar.
+ */
+export function PageViewer({ docs, pages, at, onGo, onClose, actions, paint }) {
+  const page = pages[at];
+  const close = useRef(null);
+  const strip = useRef(null);
+  const area = useRef(null);
+  const [fit, setFit] = useState(null);
+  useEffect(() => {
+    const key = (e) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowLeft' && at > 0) onGo(at - 1);
+      else if (e.key === 'ArrowRight' && at < pages.length - 1) onGo(at + 1);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [at, pages.length, onGo, onClose]);
+  useEffect(() => { close.current?.focus(); }, []);
+  useEffect(() => {
+    strip.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [at]);
+  useEffect(() => {
+    const el = area.current;
+    const ro = new ResizeObserver(() => setFit({ w: Math.min(1000, el.clientWidth), h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const out = (e) => { if (e.target === e.currentTarget) onClose(); };
+  return (
+    <div className="pe-lb" role="dialog" aria-modal="true" aria-label={`Trang ${at + 1}`} onClick={out}>
+      <div className="pe-lb-bar">
+        <span className="mono">Trang {at + 1} / {pages.length}</span>
+        {actions?.(page, at)}
+        <button type="button" className="pe-act" ref={close} onClick={onClose} aria-label="Đóng" title="Đóng (Esc)"><Icon name="x" size={18} /></button>
+      </div>
+      <button type="button" className="pe-lb-nav prev" disabled={at === 0} onClick={() => onGo(at - 1)} aria-label="Trang trước"><Icon name="left" size={22} /></button>
+      <div className="pe-lb-page" ref={area} onClick={out}>
+        {fit && <PageImage key={page.key} doc={docs[page.src]} n={page.n} width={fit.w} height={fit.h} rot={page.rot || 0} lazy={false} className="pe-lb-sheet" paint={paint} />}
+      </div>
+      <button type="button" className="pe-lb-nav next" disabled={at === pages.length - 1} onClick={() => onGo(at + 1)} aria-label="Trang sau"><Icon name="right" size={22} /></button>
+      <ol className="pe-strip" ref={strip} aria-label="Các trang">
+        {pages.map((p, i) => (
+          <li key={p.key}>
+            <button type="button" aria-current={i === at ? 'true' : undefined} onClick={() => onGo(i)} aria-label={`Trang ${i + 1}`}>
+              <PageImage doc={docs[p.src]} n={p.n} width={56} rot={p.rot || 0} paint={paint} />
+              <span>{i + 1}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
+ * Page thumbnails of one PDF: one row (as many pages as fit), "Xem tất cả N trang" shows the rest.
+ * Every page has a magnifier (big view). Optional quick actions:
+ *   picked / onPick(n)   tick boxes (1-based page numbers)
+ *   download             { format, dpi, name } -> download icon: that page as an image, made in the browser
+ *   paint                drawn over every page (preview of the result, e.g. the watermark)
+ */
+export default function PagePreview({ file, picked, onPick, onPickAll, download, paint }) {
   const [doc, setDoc] = useState(null);
   const [err, setErr] = useState('');
   const [all, setAll] = useState(false);
   const [cols, setCols] = useState(6);
+  const [zoom, setZoom] = useState(null);
+  const [saving, setSaving] = useState(0);
+  const [note, setNote] = useState('');
   const list = useRef(null);
 
   useEffect(() => {
@@ -98,20 +216,88 @@ export default function PagePreview({ file }) {
 
   const total = doc.numPages;
   const shown = all ? total : Math.min(cols, total);
+  const pages = Array.from({ length: total }, (_, i) => ({ key: i + 1, src: 0, n: i + 1 }));
+  const nPicked = picked?.size || 0;
+  const canSave = download && MIME[download.format];
+
+  const save = async (n) => {
+    if (!canSave) return;
+    setSaving(n);
+    setNote('');
+    try {
+      const blob = await pageToImage(doc, n, download.dpi, download.format);
+      const ext = download.format === 'jpeg' ? 'jpg' : download.format;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${download.name}_trang_${n}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    } catch {
+      setNote(`Không tạo được ảnh trang ${n} trên trình duyệt này. Dùng nút chuyển bên dưới.`);
+    }
+    setSaving(0);
+  };
+  const saveBtn = (n, size) => download && (
+    <button type="button" className="pe-act" disabled={!canSave || saving === n} onClick={() => save(n)}
+      aria-label={`Tải ảnh trang ${n}`}
+      title={canSave ? `Tải ngay trang ${n} thành ảnh ${download.format.toUpperCase()} ${download.dpi} dpi` : 'GIF: dùng nút chuyển bên dưới'}>
+      <Icon name={saving === n ? 'busy' : 'download'} size={size} />
+    </button>
+  );
+
   return (
     <div className="pp">
+      {onPick && nPicked > 0 && (
+        <div className="pp-picked">
+          <label className="check">
+            <input type="checkbox" checked={nPicked === total} ref={(el) => { if (el) el.indeterminate = nPicked < total; }}
+              onChange={() => onPickAll(nPicked === total ? [] : pages.map((p) => p.n))} />
+            Chọn tất cả
+          </label>
+          <span>Chỉ chuyển {nPicked} / {total} trang đã chọn</span>
+          <button type="button" className="ib" onClick={() => onPickAll([])} aria-label="Bỏ chọn" title="Bỏ chọn"><Icon name="x" size={15} /></button>
+        </div>
+      )}
       <ol className="pp-pages" ref={list}>
-        {Array.from({ length: shown }, (_, i) => (
-          <li key={i} className="pp-page">
-            <PageImage doc={doc} n={i + 1} width={110} />
-            <span className="pp-n">{i + 1}</span>
-          </li>
-        ))}
+        {pages.slice(0, shown).map((p, i) => {
+          const on = !!picked?.has(p.n);
+          return (
+            <li key={p.key} className={'pe-page pp-page' + (on ? ' picked' : '')}>
+              <div className={'pe-frame' + (nPicked ? ' picking' : '')}>
+                <PageImage doc={doc} n={p.n} width={110} paint={paint} />
+                {onPick && (
+                  <label className="pe-tick" title={on ? 'Bỏ chọn' : 'Chỉ chuyển các trang được chọn'}>
+                    <input type="checkbox" checked={on} onChange={() => onPick(p.n)} aria-label={`Chọn trang ${p.n}`} />
+                  </label>
+                )}
+                <button type="button" className="pe-zoom" onClick={() => setZoom(i)} aria-label={`Xem lớn trang ${p.n}`}><Icon name="search" size={15} /></button>
+                {download && <div className="pe-acts">{saveBtn(p.n, 14)}</div>}
+              </div>
+              <span className="pp-n">{p.n}</span>
+            </li>
+          );
+        })}
       </ol>
       {total > cols && (
         <button type="button" className="pp-more" onClick={() => setAll((v) => !v)} aria-expanded={all}>
           {all ? 'Thu gọn' : `Xem tất cả ${total} trang`}
         </button>
+      )}
+      {note && <p className="warn" role="status">{note}</p>}
+      {zoom != null && (
+        <PageViewer docs={{ 0: doc }} pages={pages} at={zoom} onGo={setZoom} onClose={() => setZoom(null)} paint={paint}
+          actions={(pg) => (
+            <>
+              {onPick && (
+                <label className="pe-act pe-lb-tick" title="Chọn trang">
+                  <input type="checkbox" checked={!!picked?.has(pg.n)} onChange={() => onPick(pg.n)} aria-label={`Chọn trang ${pg.n}`} />
+                </label>
+              )}
+              {saveBtn(pg.n, 18)}
+            </>
+          )} />
       )}
     </div>
   );

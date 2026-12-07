@@ -17,11 +17,11 @@ const base = (name) => name.replace(/\.[^.]+$/, '');
  * Runs one tool on files (one request). values: the user's options. Returns { blob, name }.
  * Throws Error with a Vietnamese message.
  */
-export async function runTool(tool, files, values) {
+export async function runTool(tool, files, values, extra = {}) {
   const fd = new FormData();
   for (const f of files) fd.append('fileInput', f, f.name);
   const put = (k, v) => (Array.isArray(v) ? v : [v]).forEach((x) => fd.append(k, String(x)));
-  for (const [k, v] of Object.entries(tool.fixed || {})) put(k, v);
+  for (const [k, v] of Object.entries({ ...tool.fixed, ...extra })) put(k, v);
   for (const field of tool.fields) {
     const v = values[field.key];
     if (v === '' || v == null) continue;

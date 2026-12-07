@@ -3,6 +3,7 @@ import { readAuth } from '../shared/auth.js';
 import { downloadBlob, runTool } from './api.js';
 import Icon from './Icon.jsx';
 import PagePreview from './PagePreview.jsx';
+import ImagePreview from './ImagePreview.jsx';
 // pdf-lib (~200 KB) loads only when "Sửa PDF" is opened
 const EditPdf = lazy(() => import('./EditPdf.jsx'));
 import { ACCEPT, defaults, GROUPS, TOOLS } from './tools.js';
@@ -137,6 +138,13 @@ export default function App() {
     [next[i], next[i + d]] = [next[i + d], next[i]];
     return next;
   });
+  const imageFiles = useMemo(() => files.map((x) => x.file), [filesBy, tool.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickPages = (id, change) => setFiles((prev) => prev.map((x) => {
+    if (x.id !== id) return x;
+    const s = new Set(x.pages);
+    change(s);
+    return { ...x, pages: s };
+  }));
   const drop = (id) => setFiles((prev) => prev.filter((x) => x.id !== id));
 
   const missing = useMemo(() => tool.fields.find((f) => f.required && (Array.isArray(values[f.key]) ? !values[f.key].length : !String(values[f.key] ?? '').trim())), [tool, values]);
@@ -146,6 +154,8 @@ export default function App() {
     : files.length < need ? (need > 1 ? `Chọn ít nhất ${need} ${accept.word}.` : `Chọn ${accept.word} cần xử lý.`)
       : missing ? `Điền “${missing.label}”.` : '';
 
+  // Live preview drawn over the page thumbnails (watermark); same function while the options do not change
+  const paint = useMemo(() => tool.paint?.(values) || undefined, [tool, JSON.stringify(values)]); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = (id, p) => setResults((prev) => prev.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
   const addLocal = ({ name, blob, pages }) => {
@@ -158,15 +168,17 @@ export default function App() {
     setBusy(true);
     const t = tool;
     const v = { ...values };
-    const batches = t.together ? [files.map((x) => x.file)] : files.map((x) => [x.file]);
+    // Ticked pages (tools with pagePick): only those pages of that file, e.g. pageNumbers=1,3,5
+    const pagesOf = (x) => (t.pagePick && x.pages?.size ? { [t.pagePick]: [...x.pages].sort((a, b) => a - b).join(',') } : {});
+    const batches = t.together ? [{ files: files.map((x) => x.file), extra: {} }] : files.map((x) => ({ files: [x.file], extra: pagesOf(x) }));
     setFiles([]);
     setWarn('');
-    for (const batch of batches) {
+    for (const { files: batch, extra } of batches) {
       const id = nextId++;
       const label = t.together ? `${t.name}: ${batch.length} file` : batch[0].name;
       setResults((prev) => [{ id, name: label, tool: t.name, status: 'busy', meta: t.slow ? 'Đang xử lý, có thể mất vài phút…' : 'Đang xử lý…' }, ...prev]);
       try {
-        const r = await runTool(t, batch, v);
+        const r = await runTool(t, batch, v, extra);
         patch(id, { status: 'done', name: r.name, blob: r.blob, meta: `${t.name} · ${kb(r.blob.size)}` });
       } catch (ex) {
         patch(id, { status: 'fail', meta: ex.message });
@@ -255,10 +267,19 @@ export default function App() {
                       </>
                     )}
                     <button type="button" className="ib" onClick={() => drop(x.id)} aria-label={'Bỏ “' + x.file.name + '”'}><Icon name="x" size={16} /></button>
-                    {isPdf(x.file) && <PagePreview file={x.file} />}
+                    {isPdf(x.file) && (
+                      <PagePreview file={x.file} paint={paint}
+                        picked={tool.pagePick ? x.pages : undefined}
+                        onPick={tool.pagePick ? (n) => pickPages(x.id, (s) => { if (s.has(n)) s.delete(n); else s.add(n); }) : undefined}
+                        onPickAll={(list) => pickPages(x.id, (s) => { s.clear(); list.forEach((n) => s.add(n)); })}
+                        download={tool.pageDownload ? { format: values.imageFormat, dpi: values.dpi, name: x.file.name.replace(/\.[^.]+$/, '') } : undefined} />
+                    )}
                   </li>
                 ))}
               </ol>
+            )}
+            {tool.imagePreview && files.length > 0 && (
+              <ImagePreview files={imageFiles} fit={values[tool.imagePreview]} />
             )}
 
             {tool.fields.length > 0 && (

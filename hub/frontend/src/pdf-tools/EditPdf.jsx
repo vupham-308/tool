@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { degrees, PDFDocument } from 'pdf-lib';
 import Icon from './Icon.jsx';
-import { openPdf, PageImage, readError } from './PagePreview.jsx';
+import { openPdf, PageImage, PageViewer, readError } from './PagePreview.jsx';
 import { ACCEPT } from './tools.js';
 
 // "Sửa PDF": everything happens in the browser (pdf.js draws the pages, pdf-lib writes the new file),
@@ -61,59 +61,6 @@ function PageCard({ doc, page, no, picked, picking, onPick, onRotate, onDelete, 
       </div>
       <span className="pp-n">{no}</span>
     </li>
-  );
-}
-
-function Zoom({ docs, pages, at, onGo, onClose, onRotate, onDelete }) {
-  const page = pages[at];
-  const ref = useRef(null);
-  useEffect(() => {
-    const key = (e) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft' && at > 0) onGo(at - 1);
-      else if (e.key === 'ArrowRight' && at < pages.length - 1) onGo(at + 1);
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [at, pages.length, onGo, onClose]);
-  useEffect(() => { ref.current?.focus(); }, []);
-  const strip = useRef(null);
-  useEffect(() => {
-    strip.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  }, [at]);
-  // The page fits the space left between the top bar and the page strip (measured, so no scroll bar)
-  const area = useRef(null);
-  const [fit, setFit] = useState(null);
-  useEffect(() => {
-    const el = area.current;
-    const ro = new ResizeObserver(() => setFit({ w: Math.min(1000, el.clientWidth), h: el.clientHeight }));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return (
-    <div className="pe-lb" role="dialog" aria-modal="true" aria-label={`Trang ${at + 1}`} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="pe-lb-bar">
-        <span className="mono">Trang {at + 1} / {pages.length}</span>
-        <button type="button" className="pe-act" onClick={() => onRotate(page.key)} aria-label="Xoay trang" title="Xoay phải 90°"><Icon name="rotate" size={18} /></button>
-        <DelBtn key={page.key} label="Xoá trang" size={18} onDelete={() => onDelete(page.key)} />
-        <button type="button" className="pe-act" ref={ref} onClick={onClose} aria-label="Đóng" title="Đóng (Esc)"><Icon name="x" size={18} /></button>
-      </div>
-      <button type="button" className="pe-lb-nav prev" disabled={at === 0} onClick={() => onGo(at - 1)} aria-label="Trang trước"><Icon name="left" size={22} /></button>
-      <div className="pe-lb-page" ref={area} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        {fit && <PageImage key={page.key} doc={docs[page.src]} n={page.n} width={fit.w} height={fit.h} rot={page.rot} lazy={false} className="pe-lb-sheet" />}
-      </div>
-      <button type="button" className="pe-lb-nav next" disabled={at === pages.length - 1} onClick={() => onGo(at + 1)} aria-label="Trang sau"><Icon name="right" size={22} /></button>
-      <ol className="pe-strip" ref={strip} aria-label="Các trang">
-        {pages.map((p, i) => (
-          <li key={p.key}>
-            <button type="button" aria-current={i === at ? 'true' : undefined} onClick={() => onGo(i)} aria-label={`Trang ${i + 1}`}>
-              <PageImage doc={docs[p.src]} n={p.n} width={56} rot={p.rot} />
-              <span>{i + 1}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </div>
   );
 }
 
@@ -328,8 +275,14 @@ export default function EditPdf({ tool, onDone }) {
       </div>
 
       {zoom != null && visible[zoom] && (
-        <Zoom docs={Object.fromEntries(Object.entries(srcs).map(([k, v]) => [k, v.doc]))} pages={visible} at={zoom}
-          onGo={setZoom} onClose={() => setZoom(null)} onRotate={rotate} onDelete={remove} />
+        <PageViewer docs={Object.fromEntries(Object.entries(srcs).map(([k, v]) => [k, v.doc]))} pages={visible} at={zoom}
+          onGo={setZoom} onClose={() => setZoom(null)}
+          actions={(page) => (
+            <>
+              <button type="button" className="pe-act" onClick={() => rotate(page.key)} aria-label="Xoay trang" title="Xoay phải 90°"><Icon name="rotate" size={18} /></button>
+              <DelBtn key={page.key} label="Xoá trang" size={18} onDelete={() => remove(page.key)} />
+            </>
+          )} />
       )}
     </>
   );

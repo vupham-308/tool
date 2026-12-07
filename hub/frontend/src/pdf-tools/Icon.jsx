@@ -20,6 +20,7 @@ const P = {
   edit: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4" /><path d="M14 3v5h5" /><path d="m17.5 12.5 3 3L14 22h-3v-3z" /></>,
   left: <path d="m15 6-6 6 6 6" />,
   right: <path d="m9 6 6 6-6 6" />,
+  busy: <path d="M12 3a9 9 0 1 0 9 9" />,
   download: <><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></>,
 };
 
