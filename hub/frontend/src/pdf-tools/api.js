@@ -1,7 +1,7 @@
 import { authFetch } from '../shared/auth.js';
 
 const EXT = {
-  'application/pdf': 'pdf', 'application/zip': 'zip', 'application/x-zip-compressed': 'zip', 'image/png': 'png', 'image/jpeg': 'jpg',
+  'application/pdf': 'pdf', 'application/json': 'json', 'text/javascript': 'js', 'application/javascript': 'js', 'application/zip': 'zip', 'application/x-zip-compressed': 'zip', 'image/png': 'png', 'image/jpeg': 'jpg',
   'text/plain': 'txt', 'text/markdown': 'md', 'text/html': 'html', 'text/csv': 'csv', 'application/xml': 'xml', 'text/xml': 'xml',
   'application/epub+zip': 'epub', 'application/vnd.amazon.ebook': 'azw3',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
@@ -37,14 +37,18 @@ const base = (name) => name.replace(/\.[^.]+$/, '');
 export async function runTool(tool, files, values, extra = {}) {
   const fd = new FormData();
   for (const f of files) { const s = asSent(f); fd.append('fileInput', s, s.name); }
-  const put = (k, v) => (Array.isArray(v) ? v : [v]).forEach((x) => fd.append(k, String(x)));
+  // Extra files of a field (image, certificate, attachments) go as file parts, everything else as text
+  const put = (k, v) => (Array.isArray(v) ? v : [v]).forEach((x) => (x instanceof Blob ? fd.append(k, x, x.name || k) : fd.append(k, String(x))));
   // path / fixed may depend on the options (one tool, several Stirling endpoints) or on the file
   const path = typeof tool.path === 'function' ? tool.path(values, files[0]) : tool.path;
   const fixed = typeof tool.fixed === 'function' ? tool.fixed(values, files[0]) : tool.fixed;
   for (const [k, v] of Object.entries({ ...fixed, ...extra })) put(k, v);
   for (const field of tool.fields) {
     const v = values[field.key];
-    if (field.omit || v === '' || v == null) continue;
+    if (field.omit || (field.when && !field.when(values))) continue;
+    // Checkboxes that are each a true/false parameter (e.g. preventPrinting)
+    if (field.flags) { field.options.forEach(([k]) => put(k, String((v || []).includes(k)))); continue; }
+    if (v === '' || v == null || (Array.isArray(v) && !v.length && field.type === 'file')) continue;
     put(field.key, field.send ? field.send(v) : v);
   }
 

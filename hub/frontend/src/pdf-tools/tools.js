@@ -40,13 +40,137 @@ function watermarkPaint(v) {
   };
 }
 
+// ---------- helpers of the Bảo mật / Tiện ích tools ----------
+
+// "Tự bôi đen": kinds of personal data, as patterns (Java regex, the server's)
+const REDACT = {
+  email: ['Email', '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}'],
+  phone: ['Số điện thoại', '(?:\\+84|\\b0)(?:[ .-]?\\d){9,10}\\b'],
+  id: ['Số CCCD, CMND', '\\b(?:\\d{12}|\\d{9})\\b'],
+  card: ['Số thẻ ngân hàng', '\\b(?:\\d[ -]?){15}\\d\\b'],
+  url: ['Link web', 'https?://\\S+'],
+};
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Typed words (escaped, one per line) + the ticked kinds, one pattern per line. */
+function redactList(v) {
+  const words = (v.words || '').split('\n').map((s) => s.trim()).filter(Boolean).map(escapeRe);
+  return [...words, ...(v.kinds || []).map((k) => REDACT[k][1])].join('\n');
+}
+const hexToInt = (h) => String(parseInt(h.replace('#', ''), 16));
+const keepInfo = (v) => v.deleteAll !== 'true';
+/** "Sửa thông tin file": the current title, author… of the file (read in the browser) */
+async function readInfo(file) {
+  const { openPdf } = await import('./PagePreview.jsx');
+  const { doc, destroy } = await openPdf(file);
+  try {
+    const { info } = await doc.getMetadata();
+    return { title: info?.Title || '', author: info?.Author || '', subject: info?.Subject || '', keywords: info?.Keywords || '',
+      creator: info?.Creator || '', producer: info?.Producer || '' };
+  } finally { destroy(); }
+}
+
 export const TOOLS = [
   {
     // Done in the browser (EditPdf.jsx, pdf.js + pdf-lib): no Stirling endpoint, no sign-in needed.
     // Covers merging (add more files), splitting (save the ticked pages), deleting and rotating pages
-    id: 'edit', group: 'Chỉnh sửa', name: 'Sửa PDF', icon: 'edit', local: true,
-    desc: 'Xem từng trang, xoá, xoay, gộp thêm file khác rồi lưu thành file mới.',
+    id: 'edit', group: 'Chỉnh sửa', name: 'Sửa PDF', icon: 'edit', editor: true,
+    desc: 'Xem từng trang, xoá, xoay, cắt lề, tách, gộp thêm file khác rồi lưu thành file mới.',
     accept: 'pdf', fields: [],
+  },
+
+  // "Trang và bố cục": `run` = op of pdfOps.js, done in the browser (no server, no sign-in). The result is shown
+  // under the options while they change (first file)
+  {
+    id: 'pagenum', group: 'Trang và bố cục', name: 'Đánh số trang', icon: 'hash', run: 'pagenum',
+    desc: 'Thêm số trang vào góc hoặc giữa lề. Tick trang để chỉ đánh số các trang đó.',
+    accept: 'pdf', suffix: 'so_trang', pagePick: 'pages',
+    fields: [
+      { key: 'pos', label: 'Vị trí', type: 'corner', value: 'bc',
+        options: [['bl', 'Dưới trái'], ['bc', 'Dưới giữa'], ['br', 'Dưới phải'], ['tl', 'Trên trái'], ['tc', 'Trên giữa'], ['tr', 'Trên phải']] },
+      { key: 'style', label: 'Kiểu', type: 'segment', value: 'n',
+        options: [['n', '1'], ['of', '1 / 10'], ['dash', '- 1 -']] },
+      { key: 'start', label: 'Trang đầu mang số', type: 'number', value: '1', min: 0 },
+      { key: 'size', label: 'Cỡ chữ', type: 'range', value: 11, min: 8, max: 24, step: 1, unit: ' pt' },
+      { key: 'skipFirst', label: 'Không đánh số trang đầu (trang bìa)', type: 'toggle', value: 'false' },
+    ],
+  },
+  {
+    id: 'nup', group: 'Trang và bố cục', name: 'Nhiều trang trên một tờ', icon: 'grid', run: 'nup',
+    desc: 'Thu nhỏ rồi xếp nhiều trang lên một tờ để in tiết kiệm giấy.',
+    accept: 'pdf', suffix: 'nhieu_trang',
+    fields: [
+      { key: 'per', label: 'Số trang mỗi tờ', type: 'segment', value: '4',
+        options: [['2', '2'], ['4', '4'], ['6', '6'], ['9', '9'], ['16', '16']] },
+      { key: 'sheet', label: 'Khổ giấy', type: 'segment', value: 'A4', options: [['A4', 'A4'], ['A3', 'A3']] },
+      { key: 'border', label: 'Kẻ khung quanh mỗi trang', type: 'toggle', value: 'true' },
+    ],
+  },
+  {
+    id: 'fit', group: 'Trang và bố cục', name: 'Đổi khổ trang', icon: 'resize', run: 'fit',
+    desc: 'Đưa mọi trang về cùng một khổ giấy, giữ nguyên tỉ lệ, căn giữa.',
+    accept: 'pdf', suffix: 'doi_kho',
+    fields: [
+      { key: 'size', label: 'Khổ giấy', type: 'segment', value: 'A4', options: [['A3', 'A3'], ['A4', 'A4'], ['A5', 'A5'], ['Letter', 'Letter']] },
+      { key: 'orient', label: 'Hướng', type: 'segment', value: 'auto',
+        options: [['auto', 'Theo trang', 'Trang ngang giữ ngang, trang dọc giữ dọc'], ['portrait', 'Dọc'], ['landscape', 'Ngang']] },
+    ],
+  },
+  {
+    id: 'booklet', group: 'Trang và bố cục', name: 'Sắp trang in sách', icon: 'book', run: 'booklet',
+    desc: 'Sắp lại thứ tự, mỗi mặt giấy 2 trang. In 2 mặt (lật theo cạnh ngắn), gấp đôi xấp giấy là thành cuốn sách.',
+    accept: 'pdf', suffix: 'in_sach',
+    fields: [
+      { key: 'sheet', label: 'Khổ giấy in', type: 'segment', value: 'A4',
+        options: [['A4', 'A4', 'Trang thu nhỏ còn khổ A5'], ['A3', 'A3', 'Trang A4 giữ nguyên cỡ']] },
+    ],
+  },
+  {
+    id: 'sections', group: 'Trang và bố cục', name: 'Cắt trang thành ô', icon: 'split', run: 'sections',
+    desc: 'Chia mỗi trang thành nhiều trang nhỏ, ví dụ bản scan 2 trang sách trên một mặt giấy.',
+    accept: 'pdf', suffix: 'cat_o',
+    fields: [
+      { key: 'cols', label: 'Chia theo chiều ngang', type: 'segment', value: '2', options: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] },
+      { key: 'rows', label: 'Chia theo chiều dọc', type: 'segment', value: '1', options: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] },
+    ],
+  },
+  {
+    id: 'poster', group: 'Trang và bố cục', name: 'In poster', icon: 'poster', run: 'poster',
+    desc: 'Phóng to mỗi trang ra nhiều tờ giấy, in rồi ghép lại thành poster.',
+    accept: 'pdf', suffix: 'poster',
+    fields: [
+      { key: 'cols', label: 'Rộng bao nhiêu tờ', type: 'segment', value: '2', options: [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']] },
+      { key: 'paper', label: 'Khổ giấy in', type: 'segment', value: 'A4', options: [['A4', 'A4'], ['A3', 'A3']] },
+    ],
+  },
+  {
+    id: 'longpage', group: 'Trang và bố cục', name: 'Gộp thành 1 trang dài', icon: 'long', run: 'longpage',
+    desc: 'Nối mọi trang thành một trang dài, đọc cuộn liền như trang web.',
+    accept: 'pdf', suffix: 'trang_dai', fields: [],
+  },
+  {
+    id: 'overlay', group: 'Trang và bố cục', name: 'Chồng 2 PDF', icon: 'layers', run: 'overlay',
+    desc: 'Đặt trang của file thứ 2 (mẫu tiêu đề, khung, hình nền) dưới hoặc trên mọi trang của file thứ nhất.',
+    accept: 'pdf', suffix: 'chong', together: true, min: 2, max: 2, roles: ['File chính', 'Lớp chồng'],
+    fields: [
+      { key: 'place', label: 'Lớp chồng nằm', type: 'segment', value: 'under',
+        options: [['under', 'Dưới', 'Làm nền, chữ của file chính nằm trên'], ['over', 'Trên', 'Đè lên nội dung file chính']] },
+      { key: 'repeat', label: 'Lớp chồng có nhiều trang', type: 'segment', value: 'first',
+        options: [['first', 'Trang 1', 'Trang 1 của lớp chồng cho mọi trang'], ['cycle', 'Lần lượt', 'Trang 1 cho trang 1, trang 2 cho trang 2…']] },
+    ],
+  },
+  {
+    id: 'autorotate', group: 'Trang và bố cục', name: 'Tự xoay trang cho thẳng', icon: 'rotate',
+    desc: 'Máy chủ nhận ra trang nào bị ngược, nằm ngang (thường gặp ở bản scan) rồi xoay lại cho thẳng.',
+    path: 'misc/auto-rotate-pdf', accept: 'pdf', suffix: 'xoay_thang', slow: true,
+    fixed: { detectionMode: 'auto', inferUndetected: 'true' }, fields: [],
+  },
+  {
+    id: 'toc', group: 'Trang và bố cục', name: 'Sửa mục lục', icon: 'list',
+    desc: 'Sửa mục lục (bookmark) hiện ở thanh bên của trình đọc PDF: tên chương và trang bắt đầu.',
+    path: 'general/edit-table-of-contents', accept: 'pdf', suffix: 'muc_luc',
+    fields: [
+      { key: 'bookmarkData', label: 'Mục lục', type: 'toc', value: '[]' },
+    ],
   },
   {
     id: 'compress', group: 'Tối ưu', name: 'Nén PDF', icon: 'compress',
@@ -208,8 +332,15 @@ export const TOOLS = [
     desc: 'Khoá file PDF: phải nhập mật khẩu mới mở được.',
     path: 'security/add-password', accept: 'pdf', suffix: 'co_mat_khau',
     fixed: { keyLength: '256' },
+    check: (v) => (!v.password && !v.ownerPassword ? 'mật khẩu mở file hoặc mật khẩu quyền' : v.limits.length && !v.ownerPassword ? 'mật khẩu quyền (để chặn in, chép…)' : null),
     fields: [
-      { key: 'password', label: 'Mật khẩu mở file', type: 'password', required: true, autocomplete: 'new-password' },
+      { key: 'password', label: 'Mật khẩu mở file', type: 'password', autocomplete: 'new-password',
+        hint: 'Để trống nếu ai cũng mở được, chỉ giới hạn quyền bên dưới.' },
+      { key: 'limits', label: 'Chặn', type: 'checks', flags: true, value: [],
+        options: [['preventPrinting', 'In'], ['preventExtractContent', 'Chép chữ, ảnh'], ['preventModify', 'Sửa nội dung'],
+          ['preventModifyAnnotations', 'Thêm ghi chú'], ['preventFillInForm', 'Điền form'], ['preventAssembly', 'Thêm, xoá, xoay trang']] },
+      { key: 'ownerPassword', label: 'Mật khẩu quyền', type: 'password', autocomplete: 'new-password',
+        when: (v) => v.limits.length > 0, hint: 'Khác mật khẩu mở file. Ai có mật khẩu này thì bỏ được các chặn ở trên.' },
     ],
   },
   {
@@ -235,11 +366,197 @@ export const TOOLS = [
       { key: 'opacity', label: 'Độ đậm', type: 'range', value: 30, min: 10, max: 90, step: 5, unit: '%', send: (v) => String(v / 100) },
     ],
   },
+  {
+    id: 'autoredact', group: 'Bảo mật', name: 'Tự bôi đen', icon: 'redact',
+    desc: 'Tìm rồi xoá hẳn các chữ cần giấu (tên, số tài khoản, email, số điện thoại…), phủ ô màu lên chỗ đó.',
+    path: 'security/auto-redact', accept: 'pdf', suffix: 'boi_den',
+    // Plain words are escaped, the ticked kinds are patterns: all sent as one list of patterns
+    fixed: (v) => ({ useRegex: 'true', listOfText: redactList(v) }),
+    check: (v) => (redactList(v) ? null : 'chữ cần bôi đen hoặc chọn một loại thông tin'),
+    fields: [
+      { key: 'words', label: 'Chữ cần bôi đen (mỗi dòng một cụm)', type: 'textarea', omit: true, placeholder: 'Nguyễn Văn A\n0123456789' },
+      { key: 'kinds', label: 'Bôi đen thêm mọi', type: 'checks', omit: true, value: [],
+        options: Object.entries(REDACT).map(([k, [t]]) => [k, t]) },
+      { key: 'wholeWordSearch', label: 'Chỉ khớp nguyên từ', type: 'toggle', value: 'false' },
+      { key: 'caseSensitive', label: 'Phân biệt chữ hoa, thường', type: 'toggle', value: 'false' },
+      { key: 'redactColor', label: 'Màu ô phủ', type: 'color', value: '#000000' },
+      { key: 'convertPDFToImage', label: 'Chuyển trang thành ảnh sau khi bôi', type: 'toggle', value: 'false',
+        hint: 'Chắc chắn không còn chữ ẩn bên dưới, nhưng file nặng hơn và không chọn được chữ.' },
+    ],
+  },
+  {
+    id: 'sanitize', group: 'Bảo mật', name: 'Làm sạch file', icon: 'spark',
+    desc: 'Gỡ những thứ có thể nguy hiểm hoặc lộ thông tin trước khi gửi file cho người khác.',
+    path: 'security/sanitize-pdf', accept: 'pdf', suffix: 'lam_sach',
+    fields: [
+      { key: 'removeJavaScript', label: 'Xoá JavaScript', type: 'toggle', value: 'true' },
+      { key: 'removeEmbeddedFiles', label: 'Xoá file nhúng trong PDF', type: 'toggle', value: 'true' },
+      { key: 'removeMetadata', label: 'Xoá thông tin file (tác giả, phần mềm tạo…)', type: 'toggle', value: 'true' },
+      { key: 'removeXMPMetadata', label: 'Xoá metadata XMP', type: 'toggle', value: 'true' },
+      { key: 'removeLinks', label: 'Xoá link (web, mở file)', type: 'toggle', value: 'false' },
+      { key: 'removeFonts', label: 'Xoá font nhúng', type: 'toggle', value: 'false', hint: 'Chữ có thể hiện sai trên máy khác.' },
+    ],
+  },
+  {
+    id: 'stamp', group: 'Bảo mật', name: 'Con dấu, mã QR', icon: 'seal',
+    desc: 'Đóng một dấu chữ, ảnh (con dấu, chữ ký) hoặc mã QR ở vị trí chọn. Tick trang để chỉ đóng các trang đó.',
+    path: 'misc/add-stamp', accept: 'pdf', suffix: 'dau', pagePick: 'pageNumbers',
+    fixed: { alphabet: 'roman', customMargin: 'medium' },
+    check: (v) => (v.stampType === 'image' ? (v.stampImage ? null : 'ảnh con dấu') : v.stampText.trim() ? null : 'nội dung dấu'),
+    fields: [
+      { key: 'stampType', label: 'Loại dấu', type: 'segment', value: 'text', options: [['text', 'Chữ'], ['image', 'Ảnh'], ['qr', 'Mã QR']] },
+      { key: 'stampText', label: 'Nội dung', type: 'text', value: '', placeholder: 'vd: ĐÃ THANH TOÁN', when: (v) => v.stampType !== 'image',
+        hint: 'Dùng được @page (số trang), @total_pages, @date, @filename.' },
+      { key: 'stampImage', label: 'Ảnh con dấu, chữ ký', type: 'file', accept: 'image/png,image/jpeg,image/webp', when: (v) => v.stampType === 'image',
+        hint: 'Ảnh PNG nền trong suốt cho đẹp nhất.' },
+      { key: 'position', label: 'Vị trí', type: 'corner', value: '9',
+        options: [['7', 'Trên trái', 'tl'], ['8', 'Trên giữa', 'tc'], ['9', 'Trên phải', 'tr'], ['4', 'Giữa trái', 'ml'], ['5', 'Chính giữa', 'mc'],
+          ['6', 'Giữa phải', 'mr'], ['1', 'Dưới trái', 'bl'], ['2', 'Dưới giữa', 'bc'], ['3', 'Dưới phải', 'br']] },
+      { key: 'fontSize', label: 'Cỡ', type: 'range', value: 40, min: 10, max: 160, step: 2, unit: ' pt' },
+      { key: 'rotation', label: 'Góc xoay', type: 'range', value: 0, min: -90, max: 90, step: 5, unit: '°' },
+      { key: 'opacity', label: 'Độ đậm', type: 'range', value: 80, min: 10, max: 100, step: 5, unit: '%', send: (v) => String(v / 100) },
+      { key: 'customColor', label: 'Màu chữ', type: 'color', value: '#d0021b', when: (v) => v.stampType !== 'image' },
+    ],
+  },
+  {
+    id: 'certsign', group: 'Bảo mật', name: 'Ký số', icon: 'sign',
+    desc: 'Ký file bằng chứng thư số của bạn (file .p12/.pfx hoặc .pem). Ký sau cùng: sửa file sau khi ký sẽ làm hỏng chữ ký.',
+    path: 'security/cert-sign', accept: 'pdf', suffix: 'da_ky',
+    check: (v) => (v.certType === 'PEM' ? (v.privateKeyFile && v.certFile ? null : 'file khoá và file chứng thư') : v.p12File ? null : 'file chứng thư .p12/.pfx'),
+    fields: [
+      { key: 'certType', label: 'Loại chứng thư', type: 'segment', value: 'PKCS12', options: [['PKCS12', 'P12 / PFX'], ['PEM', 'PEM']] },
+      { key: 'p12File', label: 'File chứng thư (.p12, .pfx)', type: 'file', accept: '.p12,.pfx', when: (v) => v.certType === 'PKCS12' },
+      { key: 'privateKeyFile', label: 'File khoá riêng (.pem, .key)', type: 'file', accept: '.pem,.key', when: (v) => v.certType === 'PEM' },
+      { key: 'certFile', label: 'File chứng thư (.pem, .crt, .cer)', type: 'file', accept: '.pem,.crt,.cer,.der', when: (v) => v.certType === 'PEM' },
+      { key: 'password', label: 'Mật khẩu chứng thư', type: 'password', autocomplete: 'off', hint: 'Để trống nếu chứng thư không có mật khẩu.' },
+      { key: 'name', label: 'Tên người ký', type: 'text' },
+      { key: 'reason', label: 'Lý do ký', type: 'text', placeholder: 'vd: Phê duyệt' },
+      { key: 'location', label: 'Nơi ký', type: 'text', placeholder: 'vd: Hà Nội' },
+      { key: 'showSignature', label: 'Hiện ô chữ ký trên trang', type: 'toggle', value: 'false' },
+      { key: 'pageNumber', label: 'Trang hiện chữ ký', type: 'number', value: '1', min: 1, when: (v) => v.showSignature === 'true' },
+    ],
+  },
+  {
+    id: 'unsign', group: 'Bảo mật', name: 'Gỡ chữ ký số', icon: 'unlock',
+    desc: 'Bỏ các chữ ký số trong file (để sửa tiếp hoặc ký lại).',
+    path: 'security/remove-cert-sign', accept: 'pdf', suffix: 'bo_chu_ky', fields: [],
+  },
+  {
+    id: 'verify', group: 'Bảo mật', name: 'Kiểm tra chữ ký số', icon: 'verify',
+    desc: 'Xem file có chữ ký số không, ai ký, ký lúc nào, file có bị sửa sau khi ký không. Kết quả là báo cáo JSON, bấm con mắt để xem.',
+    path: 'security/validate-signature', accept: 'pdf', suffix: 'kiem_tra_chu_ky', fields: [],
+  },
+  {
+    id: 'info', group: 'Bảo mật', name: 'Thông tin file', icon: 'info',
+    desc: 'Mọi thông tin của file: tác giả, phần mềm tạo, font, form, quyền, mã hoá, kích thước từng trang. Kết quả là báo cáo JSON.',
+    path: 'security/get-info-on-pdf', accept: 'pdf', suffix: 'thong_tin', slow: true, fields: [],
+  },
+
+  // ---------- Tiện ích ----------
+  {
+    id: 'metadata', group: 'Tiện ích', name: 'Sửa thông tin file', icon: 'tag',
+    desc: 'Sửa tiêu đề, tác giả, chủ đề, từ khoá (hiện khi xem thuộc tính file). Ô để trống sẽ bị xoá.',
+    path: 'misc/update-metadata', accept: 'pdf', suffix: 'thong_tin_moi',
+    prefill: readInfo,
+    fields: [
+      { key: 'deleteAll', label: 'Xoá hết thông tin của file', type: 'toggle', value: 'false' },
+      { key: 'title', label: 'Tiêu đề', type: 'text', when: keepInfo },
+      { key: 'author', label: 'Tác giả', type: 'text', when: keepInfo },
+      { key: 'subject', label: 'Chủ đề', type: 'text', when: keepInfo },
+      { key: 'keywords', label: 'Từ khoá', type: 'text', when: keepInfo },
+      { key: 'creator', label: 'Phần mềm soạn', type: 'text', when: keepInfo },
+      { key: 'producer', label: 'Phần mềm tạo PDF', type: 'text', when: keepInfo },
+    ],
+  },
+  {
+    id: 'flatten', group: 'Tiện ích', name: 'Làm phẳng', icon: 'flatten',
+    desc: 'Khoá nội dung form và ghi chú vào trang: không ai sửa được nữa, in ra đúng như thấy.',
+    path: 'misc/flatten', accept: 'pdf', suffix: 'phang',
+    fields: [
+      { key: 'flattenOnlyForms', label: 'Làm phẳng', type: 'segment', value: 'true',
+        options: [['true', 'Chỉ form', 'Giữ chữ chọn được'], ['false', 'Cả trang', 'Mỗi trang thành một ảnh']] },
+      { key: 'renderDpi', label: 'Độ nét', type: 'range', value: 200, min: 100, max: 400, step: 50, unit: ' dpi', when: (v) => v.flattenOnlyForms === 'false' },
+    ],
+  },
+  {
+    id: 'repair', group: 'Tiện ích', name: 'Sửa file lỗi', icon: 'wrench',
+    desc: 'Thử cứu file PDF không mở được hoặc báo lỗi.', path: 'misc/repair', accept: 'pdf', suffix: 'da_sua_loi', slow: true,
+    failHint: 'File hỏng quá nặng, không cứu được.', fields: [],
+  },
+  {
+    id: 'extractimg', group: 'Tiện ích', name: 'Lấy ảnh trong file', icon: 'image',
+    desc: 'Lấy ra mọi ảnh có trong file PDF, đúng chất lượng gốc. Kết quả là file ZIP.',
+    path: 'misc/extract-images', accept: 'pdf', suffix: 'anh',
+    fields: [
+      { key: 'format', label: 'Định dạng', type: 'segment', value: 'png', options: [['png', 'PNG'], ['jpeg', 'JPG'], ['gif', 'GIF']] },
+    ],
+  },
+  {
+    id: 'scans', group: 'Tiện ích', name: 'Tách ảnh scan', icon: 'scan',
+    desc: 'Scan nhiều ảnh (giấy tờ, ảnh chụp) trên một mặt kính: tự tìm, cắt và xoay thẳng từng ảnh.',
+    path: 'misc/extract-image-scans', accept: 'pdfimg', suffix: 'anh_tach', slow: true,
+    failHint: 'Có thể không tìm thấy ảnh nào trong trang.', fields: [],
+  },
+  {
+    id: 'noimg', group: 'Tiện ích', name: 'Xoá ảnh trong file', icon: 'noimage',
+    desc: 'Bỏ hết ảnh, chỉ giữ chữ: file nhẹ hơn, in tiết kiệm mực.', path: 'general/remove-image-pdf', accept: 'pdf', suffix: 'khong_anh', fields: [],
+  },
+  {
+    id: 'colors', group: 'Tiện ích', name: 'Đổi màu', icon: 'palette',
+    desc: 'Đảo màu, chuyển sang đen trắng hoặc tương phản cao cho dễ đọc.',
+    path: 'misc/replace-invert-pdf', accept: 'pdf', suffix: 'doi_mau', slow: true,
+    fields: [
+      { key: 'replaceAndInvertOption', label: 'Kiểu', type: 'segment', value: 'COLOR_SPACE_CONVERSION',
+        options: [['COLOR_SPACE_CONVERSION', 'Đen trắng'], ['FULL_INVERSION', 'Đảo màu'], ['HIGH_CONTRAST_COLOR', 'Tương phản'], ['CUSTOM_COLOR', 'Tự chọn']] },
+      { key: 'highContrastColorCombination', label: 'Phối màu', type: 'segment', value: 'WHITE_TEXT_ON_BLACK',
+        when: (v) => v.replaceAndInvertOption === 'HIGH_CONTRAST_COLOR',
+        options: [['WHITE_TEXT_ON_BLACK', 'Trắng/đen'], ['BLACK_TEXT_ON_WHITE', 'Đen/trắng'], ['YELLOW_TEXT_ON_BLACK', 'Vàng/đen'], ['GREEN_TEXT_ON_BLACK', 'Xanh/đen']] },
+      { key: 'textColor', label: 'Màu chữ', type: 'color', value: '#000000', when: (v) => v.replaceAndInvertOption === 'CUSTOM_COLOR', send: hexToInt },
+      { key: 'backGroundColor', label: 'Màu nền', type: 'color', value: '#fff8e7', when: (v) => v.replaceAndInvertOption === 'CUSTOM_COLOR', send: hexToInt },
+    ],
+  },
+  {
+    id: 'scanner', group: 'Tiện ích', name: 'Giả lập bản scan', icon: 'scanner',
+    desc: 'Làm file trông như được in ra rồi scan lại (hơi nghiêng, có nhiễu).',
+    path: 'misc/scanner-effect', accept: 'pdf', suffix: 'ban_scan', slow: true,
+    fixed: { border: '20', rotate: '0', rotateVariance: '2', advancedEnabled: 'false' },
+    fields: [
+      { key: 'quality', label: 'Chất lượng', type: 'segment', value: 'high', options: [['high', 'Cao'], ['medium', 'Vừa'], ['low', 'Thấp']] },
+      { key: 'rotation', label: 'Độ nghiêng', type: 'segment', value: 'slight', options: [['none', 'Không'], ['slight', 'Nhẹ'], ['moderate', 'Vừa'], ['severe', 'Nhiều']] },
+      { key: 'colorspace', label: 'Màu', type: 'segment', value: 'grayscale', options: [['grayscale', 'Đen trắng'], ['color', 'Màu']] },
+      { key: 'yellowish', label: 'Giấy hơi ngả vàng', type: 'toggle', value: 'false' },
+    ],
+  },
+  {
+    id: 'attach', group: 'Tiện ích', name: 'Đính kèm file', icon: 'attach',
+    desc: 'Đính kèm file khác (Excel, ảnh, Word…) vào trong file PDF, mở bằng thanh đính kèm của trình đọc PDF.',
+    path: 'misc/add-attachments', accept: 'pdf', suffix: 'dinh_kem',
+    check: (v) => (v.attachments?.length ? null : 'file cần đính kèm'),
+    fields: [
+      { key: 'attachments', label: 'File đính kèm', type: 'file', multiple: true, value: [], hint: 'Tối đa 50 MB mỗi file.' },
+    ],
+  },
+  {
+    id: 'getattach', group: 'Tiện ích', name: 'Lấy file đính kèm', icon: 'download',
+    desc: 'Lấy ra các file được đính kèm trong file PDF. Kết quả là file ZIP.',
+    path: 'misc/extract-attachments', accept: 'pdf', suffix: 'dinh_kem',
+    failHint: 'Có thể file không có file đính kèm nào.', fields: [],
+  },
+  {
+    id: 'showjs', group: 'Tiện ích', name: 'Xem JavaScript trong file', icon: 'code',
+    desc: 'Xem các đoạn mã JavaScript giấu trong file PDF (kiểm tra file lạ trước khi mở bằng Acrobat).',
+    path: 'misc/show-javascript', accept: 'pdf', suffix: 'javascript', fields: [],
+  },
+  {
+    id: 'decompress', group: 'Tiện ích', name: 'Giải nén PDF', icon: 'unzip',
+    desc: 'Bỏ nén bên trong file để xem, sửa mã PDF bằng trình soạn thảo. File sẽ nặng hơn nhiều.',
+    path: 'misc/decompress-pdf', accept: 'pdf', suffix: 'giai_nen', fields: [],
+  },
 ];
 
 export const GROUPS = [...new Set(TOOLS.map((t) => t.group))];
 // Icon of each group header in the tool list
-export const GROUP_ICON = { 'Chỉnh sửa': 'edit', 'Tối ưu': 'sliders', 'Từ PDF': 'export', 'Sang PDF': 'import', 'Bảo mật': 'shield' };
+export const GROUP_ICON = { 'Chỉnh sửa': 'edit', 'Trang và bố cục': 'grid', 'Tối ưu': 'sliders', 'Từ PDF': 'export', 'Sang PDF': 'import', 'Bảo mật': 'shield', 'Tiện ích': 'wrench' };
 
 export const ACCEPT = {
   pdf: { attr: 'application/pdf,.pdf', test: (f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf', word: 'file PDF' },
@@ -249,6 +566,7 @@ export const ACCEPT = {
   email: { attr: '.eml,.msg', test: (f) => /\.(eml|msg)$/i.test(f.name), word: 'file email' },
   ebook: { attr: '.epub,.mobi,.azw3,.fb2', test: (f) => /\.(epub|mobi|azw3|fb2)$/i.test(f.name), word: 'file ebook' },
   svg: { attr: '.svg,image/svg+xml', test: (f) => /\.svg$/i.test(f.name), word: 'file SVG' },
+  pdfimg: { attr: 'application/pdf,.pdf,image/*', test: (f) => /\.(pdf|jpe?g|png|webp|gif|bmp|tiff?)$/i.test(f.name) || /^image\/|pdf/.test(f.type), word: 'file PDF hoặc ảnh' },
   image: { attr: 'image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff', test: (f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i.test(f.name), word: 'ảnh' },
 };
 

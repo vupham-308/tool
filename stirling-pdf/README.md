@@ -94,9 +94,26 @@ và [hub/frontend/src/pdf-tools/tools.js](../hub/frontend/src/pdf-tools/tools.js
 | Email sang PDF | `convert/eml/pdf` (.eml, .msg) |
 | Ebook sang PDF | `convert/ebook/pdf` (cần Calibre) |
 | SVG sang PDF | `convert/svg/pdf` |
+| Tự xoay trang cho thẳng | `misc/auto-rotate-pdf` (chữ trong trang, rồi Tesseract OSD) |
+| Sửa mục lục | `general/edit-table-of-contents` (`bookmarkData` JSON; mục lục cũ đọc ngay trên trình duyệt) |
+| Đặt mật khẩu (thêm quyền: chặn in, chép…) | `security/add-password` (`ownerPassword` + các cờ `prevent*`) |
+| Tự bôi đen | `security/auto-redact` (luôn gửi `useRegex=true`: chữ gõ vào được escape, các loại email/SĐT/CCCD là regex) |
+| Làm sạch file | `security/sanitize-pdf` |
+| Con dấu, mã QR | `misc/add-stamp` |
+| Ký số | `security/cert-sign` (chỉ P12/PFX và PEM, chứng thư người dùng tải lên) |
+| Gỡ chữ ký số, Kiểm tra chữ ký số | `security/remove-cert-sign`, `security/validate-signature` (JSON) |
+| Thông tin file | `security/get-info-on-pdf` (JSON) |
+| Sửa thông tin file | `misc/update-metadata` (giá trị cũ đọc trên trình duyệt) |
+| Làm phẳng, Sửa file lỗi, Giải nén PDF | `misc/flatten`, `misc/repair` (Ghostscript/qpdf nếu có), `misc/decompress-pdf` |
+| Lấy ảnh, Tách ảnh scan, Xoá ảnh | `misc/extract-images` (ZIP), `misc/extract-image-scans`, `general/remove-image-pdf` |
+| Đổi màu, Giả lập bản scan | `misc/replace-invert-pdf`, `misc/scanner-effect` |
+| Đính kèm file, Lấy file đính kèm | `misc/add-attachments`, `misc/extract-attachments` (ZIP) |
+| Xem JavaScript trong file | `misc/show-javascript` (file .js) |
 
-Gộp, tách, xoá và xoay trang không dùng Stirling: trang **Sửa PDF** làm ngay trên trình duyệt (pdf.js + pdf-lib, file không
-gửi lên máy chủ), xem [EditPdf.jsx](../hub/frontend/src/pdf-tools/EditPdf.jsx).
+Gộp, tách, xoá, xoay, cắt lề trang không dùng Stirling: trang **Sửa PDF** làm ngay trên trình duyệt (pdf.js + pdf-lib, file
+không gửi lên máy chủ), xem [EditPdf.jsx](../hub/frontend/src/pdf-tools/EditPdf.jsx). Nhóm **Trang và bố cục** (đánh số
+trang, nhiều trang trên một tờ, đổi khổ, in sách, cắt ô, poster, trang dài, chồng 2 PDF) cũng vậy:
+[pdfOps.js](../hub/frontend/src/pdf-tools/pdfOps.js).
 
 Thêm công cụ: thêm đường dẫn vào cả hai nơi trên, kiểm tra tham số trong Swagger. Chuyển Office ↔ PDF cần
 LibreOffice (image đang chạy có `/usr/bin/soffice`). Kiểm tra Calibre cho ebook: `docker exec stirling-pdf which ebook-convert`.

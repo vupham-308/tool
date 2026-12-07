@@ -44,6 +44,15 @@ public class RoutesConfig {
             // to PDF
             "convert/file/pdf", "convert/html/pdf", "convert/markdown/pdf", "convert/eml/pdf", "convert/ebook/pdf",
             "convert/svg/pdf",
+            // pages and layout (the other layout tools run in the browser)
+            "misc/auto-rotate-pdf", "general/edit-table-of-contents",
+            // security
+            "security/auto-redact", "security/sanitize-pdf", "misc/add-stamp", "security/cert-sign",
+            "security/remove-cert-sign", "security/validate-signature", "security/get-info-on-pdf",
+            // utilities
+            "misc/update-metadata", "misc/flatten", "misc/repair", "misc/extract-images", "misc/extract-image-scans",
+            "general/remove-image-pdf", "misc/replace-invert-pdf", "misc/scanner-effect", "misc/add-attachments",
+            "misc/extract-attachments", "misc/show-javascript", "misc/decompress-pdf",
     };
 
     @Bean

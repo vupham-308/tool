@@ -123,8 +123,11 @@ async function drawPage(doc, n, dpi, format, max) {
 /**
  * Big view of pages: page fitted between the top bar and a strip of all pages, ← → and Esc keys.
  * pages: [{ key, src, n, rot }], docs: src -> pdf.js document, actions(page): extra buttons in the top bar.
+ * paintOf(page): paint of one page (instead of paint for all). title(page, at): text of the top bar.
+ * crop { value, onChange }: drag on the page to draw the part to keep, fractions of the shown page from its
+ * bottom-left corner { x0, y0, x1, y1 }.
  */
-export function PageViewer({ docs, pages, at, onGo, onClose, actions, paint }) {
+export function PageViewer({ docs, pages, at, onGo, onClose, actions, paint, paintOf, title, crop }) {
   const page = pages[at];
   const close = useRef(null);
   const strip = useRef(null);
@@ -153,20 +156,27 @@ export function PageViewer({ docs, pages, at, onGo, onClose, actions, paint }) {
   return (
     <div className="pe-lb" role="dialog" aria-modal="true" aria-label={`Trang ${at + 1}`} onClick={out}>
       <div className="pe-lb-bar">
-        <span className="mono">Trang {at + 1} / {pages.length}</span>
+        <span className="mono">{title ? title(page, at) : `Trang ${at + 1} / ${pages.length}`}</span>
         {actions?.(page, at)}
         <button type="button" className="pe-act" ref={close} onClick={onClose} aria-label="Đóng" title="Đóng (Esc)"><Icon name="x" size={18} /></button>
       </div>
       <button type="button" className="pe-lb-nav prev" disabled={at === 0} onClick={() => onGo(at - 1)} aria-label="Trang trước"><Icon name="left" size={22} /></button>
       <div className="pe-lb-page" ref={area} onClick={out}>
-        {fit && <PageImage key={page.key} doc={docs[page.src]} n={page.n} width={fit.w} height={fit.h} rot={page.rot || 0} lazy={false} className="pe-lb-sheet" paint={paint} />}
+        {fit && !crop && <PageImage key={page.key} doc={docs[page.src]} n={page.n} width={fit.w} height={fit.h} rot={page.rot || 0} lazy={false} className="pe-lb-sheet" paint={paintOf ? paintOf(page) : paint} />}
+        {fit && crop && (
+          <div className="pe-lb-crop">
+            <CropArea value={crop.value} onChange={crop.onChange}>
+              <PageImage key={page.key + '-' + (page.rot || 0)} doc={docs[page.src]} n={page.n} width={fit.w} height={fit.h} rot={page.rot || 0} lazy={false} className="pe-lb-sheet" />
+            </CropArea>
+          </div>
+        )}
       </div>
       <button type="button" className="pe-lb-nav next" disabled={at === pages.length - 1} onClick={() => onGo(at + 1)} aria-label="Trang sau"><Icon name="right" size={22} /></button>
       <ol className="pe-strip" ref={strip} aria-label="Các trang">
         {pages.map((p, i) => (
           <li key={p.key}>
             <button type="button" aria-current={i === at ? 'true' : undefined} onClick={() => onGo(i)} aria-label={`Trang ${i + 1}`}>
-              <PageImage doc={docs[p.src]} n={p.n} width={56} rot={p.rot || 0} paint={paint} />
+              <PageImage doc={docs[p.src]} n={p.n} width={56} rot={p.rot || 0} paint={paintOf ? paintOf(p) : paint} />
               <span>{i + 1}</span>
             </button>
           </li>
@@ -176,18 +186,56 @@ export function PageViewer({ docs, pages, at, onGo, onClose, actions, paint }) {
   );
 }
 
+/** Drag a rectangle over the page (children). value/onChange: fractions from the bottom-left corner. */
+function CropArea({ value, onChange, children }) {
+  const box = useRef(null);
+  const [draft, setDraft] = useState(null);
+  const start = useRef(null);
+  const at = (e) => {
+    const r = box.current.getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height))];
+  };
+  const rect = ([a, b], [c, d]) => ({ x0: Math.min(a, c), x1: Math.max(a, c), y0: Math.min(b, d), y1: Math.max(b, d) });
+  const down = (e) => { e.preventDefault(); box.current.setPointerCapture(e.pointerId); start.current = at(e); setDraft(rect(start.current, start.current)); };
+  const move = (e) => { if (start.current) setDraft(rect(start.current, at(e))); };
+  const up = (e) => {
+    if (!start.current) return;
+    const r = rect(start.current, at(e));
+    start.current = null;
+    setDraft(null);
+    if (r.x1 - r.x0 > 0.03 && r.y1 - r.y0 > 0.03) onChange(r); // a click, not a drag: keep the old box
+  };
+  const c = draft || value;
+  return (
+    <div className="pe-lb-crop-wrap crop-on" ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      {children}
+      {c && <div className="pe-cropbox" style={{ left: c.x0 * 100 + '%', top: (1 - c.y1) * 100 + '%', width: (c.x1 - c.x0) * 100 + '%', height: (c.y1 - c.y0) * 100 + '%' }} />}
+    </div>
+  );
+}
+
 const IMG = /\.(png|jpe?g|webp|gif)$/i;
-/** Whether a result file can be shown by ResultViewer (PDF pages, or one image). */
-export const canView = (name) => /\.pdf$/i.test(name) || IMG.test(name);
+const TXT = /\.(json|txt|js|md|csv|xml)$/i;
+/** Whether a result file can be shown by ResultViewer (PDF pages, one image, or text such as a JSON report). */
+export const canView = (name) => /\.pdf$/i.test(name) || IMG.test(name) || TXT.test(name);
 
 /** Big view of a result file before it is downloaded: every page of a PDF, or the image. All in the browser. */
 export function ResultViewer({ blob, name, onClose }) {
   const isImg = IMG.test(name);
+  const isTxt = TXT.test(name);
+  const [text, setText] = useState(null);
   const [doc, setDoc] = useState(null);
   const [err, setErr] = useState('');
   const [at, setAt] = useState(0);
   const [url, setUrl] = useState('');
   useEffect(() => {
+    if (isTxt) {
+      blob.text().then((t) => {
+        // JSON (file information, signature check): indented to be readable
+        try { setText(/\.json$/i.test(name) ? JSON.stringify(JSON.parse(t), null, 2) : t); } catch { setText(t); }
+      });
+      return undefined;
+    }
     if (isImg) {
       const u = URL.createObjectURL(blob);
       setUrl(u);
@@ -198,7 +246,7 @@ export function ResultViewer({ blob, name, onClose }) {
     openPdf(blob).then((p) => { if (gone) p.destroy(); else { pdf = p; setDoc(p.doc); } })
       .catch((e) => { if (!gone) setErr(readError(e)); });
     return () => { gone = true; pdf?.destroy(); };
-  }, [blob, isImg]);
+  }, [blob, isImg, isTxt, name]);
   useEffect(() => {
     if (doc) return undefined; // PageViewer handles its own keys
     const key = (e) => { if (e.key === 'Escape') onClose(); };
@@ -218,7 +266,8 @@ export function ResultViewer({ blob, name, onClose }) {
         <button type="button" className="pe-act" onClick={onClose} aria-label="Đóng" title="Đóng (Esc)" autoFocus><Icon name="x" size={18} /></button>
       </div>
       <div className="pe-lb-page rv-body" onClick={out}>
-        {isImg ? (url && <img src={url} alt={name} />) : <p className="rv-note">{err || 'Đang đọc file…'}</p>}
+        {isTxt ? <pre className="rv-text">{text ?? 'Đang đọc file…'}</pre>
+          : isImg ? (url && <img src={url} alt={name} />) : <p className="rv-note">{err || 'Đang đọc file…'}</p>}
       </div>
     </div>
   );

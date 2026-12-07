@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readAuth } from '../shared/auth.js';
 import { downloadBlob, runTool } from './api.js';
+import Field from './Fields.jsx';
 import Icon from './Icon.jsx';
 import PagePreview, { canView, ResultViewer } from './PagePreview.jsx';
 import ImagePreview from './ImagePreview.jsx';
@@ -9,7 +10,10 @@ const EditPdf = lazy(() => import('./EditPdf.jsx'));
 import { ACCEPT, defaults, GROUP_ICON, GROUPS, TOOLS } from './tools.js';
 
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
-const EDIT_TOOL = TOOLS.find((t) => t.local);
+const EDIT_TOOL = TOOLS.find((t) => t.editor);
+const base = (name) => name.replace(/\.[^.]+$/, '');
+// pdf-lib layout ops (tools with `run`), loaded when first used
+const localOps = () => import('./pdfOps.js');
 const toolFromHash = () => TOOLS.find((t) => t.id === location.hash.slice(1)) || TOOLS[0];
 
 const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
@@ -26,98 +30,6 @@ function useSignedIn() {
   return user;
 }
 
-// Sliding switch: one button per choice, the highlight slides to the chosen one.
-// Choices may differ in width (e.g. "Markdown" vs "TXT"), so the pill is placed
-// by measuring the chosen button rather than assuming equal columns.
-function Segment({ f, id, value, onChange }) {
-  const at = Math.max(0, f.options.findIndex(([v]) => v === value));
-  const box = useRef(null);
-  const [pill, setPill] = useState(null);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const place = () => {
-      const opt = el.querySelectorAll('.seg-opt')[at];
-      if (opt) setPill({ left: opt.offsetLeft, width: opt.offsetWidth });
-    };
-    place();
-    const ro = new ResizeObserver(place);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [at, f.options.length]);
-  return (
-    <fieldset className="opt">
-      <legend>{f.label}</legend>
-      <div ref={box} className="seg" role="radiogroup" aria-label={f.label} style={{ '--n': f.options.length }}>
-        <span className="seg-pill" aria-hidden="true"
-          style={pill ? { translate: `${pill.left}px 0`, width: pill.width } : { opacity: 0 }} />
-        {f.options.map(([v, t]) => (
-          <label key={v} className={'seg-opt' + (v === value ? ' on' : '')}>
-            <input type="radio" name={id} value={v} checked={v === value} onChange={() => onChange(v)} />
-            {t}
-          </label>
-        ))}
-      </div>
-      {f.options[at][2] && <small>{f.options[at][2]}</small>}
-    </fieldset>
-  );
-}
-
-function Field({ f, value, onChange }) {
-  const id = 'opt-' + f.key;
-  if (f.type === 'select') {
-    return (
-      <div className="opt">
-        <label htmlFor={id}>{f.label}</label>
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-          {f.options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-        </select>
-      </div>
-    );
-  }
-  if (f.type === 'range') {
-    return (
-      <div className="opt range">
-        <label htmlFor={id}>{f.label}</label>
-        <output htmlFor={id}>{value}{f.unit}</output>
-        <input id={id} type="range" min={f.min} max={f.max} step={f.step} value={value} onChange={(e) => onChange(Number(e.target.value))}
-          style={{ '--fill': `${((value - f.min) / (f.max - f.min)) * 100}%` }} />
-        {f.note && <small className="range-note">{f.note(value)}</small>}
-      </div>
-    );
-  }
-  if (f.type === 'toggle') {
-    return (
-      <div className="opt">
-        <label className="check toggle"><input type="checkbox" checked={value === 'true'} onChange={(e) => onChange(e.target.checked ? 'true' : 'false')} /> {f.label}</label>
-        {f.hint && <small>{f.hint}</small>}
-      </div>
-    );
-  }
-  if (f.type === 'segment') return <Segment f={f} id={id} value={value} onChange={onChange} />;
-  if (f.type === 'checks') {
-    const toggle = (v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
-    return (
-      <fieldset className="opt">
-        <legend>{f.label}</legend>
-        <div className="checks">
-          {f.options.map(([v, t]) => (
-            <label key={v} className="check"><input type="checkbox" checked={value.includes(v)} onChange={() => toggle(v)} /> {t}</label>
-          ))}
-        </div>
-      </fieldset>
-    );
-  }
-  return (
-    <div className="opt">
-      <label htmlFor={id}>{f.label}</label>
-      <input id={id} type={f.type} value={value} placeholder={f.placeholder} autoComplete={f.autocomplete}
-        onChange={(e) => onChange(e.target.value)} />
-      {f.hint && <small>{f.hint}</small>}
-    </div>
-  );
-}
-
 export default function App() {
   const user = useSignedIn();
   const [tool, setTool] = useState(toolFromHash);
@@ -129,7 +41,7 @@ export default function App() {
   const setFiles = (fn) => setFilesBy((m) => ({ ...m, [tool.id]: typeof fn === 'function' ? fn(m[tool.id] || []) : fn }));
   const setValues = (fn) => setValuesBy((m) => ({ ...m, [tool.id]: typeof fn === 'function' ? fn(m[tool.id] || defaults(tool)) : fn }));
   // "Sửa PDF" stays mounted (hidden) once opened, so its pages and edits survive a switch to another tool
-  const [editOpened, setEditOpened] = useState(tool.local);
+  const [editOpened, setEditOpened] = useState(!!tool.editor);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState([]);       // [{ id, name, status, meta, blob }]
@@ -151,7 +63,7 @@ export default function App() {
 
   const pick = useCallback((t, scroll) => {
     setTool(t);
-    if (t.local) setEditOpened(true);
+    if (t.editor) setEditOpened(true);
     setWarn('');
     if (location.hash !== '#' + t.id) history.replaceState(null, '', '#' + t.id);
     if (scroll && window.matchMedia('(max-width: 860px)').matches) {
@@ -185,12 +97,53 @@ export default function App() {
   }));
   const drop = (id) => setFiles((prev) => prev.filter((x) => x.id !== id));
 
-  const missing = useMemo(() => tool.fields.find((f) => f.required && (Array.isArray(values[f.key]) ? !values[f.key].length : !String(values[f.key] ?? '').trim())), [tool, values]);
+  // Fields shown for the current options (`when`); a hidden field is not sent either
+  const shownFields = tool.fields.filter((f) => !f.when || f.when(values));
+  const empty = (v) => (v instanceof Blob ? false : Array.isArray(v) ? !v.length : !String(v ?? '').trim());
+  const missing = useMemo(() => {
+    const f = shownFields.find((x) => x.required && empty(values[x.key]));
+    if (f) return f.label;
+    return tool.check?.(values) || null; // tool's own rule, returns what is missing
+  }, [tool, values]); // eslint-disable-line react-hooks/exhaustive-deps
   const need = tool.together ? tool.min || 1 : 1;
-  const ready = !!user && files.length >= need && !missing && !busy;
-  const why = !user ? 'Đăng nhập để dùng công cụ PDF.'
-    : files.length < need ? (need > 1 ? `Chọn ít nhất ${need} ${accept.word}.` : `Chọn ${accept.word} cần xử lý.`)
-      : missing ? `Điền “${missing.label}”.` : '';
+  const tooMany = tool.max && files.length > tool.max;
+  const ready = (!!user || !!tool.run) && files.length >= need && !tooMany && !missing && !busy;
+  const why = !user && !tool.run ? 'Đăng nhập để dùng công cụ này.'
+    : files.length < need ? (need > 1 ? `Chọn ${tool.max === need ? '' : 'ít nhất '}${need} ${accept.word}.` : `Chọn ${accept.word} cần xử lý.`)
+      : tooMany ? `Chỉ dùng ${tool.max} file: bỏ bớt file thừa.`
+        : missing ? `Còn thiếu: ${missing}.` : '';
+
+  // Ticked pages (tools with pagePick): only those pages of that file, e.g. pageNumbers=1,3,5
+  const pagesOf = (t, x) => (t.pagePick && x.pages?.size ? { [t.pagePick]: [...x.pages].sort((a, b) => a - b).join(',') } : {});
+  // One request per file, or one for all (together)
+  const batchesOf = (t, list) => (t.together ? [{ files: list.map((x) => x.file), extra: {} }] : list.map((x) => ({ files: [x.file], extra: pagesOf(t, x) })));
+  // Tools with prefill(file): options read from the first file (e.g. its title and author), when it changes
+  const firstFile = files[0]?.file;
+  useEffect(() => {
+    if (!tool.prefill || !firstFile) return undefined;
+    let gone = false;
+    tool.prefill(firstFile).then((patch) => { if (!gone && patch) setValues((p) => ({ ...p, ...patch })); }).catch(() => {});
+    return () => { gone = true; };
+  }, [tool.id, firstFile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Layout tools (`run`): the result of the first batch, made again in the browser while the options change
+  const [outPrev, setOutPrev] = useState(null); // { file, err }
+  const prevKey = tool.run && files.length >= need && !tooMany ? JSON.stringify([tool.id, files.map((x) => [x.id, [...(x.pages || [])]]), values]) : '';
+  useEffect(() => {
+    setOutPrev(null);
+    if (!prevKey) return undefined;
+    let gone = false;
+    const t = setTimeout(async () => {
+      const [b] = batchesOf(tool, files);
+      try {
+        const blob = await (await localOps()).runLocal(tool.run, b.files, values, b.extra);
+        if (!gone) setOutPrev({ file: new File([blob], 'xem-truoc.pdf', { type: 'application/pdf' }) });
+      } catch (e) {
+        if (!gone) setOutPrev({ err: e.message || 'Không tạo được bản xem trước.' });
+      }
+    }, 350);
+    return () => { gone = true; clearTimeout(t); };
+  }, [prevKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live preview drawn over the page thumbnails (watermark); same function while the options do not change
   const paint = useMemo(() => tool.paint?.(values) || undefined, [tool, JSON.stringify(values)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -206,9 +159,7 @@ export default function App() {
     setBusy(true);
     const t = tool;
     const v = { ...values };
-    // Ticked pages (tools with pagePick): only those pages of that file, e.g. pageNumbers=1,3,5
-    const pagesOf = (x) => (t.pagePick && x.pages?.size ? { [t.pagePick]: [...x.pages].sort((a, b) => a - b).join(',') } : {});
-    const batches = t.together ? [{ files: files.map((x) => x.file), extra: {} }] : files.map((x) => ({ files: [x.file], extra: pagesOf(x) }));
+    const batches = batchesOf(t, files);
     // Files, ticked pages and options stay as they are (run again with other options, or remove them with ✕)
     setWarn('');
     for (const { files: batch, extra } of batches) {
@@ -216,8 +167,13 @@ export default function App() {
       const label = t.together ? `${t.name}: ${batch.length} file` : batch[0].name;
       setResults((prev) => [{ id, name: label, tool: t.name, status: 'busy', meta: t.slow ? 'Đang xử lý, có thể mất vài phút…' : 'Đang xử lý…' }, ...prev]);
       try {
-        const r = await runTool(t, batch, v, extra);
-        patch(id, { status: 'done', name: r.name, blob: r.blob, meta: `${t.name} · ${kb(r.blob.size)}` });
+        if (t.run) {
+          const blob = await (await localOps()).runLocal(t.run, batch, v, extra);
+          patch(id, { status: 'done', name: `${base(batch[0].name)}_${t.suffix}.pdf`, blob, meta: `${t.name} · làm trên trình duyệt · ${kb(blob.size)}` });
+        } else {
+          const r = await runTool(t, batch, v, extra);
+          patch(id, { status: 'done', name: r.name, blob: r.blob, meta: `${t.name} · ${kb(r.blob.size)}` });
+        }
       } catch (ex) {
         patch(id, { status: 'fail', meta: ex.message });
       }
@@ -237,8 +193,8 @@ export default function App() {
           </div>
         </header>
 
-        {!user && !tool.local && (
-          <p className="notice">Edit file cần đăng nhập (trừ Sửa PDF). Bấm <b>Đăng nhập</b> ở góc trên bên phải.</p>
+        {!user && !tool.editor && !tool.run && (
+          <p className="notice">Công cụ này cần đăng nhập (Sửa PDF và nhóm Trang và bố cục thì không). Bấm <b>Đăng nhập</b> ở góc trên bên phải.</p>
         )}
 
         <div className="bench">
@@ -274,11 +230,11 @@ export default function App() {
           </nav>
 
           {editOpened && (
-            <div className="work" ref={tool.local ? workRef : undefined} hidden={!tool.local}>
+            <div className="work" ref={tool.editor ? workRef : undefined} hidden={!tool.editor}>
               <Suspense fallback={<p className="pp-note">Đang tải…</p>}><EditPdf tool={EDIT_TOOL} onDone={addLocal} /></Suspense>
             </div>
           )}
-          {!tool.local && (
+          {!tool.editor && (
           <form className="work" ref={workRef} onSubmit={run}>
             <div className="work-head">
               <span className="work-ico"><Icon name={tool.icon} size={22} /></span>
@@ -309,6 +265,7 @@ export default function App() {
                 {files.map((x, i) => (
                   <li key={x.id}>
                     {tool.together && <span className="pos">{i + 1}</span>}
+                    {tool.roles?.[i] && <span className="role">{tool.roles[i]}</span>}
                     <span className="fname">{x.file.name}</span>
                     <span className="fsize">{kb(x.file.size)}</span>
                     {tool.together && files.length > 1 && (
@@ -333,11 +290,18 @@ export default function App() {
               <ImagePreview files={imageFiles} fit={values[tool.imagePreview]} />
             )}
 
-            {tool.fields.length > 0 && (
+            {shownFields.length > 0 && (
               <div className="opts">
-                {tool.fields.map((f) => (
-                  <Field key={tool.id + f.key} f={f} value={values[f.key]} onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))} />
+                {shownFields.map((f) => (
+                  <Field key={tool.id + f.key} f={f} value={values[f.key]} files={imageFiles} onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))} />
                 ))}
+              </div>
+            )}
+
+            {tool.run && (outPrev?.file || outPrev?.err) && (
+              <div className="outprev">
+                <div className="ip-head">Xem trước kết quả{tool.together ? '' : files.length > 1 ? ` · ${files[0].file.name}` : ''}</div>
+                {outPrev.err ? <p className="warn">{outPrev.err}</p> : <PagePreview file={outPrev.file} />}
               </div>
             )}
 
