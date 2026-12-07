@@ -86,7 +86,9 @@ export const TOOLS = [
     accept: 'pdf', suffix: 'so_trang', pagePick: 'pages',
     check: (v) => (v.format.includes('{currentPage}') || v.format.includes('{totalPage}') ? null : 'biến {currentPage} hoặc {totalPage} trong mẫu'),
     fields: [
-      { key: 'pos', label: 'Vị trí', type: 'corner', value: 'bc',
+      { key: 'pos', label: 'Vị trí', type: 'place', value: 'bc',
+        text: (v, n, total) => v.format.replaceAll('{currentPage}', String(n + (Number(v.start) || 1) - 1))
+          .replaceAll('{totalPage}', String(total + (Number(v.start) || 1) - 1)),
         options: [['bl', 'Dưới trái'], ['bc', 'Dưới giữa'], ['br', 'Dưới phải'], ['tl', 'Trên trái'], ['tc', 'Trên giữa'], ['tr', 'Trên phải']] },
       { key: 'format', label: 'Mẫu số trang', type: 'pattern', value: '{currentPage}/{totalPage}', placeholder: 'vd: Trang {currentPage}/{totalPage}',
         tokens: [['{currentPage}', 'Số trang'], ['{totalPage}', 'Tổng số trang']],

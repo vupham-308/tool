@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FONTS, loadFace } from './fonts.js';
 import Corner from './Corner.jsx';
 import Icon from './Icon.jsx';
+import Place from './Place.jsx';
 import TocEditor from './TocEditor.jsx';
 
 // The option fields of a tool (tools.js `fields`), shared by every tool form.
@@ -98,7 +99,7 @@ function FontPick({ f, value, onChange }) {
   );
 }
 
-export default function Field({ f, value, onChange, files }) {
+export default function Field({ f, value, onChange, files, values }) {
   const id = 'opt-' + f.key;
   if (f.type === 'select') {
     return (
@@ -131,6 +132,7 @@ export default function Field({ f, value, onChange, files }) {
   }
   if (f.type === 'segment') return <Segment f={f} id={id} value={value} onChange={onChange} />;
   if (f.type === 'corner') return <Corner f={f} value={value} onChange={onChange} />;
+  if (f.type === 'place') return <Place f={f} value={value} onChange={onChange} file={files?.[0]} values={values} />;
   if (f.type === 'font') return <FontPick f={f} value={value} onChange={onChange} />;
   if (f.type === 'pattern') return <Pattern f={f} id={id} value={value} onChange={onChange} />;
   if (f.type === 'textarea') {

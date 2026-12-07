@@ -105,8 +105,12 @@ async function pagenum([file], v, extra) {
     const [W, H] = vsize(p);
     const m = Math.min(28, W * 0.06, H * 0.06); // ~1 cm from the edge
     const tw = font.widthOfTextAtSize(text, size);
-    const x = v.pos[1] === 'l' ? m : v.pos[1] === 'r' ? W - m - tw : (W - tw) / 2;
-    const y = v.pos[0] === 'b' ? m : H - m - size * 0.72; // baseline
+    // A corner spot, or "x:…,y:…" = centre of the text dragged by the user (fractions of the page shown)
+    const free = /^x:([\d.]+),y:([\d.]+)$/.exec(v.pos);
+    const x = free ? Math.min(W - tw, Math.max(0, Number(free[1]) * W - tw / 2))
+      : v.pos[1] === 'l' ? m : v.pos[1] === 'r' ? W - m - tw : (W - tw) / 2;
+    const y = free ? Math.min(H - size, Math.max(0, Number(free[2]) * H - size * 0.35))
+      : v.pos[0] === 'b' ? m : H - m - size * 0.72; // baseline
     const pt = toPageRect(p, { x0: x / W, y0: y / H, x1: x / W, y1: y / H });
     p.drawText(text, { x: pt.x, y: pt.y, size, font, color: rgb(0.1, 0.1, 0.1), rotate: degrees(rotOf(p)) });
   }

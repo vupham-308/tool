@@ -293,7 +293,7 @@ export default function App() {
             {shownFields.length > 0 && (
               <div className="opts">
                 {shownFields.map((f) => (
-                  <Field key={tool.id + f.key} f={f} value={values[f.key]} files={imageFiles} onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))} />
+                  <Field key={tool.id + f.key} f={f} value={values[f.key]} files={imageFiles} values={values} onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))} />
                 ))}
               </div>
             )}
