@@ -59,6 +59,43 @@ function eyePath(x, y, style) {
   return { ring: rrect(x, y, 7, 7, ro) + rrect(x + 1, y + 1, 5, 5, ri), center: rrect(x + 2, y + 2, 3, 3, rc) };
 }
 
+/** Path of every dark module that `use(r, c)` accepts, in the given dot style, shifted by q. */
+function dotsPath(n, use, dot, q) {
+  let d = '';
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!use(r, c)) continue;
+      const x = c + q;
+      const y = r + q;
+      if (dot === 'dots') d += `M${x + 0.08} ${y + 0.5}a.42 .42 0 1 0 .84 0a.42 .42 0 1 0 -.84 0z`;
+      else if (dot === 'soft') d += rrect(x + 0.05, y + 0.05, 0.9, 0.9, 0.3);
+      else if (dot === 'rounded') d += liquid(x, y, use(r - 1, c), use(r, c + 1), use(r + 1, c), use(r, c - 1));
+      else {
+        // Merge runs of squares into one rectangle (smaller file)
+        let e = c;
+        while (e + 1 < n && use(r, e + 1)) e++;
+        d += `M${x} ${y}h${e - c + 1}v1h${-(e - c + 1)}z`;
+        c = e;
+      }
+    }
+  }
+  return d;
+}
+
+const SAMPLE = ['11010', '01111', '10011', '11100', '01011'];
+
+/** Small picture of a dot style (5×5 sample), for the style picker. */
+export function dotSample(dot) {
+  const on = (r, c) => SAMPLE[r]?.[c] === '1';
+  return `<svg viewBox="-0.5 -0.5 6 6" aria-hidden="true"><path fill="currentColor" d="${dotsPath(5, on, dot, 0)}"/></svg>`;
+}
+
+/** Small picture of an eye style, for the style picker. */
+export function eyeSample(eye) {
+  const p = eyePath(0, 0, eye);
+  return `<svg viewBox="-1 -1 9 9" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${p.ring}"/><path fill="currentColor" d="${p.center}"/></svg>`;
+}
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /**
@@ -85,26 +122,7 @@ export function toSvg(m, st) {
   }
   const inHole = (r, c) => hole && r >= hole.o - 0.5 && c >= hole.o - 0.5 && r < hole.o + hole.k + 0.5 && c < hole.o + hole.k + 0.5;
 
-  let d = '';
-  for (let r = 0; r < n; r++) {
-    for (let c = 0; c < n; c++) {
-      if (!on(r, c) || inEye(r, c) || inHole(r, c)) continue;
-      const x = c + q;
-      const y = r + q;
-      if (s.dot === 'dots') d += `M${x + 0.08} ${y + 0.5}a.42 .42 0 1 0 .84 0a.42 .42 0 1 0 -.84 0z`;
-      else if (s.dot === 'soft') d += rrect(x + 0.05, y + 0.05, 0.9, 0.9, 0.3);
-      else if (s.dot === 'rounded') {
-        const nb = (rr, cc) => on(rr, cc) && !inEye(rr, cc) && !inHole(rr, cc);
-        d += liquid(x, y, nb(r - 1, c), nb(r, c + 1), nb(r + 1, c), nb(r, c - 1));
-      } else {
-        // Merge runs of squares into one rectangle (smaller file)
-        let e = c;
-        while (e + 1 < n && on(r, e + 1) && !inEye(r, e + 1) && !inHole(r, e + 1)) e++;
-        d += `M${x} ${y}h${e - c + 1}v1h${-(e - c + 1)}z`;
-        c = e;
-      }
-    }
-  }
+  const d = dotsPath(n, (r, c) => on(r, c) && !inEye(r, c) && !inHole(r, c), s.dot, q);
 
   const eyeColor = s.eyeColor || s.fg;
   let eyes = '';

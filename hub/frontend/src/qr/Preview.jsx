@@ -5,7 +5,7 @@ import { matrix, toSvg } from './render.js';
 const SIZES = [256, 512, 1024, 2048, 4096];
 
 /** Live preview, scan check and export of one code. */
-export default function Preview({ payload, problem, style, fileBase, onUsed }) {
+export default function Preview({ payload, problem, style, fileBase }) {
   const [px, setPx] = useState(1024);
   const [check, setCheck] = useState(null);   // null | 'busy' | 'ok' | 'bad' | 'none'
   const [msg, setMsg] = useState('');
@@ -37,24 +37,21 @@ export default function Preview({ payload, problem, style, fileBase, onUsed }) {
 
   const png = async () => {
     download(await toPng(built.svg, built.width, built.height, px), fileBase + '.png');
-    onUsed();
   };
   const svgFile = () => {
     // Real size in the file: 10 px per module, scales freely
     const sized = built.svg.replace('<svg ', `<svg width="${built.width * 10}" height="${Math.round(built.height * 10)}" `);
     download(new Blob([sized], { type: 'image/svg+xml' }), fileBase + '.svg');
-    onUsed();
   };
   const copy = async () => {
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': toPng(built.svg, built.width, built.height, px) })]);
       flash('Đã chép ảnh, dán (Ctrl+V) vào Zalo, Word…');
-      onUsed();
     } catch {
       flash('Trình duyệt không cho chép ảnh, hãy tải PNG.');
     }
   };
-  const print = () => { printSvg(built.svg, fileBase); onUsed(); };
+  const print = () => printSvg(built.svg, fileBase);
 
   return (
     <aside className="preview" aria-label="Xem trước">

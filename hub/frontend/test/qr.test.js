@@ -90,3 +90,24 @@ test('color warnings and bulk lines', () => {
     { name: 'Bàn 1', text: 'https://x.vn/1', caption: 'Bàn 1' },
   ]);
 });
+
+test('logo colors: main colors, then readable color pairs', async () => {
+  const { contrast, dominantColors, suggestions, withContrast } = await import('../src/qr/palette.js');
+  // 10×10 image: 60 dark background pixels, 30 lime pixels, 10 transparent
+  const px = [];
+  for (let i = 0; i < 100; i++) {
+    if (i < 60) px.push(0x1e, 0x1e, 0x1e, 255);
+    else if (i < 90) px.push(0xc6, 0xf0, 0x1a, 255);
+    else px.push(255, 0, 0, 0);
+  }
+  const colors = dominantColors(new Uint8ClampedArray(px));
+  assert.equal(colors[0], '#C6F01A');           // the colorful one first
+  assert.equal(colors.length, 2);
+  assert.ok(contrast(withContrast('#C6F01A', '#FFFFFF', 4.5), '#FFFFFF') >= 4.5);
+  const s = suggestions(colors);
+  assert.ok(s.length >= 3);
+  for (const p of s) {
+    assert.ok(contrast(p.fg, p.bg) >= 4.5, p.name);
+    if (p.eyeColor) assert.ok(contrast(p.eyeColor, p.bg) >= 4.5, p.name);
+  }
+});
