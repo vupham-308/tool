@@ -10,11 +10,13 @@ name: Deploy File Transfer to Oracle VPS
 #   Secrets  (required): ORACLE_HOST, ORACLE_SSH_KEY, FILE_TRANSFER_DB_PASSWORD (= password of the "filetransfer" role in the shared PostgreSQL)
 #   Secrets  (optional): ORACLE_USER (default ubuntu), ORACLE_PORT (default 22),
 #                        R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (Cloudflare R2; empty = storage off), TURN_CREDENTIAL,
-#                        REDIS_PASSWORD (shared Redis, redis/ folder: files / notes deleted the moment they expire)
+#                        REDIS_PASSWORD (shared Redis, redis/ folder: files / notes deleted the moment they expire),
+#                        FILE_TRANSFER_MAIL_API_KEY (file-transfer's key in mail-service's MAIL_CLIENTS: e-mail when a background job fails)
 #   Variables (optional): FILE_TRANSFER_APP_DIR, DB_HOST, DB_PORT, AUTH_JWKS_URL, AUTH_ISSUER, AUTH_PUBLIC_URL,
 #                         R2_BUCKET, R2_ENDPOINT, TEMP_TTL, MAX_RETENTION, USER_QUOTA,
 #                         MAX_TRANSFER, MAX_FILES, RELAY_QUOTA, MAX_ROOMS, MAX_ROOMS_PER_IP, ALLOWED_ORIGINS,
-#                         STUN_URLS, TURN_URL, TURN_USERNAME, FILE_TRANSFER_JAVA_OPTS
+#                         STUN_URLS, TURN_URL, TURN_USERNAME, FILE_TRANSFER_JAVA_OPTS,
+#                         STIRLING_URL, JOB_WORKERS, JOB_PER_USER, JOB_MAX_QUEUE, JOB_MAX_INPUT, JOB_TIMEOUT, MAIL_SERVICE_URL, APP_URL
 # Values are sent to the VPS base64-encoded (masked in logs), decoded only inside the deploy session, never written to the VPS disk.
 # One-time VPS setup: same as study-quiz (SSH key, docker, the shared PostgreSQL with the "filetransfer" role and database).
 
@@ -116,6 +118,15 @@ jobs:
           REDIS_HOST: ${{ vars.REDIS_HOST }}
           EXPIRY_VIA_REDIS: ${{ vars.EXPIRY_VIA_REDIS }}
           EXPIRY_SWEEP_INTERVAL: ${{ vars.EXPIRY_SWEEP_INTERVAL }}
+          STIRLING_URL: ${{ vars.STIRLING_URL }}
+          JOB_WORKERS: ${{ vars.JOB_WORKERS }}
+          JOB_PER_USER: ${{ vars.JOB_PER_USER }}
+          JOB_MAX_QUEUE: ${{ vars.JOB_MAX_QUEUE }}
+          JOB_MAX_INPUT: ${{ vars.JOB_MAX_INPUT }}
+          JOB_TIMEOUT: ${{ vars.JOB_TIMEOUT }}
+          MAIL_API_KEY: ${{ secrets.FILE_TRANSFER_MAIL_API_KEY }}
+          MAIL_SERVICE_URL: ${{ vars.MAIL_SERVICE_URL }}
+          APP_URL: ${{ vars.APP_URL }}
         run: |
           set -eu
           # R2 storage is on only when all of these are set: say which are missing (names only, never the values)
@@ -131,7 +142,7 @@ jobs:
           fi
           umask 077
           : > runtime.env
-          for k in DB_PASSWORD DB_HOST DB_PORT AUTH_JWKS_URL AUTH_ISSUER AUTH_PUBLIC_URL R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_ENDPOINT TEMP_TTL MAX_RETENTION USER_QUOTA MAX_TRANSFER MAX_FILES RELAY_QUOTA MAX_ROOMS MAX_ROOMS_PER_IP ALLOWED_ORIGINS STUN_URLS TURN_URL TURN_USERNAME TURN_CREDENTIAL JAVA_OPTS REDIS_PASSWORD REDIS_HOST EXPIRY_VIA_REDIS EXPIRY_SWEEP_INTERVAL; do
+          for k in DB_PASSWORD DB_HOST DB_PORT AUTH_JWKS_URL AUTH_ISSUER AUTH_PUBLIC_URL R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_ENDPOINT TEMP_TTL MAX_RETENTION USER_QUOTA MAX_TRANSFER MAX_FILES RELAY_QUOTA MAX_ROOMS MAX_ROOMS_PER_IP ALLOWED_ORIGINS STUN_URLS TURN_URL TURN_USERNAME TURN_CREDENTIAL JAVA_OPTS REDIS_PASSWORD REDIS_HOST EXPIRY_VIA_REDIS EXPIRY_SWEEP_INTERVAL STIRLING_URL JOB_WORKERS JOB_PER_USER JOB_MAX_QUEUE JOB_MAX_INPUT JOB_TIMEOUT MAIL_API_KEY MAIL_SERVICE_URL APP_URL; do
             v="${!k:-}"
             if [ -n "$v" ]; then printf '%s=%q\n' "$k" "$v" >> runtime.env; fi
           done

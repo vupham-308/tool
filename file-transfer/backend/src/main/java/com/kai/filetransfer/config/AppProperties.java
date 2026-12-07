@@ -22,7 +22,9 @@ public record AppProperties(
         List<String> allowedOrigins,
         Ice ice,
         Auth auth,
-        Storage storage) {
+        Storage storage,
+        Jobs jobs,
+        Mail mail) {
 
     public record Ice(List<String> stun, String turnUrl, String turnUsername, String turnCredential) {
     }
@@ -56,6 +58,31 @@ public record AppProperties(
 
         private static boolean notBlank(String s) {
             return s != null && !s.isBlank();
+        }
+    }
+
+    /**
+     * Background jobs of Edit file (VERIFIED_USER / ADMIN): the tool runs on Stirling-PDF here, the result goes to
+     * "My file". stirlingUrl: Stirling on the shared Docker network; workers: jobs run at the same time;
+     * perUser: jobs waiting or running per user; maxQueue: jobs waiting or running in all; maxInput: largest upload;
+     * timeout: longest a job may run; dir: temporary files (empty = java.io.tmpdir/pdf-jobs); keep: jobs listed this long.
+     */
+    public record Jobs(String stirlingUrl, int workers, int perUser, int maxQueue, DataSize maxInput, Duration timeout,
+                       String dir, Duration keep) {
+
+        public boolean enabled() {
+            return stirlingUrl != null && !stirlingUrl.isBlank();
+        }
+    }
+
+    /**
+     * E-mails through mail-service (only when a background job fails). Empty apiKey = no e-mails.
+     * appUrl: the toolbox address put in the e-mail's button.
+     */
+    public record Mail(String url, String apiKey, String appUrl) {
+
+        public boolean enabled() {
+            return url != null && !url.isBlank() && apiKey != null && !apiKey.isBlank();
         }
     }
 }

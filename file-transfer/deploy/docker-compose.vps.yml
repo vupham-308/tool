@@ -50,6 +50,18 @@ services:
       TEMP_TTL: ${TEMP_TTL:-5m}
       MAX_RETENTION: ${MAX_RETENTION:-90d}
       USER_QUOTA: ${USER_QUOTA:-20GB}
+      # Background jobs of Edit file (verified accounts): the tool runs on Stirling-PDF (stirling-pdf container on the
+      # shared network), the result goes to My file. Empty STIRLING_URL = off.
+      STIRLING_URL: ${STIRLING_URL:-http://stirling-pdf:8080}
+      JOB_WORKERS: ${JOB_WORKERS:-1}
+      JOB_PER_USER: ${JOB_PER_USER:-3}
+      JOB_MAX_QUEUE: ${JOB_MAX_QUEUE:-20}
+      JOB_MAX_INPUT: ${JOB_MAX_INPUT:-100MB}
+      JOB_TIMEOUT: ${JOB_TIMEOUT:-30m}
+      # E-mail (mail-service on the shared network) only when a background job fails; empty MAIL_API_KEY = no e-mail
+      MAIL_SERVICE_URL: ${MAIL_SERVICE_URL:-http://mail-service:8080}
+      MAIL_API_KEY: ${MAIL_API_KEY:-}
+      APP_URL: ${APP_URL:-https://kaidz.xyz}
       # Expiry through the shared Redis (redis/ folder): delete a file / note the moment it expires.
       # Without Redis (empty REDIS_PASSWORD or Redis down) the database sweep still deletes expired items.
       EXPIRY_VIA_REDIS: ${EXPIRY_VIA_REDIS:-true}

@@ -22,11 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.kai.flashcard.config.AppProperties;
 import com.kai.flashcard.dto.request.CreateSetRequest;
+import com.kai.flashcard.dto.request.PatchSetRequest;
 import com.kai.flashcard.dto.request.QuestionRequest;
 import com.kai.flashcard.dto.request.UpdateSetRequest;
 import com.kai.flashcard.dto.response.ProgressResponse;
 import com.kai.flashcard.dto.response.QuestionResponse;
 import com.kai.flashcard.dto.response.SetDetailResponse;
+import com.kai.flashcard.dto.response.SetSavedResponse;
 import com.kai.flashcard.dto.response.SetSummaryResponse;
 import com.kai.flashcard.exception.ApiException;
 import com.kai.flashcard.model.Question;
@@ -251,6 +253,111 @@ public class SetService {
         sets.saveAndFlush(set); // bumps version; edited at the same time by another tab / device / person -> 409
 
         return detail(set, a.role(), rows, mine(caller, setId), flags.findQuestionIds(caller.userId(), setId));
+    }
+
+    /**
+     * Saves only what changed (see PatchSetRequest): same rules as update() for each question, without sending the
+     * whole set back and forth. Questions not mentioned stay as they are.
+     */
+    @Transactional
+    public SetSavedResponse patch(Caller caller, UUID setId, PatchSetRequest req) {
+        if (req == null) throw new ApiException(HttpStatus.BAD_REQUEST, "The request body is empty.");
+        SetAccessService.Access a = access.require(caller, setId, SetRole.Need.EDIT);
+        QuestionSet set = a.set();
+        if (req.version() == null) throw new ApiException(HttpStatus.BAD_REQUEST, "The set version is required.");
+        if (req.version() != set.getVersion()) throw conflict();
+        String name = req.name() == null || req.name().isBlank() ? set.getName() : QuestionRules.setName(req.name());
+
+        Map<UUID, Question> existing = new LinkedHashMap<>();
+        questions.findBySetIdOrderByPositionAsc(setId).forEach(q -> existing.put(q.getId(), q));
+        Set<UUID> deleted = new HashSet<>(req.deleted() == null ? List.of() : req.deleted());
+        deleted.retainAll(existing.keySet());   // already gone: nothing to do
+
+        Instant now = clock.instant();
+        List<PatchSetRequest.Item> items = req.changed() == null ? List.of() : req.changed();
+        if (items.size() > limits.maxQuestionsPerSet()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A set can have at most " + limits.maxQuestionsPerSet() + " questions.");
+        }
+        Set<UUID> resetProgress = new HashSet<>();
+        Map<String, Question> added = new LinkedHashMap<>();       // ref -> new question
+        Map<Question, Integer> wanted = new HashMap<>();           // new question -> position asked for
+        for (int i = 0; i < items.size(); i++) {
+            PatchSetRequest.Item it = items.get(i);
+            int pos = it == null || it.position() == null ? i : it.position();
+            QuestionRules.Normalized n = QuestionRules.normalize(it == null ? null : it.question(), pos, limits.maxOptions());
+            UUID id = it.question().id();
+            if (id != null) {
+                Question q = existing.get(id);
+                if (q == null || deleted.contains(id)) throw conflict();   // removed meanwhile: the client is out of date
+                boolean changed = q.getType() != n.type() || !Objects.equals(q.getPrompt(), n.prompt())
+                        || !Objects.equals(q.getContent(), n.content());
+                if (QuestionRules.answerKeyChanged(q.getType(), q.getContent(), n.type(), n.content())) resetProgress.add(id);
+                if (changed) q.setUpdatedAt(now);
+                apply(q, n, q.getPosition());
+            } else {
+                String ref = it.ref();
+                if (ref == null || ref.isBlank() || added.containsKey(ref)) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "Question " + (pos + 1) + ": a new question needs its own ref.");
+                }
+                Question q = new Question(UuidV8.next(), setId, now);
+                apply(q, n, pos);
+                added.put(ref, q);
+                wanted.put(q, pos);
+            }
+        }
+
+        // Order after the save
+        List<Question> rows = new ArrayList<>(existing.size() - deleted.size() + added.size());
+        if (req.order() != null) {
+            Set<Question> seen = new HashSet<>();
+            for (String token : req.order()) {
+                Question q = added.get(token);
+                if (q == null) {
+                    try {
+                        UUID id = UUID.fromString(token);
+                        if (!deleted.contains(id)) q = existing.get(id);
+                    } catch (IllegalArgumentException e) {
+                        q = null;
+                    }
+                }
+                if (q == null || !seen.add(q)) throw new ApiException(HttpStatus.BAD_REQUEST, "The question order does not match the set.");
+                rows.add(q);
+            }
+            if (rows.size() != existing.size() - deleted.size() + added.size()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "The question order does not match the set.");
+            }
+        } else {
+            existing.values().stream().filter(q -> !deleted.contains(q.getId())).forEach(rows::add);
+            added.values().stream().sorted(Comparator.comparingInt(wanted::get))
+                    .forEach(q -> rows.add(Math.min(Math.max(0, wanted.get(q)), rows.size()), q));
+        }
+        if (rows.size() > limits.maxQuestionsPerSet()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A set can have at most " + limits.maxQuestionsPerSet() + " questions.");
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).getPosition() != i) rows.get(i).setPosition(i);
+        }
+
+        List<Question> removed = existing.values().stream().filter(q -> deleted.contains(q.getId())).toList();
+        resetProgress.addAll(deleted);
+        if (!resetProgress.isEmpty()) {
+            progress.deleteByQuestionIdIn(resetProgress);
+            subsets.questionsChanged(resetProgress, List.copyOf(deleted));
+        }
+        if (!removed.isEmpty()) {
+            flags.deleteByQuestionIdIn(List.copyOf(deleted));
+            questions.deleteAllInBatch(removed);
+        }
+        if (!added.isEmpty()) questions.saveAll(added.values());
+
+        set.setName(name);
+        set.setQuestionCount(rows.size());
+        set.setUpdatedAt(now);
+        sets.saveAndFlush(set); // bumps version; edited at the same time elsewhere -> 409
+
+        List<SetSavedResponse.Created> created = added.entrySet().stream()
+                .map(e -> new SetSavedResponse.Created(e.getKey(), e.getValue().getId())).toList();
+        return new SetSavedResponse(set.getVersion(), set.getUpdatedAt(), rows.size(), created);
     }
 
     /** Owner only. Deletes the questions, shares, progress and history of everyone. */

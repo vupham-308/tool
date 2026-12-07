@@ -137,3 +137,25 @@ function findOption(options, w) {
   const body = norm(m ? s.slice(m[0].length) : s);
   return options.find((o) => norm(o.text) === body) || options.find((o) => norm(o.text) === norm(s)) || null;
 }
+
+/**
+ * The whole set as JSON in the format parseQuestionsJson reads back (re-import it, or hand it to an AI to edit):
+ * { "name": "...", "questions": [{ "question", "choices", "answer" (letter; array of letters when several), "multi"?, "explain"?, "theory"? }] }
+ */
+export function setToJson(set) {
+  const questions = set.cards.filter((c) => c.k).map((c) => {
+    const q = { question: c.k };
+    if (c.type === 'CHOICE') {
+      q.choices = c.options.map((o) => o.text);
+      const letters = c.options.map((o, j) => (c.correct.includes(o.id) ? String.fromCharCode(65 + j) : null)).filter(Boolean);
+      q.answer = c.multi || letters.length > 1 ? letters : letters[0];
+      if (c.multi) q.multi = true;
+    } else {
+      q.answer = c.a;
+    }
+    if (c.explain) q.explain = c.explain;
+    if (c.theory) q.theory = c.theory;
+    return q;
+  });
+  return JSON.stringify({ name: set.name, questions }, null, 2);
+}

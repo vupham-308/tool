@@ -401,3 +401,8 @@ a.btn { display: inline-block; text-decoration: none; }
 .note-input:focus { outline: none; border-color: var(--accent); }
 .note .text-body { margin: 0; }
 .note-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Background job of Edit file in My file: running bar without a percentage */
+.bar.indeterminate i { width: 35%; animation: bar-slide 1.4s ease-in-out infinite; }
+@keyframes bar-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .bar.indeterminate i { animation: none; width: 100%; opacity: .5; } }

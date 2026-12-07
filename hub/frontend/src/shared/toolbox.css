@@ -101,6 +101,7 @@ tb-topbar { display: block; border-bottom: 1px solid var(--line); }
 .tb-tool[data-tool="cards"] { --dot: var(--rose); }
 .tb-tool[data-tool="send"] { --dot: var(--sky); }
 .tb-tool[data-tool="pdftools"] { --dot: var(--lilac); }
+.tb-tool[data-tool="dev"] { --dot: var(--mint); }
 .tb-tool:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
 .tb-tool[aria-current="page"] { color: var(--text); background: var(--surface); }
 .tb-tool[aria-current="page"]::before { opacity: 1; }

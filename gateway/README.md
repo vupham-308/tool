@@ -44,7 +44,7 @@ Internet ─HTTPS─► nginx trên VPS (kaidz.xyz: giao diện + API; api.kaidz
 |---|---|
 | `/*/api/admin/**` (quy ước chung cho API quản trị của mọi service) | Chỉ role `ADMIN` (không token: 401, không phải ADMIN: 403) |
 | `/file-transfer/api/files/s/**` | Công khai (link tải file chia sẻ) |
-| `/study-quiz/api/sets/**`, `/file-transfer/api/files/**`, `/user-service/api/me/**`, `/pdf-tools/api/**` | Bắt buộc đăng nhập |
+| `/study-quiz/api/sets/**`, `/file-transfer/api/files/**`, `/file-transfer/api/jobs/**`, `/user-service/api/me/**`, `/pdf-tools/api/**` | Bắt buộc đăng nhập |
 | `/user-service/api/auth/**` | Công khai, **bỏ qua** header `Authorization` (làm mới token khi access token đã hết hạn) |
 | Còn lại (chế độ khách, chuyển file P2P, `/api/config`, ...) | Công khai |
 

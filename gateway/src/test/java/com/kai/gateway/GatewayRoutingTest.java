@@ -92,6 +92,7 @@ class GatewayRoutingTest {
         get("/study-quiz/api/sets", null).expectStatus().isUnauthorized().expectBody()
                 .jsonPath("$.message").isEqualTo("Your session is invalid or has expired, please sign in again.");
         get("/file-transfer/api/files", null).expectStatus().isUnauthorized();
+        get("/file-transfer/api/jobs", null).expectStatus().isUnauthorized();
         get("/user-service/api/me", null).expectStatus().isUnauthorized();
 
         // Valid token: forwarded untouched to the service (which re-verifies it + authorizes)

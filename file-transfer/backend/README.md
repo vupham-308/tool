@@ -147,6 +147,31 @@ file: tối đa 20.000 ký tự mỗi text, 200 text còn hạn mỗi tài kho�
 
 **Lưu ý bảo mật**: file trên kho được mã hoá khi truyền (HTTPS) và khi lưu trên R2 (Cloudflare tự mã hoá), nhưng **không mã hoá đầu-cuối** như khi gửi trực tiếp: ai có link (hoặc có quyền vào bucket) đều đọc được. Giao diện có ghi chú điều này.
 
+### Chạy nền cho Edit file (`/api/jobs`)
+
+Tài khoản đã xác minh bật **Chạy nền, lưu vào File của tôi** ở các công cụ chạy trên máy chủ của Edit file (`/pdf-tools/`):
+trang gửi đúng form multipart nó vẫn gửi cho Stirling, service giữ trong file tạm, một worker gửi sang
+`http://stirling-pdf:8080/api/v1/<công cụ>` (mạng Docker dùng chung, không bị giới hạn thời gian của trình duyệt / nginx),
+rồi tải kết quả thẳng từ VPS lên R2 thành một file **KEEP** của người đó với thời gian lưu họ chọn. Đóng tab vẫn chạy tiếp.
+File gửi lên và kết quả tạm bị xoá ngay khi việc kết thúc.
+
+- Ít worker (`JOB_WORKERS`, mặc định 1: Stirling tốn RAM), còn lại xếp hàng; tối đa `JOB_PER_USER` (3) việc đang chờ / chạy
+  mỗi người, `JOB_MAX_QUEUE` (20) cả máy chủ; mỗi lần gửi ≤ `JOB_MAX_INPUT` (100MB); chạy lâu quá `JOB_TIMEOUT` (30m) thì lỗi.
+- Chỉ các công cụ trong danh sách `JobService.TOOLS` (trùng `PDF_TOOLS` của gateway). Kết quả tính vào `USER_QUOTA`.
+- **Lỗi thì gửi email** cho chủ việc qua [mail-service](../../mail-service/README.md) (template `generic`), xong thì không
+  gửi gì (file tự hiện trong My file). Cần key của file-transfer trong `MAIL_CLIENTS` và secret `FILE_TRANSFER_MAIL_API_KEY`.
+- Service khởi động lại giữa chừng: việc dở dang bị đánh dấu lỗi (có email), file tạm bị xoá. Việc đã xong / lỗi được giữ
+  trong danh sách 7 ngày.
+- Bên trang Edit file, kết quả làm ngay trên trình duyệt (hoặc chạy không nền) có nút **Lưu vào File của tôi**: tải lên R2
+  bằng đúng luồng `POST /api/files` → các phần → `complete` như My file.
+
+| API (VERIFIED_USER / ADMIN) | Mô tả |
+|---|---|
+| `POST /api/jobs?path=&tool=&name=&retentionMinutes=` | Thân = form multipart cho Stirling (`Content-Type: multipart/form-data; boundary=…`). `path`: công cụ (vd. `misc/compress-pdf`), `tool`: tên hiển thị, `name`: tên file kết quả không đuôi (đuôi theo loại file Stirling trả). 202 + việc |
+| `GET /api/jobs` | Việc của mình trong 7 ngày (chưa bị bỏ), mới nhất trước: `status` QUEUED / RUNNING / DONE / FAILED, `error`, `resultFileId`, `waiting` (số việc chờ phía trước) |
+| `GET /api/jobs/{id}` | Một việc (trang Edit file hỏi mỗi 4 giây) |
+| `DELETE /api/jobs/{id}` | Bỏ khỏi danh sách; việc đang chờ bị huỷ, việc đang chạy thì kết quả bị bỏ đi |
+
 ### Cài đặt Cloudflare R2 (làm 1 lần)
 
 1. Dashboard → **R2** → tạo bucket (vd. `toolbox-files`). Không bật public access.
@@ -246,6 +271,10 @@ nginx trên VPS phục vụ giao diện (file tĩnh của `hub/frontend`) và ch
 | `MAX_RETENTION` | 90d | Thời gian lưu tối đa người dùng chọn được |
 | `USER_QUOTA` | 20GB | Tổng dung lượng mỗi user đang lưu (ADMIN không giới hạn) |
 | `PART_SIZE` | 16MB | Kích thước mỗi phần khi tải lên (≥ 5MB) |
+| `STIRLING_URL` | `http://stirling-pdf:8080` | Stirling-PDF cho việc chạy nền của Edit file (Stirling phải vào mạng Docker dùng chung); trống = tắt chạy nền |
+| `JOB_WORKERS`, `JOB_PER_USER`, `JOB_MAX_QUEUE` | 1, 3, 20 | Việc gửi sang Stirling cùng lúc / tối đa việc chờ + chạy mỗi người / cả máy chủ |
+| `JOB_MAX_INPUT`, `JOB_TIMEOUT` | 100MB, 30m | File gửi lên lớn nhất mỗi việc / thời gian chạy tối đa |
+| `MAIL_API_KEY`, `MAIL_SERVICE_URL`, `APP_URL` | trống, `http://mail-service:8080`, `https://kaidz.xyz` | Email khi việc chạy nền bị lỗi (key của file-transfer trong `MAIL_CLIENTS`; trống = không gửi) / địa chỉ nút trong email |
 
 **Giới hạn gửi trực tiếp được kiểm ở đâu?** Máy gửi chặn ngay khi chọn file; máy nhận kiểm tra lại và từ chối lượt vượt giới hạn (kể cả khi máy gửi bị sửa code). Mức 500 MB chỉ áp dụng khi **máy chủ** xác nhận máy gửi là tài khoản đã xác minh. Máy chủ không đọc được nội dung đã mã hoá nên chỉ giới hạn tổng lưu lượng relay mỗi phòng (`RELAY_QUOTA`) để không bị lạm dụng làm kênh truyền miễn phí.
 

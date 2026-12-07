@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readAuth } from '../shared/auth.js';
-import { downloadBlob, runTool } from './api.js';
+import { downloadBlob, getJob, openMyFiles, runTool, startJob } from './api.js';
+import { BackgroundBox, fmtKeep, SaveToMyFiles, useBackground, useMyFiles } from './MyFiles.jsx';
 import Field from './Fields.jsx';
 import Icon from './Icon.jsx';
 import PagePreview, { canView, ResultViewer } from './PagePreview.jsx';
@@ -15,6 +16,14 @@ const base = (name) => name.replace(/\.[^.]+$/, '');
 // pdf-lib layout ops (tools with `run`), loaded when first used
 const localOps = () => import('./pdfOps.js');
 const toolFromHash = () => TOOLS.find((t) => t.id === location.hash.slice(1)) || TOOLS[0];
+
+/** A background job as shown in the results: status + text. */
+function jobView(j, keep) {
+  if (j.status === 'DONE') return { status: 'saved', meta: `${j.tool} · đã lưu vào File của tôi, tự xoá sau ${fmtKeep(keep)}` };
+  if (j.status === 'FAILED') return { status: 'fail', meta: `${j.tool} · ${j.error || 'Không xử lý được.'}` };
+  if (j.status === 'RUNNING') return { status: 'job', meta: `${j.tool} · đang xử lý trên máy chủ… Có thể đóng tab, xong sẽ nằm trong File của tôi.` };
+  return { status: 'job', meta: `${j.tool} · đang chờ${j.waiting ? ` (${j.waiting} việc phía trước)` : ''}… Có thể đóng tab.` };
+}
 
 const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
@@ -32,6 +41,9 @@ function useSignedIn() {
 
 export default function App() {
   const user = useSignedIn();
+  // Verified accounts: "File của tôi" (background jobs of server tools, saving results)
+  const my = useMyFiles(user);
+  const bg = useBackground();
   const [tool, setTool] = useState(toolFromHash);
   // Each tool keeps its own files and options: switching tools and back finds them as they were
   const [filesBy, setFilesBy] = useState({});      // tool id -> [{ id, file }]
@@ -107,7 +119,12 @@ export default function App() {
   }, [tool, values]); // eslint-disable-line react-hooks/exhaustive-deps
   const need = tool.together ? tool.min || 1 : 1;
   const tooMany = tool.max && files.length > tool.max;
-  const ready = (!!user || !!tool.run) && files.length >= need && !tooMany && !missing && !busy;
+  // Server tool run in the background: the result goes to "File của tôi" (the tab may be closed)
+  const inBg = !!(my?.jobs && bg.on && !tool.run);
+  const sizeOf = (list) => list.reduce((a, x) => a + x.file.size, 0);
+  const tooBig = inBg && my.maxInput && (tool.together ? sizeOf(files) : Math.max(0, ...files.map((x) => x.file.size))) > my.maxInput
+    ? `Chạy nền nhận tối đa ${kb(my.maxInput)} mỗi lần gửi.` : '';
+  const ready = (!!user || !!tool.run) && files.length >= need && !tooMany && !missing && !busy && !tooBig && !(inBg && !bg.keep);
   const why = !user && !tool.run ? 'Đăng nhập để dùng công cụ này.'
     : files.length < need ? (need > 1 ? `Chọn ${tool.max === need ? '' : 'ít nhất '}${need} ${accept.word}.` : `Chọn ${accept.word} cần xử lý.`)
       : tooMany ? `Chỉ dùng ${tool.max} file: bỏ bớt file thừa.`
@@ -149,6 +166,23 @@ export default function App() {
   const paint = useMemo(() => tool.paint?.(values) || undefined, [tool, JSON.stringify(values)]); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = (id, p) => setResults((prev) => prev.map((r) => (r.id === id ? { ...r, ...p } : r)));
 
+  // Background jobs: asked for every few seconds until they end
+  const waitingJobs = results.filter((r) => r.status === 'job').map((r) => r.id).join(',');
+  useEffect(() => {
+    if (!waitingJobs) return undefined;
+    let gone = false;
+    const tick = async () => {
+      for (const r of results.filter((x) => x.status === 'job')) {
+        try {
+          const j = await getJob(r.job);
+          if (!gone) patch(r.id, jobView(j, r.keep));
+        } catch { /* offline: next time */ }
+      }
+    };
+    const t = setInterval(tick, 4000);
+    return () => { gone = true; clearInterval(t); };
+  }, [waitingJobs]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const addLocal = ({ name, blob, pages }) => {
     setResults((prev) => [{ id: nextId++, name, status: 'done', blob, meta: `${EDIT_TOOL.name} · ${pages} trang · ${kb(blob.size)}` }, ...prev]);
   };
@@ -162,12 +196,16 @@ export default function App() {
     const batches = batchesOf(t, files);
     // Files, ticked pages and options stay as they are (run again with other options, or remove them with ✕)
     setWarn('');
+    const keep = bg.keep;
     for (const { files: batch, extra } of batches) {
       const id = nextId++;
       const label = t.together ? `${t.name}: ${batch.length} file` : batch[0].name;
-      setResults((prev) => [{ id, name: label, tool: t.name, status: 'busy', meta: t.slow ? 'Đang xử lý, có thể mất vài phút…' : 'Đang xử lý…' }, ...prev]);
+      setResults((prev) => [{ id, name: label, tool: t.name, status: 'busy', meta: inBg ? 'Đang gửi lên máy chủ…' : t.slow ? 'Đang xử lý, có thể mất vài phút…' : 'Đang xử lý…' }, ...prev]);
       try {
-        if (t.run) {
+        if (inBg) {
+          const job = await startJob(t, batch, v, extra, keep);
+          patch(id, { status: 'job', job: job.id, keep, ...jobView(job, keep) });
+        } else if (t.run) {
           const blob = await (await localOps()).runLocal(t.run, batch, v, extra);
           patch(id, { status: 'done', name: `${base(batch[0].name)}_${t.suffix}.pdf`, blob, meta: `${t.name} · làm trên trình duyệt · ${kb(blob.size)}` });
         } else {
@@ -308,9 +346,11 @@ export default function App() {
               </div>
             )}
 
+            {my?.jobs && !tool.run && <BackgroundBox bg={bg} cfg={my} tooBig={tooBig} />}
+
             <div className="go">
               <button className="btn" type="submit" disabled={!ready}>
-                {busy ? 'Đang xử lý…' : tool.together || files.length < 2 ? tool.name : `${tool.name} (${files.length} file)`}
+                {busy ? (inBg ? 'Đang gửi…' : 'Đang xử lý…') : (tool.together || files.length < 2 ? tool.name : `${tool.name} (${files.length} file)`) + (inBg ? ' · chạy nền' : '')}
               </button>
               {why && <span className="why">{why}</span>}
             </div>
@@ -322,7 +362,9 @@ export default function App() {
           <h2>Kết quả</h2>
           <p className="results-note">
             <Icon name="shield" size={15} />
-            <span>Kết quả sẽ mất khi bạn đóng tab, hãy tải về những file cần giữ. File chỉ được gửi lên máy chủ riêng của trang này để xử lý, không được lưu lại và không chuyển cho bên thứ ba nào.</span>
+            <span>{my?.save
+              ? 'Kết quả sẽ mất khi bạn đóng tab: tải về hoặc lưu vào File của tôi những file cần giữ. File chỉ được gửi lên máy chủ riêng của trang này để xử lý, chỉ được giữ lại khi bạn chọn lưu vào File của tôi (tự xoá khi hết hạn), không chuyển cho bên thứ ba nào.'
+              : 'Kết quả sẽ mất khi bạn đóng tab, hãy tải về những file cần giữ. File chỉ được gửi lên máy chủ riêng của trang này để xử lý, không được lưu lại và không chuyển cho bên thứ ba nào.'}</span>
           </p>
           {results.length === 0 ? (
             <p className="empty">Chưa có file nào.</p>
@@ -342,8 +384,16 @@ export default function App() {
                           <Icon name="eye" size={17} />
                         </button>
                       )}
+                      {my?.save && <SaveToMyFiles blob={r.blob} name={r.name} cfg={my} />}
                       <button type="button" className="btn small" onClick={() => downloadBlob(r.blob, r.name)}>
                         <Icon name="download" size={16} /> Tải về
+                      </button>
+                    </div>
+                  )}
+                  {r.status === 'saved' && (
+                    <div className="item-acts">
+                      <button type="button" className="btn small" onClick={openMyFiles}>
+                        <Icon name="folder" size={16} /> Mở File của tôi
                       </button>
                     </div>
                   )}

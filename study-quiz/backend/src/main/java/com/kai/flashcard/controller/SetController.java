@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kai.flashcard.dto.request.CreateSetRequest;
+import com.kai.flashcard.dto.request.PatchSetRequest;
 import com.kai.flashcard.dto.request.ProgressRequest;
 import com.kai.flashcard.dto.request.SharePermissionRequest;
 import com.kai.flashcard.dto.request.ShareRequest;
@@ -29,6 +30,7 @@ import com.kai.flashcard.dto.response.ProgressResponse;
 import com.kai.flashcard.dto.response.RoundDetailResponse;
 import com.kai.flashcard.dto.response.RoundResponse;
 import com.kai.flashcard.dto.response.SetDetailResponse;
+import com.kai.flashcard.dto.response.SetSavedResponse;
 import com.kai.flashcard.dto.response.SetSummaryResponse;
 import com.kai.flashcard.dto.response.ShareResponse;
 import com.kai.flashcard.exception.ApiException;
@@ -99,6 +101,13 @@ public class SetController {
     public SetDetailResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                     @RequestBody UpdateSetRequest req) {
         return sets.update(caller(jwt), id, req);
+    }
+
+    /** Saves only the changed questions (see PatchSetRequest); answers with the new version, not the whole set. */
+    @PatchMapping("/{id}")
+    public SetSavedResponse patch(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                  @RequestBody PatchSetRequest req) {
+        return sets.patch(caller(jwt), id, req);
     }
 
     @DeleteMapping("/{id}")

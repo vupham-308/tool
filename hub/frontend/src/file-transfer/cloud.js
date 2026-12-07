@@ -33,6 +33,16 @@ export class Cloud {
     return this.auth.fetch(`api/files/${id}`, { method: 'DELETE' }).then(json);
   }
 
+  /** Background jobs of Edit file (results land in My file): waiting, running, failed and done, newest first. */
+  jobs() {
+    return this.auth.fetch('api/jobs').then(json);
+  }
+
+  /** Hides a job (a waiting / running one is cancelled). */
+  dismissJob(id) {
+    return this.auth.fetch(`api/jobs/${id}`, { method: 'DELETE' }).then(json);
+  }
+
   /**
    * Uploads one file. kind: 'TEMP' (deleted after a few minutes) | 'KEEP' (retentionMinutes).
    * onProgress(bytesUploaded). signal: AbortSignal to cancel. Returns the file info (with shareToken).

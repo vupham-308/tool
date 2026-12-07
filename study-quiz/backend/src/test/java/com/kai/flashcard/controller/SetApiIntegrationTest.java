@@ -90,6 +90,65 @@ class SetApiIntegrationTest {
         return m;
     }
 
+    private static Map<String, Object> item(String ref, int position, Map<String, Object> question) {
+        return ref == null ? Map.of("position", position, "question", question)
+                : Map.of("ref", ref, "position", position, "question", question);
+    }
+
+    private List<String> prompts(String setId) throws Exception {
+        return call(get("/api/sets/" + setId), ALICE, null, 200).get("questions").findValuesAsText("prompt");
+    }
+
+    @Test
+    void patchSavesOnlyChanges() throws Exception {
+        JsonNode s = call(post("/api/sets"), ALICE, Map.of("name", "Patch", "questions", List.of(
+                card(null, "A", "1"), card(null, "B", "2"), card(null, "C", "3"), choice(null, "D", List.of("o1")))), 201);
+        String id = s.get("id").asText();
+        String a = s.at("/questions/0/id").asText();
+        String b = s.at("/questions/1/id").asText();
+        String c = s.at("/questions/2/id").asText();
+        String d = s.at("/questions/3/id").asText();
+        long v = s.get("version").asLong();
+        // progress on B (text edit keeps it) and on D (answer change resets it)
+        call(put("/api/sets/" + id + "/progress"), ALICE, List.of(
+                Map.of("questionId", b, "isCorrect", true), Map.of("questionId", d, "selected", List.of("o1"))), 204);
+
+        // wrong version -> 409; nothing sent but the name -> only the name changes
+        call(patch("/api/sets/" + id), ALICE, Map.of("version", v + 3, "changed", List.of()), 409);
+        JsonNode r = call(patch("/api/sets/" + id), ALICE, Map.of("version", v, "name", "Patch 2"), 200);
+        assertThat(r.get("version").asLong()).isGreaterThan(v);
+        assertThat(r.get("questions")).isNull();   // the set is not sent back
+        v = r.get("version").asLong();
+        assertThat(prompts(id)).containsExactly("A", "B", "C", "D");
+
+        // edit B, change D's answer, delete C, insert X at 1 and Y at the end
+        r = call(patch("/api/sets/" + id), ALICE, Map.of("version", v, "deleted", List.of(c), "changed", List.of(
+                item(null, 2, card(b, "B2", "2")),
+                item(null, 3, choice(d, "D", List.of("o2"))),
+                item("tmp-x", 1, card(null, "X", "x")),
+                item("tmp-y", 5, card(null, "Y", "y")))), 200);
+        v = r.get("version").asLong();
+        assertThat(r.get("questionCount").asInt()).isEqualTo(5);
+        assertThat(r.get("created").findValuesAsText("ref")).containsExactly("tmp-x", "tmp-y");
+        String x = r.at("/created/0/id").asText();
+        assertThat(prompts(id)).containsExactly("A", "X", "B2", "D", "Y");
+        JsonNode prog = call(get("/api/sets/" + id), ALICE, null, 200).get("progress");
+        assertThat(prog.has(b)).isTrue();
+        assertThat(prog.has(d)).isFalse();
+
+        // moved: the whole order is sent (new ones by ref)
+        call(patch("/api/sets/" + id), ALICE, Map.of("version", v, "order", List.of(a, b)), 400);   // incomplete
+        r = call(patch("/api/sets/" + id), ALICE, Map.of("version", v, "changed", List.of(item("tmp-z", 0, card(null, "Z", "z"))),
+                "order", List.of(d, "tmp-z", a, x, b, r.at("/created/1/id").asText())), 200);
+        assertThat(prompts(id)).containsExactly("D", "Z", "A", "X", "B2", "Y");
+        v = r.get("version").asLong();
+
+        // a question deleted meanwhile -> 409 (the client reloads); a new question without ref -> 400
+        call(patch("/api/sets/" + id), ALICE, Map.of("version", v, "changed", List.of(item(null, 0, card(c, "C", "3")))), 409);
+        call(patch("/api/sets/" + id), ALICE, Map.of("version", v, "changed", List.of(item(null, 0, card(null, "N", "n")))), 400);
+        call(patch("/api/sets/" + id), BOB, Map.of("version", v, "name", "Hack"), 404);
+    }
+
     @Test
     void fullFlow() throws Exception {
         // ---- signed out: sets are blocked, card parsing is still public ----

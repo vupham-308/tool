@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useState } from 'react';
+import JsonTool from './JsonTool.jsx';
+import JwtTool from './JwtTool.jsx';
+import KeyTool from './KeyTool.jsx';
+
+const TABS = [
+  { id: 'json', name: 'JSON', desc: 'Làm đẹp, thu gọn, tự sửa JSON lỗi', Comp: JsonTool },
+  { id: 'jwt', name: 'Giải mã JWT', desc: 'Đọc header, payload, hạn dùng, kiểm tra chữ ký', Comp: JwtTool },
+  { id: 'keys', name: 'Sinh khoá bảo mật', desc: 'Secret, mật khẩu, UUID, cặp khoá RSA / EC', Comp: KeyTool },
+];
+const fromHash = () => TABS.find((t) => t.id === location.hash.slice(1)) || TABS[0];
+
+export default function App() {
+  const [tab, setTab] = useState(fromHash);
+  // Every tab stays mounted (hidden) once opened, so its input survives a switch
+  const [opened, setOpened] = useState(() => new Set([fromHash().id]));
+
+  const pick = useCallback((t) => {
+    setTab(t);
+    setOpened((s) => (s.has(t.id) ? s : new Set(s).add(t.id)));
+    if (location.hash !== '#' + t.id) history.replaceState(null, '', '#' + t.id);
+  }, []);
+
+  useEffect(() => {
+    const on = () => pick(fromHash());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, [pick]);
+
+  const onKey = (e) => {
+    const i = TABS.indexOf(tab);
+    const next = e.key === 'ArrowRight' ? TABS[(i + 1) % TABS.length] : e.key === 'ArrowLeft' ? TABS[(i + TABS.length - 1) % TABS.length] : null;
+    if (next) { e.preventDefault(); pick(next); document.getElementById('tab-' + next.id)?.focus(); }
+  };
+
+  return (
+    <>
+      <tb-topbar current="dev" home="../" auth-url="/user-service" />
+      <main className="tb-page wrap">
+        <header className="tb-head">
+          <div className="tb-tile"><tb-art name="code" /></div>
+          <div>
+            <h1>Dev tool</h1>
+            <p>Công cụ nhỏ cho lập trình viên. Mọi thứ chạy ngay trên trình duyệt, không gửi gì lên máy chủ.</p>
+          </div>
+        </header>
+
+        <div className="tabs" role="tablist" aria-label="Công cụ" onKeyDown={onKey}>
+          {TABS.map((t) => (
+            <button key={t.id} id={'tab-' + t.id} type="button" role="tab" className="tab"
+              aria-selected={t.id === tab.id} aria-controls={'panel-' + t.id} tabIndex={t.id === tab.id ? 0 : -1}
+              onClick={() => pick(t)}>
+              <b>{t.name}</b><small>{t.desc}</small>
+            </button>
+          ))}
+        </div>
+
+        {TABS.filter((t) => opened.has(t.id)).map(({ id, Comp }) => (
+          <section key={id} id={'panel-' + id} role="tabpanel" aria-labelledby={'tab-' + id} className="panel" hidden={id !== tab.id}>
+            <Comp />
+          </section>
+        ))}
+      </main>
+    </>
+  );
+}

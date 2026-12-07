@@ -115,6 +115,23 @@ public class R2Client {
         if (r.body() != null && r.body().contains("<Error>")) throw new R2Exception("R2 returned an error while completing: " + code(r.body()));
     }
 
+    /** Uploads a whole (small) object from the server (results of background jobs). */
+    public void putObject(String key, String contentType, byte[] body) {
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("content-type", contentType == null || contentType.isBlank() ? "application/octet-stream" : contentType);
+        check(send("PUT", key, Map.of(), headers, body), "uploading file");
+    }
+
+    /** Uploads one part of a multipart upload from the server. Returns the part's ETag. */
+    public String uploadPart(String key, String uploadId, int partNumber, byte[] body) {
+        Map<String, String> q = new LinkedHashMap<>();
+        q.put("partNumber", Integer.toString(partNumber));
+        q.put("uploadId", uploadId);
+        HttpResponse<String> r = send("PUT", key, q, Map.of(), body);
+        check(r, "uploading part " + partNumber);
+        return r.headers().firstValue("etag").orElseThrow(() -> new R2Exception("R2 did not return an ETag"));
+    }
+
     public void abortMultipartUpload(String key, String uploadId) {
         HttpResponse<String> r = send("DELETE", key, Map.of("uploadId", uploadId), Map.of(), new byte[0]);
         if (r.statusCode() != 404) check(r, "aborting upload");

@@ -23,7 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * P2P transfer needs no sign-in. Only R2 storage (/api/files/**) requires a user-service access token
+ * P2P transfer needs no sign-in. Only R2 storage (/api/files/**, /api/notes/**, /api/jobs/**) requires a user-service access token
  * with role VERIFIED_USER or ADMIN. Share download links (/api/files/s/**) are public.
  * Tokens are verified with public keys from user-service's JWKS (cached, not fetched on every request).
  */
@@ -61,6 +61,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/files", "/api/files/**").hasAnyRole("VERIFIED_USER", "ADMIN")
                         // "My file" text notes: verified accounts only, like the R2 files
                         .requestMatchers("/api/notes", "/api/notes/**").hasAnyRole("VERIFIED_USER", "ADMIN")
+                        // Background jobs of Edit file, results saved to "My file"
+                        .requestMatchers("/api/jobs", "/api/jobs/**").hasAnyRole("VERIFIED_USER", "ADMIN")
                         .anyRequest().permitAll())
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(converter))

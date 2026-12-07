@@ -5,8 +5,8 @@ import { gradeChoice, isChoice, cardProblem, newFlashcard, uid } from './utils.j
 /*
  * "Edit in place then commit()" data store: views mutate card / set objects then call commit() to re-render and save.
  * Sign-in is required: sets + progress live on the server (/api/sets). commit() compares with the last sync:
- *       set content changed -> marked "Chưa lưu"; sent only when the user presses "Lưu" / Ctrl+S (save(): one PUT of
- *                              the whole set with version; 409 = edited elsewhere -> reload). Closing the page warns first;
+ *       set content changed -> marked "Chưa lưu"; sent only when the user presses "Lưu" / Ctrl+S (save(): one PATCH of
+ *                              the changed cards with version; 409 = edited elsewhere -> reload). Closing the page warns first;
  *       known / selected    -> added to the "pending" queue (localStorage, survives reloads / connection drops),
  *                              sent in batches every 5 seconds (only when there are new answers;
  *                              after a failed send it waits longer), at 50 answers, or when leaving the tab (fetch keepalive).
@@ -60,9 +60,41 @@ function toServer(c) {
     : { ...base, type: 'FLASHCARD', answer: String(c.a).trim() };
 }
 
-const contentKey = (name, cards) => JSON.stringify([name, cards.map((c) => (isChoice(c)
-  ? [c.id, 'C', c.k, c.options, c.correct, !!c.multi, c.explain || '', c.theory || '']
-  : [c.id, 'F', c.k, c.a, c.explain || '', c.theory || '']))]);
+/** What is saved of one card (not its id or progress). */
+export const cardKey = (c) => JSON.stringify(isChoice(c)
+  ? ['C', c.k, c.options, c.correct, !!c.multi, c.explain || '', c.theory || '']
+  : ['F', c.k, c.a, c.explain || '', c.theory || '']);
+const contentKey = (name, cards) => JSON.stringify([name, cards.map((c) => [c.id, cardKey(c)])]);
+
+/** The set as last saved, to send only what changed: { name, ids (in order), keys: id -> cardKey }. */
+export const baseOf = (name, cards, keys = cards.map(cardKey)) => ({
+  name, ids: cards.map((c) => c.id), keys: new Map(cards.map((c, i) => [c.id, keys[i]])),
+});
+
+/**
+ * Body of PATCH /api/sets/{id} for cards compared with base: new and edited cards with their position, ids removed,
+ * and the whole order only when cards were moved. null = cannot be told apart (send the whole set instead).
+ */
+export function patchBody(base, name, cards, keys) {
+  const changed = [];
+  const refs = [];
+  const seen = new Set();
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i];
+    const real = UUID.test(c.id);
+    const ref = String(c.id || c.key || 'new-' + i);
+    if (seen.has(ref) || (real && !base.keys.has(c.id))) return null;
+    seen.add(ref);
+    refs.push(ref);
+    if (!real) changed.push({ ref, position: i, question: toServer(c) });
+    else if (base.keys.get(c.id) !== keys[i]) changed.push({ position: i, question: toServer(c) });
+  }
+  const deleted = base.ids.filter((id) => !seen.has(id));
+  const before = base.ids.filter((id) => seen.has(id));
+  const after = refs.filter((r) => base.keys.has(r));
+  const moved = after.some((id, i) => id !== before[i]);
+  return { name, changed, deleted, ...(moved ? { order: refs } : {}) };
+}
 const progKey = (c) => JSON.stringify([!!c.known, c.selected || null]);
 const BLANK = progKey({ known: false, selected: null });
 
@@ -104,6 +136,7 @@ class ServerStore {
     this.error = null;
     this.saving = { state: 'saved', msg: '' };   // saved | dirty | saving | invalid | error
     this.contentSnap = new Map();                // setId -> content at the last save
+    this.base = new Map();                       // setId -> baseOf() at the last save (what PATCH compares with)
     this.cardSnap = new WeakMap();               // card -> known/selected at the last sync
     this.saveTimer = null;
     this.inFlight = false;
@@ -239,6 +272,7 @@ class ServerStore {
       this.applyPending(s);
       s.cards.forEach((c) => this.cardSnap.set(c, progKey(c)));
       this.contentSnap.set(s.id, contentKey(s.name, s.cards));
+      this.base.set(s.id, baseOf(s.name, s.cards));
       s.loaded = true;
       if (this.store.current === s.id) this.saving = { state: 'saved', msg: '' };
     } catch (e) {
@@ -309,7 +343,7 @@ class ServerStore {
     this.saving = problem ? { state: 'invalid', msg: problem } : { state: 'dirty', msg: '' };
   }
 
-  /** "Lưu" button / Ctrl+S: sends the current set (the whole set, one request) if it has valid unsaved edits. */
+  /** "Lưu" button / Ctrl+S: sends the edits of the current set (one request) if it has valid unsaved edits. */
   save() {
     const s = this.cur;
     if (!s?.loaded || !canEdit(s) || this.inFlight) return;
@@ -325,16 +359,33 @@ class ServerStore {
     if (this.inFlight) { this.again = s; return; }
     const sent = s.cards.slice();
     const copies = sent.map((c) => ({ ...c }));
+    const keys = sent.map(cardKey);   // what is being saved (the cards may be edited again meanwhile)
     const name = s.name;
+    const title = name.trim() || 'Bộ thẻ chưa đặt tên';
     this.inFlight = true;
     this.saving = { state: 'saving', msg: '' };
     this.bump();
     try {
-      const d = await this.api.updateSet(s.id, s.version, name.trim() || 'Bộ thẻ chưa đặt tên', sent.map(toServer));
-      s.version = d.version;
-      s.updatedAt = d.updatedAt || new Date().toISOString();
-      d.questions.forEach((q, i) => { if (sent[i]) { sent[i].id = q.id; copies[i].id = q.id; } });
+      // Only what changed (a big set is slow to send whole); the whole set when the changes cannot be told apart
+      const base = this.base.get(s.id);
+      const patch = base && patchBody(base, title, sent, keys);
+      if (patch) {
+        const d = await this.api.patchSet(s.id, { version: s.version, ...patch });
+        s.version = d.version;
+        s.updatedAt = d.updatedAt || new Date().toISOString();
+        const ids = new Map((d.created || []).map((x) => [x.ref, x.id]));
+        sent.forEach((c, i) => {
+          const id = ids.get(String(c.id || c.key || 'new-' + i));
+          if (id && !UUID.test(c.id)) { c.id = id; copies[i].id = id; }
+        });
+      } else {
+        const d = await this.api.updateSet(s.id, s.version, title, sent.map(toServer));
+        s.version = d.version;
+        s.updatedAt = d.updatedAt || new Date().toISOString();
+        d.questions.forEach((q, i) => { if (sent[i]) { sent[i].id = q.id; copies[i].id = q.id; } });
+      }
       this.contentSnap.set(s.id, contentKey(name, copies));
+      this.base.set(s.id, baseOf(title, copies, keys));
       this.saving = { state: 'saved', msg: '' };
       this.diffProgress(s);   // new card just got its real id: send its progress if any
     } catch (e) {
@@ -454,6 +505,7 @@ class ServerStore {
     s.cards = d.questions.map((q) => fromServer(q, null));
     s.cards.forEach((c) => this.cardSnap.set(c, progKey(c)));
     this.contentSnap.set(s.id, contentKey(s.name, s.cards));
+    this.base.set(s.id, baseOf(s.name, s.cards));
     this.store.sets.unshift(s);
     if (select) {
       this.store.current = s.id;

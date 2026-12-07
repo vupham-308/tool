@@ -66,3 +66,19 @@ test('AI answers: JSON inside a ```json block or after a sentence is extracted',
   assert.equal(parseQuestionsJson('Đây là kết quả:\n' + q + '\nHết.').cards.length, 1);
   assert.equal(extractJson('  ' + q + '  '), q);
 });
+
+test('setToJson: a quiz set round-trips through parseQuestionsJson', async () => {
+  const { setToJson } = await import('../src/study-quiz/flashcards/jsonImport.js');
+  const src = parseQuestionsJson(JSON.stringify({ name: 'Bộ A', questions: [
+    { question: 'Q1', choices: ['a', 'b', 'c'], answer: 'b', explain: 'vì', theory: 'lt' },
+    { question: 'Q2', choices: ['x', 'y', 'z'], answer: ['A', 'C'] },
+  ] }));
+  const json = setToJson({ name: 'Bộ A', cards: src.cards });
+  const back = parseQuestionsJson(json);
+  assert.equal(back.error, '');
+  assert.equal(back.name, 'Bộ A');
+  assert.deepEqual(back.cards.map(correctTexts), [['b'], ['x', 'z']]);
+  assert.equal(back.cards[0].explain, 'vì');
+  assert.equal(back.cards[0].theory, 'lt');
+  assert.equal(back.cards[1].multi, true);
+});

@@ -129,14 +129,7 @@ public class FileService {
         if (size < 0) throw bad("Invalid file size.");
         String fileName = cleanName(name);
         if (kind == StoredFile.Kind.KEEP) checkRetention(retentionMinutes);
-        if (!c.admin()) {
-            long used = repo.usedBytes(c.id(), StoredFile.Status.DELETED);
-            long quota = cfg.userQuota().toBytes();
-            if (used + size > quota) {
-                throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "Storage quota exceeded: using "
-                        + human(used) + " / " + human(quota) + ". Delete some files or wait for them to expire.");
-            }
-        }
+        checkQuota(c, size);
         long partSize = partSizeFor(size, cfg.partSize().toBytes());
         int partCount = (int) Math.max(1, (size + partSize - 1) / partSize);
 
@@ -197,6 +190,46 @@ public class FileService {
         f.ready(f.getKind() == StoredFile.Kind.TEMP
                 ? now.plus(cfg.tempTtl())
                 : now.plus(Duration.ofMinutes(f.getRetentionMinutes())));
+        expiry().schedule(ExpiryScheduler.Kind.FILE, f.getId(), f.getExpiresAt());
+        return f;
+    }
+
+    /**
+     * Stores a file made on the server (result of a background job) as a kept file of the caller: uploaded to R2
+     * straight from disk, in parts when large. Runs outside a transaction (uploads take a while): the row is saved
+     * UPLOADING first, so the sweep cleans up after a crash midway.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    public StoredFile storeResult(Caller c, String name, String contentType, java.nio.file.Path file, long retentionMinutes)
+            throws java.io.IOException {
+        requireEnabled();
+        checkRetention(retentionMinutes);
+        long size = java.nio.file.Files.size(file);
+        checkQuota(c, size);
+        long partSize = partSizeFor(size, cfg.partSize().toBytes());
+        int partCount = (int) Math.max(1, (size + partSize - 1) / partSize);
+        Instant now = clock.instant();
+        UUID id = UuidV8.next();
+        String key = "files/" + MONTH.format(now) + "/" + id;
+        String type = cleanType(contentType);
+        String uploadId = partCount > 1 ? r2.createMultipartUpload(key, type) : null;
+        StoredFile f = repo.save(new StoredFile(id, c.id(), c.email(), key, cleanName(name), type, size, StoredFile.Kind.KEEP,
+                retentionMinutes, partSize, partCount, uploadId, newToken(), now, now.plus(UPLOAD_WINDOW)));
+        try (java.io.InputStream in = java.nio.file.Files.newInputStream(file)) {
+            if (uploadId == null) {
+                r2.putObject(key, type, in.readAllBytes());
+            } else {
+                List<R2Client.Part> parts = new ArrayList<>();
+                for (int n = 1; n <= partCount; n++) parts.add(new R2Client.Part(n, r2.uploadPart(key, uploadId, n, in.readNBytes((int) partSize))));
+                r2.completeMultipartUpload(key, uploadId, parts);
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            purge(f);
+            repo.save(f);
+            throw e;
+        }
+        f.ready(clock.instant().plus(Duration.ofMinutes(retentionMinutes)));
+        f = repo.save(f);
         expiry().schedule(ExpiryScheduler.Kind.FILE, f.getId(), f.getExpiresAt());
         return f;
     }
@@ -358,7 +391,18 @@ public class FileService {
         return f;
     }
 
-    private void checkRetention(Long minutes) {
+    /** 413 when size more bytes would go over the caller's quota (no limit for ADMIN). */
+    public void checkQuota(Caller c, long size) {
+        if (c.admin()) return;
+        long used = repo.usedBytes(c.id(), StoredFile.Status.DELETED);
+        long quota = cfg.userQuota().toBytes();
+        if (used + size > quota) {
+            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "Storage quota exceeded: using "
+                    + human(used) + " / " + human(quota) + ". Delete some files or wait for them to expire.");
+        }
+    }
+
+    public void checkRetention(Long minutes) {
         long max = cfg.maxRetention().toMinutes();
         if (minutes == null || minutes < 1 || minutes > max) {
             throw bad("Retention must be between 1 minute and " + (max % 1440 == 0 ? (max / 1440) + " days" : max + " minutes") + ".");

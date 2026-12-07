@@ -106,9 +106,10 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `FILE_TRANSFER_DB_PASSWORD` | ✓ | file-transfer | Mật khẩu tài khoản `filetransfer` |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | | file-transfer | Kho Cloudflare R2; bỏ trống = tắt kho (mọi người gửi P2P) |
 | `TURN_CREDENTIAL` | | file-transfer | Mật khẩu máy chủ TURN (nếu dùng) |
-| `MAIL_CLIENTS` | ✓ (mail-service) | mail-service | Service được gửi mail và key của chúng: `user-service=KEY,study-quiz=KEY` |
+| `MAIL_CLIENTS` | ✓ (mail-service) | mail-service | Service được gửi mail và key của chúng: `user-service=KEY,file-transfer=KEY` |
 | `BREVO_API_KEY` | | mail-service | API key Brevo; bỏ trống = chỉ ghi log, không gửi |
 | `MAIL_API_KEY` | | user-service | Key của user-service trong `MAIL_CLIENTS` (email chào mừng, mã OTP đổi mật khẩu); bỏ trống = không gửi, đổi mật khẩu không cần mã |
+| `FILE_TRANSFER_MAIL_API_KEY` | | file-transfer | Key của file-transfer trong `MAIL_CLIENTS` (email khi việc chạy nền của Edit file bị lỗi); bỏ trống = không gửi |
 | `REDIS_PASSWORD` | khi có `MAIL_API_KEY` | user-service | Mật khẩu Redis dùng chung (tạo khi cài `redis/`) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | lần đầu | user-service | ADMIN đầu tiên; chỉ dùng khi chưa có ADMIN nào |
 
@@ -126,6 +127,7 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `R2_BUCKET`, `R2_ENDPOINT`, `TEMP_TTL`, `MAX_RETENTION`, `USER_QUOTA` | trống, trống, `5m`, `90d`, `20GB` | file-transfer |
 | `MAX_TRANSFER`, `MAX_FILES`, `RELAY_QUOTA`, `MAX_ROOMS`, `MAX_ROOMS_PER_IP` | `100MB`, 200, `50MB`, 1000, 10 | file-transfer |
 | `ALLOWED_ORIGINS`, `STUN_URLS`, `TURN_URL`, `TURN_USERNAME` | trống, STUN của Google, trống, trống | file-transfer |
+| `STIRLING_URL`, `JOB_WORKERS`, `JOB_PER_USER`, `JOB_MAX_QUEUE`, `JOB_MAX_INPUT`, `JOB_TIMEOUT`, `APP_URL` | `http://stirling-pdf:8080`, 1, 3, 20, `100MB`, `30m`, `https://kaidz.xyz` | file-transfer (chạy nền cho Edit file) |
 | `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT`, `PDF_TOOLS_PORT` | 8010, 8002, 8030, 8050 | gateway |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND` | `true`, 60, 10 | gateway |
 | `GATEWAY_PORT`, `GATEWAY_MANAGEMENT_PORT` | 8000, 8001 | gateway |

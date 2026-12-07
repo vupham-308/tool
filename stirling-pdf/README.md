@@ -8,12 +8,16 @@
 ```
 Trình duyệt /pdf-tools/ ─► nginx ─► gateway (bắt đăng nhập, chỉ cho các công cụ đã chọn)
                                      └─ /pdf-tools/api/v1/** ─► bỏ /pdf-tools ─► Stirling 127.0.0.1:8050 /api/v1/**
+
+Chạy nền (tài khoản đã xác minh) ─► gateway ─► file-transfer /api/jobs ─► http://stirling-pdf:8080/api/v1/**
+                                                                          (mạng Docker dùng chung) ─► kết quả vào File của tôi
 ```
 
 | | |
 |---|---|
 | Container | `stirling-pdf`, image `stirlingtools/stirling-pdf` (có bản ARM) |
 | Cổng | `127.0.0.1:8050` (chỉ trên máy, ra ngoài phải qua gateway) |
+| Mạng | Thêm mạng Docker dùng chung (`SHARED_NETWORK`, cùng mạng với `postgres`) để file-transfer gọi `http://stirling-pdf:8080` cho việc chạy nền |
 | Đăng nhập của Stirling | Tắt. Gateway kiểm tra token của Hộp đồ nghề và chỉ chuyển tiếp các đường dẫn công cụ trong `RoutesConfig` |
 | Bộ nhớ | `mem_limit` 2 GB (đổi bằng `STIRLING_MEM`) |
 | Deploy | Tay, một lần (giống `redis/`, `postgres/`) |
@@ -29,6 +33,8 @@ mkdir -p data/configs data/tessdata data/logs
 curl -fsSL -o data/tessdata/vie.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/vie.traineddata
 # Ghim phiên bản đã thử (tham số API có thể đổi giữa các bản). Đang chạy: 3.5.0
 echo 'STIRLING_TAG=3.5.0' > .env
+# Mạng Docker dùng chung (mạng của container postgres, trên VPS hiện là "lumive"): file-transfer gọi Stirling qua đây
+echo "SHARED_NETWORK=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' postgres | tr ' ' '\n' | grep -v _default | head -n1)" >> .env
 docker compose -p stirling-pdf up -d
 ```
 

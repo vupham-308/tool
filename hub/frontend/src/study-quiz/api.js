@@ -57,6 +57,8 @@ export function createApi(auth) {
     getSet: (id) => call('GET', `/${id}`),
     createSet: (name, questions, kind) => call('POST', '', { name, kind, questions }),
     updateSet: (id, version, name, questions) => call('PUT', `/${id}`, { name, version, questions }),
+    // Only the changed questions: { version, name, changed: [{ ref?, position, question }], deleted, order? }
+    patchSet: (id, body) => call('PATCH', `/${id}`, body),
     deleteSet: (id) => call('DELETE', `/${id}`),
     saveProgress: (id, entries, keepalive = false) => call('PUT', `/${id}/progress`, entries, keepalive ? { keepalive: true } : undefined),
     resetProgress: (id, save = true) => call('DELETE', `/${id}/progress` + (save ? '' : '?save=false')),   // save=false: not kept in history

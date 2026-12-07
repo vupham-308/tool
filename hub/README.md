@@ -56,8 +56,14 @@ Stirling không bao giờ lộ ra.
 
 Mỗi công cụ là một mục trong `src/pdf-tools/tools.js` (đường dẫn API, loại file, gửi chung một lần hay từng file, tham số
 cố định, các tuỳ chọn hiện cho người dùng). Thêm công cụ: thêm mục ở đó **và** đường dẫn vào `PDF_TOOLS` trong
-`gateway/.../RoutesConfig.java`; tham số xem trong Swagger của Stirling. File kết quả chỉ nằm trong trang (tải về bằng
-nút *Tải về*), không lưu trên máy chủ.
+`gateway/.../RoutesConfig.java` **và** `JobService.TOOLS` của file-transfer; tham số xem trong Swagger của Stirling. File
+kết quả chỉ nằm trong trang (tải về bằng nút *Tải về*), không lưu trên máy chủ.
+
+Tài khoản đã xác minh (`VERIFIED_USER` / `ADMIN`, kho R2 của file-transfer đang bật) có thêm (`src/pdf-tools/MyFiles.jsx`):
+- **Chạy nền, lưu vào File của tôi** ở công cụ chạy trên máy chủ: form được gửi tới `/file-transfer/api/jobs` thay vì
+  Stirling; file-transfer chạy nó trên Stirling rồi lưu kết quả vào My file với thời gian lưu đã chọn. Đóng tab vẫn chạy;
+  lỗi thì có email (xem [file-transfer](../file-transfer/backend/README.md#chạy-nền-cho-edit-file-apijobs)).
+- **Lưu vào File của tôi** trên mỗi kết quả: tải file từ trình duyệt lên R2 như My file.
 
 ## Chạy thử
 

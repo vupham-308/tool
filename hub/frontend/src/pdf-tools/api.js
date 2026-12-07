@@ -34,7 +34,8 @@ const base = (name) => name.replace(/\.[^.]+$/, '');
  * Runs one tool on files (one request). values: the user's options. Returns { blob, name }.
  * Throws Error with a Vietnamese message.
  */
-export async function runTool(tool, files, values, extra = {}) {
+/** The multipart form sent to Stirling for one run, its endpoint and the result name without extension. */
+function formOf(tool, files, values, extra = {}) {
   const fd = new FormData();
   for (const f of files) { const s = asSent(f); fd.append('fileInput', s, s.name); }
   // Extra files of a field (image, certificate, attachments) go as file parts, everything else as text
@@ -51,7 +52,14 @@ export async function runTool(tool, files, values, extra = {}) {
     if (v === '' || v == null || (Array.isArray(v) && !v.length && field.type === 'file')) continue;
     put(field.key, field.send ? field.send(v) : v);
   }
+  // Own Vietnamese name; the extension follows what the server sends (pdf, zip, png...)
+  const stem = files.length === 1 || !tool.together ? base(files[0].name) : 'ket_qua';
+  const suffix = typeof tool.suffix === 'function' ? tool.suffix(values) : tool.suffix;
+  return { fd, path, name: `${stem}_${suffix}` };
+}
 
+export async function runTool(tool, files, values, extra = {}) {
+  const { fd, path, name } = formOf(tool, files, values, extra);
   let resp;
   try {
     // Relative path: /pdf-tools/api/v1/... on the VPS (gateway), proxied to Stirling by vite when run locally
@@ -74,12 +82,63 @@ export async function runTool(tool, files, values, extra = {}) {
   if (resp.status === 204) throw new Error(tool.emptyHint || 'Không có gì để xuất từ file này.');
   const blob = await resp.blob();
   const type = (blob.type || '').split(';')[0];
-  // Own Vietnamese name; the extension follows what the server sent (pdf, zip, png...)
   const server = nameFrom(resp.headers.get('Content-Disposition'));
   const ext = EXT[type] || (server && /\.([a-z0-9]{2,4})$/i.exec(server)?.[1].toLowerCase()) || 'pdf';
-  const stem = files.length === 1 || !tool.together ? base(files[0].name) : 'ket_qua';
-  const suffix = typeof tool.suffix === 'function' ? tool.suffix(values) : tool.suffix;
-  return { blob, name: `${stem}_${suffix}.${ext}` };
+  return { blob, name: `${name}.${ext}` };
+}
+
+/* ---------- background jobs and "File của tôi" (verified accounts, file-transfer service) ---------- */
+
+const FT = '/file-transfer/';
+const ftFetch = (url, opts) => authFetch(FT + url, opts);
+
+async function ftJson(resp) {
+  if (resp.ok) return resp.status === 204 ? null : resp.json();
+  let message = null;
+  try { message = (await resp.json()).message; } catch { /* nginx may return HTML */ }
+  const s = resp.status;
+  if (s === 401) message = 'Phiên đăng nhập đã hết. Đăng nhập lại rồi thử.';
+  else if (s === 403) message = 'Chỉ tài khoản đã xác minh mới dùng được File của tôi.';
+  else if (s === 413) message = message && /quota/i.test(message) ? 'Vượt hạn mức lưu trữ của bạn. Xoá bớt file trong File của tôi.' : 'File quá lớn để chạy nền.';
+  else if (s === 429) message = message && /already have/i.test(message) ? 'Bạn đang có nhiều việc chạy nền quá, đợi một việc xong rồi gửi tiếp.' : 'Bạn thao tác hơi nhanh, đợi vài giây rồi thử lại.';
+  else if (s === 503) message = 'Máy chủ đang bận hoặc chưa bật chạy nền. Thử lại sau ít phút.';
+  throw new Error(message || `Máy chủ báo lỗi (mã ${s}).`);
+}
+
+/** Settings of the file-transfer service: { storage: { enabled, maxRetentionMinutes }, jobs: { enabled, maxInputBytes } }. */
+export const ftConfig = () => fetch(FT + 'api/config').then(ftJson);
+
+/**
+ * Sends one run as a background job: the server runs it on Stirling and saves the result in "File của tôi" for
+ * retentionMinutes. Returns the job { id, status, waiting… }.
+ */
+export async function startJob(tool, files, values, extra, retentionMinutes) {
+  const { fd, path, name } = formOf(tool, files, values, extra);
+  const q = new URLSearchParams({ path, tool: tool.name, name, retentionMinutes: String(retentionMinutes) });
+  let resp;
+  try {
+    resp = await ftFetch('api/jobs?' + q, { method: 'POST', body: fd });
+  } catch {
+    throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
+  }
+  return ftJson(resp);
+}
+
+export const getJob = (id) => ftFetch(`api/jobs/${id}`).then(ftJson);
+export const listJobs = () => ftFetch('api/jobs').then(ftJson);
+export const dismissJob = (id) => ftFetch(`api/jobs/${id}`, { method: 'DELETE' }).then(ftJson);
+
+/** Saves a result made here into "File của tôi" (uploaded straight to R2 in parts). onProgress(bytes). */
+export async function saveToMyFiles(blob, name, retentionMinutes, onProgress) {
+  const { Cloud } = await import('../file-transfer/cloud.js');
+  const file = blob instanceof File && blob.name === name ? blob : new File([blob], name, { type: blob.type || 'application/octet-stream' });
+  return new Cloud({ fetch: ftFetch }).upload(file, { kind: 'KEEP', retentionMinutes, onProgress });
+}
+
+/** Opens "File của tôi" (the My file tab of File transfer). */
+export function openMyFiles() {
+  try { localStorage.setItem('ft-tab', 'my'); } catch { /* private mode */ }
+  window.open(FT, '_blank', 'noopener');
 }
 
 export function downloadBlob(blob, filename) {

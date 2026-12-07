@@ -249,7 +249,9 @@ button.lib-open:hover{background:var(--raised)}
 .save-bar > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .save-bar.invalid > span,.save-bar.error > span{color:var(--bad, #ff8d92)}
 .save-bar ~ .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
-.save-bar kbd{margin-left:6px;background:transparent;color:inherit;border-color:currentColor;opacity:.7}
+.save-bar kbd,.btn kbd{margin-left:6px;background:transparent;color:inherit;border-color:currentColor;opacity:.7}
+/* On a filled button the key hint takes the button's ink, not the dark key background */
+.btn.primary kbd{background:color-mix(in srgb,var(--accent-ink) 10%,transparent);opacity:.8}
 /* Explanation / theory after answering */
 .extras{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .extras-explain{margin:0;display:flex;flex-direction:column;gap:2px;font-size:14.5px;white-space:pre-wrap}

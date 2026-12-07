@@ -74,6 +74,7 @@ public class SecurityConfig {
                         // Sign-in required
                         .pathMatchers("/study-quiz/api/sets", "/study-quiz/api/sets/**",
                                 "/file-transfer/api/files", "/file-transfer/api/files/**",
+                                "/file-transfer/api/jobs", "/file-transfer/api/jobs/**",
                                 "/user-service/api/me", "/user-service/api/me/**",
                                 "/pdf-tools/api/**").authenticated()
                         .anyExchange().permitAll())

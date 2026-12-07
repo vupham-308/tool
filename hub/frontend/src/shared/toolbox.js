@@ -14,6 +14,7 @@ export const TOOLS = [
   { id: 'cards', path: 'study-quiz/', name: 'Thẻ ôn tập' },
   { id: 'send', path: 'file-transfer/', name: 'Chuyển file' },
   { id: 'pdftools', path: 'pdf-tools/', name: 'Edit file' },
+  { id: 'dev', path: 'dev-tools/', name: 'Dev tool' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -65,6 +66,18 @@ const ART = {
       <circle cx="122" cy="84" r="9" fill="none" stroke="var(--line)" stroke-width="3"/>
       <circle cx="142" cy="84" r="9" fill="none" stroke="var(--line)" stroke-width="3"/>
       <path d="M128 78l22-30M136 78l-22-30" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
+    </g></svg>`,
+  code: `<svg viewBox="0 0 160 116" aria-hidden="true">
+    <rect x="16" y="14" width="112" height="80" rx="8" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+    <path d="M16 30h112" stroke="var(--line)" stroke-width="3"/>
+    <circle cx="27" cy="22" r="2.6" fill="var(--pen)"/><circle cx="36" cy="22" r="2.6" fill="var(--pencil)"/><circle cx="45" cy="22" r="2.6" fill="var(--line)" opacity=".35"/>
+    <path d="M40 48l-10 12l10 12M66 48l10 12l-10 12" fill="none" stroke="var(--line)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M58 44l-10 32" stroke="var(--pen)" stroke-width="4" stroke-linecap="round"/>
+    <path d="M86 52h28M86 62h20M86 72h24" stroke="var(--line)" stroke-width="3" stroke-linecap="round" opacity=".25"/>
+    <g transform="rotate(-24 128 86)">
+      <circle cx="120" cy="86" r="11" fill="var(--pencil)" stroke="var(--line)" stroke-width="3"/>
+      <circle cx="120" cy="86" r="3.5" fill="var(--paper)" stroke="var(--line)" stroke-width="2.2"/>
+      <path d="M131 86h22M146 86v7M152 86v5" fill="none" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
     </g></svg>`,
 };
 

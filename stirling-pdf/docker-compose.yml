@@ -11,6 +11,8 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${STIRLING_PORT:-8050}:8080"
+    # shared: file-transfer calls http://stirling-pdf:8080 for the background jobs of Edit file (results to My file)
+    networks: [default, shared]
     volumes:
       - ./data/configs:/configs              # settings.yml written by Stirling on first run
       - ./data/tessdata:/usr/share/tessdata  # extra OCR languages (vie.traineddata), copied in at start-up (see README.md)
@@ -39,3 +41,9 @@ services:
     # JVM options come from the image (heap = 65% of mem_limit). Compressing / OCR of large files is memory hungry:
     # adjust to the free RAM of the VPS
     mem_limit: ${STIRLING_MEM:-2g}
+
+networks:
+  shared:
+    # The Docker network shared by postgres and every service (SHARED_NETWORK in .env, see README.md)
+    external: true
+    name: ${SHARED_NETWORK:?Set SHARED_NETWORK in .env to the name of the shared Docker network}

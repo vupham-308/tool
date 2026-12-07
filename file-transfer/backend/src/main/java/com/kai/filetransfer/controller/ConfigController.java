@@ -17,10 +17,12 @@ public class ConfigController {
 
     private final AppProperties props;
     private final FileService files;
+    private final com.kai.filetransfer.service.JobService jobs;
 
-    public ConfigController(AppProperties props, FileService files) {
+    public ConfigController(AppProperties props, FileService files, com.kai.filetransfer.service.JobService jobs) {
         this.props = props;
         this.files = files;
+        this.jobs = jobs;
     }
 
     @GetMapping("/api/config")
@@ -55,6 +57,11 @@ public class ConfigController {
         storage.put("maxRetentionMinutes", s.maxRetention().toMinutes());
         storage.put("quotaBytes", s.userQuota().toBytes());
         out.put("storage", storage);
+        // Background jobs of Edit file (results saved to "My file")
+        Map<String, Object> bg = new LinkedHashMap<>();
+        bg.put("enabled", jobs.enabled());
+        if (props.jobs() != null) bg.put("maxInputBytes", props.jobs().maxInput().toBytes());
+        out.put("jobs", bg);
         return out;
     }
 }

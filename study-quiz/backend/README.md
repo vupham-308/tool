@@ -58,6 +58,7 @@ Gửi `Authorization: Bearer <accessToken của user-service>`. Mỗi người c
 | `POST /api/sets` | `{name, kind, questions: [...]}` → 201, cả bộ. `kind`: `FLASHCARD` (mặc định) \| `QUIZ`, cố định sau khi tạo, trả về trong danh sách và chi tiết bộ (bộ tạo trước khi có cột này: `FLASHCARD`). `kind` chỉ quyết định bộ hiện ở tab nào trên app, không giới hạn loại câu |
 | `GET /api/sets/{id}` | Cả bộ: `questions` (kèm đáp án đúng) + `progress` của người đang đăng nhập, theo id câu hỏi |
 | `PUT /api/sets/{id}` | Ghi đè cả bộ: `{name, version, questions}`. Sai `version` → 409 (bộ vừa bị sửa ở tab/máy khác) |
+| `PATCH /api/sets/{id}` | Chỉ lưu phần đã đổi (FE dùng khi bấm Lưu, bộ lớn gửi cả bộ qua Cloudflare rất chậm): `{name, version, changed: [{ref?, position, question}], deleted: [id], order?}`. `question.id` có = sửa câu đó, trống = câu mới (`ref` là khoá tạm của FE). `order` (id cũ / ref mới, đủ mọi câu) chỉ gửi khi đổi chỗ; không có thì các câu cũ giữ thứ tự, câu mới chèn ở `position`. Trả `{version, updatedAt, questionCount, created: [{ref, id}]}`, không trả lại cả bộ. Sai `version` hoặc sửa câu đã bị xoá → 409 |
 | `DELETE /api/sets/{id}` | Xoá bộ, câu hỏi và tiến độ |
 | `PUT /api/sets/{id}/progress` | Gửi tiến độ gộp (tối đa 500 câu/lần) → 204 |
 | `DELETE /api/sets/{id}/progress` | Đặt lại tiến độ: lượt đang học được lưu vào lịch sử rồi bắt đầu lượt mới |

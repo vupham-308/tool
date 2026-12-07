@@ -48,6 +48,7 @@ function MyFilesBody({ auth, cloud, config }) {
 
   const [notes, setNotes] = useState(null);
   const [files, setFiles] = useState(null);
+  const [jobs, setJobs] = useState([]);              // background jobs of Edit file not done yet / failed
   const [usage, setUsage] = useState(null);
   const [error, setError] = useState(null);
   const [text, setText] = useState('');
@@ -61,8 +62,10 @@ function MyFilesBody({ auth, cloud, config }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [n, f] = await Promise.all([notesApi.list(), cloud ? cloud.list() : Promise.resolve(null)]);
+      const [n, f, j] = await Promise.all([notesApi.list(), cloud ? cloud.list() : Promise.resolve(null),
+        cloud ? cloud.jobs().catch(() => []) : Promise.resolve([])]);
       setNotes(n);
+      setJobs((j || []).filter((x) => x.status !== 'DONE'));
       if (f) { setFiles(f.items); setUsage({ used: f.usedBytes, quota: f.quotaBytes }); }
       setError(null);
     } catch (e) {
@@ -70,10 +73,11 @@ function MyFilesBody({ auth, cloud, config }) {
     }
   }, [notesApi, cloud]);
 
-  // Every 30 s, when the tab comes back, and a countdown redraw
+  // Every 30 s (5 s while a background job runs), when the tab comes back, and a countdown redraw
+  const running = jobs.some((j) => j.status === 'QUEUED' || j.status === 'RUNNING');
   useEffect(() => {
     refresh();
-    const r = setInterval(refresh, 30_000);
+    const r = setInterval(refresh, running ? 5_000 : 30_000);
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', refresh);
@@ -82,7 +86,7 @@ function MyFilesBody({ auth, cloud, config }) {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', refresh);
     };
-  }, [refresh]);
+  }, [refresh, running]);
 
   const saveText = async () => {
     if (!text.trim() || busy || !retention) return;
@@ -222,8 +226,33 @@ function MyFilesBody({ auth, cloud, config }) {
           </article>
         ))}
 
+        {jobs.map((j) => {
+          const active = j.status === 'QUEUED' || j.status === 'RUNNING';
+          return (
+            <article key={'j' + j.id} className={'my-item job ' + (active ? 'uploading' : 'failed')}>
+              <div className="my-thumb icon" aria-hidden="true">{active ? '⋯' : '!'}</div>
+              <div className="my-main">
+                <span className="fname" title={j.name}>{j.name}</span>
+                <span className="my-meta">
+                  {j.tool} · {fmtBytes(j.inputBytes)} gửi lên ·{' '}
+                  {j.status === 'RUNNING' ? 'đang xử lý trên máy chủ…'
+                    : j.status === 'QUEUED' ? `đang chờ${j.waiting ? ` (${j.waiting} việc phía trước)` : ''}…`
+                      : `lỗi lúc ${fmtDateTime(j.finishedAt)}`}
+                </span>
+                {active
+                  ? <div className="bar indeterminate"><i /></div>
+                  : <span className="err small">{j.error}</span>}
+              </div>
+              <div className="my-actions-col">
+                <button type="button" className="btn small ghost" title={active ? 'Huỷ việc này (không lưu kết quả)' : 'Bỏ khỏi danh sách'}
+                  onClick={() => act(() => cloud.dismissJob(j.id))}>{active ? 'Huỷ' : 'Bỏ'}</button>
+              </div>
+            </article>
+          );
+        })}
+
         {loading && !items.length && <p className="muted">Đang tải…</p>}
-        {!loading && !items.length && !uploads.length && <p className="empty">Chưa lưu gì. Text và file bạn lưu sẽ hiện ở đây trên mọi máy của bạn.</p>}
+        {!loading && !items.length && !uploads.length && !jobs.length && <p className="empty">Chưa lưu gì. Text và file bạn lưu sẽ hiện ở đây trên mọi máy của bạn.</p>}
 
         {items.map((it) => {
           const exp = it.kind === 'text' ? it.n.expiresAt : it.f.expiresAt;

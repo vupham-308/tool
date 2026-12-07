@@ -507,3 +507,27 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 /* server tools drawn over the page thumbnails (previews.js) */
 .prev-note { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--muted); }
 .prev-note svg { flex: none; color: var(--accent-text, var(--accent)); }
+
+/* "File của tôi": background jobs and saving results (verified accounts) */
+.bgbox { display: grid; gap: 10px; }
+.bgbox .check.toggle { align-items: flex-start; }
+.bgbox .check.toggle input { margin-top: 2px; }
+.bgbox .check.toggle > span { display: grid; gap: 2px; }
+.bgbox .check.toggle small { font-size: 12.5px; color: var(--muted); font-weight: 400; }
+.bgbox .warn { margin: 0; }
+.keep { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.keep-lbl { color: var(--muted); font-weight: 500; }
+.keep input, .keep select {
+  height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+  background: var(--sunken); color: var(--text); font: inherit; font-size: 14px;
+}
+.keep input { width: 76px; -moz-appearance: textfield; appearance: textfield; font-variant-numeric: tabular-nums; }
+.keep input::-webkit-inner-spin-button, .keep input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.keep input:focus, .keep select:focus { outline: none; border-color: var(--accent); }
+.keep-err { color: var(--bad); font-size: 12.5px; }
+.savebox { display: inline-flex; }
+.savepop { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.btn.saved { color: var(--ok); }
+.item.job::before { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.item.saved::before { background: var(--ok); }
+.item-acts { flex-wrap: wrap; justify-content: flex-end; }

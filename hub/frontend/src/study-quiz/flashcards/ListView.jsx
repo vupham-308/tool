@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { setToJson } from './jsonImport.js';
 import { ShareButton } from './SharePanel.jsx';
 import { isOwner } from './store.js';
 import { answerText, cardProblem, isChoice, newChoice, newFlashcard, nextOptionId, noMarks } from './utils.js';
@@ -84,10 +85,12 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
   }).current;
 
   const copy = () => {
-    const txt = set.cards.filter((c) => c.k).map((c) => c.k + ' - ' + answerText(c)).join('\n');
+    // Quiz: the whole set as JSON (same format "Nhập JSON" reads back); flashcards: "Key - Answer" lines
+    const txt = kind === 'QUIZ' ? setToJson(set)
+      : set.cards.filter((c) => c.k).map((c) => c.k + ' - ' + answerText(c)).join('\n');
     const fallback = () => { setCopyText(txt); toast('Đã chọn sẵn nội dung, nhấn Ctrl+C để sao chép'); };
     try {
-      navigator.clipboard.writeText(txt).then(() => toast('Đã sao chép ' + set.cards.length + ' câu'), fallback);
+      navigator.clipboard.writeText(txt).then(() => toast('Đã sao chép ' + (kind === 'QUIZ' ? 'JSON ' : '') + set.cards.length + ' câu'), fallback);
     } catch { fallback(); }
   };
 
@@ -134,7 +137,7 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
           />
         </div>
         <div className="actions">
-          <button className="btn" type="button" onClick={copy}>Sao chép dạng Key - Đáp án</button>
+          <button className="btn" type="button" onClick={copy}>{kind === 'QUIZ' ? 'Sao chép JSON cả bộ' : 'Sao chép dạng Key - Đáp án'}</button>
           {server && owner && <ShareButton set={set} api={ctrl.api} toast={toast} confirm={confirm} />}
           {owner && (confirmDel ? (
             <span className="inline-confirm">

@@ -70,8 +70,8 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     if (head) opts = isChoice(head) ? (m.opts ? shuffle(head.options) : [...head.options]) : buildOptions(head, state.dir === 'k2a' ? 'a' : 'k', set.cards);
     return { ...state, answered: false, review: false, pick: null, picks: [], opts };
   };
-  // flagOnly: study only the flagged questions (kept between restarts until turned off)
-  const start = (dir, flagOnly = L?.flagOnly && set.cards.some((c) => c.flagged), m = mix) => {
+  // flagOnly: study only the flagged questions (no longer offered in the settings; old saved rounds restart in full)
+  const start = (dir, flagOnly = false, m = mix) => {
     const order = set.cards.filter((c) => !flagOnly || c.flagged).map((c) => c.key);
     const ids = m.q ? shuffle(order) : order;
     setL(withOpts({ dir: dir || (L && L.dir) || 'k2a', order, flagOnly: !!flagOnly, queue: ids, total: ids.length,
@@ -336,7 +336,6 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   if (!canStart) return <EmptyState message="Cần ít nhất 2 thẻ để làm trắc nghiệm" onTab={onTab} />;
   if (!L) return null;
 
-  const flaggedN = set.cards.filter((x) => x.flagged).length;
   const nav = (
     <QuestionNav
       head={navHead}
@@ -390,9 +389,6 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
                       : mix.q ? 'Câu sai được hỏi lại ở vị trí ngẫu nhiên trong các câu còn lại.' : 'Câu sai được hỏi lại sau khi làm hết các câu mới.'}
                   </span>
                 </div>
-                {(flaggedN > 0 || L.flagOnly) && (
-                  <Switch label={'Chỉ câu có cờ (' + flaggedN + ')'} on={L.flagOnly} onChange={() => start(L.dir, !L.flagOnly)} />
-                )}
                 <div className="set-row col">
                   <span className="set-lbl">Đúng thì tự chuyển câu</span>
                   <span className="seg">
@@ -427,7 +423,6 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
               }}
             />
           )}
-          {L.flagOnly && <span className="chip flag">⚑ Chỉ câu có cờ</span>}
         </span>
       </div>
     </>
