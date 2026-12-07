@@ -374,7 +374,46 @@ async function stamp([file], v, extra) {
   return save(doc);
 }
 
-const OPS = { pagenum, stamp, nup, fit, booklet, sections, longpage, overlay };
+const MM = 72 / 25.4;
+
+/**
+ * "Khung viết đáp án": every page on the left of a page 1.5 times as wide, a divider, and ruled lines on the right
+ * to write answers. Same layout as the answer-sheet backend (AnswerSheetService). v: { gap, margin, inset } in mm.
+ * extra.pages: ticked = only those pages get the frame, the others are kept as they are.
+ */
+async function answer([file], v, extra) {
+  const src = await load(file);
+  const out = await PDFDocument.create();
+  const only = pageSet(extra.pages);
+  const gap = (Number(v.gap) || 9.5) * MM;
+  const m = (Number(v.margin) || 15) * MM;
+  const inset = (Number(v.inset) || 0) * MM;
+  const pages = src.getPages();
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[i];
+    if (only && !only.has(i + 1)) {
+      const [copy] = await out.copyPages(src, [i]);
+      out.addPage(copy);
+      continue;
+    }
+    const [W, H] = vsize(p);
+    const page = out.addPage([W * 1.5, H]);
+    drawFit(page, await embed(out, p), rotOf(p), { x: 0, y: 0, width: W, height: H });
+    page.drawLine({ start: { x: W, y: 0 }, end: { x: W, y: H }, thickness: 0.6, color: rgb(0.55, 0.55, 0.55) });
+    const x0 = W + inset;
+    const x1 = W * 1.5 - m;
+    if (x1 > x0) {
+      for (let y = H - m; y >= m - 0.01; y -= gap) {
+        page.drawLine({ start: { x: x0, y }, end: { x: x1, y }, thickness: 0.5, color: rgb(0.78, 0.78, 0.78) });
+      }
+    }
+  }
+  const title = src.getTitle();
+  if (title) out.setTitle(title);
+  return save(out);
+}
+
+const OPS = { pagenum, stamp, answer, nup, fit, booklet, sections, longpage, overlay };
 
 /** Runs the layout tool `op` (tools.js `run`) on the files. extra: { pages: "1,3" } for ticked pages. */
 export function runLocal(op, files, values, extra = {}) {

@@ -171,14 +171,28 @@ export default function Field({ f, value, onChange, files, values }) {
   if (f.type === 'checks') {
     const toggle = (v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
     return (
-      <fieldset className="opt">
+      <fieldset className="opt wide">
         <legend>{f.label}</legend>
         <div className="checks">
           {f.options.map(([v, t]) => (
-            <label key={v} className="check"><input type="checkbox" checked={value.includes(v)} onChange={() => toggle(v)} /> {t}</label>
+            <label key={v} className="check chip"><input type="checkbox" checked={value.includes(v)} onChange={() => toggle(v)} /> {t}</label>
           ))}
         </div>
       </fieldset>
+    );
+  }
+  if (f.type === 'color') {
+    // A swatch and its hex code in a box as tall as the other inputs; the whole box opens the colour picker
+    return (
+      <div className="opt">
+        <label htmlFor={id}>{f.label}</label>
+        <label className="colorbox">
+          <span className="colorbox-sw" style={{ background: value }} />
+          <span className="mono">{String(value).toUpperCase()}</span>
+          <input id={id} type="color" value={value} onChange={(e) => onChange(e.target.value)} />
+        </label>
+        {f.hint && <small>{f.hint}</small>}
+      </div>
     );
   }
   return (

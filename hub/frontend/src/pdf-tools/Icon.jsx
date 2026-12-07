@@ -17,6 +17,7 @@ const P = {
   x: <path d="M6 6l12 12M18 6 6 18" />,
   eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></>,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.4-4.4" /><path d="M11 8.5v5M8.5 11h5" /></>,
+  answer: <><rect x="2.5" y="4" width="19" height="16" rx="1.5" /><path d="M11 4v16" /><path d="M14 9h5M14 12.5h5M14 16h5" /><path d="M5.5 8.5h3M5.5 12h2" /></>,
   zoomout: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.4-4.4" /><path d="M8.5 11h5" /></>,
   fitw: <><path d="M3 4v16M21 4v16" /><path d="M7 12h10" /><path d="m10 9-3 3 3 3M14 9l3 3-3 3" /></>,
   fitp: <><rect x="6" y="3" width="12" height="18" rx="1.5" /><path d="M9.5 9.5 12 7l2.5 2.5M9.5 14.5 12 17l2.5-2.5" /></>,

@@ -72,6 +72,16 @@ export const TOOLS = [
     ],
   },
   {
+    id: 'answer', group: 'Trang và bố cục', name: 'Khung viết đáp án', icon: 'answer', run: 'answer',
+    desc: 'Thêm khung kẻ dòng bên phải mỗi trang (trang rộng gấp 1,5) để viết đáp án. Tick trang để chỉ thêm vào các trang đó.',
+    accept: 'pdf', suffix: 'co_cho_viet', pagePick: 'pages',
+    fields: [
+      { key: 'gap', label: 'Khoảng cách dòng', type: 'range', value: 9.5, min: 6, max: 14, step: 0.5, unit: ' mm' },
+      { key: 'margin', label: 'Lề trên, dưới, phải', type: 'range', value: 15, min: 5, max: 30, step: 1, unit: ' mm' },
+      { key: 'inset', label: 'Cách đường phân cách', type: 'range', value: 8, min: 0, max: 20, step: 1, unit: ' mm' },
+    ],
+  },
+  {
     id: 'nup', group: 'Trang và bố cục', name: 'Nhiều trang trên một tờ', icon: 'grid', run: 'nup',
     desc: 'Thu nhỏ rồi xếp nhiều trang lên một tờ để in tiết kiệm giấy.',
     accept: 'pdf', suffix: 'nhieu_trang',

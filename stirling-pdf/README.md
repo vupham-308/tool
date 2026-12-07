@@ -111,7 +111,7 @@ và [hub/frontend/src/pdf-tools/tools.js](../hub/frontend/src/pdf-tools/tools.js
 
 Gộp, tách, xoá, xoay, cắt lề trang không dùng Stirling: trang **Sửa PDF** làm ngay trên trình duyệt (pdf.js + pdf-lib, file
 không gửi lên máy chủ), xem [EditPdf.jsx](../hub/frontend/src/pdf-tools/EditPdf.jsx). Nhóm **Trang và bố cục** (đánh số
-trang, nhiều trang trên một tờ, đổi khổ, in sách, cắt trang và in poster, trang dài, chồng 2 PDF) và **Con dấu, mã QR**
+trang, khung viết đáp án, nhiều trang trên một tờ, đổi khổ, in sách, cắt trang và in poster, trang dài, chồng 2 PDF) và **Con dấu, mã QR**
 (nhóm Bảo mật, để kéo thả nhiều vị trí) cũng vậy:
 [pdfOps.js](../hub/frontend/src/pdf-tools/pdfOps.js).
 
