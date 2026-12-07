@@ -199,7 +199,7 @@ docker compose logs -f file-transfer
 curl http://127.0.0.1:8030/api/config        # "storage":{"enabled":true,...} là R2 đã cấu hình đúng
 ```
 
-App nghe ở `127.0.0.1:8030`, chỉ gateway gọi vào (answer-sheet 8020, study-quiz 8010, user-service 8002, gateway 8000). Database dùng **PostgreSQL chung** (thư mục `postgres`, container `postgres` trên mạng Docker dùng chung, database `filetransfer`): cài nó trước (`postgres/README.md`), và `DB_PASSWORD` ở đây là mật khẩu role `filetransfer` tạo lúc cài. Xem / sửa dữ liệu bằng DBeaver: `postgres/README.md`. RAM ~400 MB là đủ: máy chủ không giữ file.
+App nghe ở `127.0.0.1:8030`, chỉ gateway gọi vào (study-quiz 8010, user-service 8002, gateway 8000). Database dùng **PostgreSQL chung** (thư mục `postgres`, container `postgres` trên mạng Docker dùng chung, database `filetransfer`): cài nó trước (`postgres/README.md`), và `DB_PASSWORD` ở đây là mật khẩu role `filetransfer` tạo lúc cài. Xem / sửa dữ liệu bằng DBeaver: `postgres/README.md`. RAM ~400 MB là đủ: máy chủ không giữ file.
 
 ### Cách B — Không Docker (jar + systemd)
 

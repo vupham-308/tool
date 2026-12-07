@@ -2,7 +2,7 @@
 
 > Thuộc bộ **Hộp đồ nghề**: [README gốc](../../README.md) · tổng quan user-service: [../README.md](../README.md)
 
-Service backend độc lập (Spring Boot 3.5, Java 21, PostgreSQL) giữ **bảng `users` của toàn hệ thống** với 3 vai trò, quản lý **phiên đăng nhập** (bảng `sessions`), và cấp **access token JWT + refresh token** để các tool khác (answer-sheet, study-quiz, file-transfer…) biết ai đang dùng.
+Service backend độc lập (Spring Boot 3.5, Java 21, PostgreSQL) giữ **bảng `users` của toàn hệ thống** với 3 vai trò, quản lý **phiên đăng nhập** (bảng `sessions`), và cấp **access token JWT + refresh token** để các tool khác (study-quiz, file-transfer, Edit file…) biết ai đang dùng.
 
 Không có tự đăng ký: user do ADMIN tạo (`POST /api/admin/users`); ADMIN đầu tiên tạo từ biến môi trường.
 

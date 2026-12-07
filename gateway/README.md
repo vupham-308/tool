@@ -16,11 +16,10 @@ Spring Boot 3.5, Spring Cloud Gateway (WebFlux / Reactor Netty), Java 21.
 
 ```
 Internet ─HTTPS─► nginx trên VPS (kaidz.xyz: giao diện + API; api.kaidz.xyz: chỉ API)
-                    ├─ /, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/, /pdf-tools/  ─► file tĩnh (thư mục hub)
+                    ├─ /, /admin/, /study-quiz/, /file-transfer/, /pdf-tools/  ─► file tĩnh (thư mục hub)
                     └─ API ─► GATEWAY 127.0.0.1:8000
                           lớp 1: kiểm tra JWT (chữ ký, hạn, iss), chặn đường dẫn cần đăng nhập, chặn API admin,
                                  giới hạn request — rồi chuyển NGUYÊN header Authorization vào service
-                          ├─ /answer-sheet/api/**          ─► 127.0.0.1:8020  answer-sheet (pdf-add-blank-space)
                           ├─ /study-quiz/api/**          ─► 127.0.0.1:8010  study-quiz
                           ├─ /user-service/**            ─► 127.0.0.1:8002  user-service
                           ├─ /file-transfer/api/**, /ws    ─► 127.0.0.1:8030  file-transfer (WebSocket)
@@ -47,7 +46,7 @@ Internet ─HTTPS─► nginx trên VPS (kaidz.xyz: giao diện + API; api.kaidz
 | `/file-transfer/api/files/s/**` | Công khai (link tải file chia sẻ) |
 | `/study-quiz/api/sets/**`, `/file-transfer/api/files/**`, `/user-service/api/me/**`, `/pdf-tools/api/**` | Bắt buộc đăng nhập |
 | `/user-service/api/auth/**` | Công khai, **bỏ qua** header `Authorization` (làm mới token khi access token đã hết hạn) |
-| Còn lại (answer-sheet, chế độ khách, chuyển file P2P, `/api/config`, ...) | Công khai |
+| Còn lại (chế độ khách, chuyển file P2P, `/api/config`, ...) | Công khai |
 
 Có token ở bất kỳ đường dẫn nào (trừ `/user-service/api/auth/**`) thì token phải hợp lệ, sai là 401.
 Đường dẫn không phải API (giao diện) không qua gateway; gọi thẳng vào gateway thì trả 404.
@@ -100,7 +99,7 @@ kiểm tra `127.0.0.1:8001/actuator/health`; không được thì tự quay về
 | Secret | `ORACLE_USER`, `ORACLE_PORT` | `ubuntu`, `22` |
 | Variable | `GATEWAY_APP_DIR` | `/home/ubuntu/app/gateway` |
 | Variable | `AUTH_ISSUER` | `user-service` (khoá công khai lấy từ user-service ở `USER_SERVICE_PORT`) |
-| Variable | `ANSWER_SHEET_PORT`, `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT`, `PDF_TOOLS_PORT` | `8020`, `8010`, `8002`, `8030`, `8050` (chỉ cổng; địa chỉ luôn là `127.0.0.1`) |
+| Variable | `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT`, `PDF_TOOLS_PORT` | `8010`, `8002`, `8030`, `8050` (chỉ cổng; địa chỉ luôn là `127.0.0.1`) |
 | Variable | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND` | `true`, `60`, `10` |
 | Variable | `GATEWAY_PORT`, `GATEWAY_MANAGEMENT_PORT`, `GATEWAY_JAVA_OPTS` | `8000`, `8001`, `-XX:MaxRAMPercentage=60 -Dreactor.netty.http.server.accessLogEnabled=true` |
 

@@ -132,5 +132,4 @@ Cổng trên VPS (chỉ mở trên 127.0.0.1, gateway gọi vào):
 |---|---|
 | Thẻ ôn tập — backend (API) | 8010 |
 | user-service | 8002 |
-| answer-sheet (pdf-add-blank-space) | 8020 |
 | chuyển file (file-transfer) | 8030 |

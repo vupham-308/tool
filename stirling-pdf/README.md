@@ -46,7 +46,7 @@ Xem đủ API của phiên bản đang chạy: mở SSH tunnel `ssh -N -L 8050:1
 
 Sau đó deploy lại **gateway** (có route `/pdf-tools/api/**`) và **hub** (có trang `/pdf-tools/`), và thêm `pdf-tools` vào
 dòng `location` gửi `…/api/` sang gateway trong nginx (mẫu: [gateway/deploy/nginx-host.conf](../gateway/deploy/nginx-host.conf);
-trên VPS hiện là dòng `location ~ ^/(?:(?:answer-sheet|study-quiz|file-transfer|pdf-tools)/api/|…)` trong
+trên VPS hiện là dòng `location ~ ^/(?:(?:study-quiz|file-transfer|pdf-tools)/api/|…)` trong
 `/etc/nginx/conf.d/lumive.conf`), rồi `sudo nginx -t && sudo systemctl reload nginx`. Kiểm tra:
 `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://kaidz.xyz/pdf-tools/api/v1/misc/compress-pdf` phải ra `401`
 (tới gateway, chưa đăng nhập); `404` từ nginx là thiếu dòng trên.

@@ -10,10 +10,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 
 /**
- * Routing table: the gateway only receives API calls. The UI (home, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/)
+ * Routing table: the gateway only receives API calls. The UI (home, /admin/, /study-quiz/, /file-transfer/, /pdf-tools/)
  * is static files from hub/frontend, served directly by nginx on the VPS, never through here.
  * <pre>
- *   /answer-sheet/api/**    -> answer-sheet (pdf-add-blank-space)  127.0.0.1:8020
  *   /study-quiz/api/**    -> study-quiz                        127.0.0.1:8010
  *   /user-service/**      -> user-service (sign-in, JWKS)      127.0.0.1:8002
  *   /file-transfer/api/**   -> file-transfer                     127.0.0.1:8030
@@ -59,8 +58,6 @@ public class RoutesConfig {
     public RouteLocator routes(RouteLocatorBuilder builder, AppProperties props) {
         AppProperties.Targets t = props.targets();
         return builder.routes()
-                .route("answer-sheet", r -> r.path("/answer-sheet/api/**")
-                        .filters(f -> f.stripPrefix(1).preserveHostHeader()).uri(t.answerSheet()))
                 .route("study-quiz", r -> r.path("/study-quiz/api/**")
                         .filters(f -> f.stripPrefix(1).preserveHostHeader()).uri(t.studyQuizApi()))
                 .route("user-service", r -> r.path("/user-service/**")

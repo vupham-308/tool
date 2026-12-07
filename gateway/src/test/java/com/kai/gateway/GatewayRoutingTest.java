@@ -1,7 +1,5 @@
 package com.kai.gateway;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +12,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import com.kai.gateway.support.StubService;
 import com.kai.gateway.support.TestTokens;
 
-/** Routing + token checks at the door, against fake services. answer-sheet points to a port nobody listens on (service down). */
+/** Routing + token checks at the door, against fake services. A service that is down: DownServiceTest. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.rate-limit.capacity=100000",
         "app.rate-limit.refill-per-second=100000",
@@ -30,7 +28,6 @@ class GatewayRoutingTest {
 
     @DynamicPropertySource
     static void targets(DynamicPropertyRegistry r) {
-        r.add("app.targets.answer-sheet", StubService::deadUrl);
         r.add("app.targets.study-quiz-api", QUIZ_API::url);
         r.add("app.targets.user-service", USERS::url);
         r.add("app.targets.file-transfer", FILES::url);
@@ -83,8 +80,8 @@ class GatewayRoutingTest {
     @Test
     void staticPagesAreNotRouted() {
         // The UI is static files served by nginx; the gateway only receives API calls
-        for (String p : new String[] {"/study-quiz/", "/study-quiz/assets/app.js", "/file-transfer/", "/answer-sheet/",
-                "/admin/", "/answer-sheet", "/file-transfer/wsx"}) {
+        for (String p : new String[] {"/study-quiz/", "/study-quiz/assets/app.js", "/file-transfer/", "/pdf-tools/",
+                "/admin/", "/pdf-tools", "/file-transfer/wsx", "/answer-sheet/api/answer-sheet"}) {
             get(p, null).expectStatus().isNotFound().expectBody().jsonPath("$.message").isEqualTo("Not found.");
         }
     }
@@ -180,10 +177,7 @@ class GatewayRoutingTest {
     }
 
     @Test
-    void unknownPathAndDownServiceGiveJson() {
+    void unknownPathGivesJson() {
         get("/khong-co", null).expectStatus().isNotFound().expectBody().jsonPath("$.message").isEqualTo("Not found.");
-        byte[] body = get("/answer-sheet/api/answer-sheet", null).expectStatus().isEqualTo(503)
-                .expectBody().returnResult().getResponseBody();
-        assertThat(new String(body)).contains("temporarily unavailable");
     }
 }

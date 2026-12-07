@@ -98,7 +98,6 @@ tb-topbar { display: block; border-bottom: 1px solid var(--line); }
   padding: 7px 12px; border-radius: 99px; white-space: nowrap;
 }
 .tb-tool::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); opacity: .55; }
-.tb-tool[data-tool="pdf"] { --dot: var(--amber); }
 .tb-tool[data-tool="cards"] { --dot: var(--rose); }
 .tb-tool[data-tool="send"] { --dot: var(--sky); }
 .tb-tool[data-tool="pdftools"] { --dot: var(--lilac); }

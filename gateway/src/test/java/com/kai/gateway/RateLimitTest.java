@@ -25,7 +25,7 @@ class RateLimitTest {
 
     @DynamicPropertySource
     static void targets(DynamicPropertyRegistry r) {
-        for (String t : new String[] {"answer-sheet", "study-quiz-api", "user-service", "file-transfer"}) {
+        for (String t : new String[] {"study-quiz-api", "user-service", "file-transfer"}) {
             r.add("app.targets." + t, ANY::url);
         }
         r.add("app.auth.jwks-url", () -> "http://127.0.0.1:9/khong-dung");

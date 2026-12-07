@@ -29,7 +29,7 @@ import reactor.core.publisher.Mono;
  *   <li>With a token: signature / expiry / iss are always checked; invalid or expired -> 401 right at the door.</li>
  *   <li>Paths that require sign-in (sets, file storage, account, PDF tools...): no token -> 401.</li>
  *   <li>Admin APIs of every service (/[app]/api/admin/**): ADMIN role only, otherwise 403.</li>
- *   <li>Everything else is public: UI pages, answer-sheet, study-quiz guest mode, P2P file transfer,
+ *   <li>Everything else is public: UI pages, study-quiz guest mode, P2P file transfer,
  *       shared file download links, sign-in / token refresh.</li>
  * </ul>
  * Public keys come from user-service's JWKS (cached, not fetched on every request).

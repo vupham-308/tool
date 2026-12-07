@@ -10,7 +10,6 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 | `/` trang chủ | `index.html`, `src/home/` | — |
 | `/admin/` quản trị (chỉ ADMIN) | `admin/`, `src/admin/` | `/*/api/admin/**` của mọi service |
 | `/account/` tài khoản của tôi (đã đăng nhập) | `account/`, `src/account/` | `/user-service/api/me/**` (tên, mật khẩu, thiết bị) |
-| `/answer-sheet/` Khung viết đáp án | `answer-sheet/`, `src/answer-sheet/` | `/answer-sheet/api/**` |
 | `/study-quiz/` Thẻ ôn tập | `study-quiz/`, `src/study-quiz/` | `/study-quiz/api/**` |
 | `/file-transfer/` Chuyển file | `file-transfer/`, `src/file-transfer/` | `/file-transfer/api/**`, WebSocket `/file-transfer/ws` |
 | `/pdf-tools/` Edit file (đã đăng nhập) | `pdf-tools/`, `src/pdf-tools/` | `/pdf-tools/api/v1/**` (Stirling-PDF qua gateway) |
@@ -24,11 +23,11 @@ Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang ch
 ```
 hub/                                   (workflow: .github/workflows/hub.yml ở gốc repo tool)
 └── frontend/
-    ├── index.html, admin/, answer-sheet/, study-quiz/, file-transfer/, pdf-tools/   trang HTML (điểm vào)
+    ├── index.html, admin/, study-quiz/, file-transfer/, pdf-tools/   trang HTML (điểm vào)
     ├── src/
     │   ├── shared/                    thanh trên, màu, đăng nhập dùng chung
     │   ├── home/  admin/              trang chủ, quản trị (JS thuần)
-    │   └── answer-sheet/  study-quiz/  file-transfer/  pdf-tools/   React 19 của từng công cụ
+    │   └── study-quiz/  file-transfer/  pdf-tools/   React 19 của từng công cụ
     ├── test/file-transfer.test.js       npm test: giao thức Chuyển file (không cần trình duyệt)
     └── vite.config.js                 6 trang, proxy API khi chạy thử
 ```
@@ -65,12 +64,12 @@ nút *Tải về*), không lưu trên máy chủ.
 ```bash
 cd frontend
 npm install
-npm run dev          # http://localhost:5170  (/, /admin/, /answer-sheet/, /study-quiz/, /file-transfer/, /pdf-tools/)
+npm run dev          # http://localhost:5170  (/, /admin/, /study-quiz/, /file-transfer/, /pdf-tools/)
 npm test             # test giao thức Chuyển file
 npm run build        # ra dist/
 ```
 
-API khi chạy thử đi thẳng tới backend ở cổng mặc định (answer-sheet 8020, study-quiz 8010, user-service 8002,
+API khi chạy thử đi thẳng tới backend ở cổng mặc định (study-quiz 8010, user-service 8002,
 file-transfer 8030, Stirling-PDF 8050) — chỉ cần chạy backend của trang đang thử. Muốn đi qua gateway như trên VPS (kiểm tra token, admin):
 chạy thêm gateway (`gateway/`, cổng 8000) rồi
 

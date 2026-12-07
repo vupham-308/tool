@@ -378,7 +378,7 @@ const MM = 72 / 25.4;
 
 /**
  * "Khung viết đáp án": every page on the left of a page 1.5 times as wide, a divider, and ruled lines on the right
- * to write answers. Same layout as the answer-sheet backend (AnswerSheetService). v: { gap, margin, inset } in mm.
+ * to write answers (layout of the former answer-sheet page). v: { gap, margin, inset } in mm.
  * extra.pages: ticked = only those pages get the frame, the others are kept as they are.
  */
 async function answer([file], v, extra) {

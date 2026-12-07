@@ -1,7 +1,7 @@
 // Toolbox: shared parts for the home page, the admin page and every tool (all in the hub/frontend build).
 // Imports no packages, only defines 2 HTML elements:
-//   <tb-topbar current="pdf|cards|send|pdftools" home="/" auth-url="/user-service">
-//   <tb-art name="pdf|cards|send|tools">   illustration of each tool
+//   <tb-topbar current="cards|send|pdftools" home="/" auth-url="/user-service">
+//   <tb-art name="cards|send|tools">   illustration of each tool
 // Sign-in: src/shared/auth.js (refresh token in an HttpOnly cookie, access token in localStorage['tb-auth']).
 // Every sign-in state change: window fires the 'tb-auth' event.
 import { login as authLogin, logout as authLogout, readAuth, setAuthBase } from './auth.js';
@@ -11,7 +11,6 @@ export { readAuth };
 const ROLE = { ADMIN: 'Quản trị', VERIFIED_USER: 'Đã xác minh', USER: 'Chưa xác minh' };
 
 export const TOOLS = [
-  { id: 'pdf', path: 'answer-sheet/', name: 'Khung viết đáp án' },
   { id: 'cards', path: 'study-quiz/', name: 'Thẻ ôn tập' },
   { id: 'send', path: 'file-transfer/', name: 'Chuyển file' },
   { id: 'pdftools', path: 'pdf-tools/', name: 'Edit file' },
@@ -29,17 +28,6 @@ function deviceName(ua = navigator.userAgent || '') {
 
 /* ---------------- illustrations ---------------- */
 const ART = {
-  pdf: `<svg viewBox="0 0 160 116" aria-hidden="true">
-    <rect x="30" y="8" width="96" height="100" rx="4" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
-    <path d="M40 24h32M40 34h28M40 44h32M40 54h24M40 64h30M40 74h32M40 84h20M40 94h28" stroke="var(--line)" stroke-width="3.2" stroke-linecap="round" opacity=".25"/>
-    <rect x="80" y="16" width="38" height="84" rx="3" fill="var(--frame)" stroke="var(--line)" stroke-width="2.4"/>
-    <path d="M84 32h30M84 46h30M84 60h30M84 74h30M84 88h30" stroke="var(--line)" stroke-width="1.4" opacity=".4"/>
-    <path d="M86 29q3-6 6 0t6 0t6 0M86 43q3-6 6 0t6 0" fill="none" stroke="var(--pen)" stroke-width="2.6" stroke-linecap="round"/>
-    <g transform="rotate(32 132 72)">
-      <rect x="126" y="40" width="12" height="44" rx="2" fill="var(--pencil)" stroke="var(--line)" stroke-width="2.6"/>
-      <path d="M126 84l6 12l6-12z" fill="var(--paper)" stroke="var(--line)" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M130 92l2 4l2-4z" fill="var(--line)"/>
-    </g></svg>`,
   cards: `<svg viewBox="0 0 160 116" aria-hidden="true">
     <g transform="rotate(9 92 46)">
       <rect x="46" y="14" width="92" height="62" rx="7" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
