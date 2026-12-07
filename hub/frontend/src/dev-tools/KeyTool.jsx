@@ -163,15 +163,27 @@ export default function KeyTool() {
   const Comp = GEN[kind];
   return (
     <div className="keygen">
-      <div className="kinds" role="radiogroup" aria-label="Loại khoá">
+      <nav className="kinds" role="tablist" aria-label="Loại khoá" aria-orientation="vertical"
+        onKeyDown={(e) => {
+          const i = KINDS.findIndex((k) => k.id === kind);
+          const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+          if (!d) return;
+          e.preventDefault();
+          const next = KINDS[(i + d + KINDS.length) % KINDS.length].id;
+          setKind(next);
+          document.getElementById('kind-' + next)?.focus();
+        }}>
         {KINDS.map((k) => (
-          <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} className="kind" onClick={() => setKind(k.id)}>
+          <button key={k.id} id={'kind-' + k.id} type="button" role="tab" aria-selected={kind === k.id}
+            tabIndex={kind === k.id ? 0 : -1} className="kind" onClick={() => setKind(k.id)}>
             <b>{k.name}</b><small>{k.hint}</small>
           </button>
         ))}
+      </nav>
+      <div className="kind-body" role="tabpanel" aria-labelledby={'kind-' + kind}>
+        <Comp />
+        <p className="muted small">Sinh bằng bộ tạo số ngẫu nhiên mật mã của trình duyệt (crypto.getRandomValues / WebCrypto), không gửi đi đâu.</p>
       </div>
-      <Comp />
-      <p className="muted small">Sinh bằng bộ tạo số ngẫu nhiên mật mã của trình duyệt (crypto.getRandomValues / WebCrypto), không gửi đi đâu.</p>
     </div>
   );
 }
