@@ -1,4 +1,6 @@
-import { degrees, PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import { degrees, PDFDocument, rgb } from 'pdf-lib';
+import { fontBytes } from './fonts.js';
 
 // Page layout tools done in the browser with pdf-lib (group "Trang và bố cục" of tools.js and "Sửa PDF"):
 // nothing is sent to the server. Every op takes the chosen files and options and returns a PDF Blob.
@@ -79,35 +81,15 @@ const pageSet = (s) => (s ? new Set(String(s).split(',').map(Number)) : null);
 // ---------- the tools ----------
 
 /**
- * Text in any language drawn on a canvas (browser fonts) and embedded as a sharp PNG: { img, width, height,
- * descent } in points, the baseline `descent` above the image bottom.
- */
-async function textImage(doc, text, size) {
-  const S = 8; // pixels per point: sharp when printed
-  const font = `${size * S}px "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
-  const c = document.createElement('canvas');
-  let ctx = c.getContext('2d');
-  ctx.font = font;
-  const w = Math.ceil(ctx.measureText(text).width) + 2;
-  c.width = w;
-  c.height = Math.ceil(size * S * 1.35);
-  ctx = c.getContext('2d');
-  ctx.font = font;
-  ctx.fillStyle = '#1a1a1a';
-  const base = Math.round(size * S * 1.05);
-  ctx.fillText(text, 1, base);
-  const png = await new Promise((ok) => c.toBlob(ok, 'image/png'));
-  const img = await doc.embedPng(await png.arrayBuffer());
-  return { img, width: w / S, height: c.height / S, descent: (c.height - base) / S };
-}
-
-/**
- * Page numbers. v: { pos: bl|bc|br|tl|tc|tr, format (with {currentPage}, {totalPage}), start, size, skipFirst },
+ * Page numbers. v: { pos: bl|bc|br|tl|tc|tr, format (with {currentPage}, {totalPage}), font (fonts.js), bold, start,
+ * size, skipFirst },
  * extra.pages: ticked.
  */
 async function pagenum([file], v, extra) {
   const doc = await load(file);
-  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.registerFontkit(fontkit);
+  // Only the letters used are put in the file (a few KB)
+  const font = await doc.embedFont(await fontBytes(v.font, v.bold === 'true'), { subset: true });
   const pages = doc.getPages();
   const only = pageSet(extra.pages);
   const start = Math.max(0, Math.round(Number(v.start) || 1));
@@ -122,22 +104,11 @@ async function pagenum([file], v, extra) {
     if (!text.trim()) continue;
     const [W, H] = vsize(p);
     const m = Math.min(28, W * 0.06, H * 0.06); // ~1 cm from the edge
-    // Helvetica of the PDF has no Vietnamese letters (ố, ạ…): such text is drawn in the browser and placed as an image
-    let tw = null;
-    try { tw = font.widthOfTextAtSize(text, size); } catch { /* not in WinAnsi */ }
-    const pic = tw == null ? await textImage(doc, text, size) : null;
-    if (pic) tw = pic.width;
+    const tw = font.widthOfTextAtSize(text, size);
     const x = v.pos[1] === 'l' ? m : v.pos[1] === 'r' ? W - m - tw : (W - tw) / 2;
     const y = v.pos[0] === 'b' ? m : H - m - size * 0.72; // baseline
-    const at = (yy) => toPageRect(p, { x0: x / W, y0: yy / H, x1: x / W, y1: yy / H });
-    const rotate = degrees(rotOf(p));
-    if (pic) {
-      const pt = at(y - pic.descent);
-      p.drawImage(pic.img, { x: pt.x, y: pt.y, width: pic.width, height: pic.height, rotate });
-    } else {
-      const pt = at(y);
-      p.drawText(text, { x: pt.x, y: pt.y, size, font, color: rgb(0.1, 0.1, 0.1), rotate });
-    }
+    const pt = toPageRect(p, { x0: x / W, y0: y / H, x1: x / W, y1: y / H });
+    p.drawText(text, { x: pt.x, y: pt.y, size, font, color: rgb(0.1, 0.1, 0.1), rotate: degrees(rotOf(p)) });
   }
   return save(doc);
 }

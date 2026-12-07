@@ -88,10 +88,11 @@ export const TOOLS = [
     fields: [
       { key: 'pos', label: 'Vị trí', type: 'corner', value: 'bc',
         options: [['bl', 'Dưới trái'], ['bc', 'Dưới giữa'], ['br', 'Dưới phải'], ['tl', 'Trên trái'], ['tc', 'Trên giữa'], ['tr', 'Trên phải']] },
-      { key: 'format', label: 'Mẫu số trang', type: 'pattern', value: '{currentPage}', placeholder: 'vd: Trang {currentPage}/{totalPage}',
+      { key: 'format', label: 'Mẫu số trang', type: 'pattern', value: '{currentPage}/{totalPage}', placeholder: 'vd: Trang {currentPage}/{totalPage}',
         tokens: [['{currentPage}', 'Số trang'], ['{totalPage}', 'Tổng số trang']],
-        presets: ['{currentPage}', '{currentPage} / {totalPage}', '- {currentPage} -', 'Trang {currentPage}/{totalPage}'],
         sample: (t) => t.replaceAll('{currentPage}', '3').replaceAll('{totalPage}', '12') },
+      { key: 'font', label: 'Font chữ', type: 'font', value: 'roboto' },
+      { key: 'bold', label: 'Chữ đậm', type: 'toggle', value: 'false' },
       { key: 'start', label: 'Trang đầu mang số', type: 'number', value: '1', min: 0 },
       { key: 'size', label: 'Cỡ chữ', type: 'range', value: 11, min: 8, max: 24, step: 1, unit: ' pt' },
       { key: 'skipFirst', label: 'Không đánh số trang đầu (trang bìa)', type: 'toggle', value: 'false' },

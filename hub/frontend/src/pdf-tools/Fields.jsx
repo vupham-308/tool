@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FONTS, loadFace } from './fonts.js';
 import Corner from './Corner.jsx';
 import Icon from './Icon.jsx';
 import TocEditor from './TocEditor.jsx';
@@ -44,7 +45,7 @@ function Segment({ f, id, value, onChange }) {
 
 /**
  * Text with variables, e.g. "Trang {currentPage}/{totalPage}": chips insert a variable where the cursor is,
- * ready-made patterns replace the text, the sample shows the result.
+ * the sample shows the result.
  */
 function Pattern({ f, id, value, onChange }) {
   const input = useRef(null);
@@ -68,12 +69,32 @@ function Pattern({ f, id, value, onChange }) {
         {f.tokens.map(([tok, t]) => (
           <button key={tok} type="button" className="chip" onClick={() => insert(tok)} title={tok}>+ {t}</button>
         ))}
-        <span className="pattern-sep">Mẫu có sẵn:</span>
-        {f.presets.map((p) => (
-          <button key={p} type="button" className={'chip' + (p === value ? ' on' : '')} onClick={() => onChange(p)}>{f.sample(p)}</button>
-        ))}
       </div>
     </div>
+  );
+}
+
+/** Font choice: each font's name written in that font (bundled fonts, fonts.js). */
+function FontPick({ f, value, onChange }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    Promise.allSettled(Object.keys(FONTS).map(loadFace)).then(() => { if (!gone) setReady(true); });
+    return () => { gone = true; };
+  }, []);
+  return (
+    <fieldset className="opt wide">
+      <legend>{f.label}</legend>
+      <div className={'fontpick' + (ready ? ' ready' : '')} role="radiogroup" aria-label={f.label}>
+        {Object.entries(FONTS).map(([id, ft]) => (
+          <label key={id} className={'fontpick-opt' + (id === value ? ' on' : '')}>
+            <input type="radio" name={'opt-' + f.key} value={id} checked={id === value} onChange={() => onChange(id)} />
+            <span className="fontpick-name" style={{ fontFamily: `pdfk-${id}, system-ui, sans-serif` }}>{ft.name}</span>
+            <small>{ft.kind}</small>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -110,6 +131,7 @@ export default function Field({ f, value, onChange, files }) {
   }
   if (f.type === 'segment') return <Segment f={f} id={id} value={value} onChange={onChange} />;
   if (f.type === 'corner') return <Corner f={f} value={value} onChange={onChange} />;
+  if (f.type === 'font') return <FontPick f={f} value={value} onChange={onChange} />;
   if (f.type === 'pattern') return <Pattern f={f} id={id} value={value} onChange={onChange} />;
   if (f.type === 'textarea') {
     return (

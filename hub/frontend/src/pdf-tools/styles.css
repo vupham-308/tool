@@ -428,3 +428,12 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .chip { border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); border-radius: 99px; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
 .chip:hover { border-color: var(--accent); }
 .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.fontpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.fontpick-opt { position: relative; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunken); cursor: pointer; transition: border-color .15s, background .15s; }
+.fontpick-opt:hover { border-color: var(--accent); }
+.fontpick-opt.on { border-color: var(--accent); background: var(--accent-soft); }
+.fontpick-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.fontpick-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fontpick-name { font-size: 16px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .5; transition: opacity .2s; }
+.fontpick.ready .fontpick-name { opacity: 1; }
+.fontpick-opt small { font-size: 11.5px; color: var(--faint); }
