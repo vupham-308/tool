@@ -49,6 +49,14 @@ function Field({ f, value, onChange }) {
       </div>
     );
   }
+  if (f.type === 'toggle') {
+    return (
+      <div className="opt">
+        <label className="check toggle"><input type="checkbox" checked={value === 'true'} onChange={(e) => onChange(e.target.checked ? 'true' : 'false')} /> {f.label}</label>
+        {f.hint && <small>{f.hint}</small>}
+      </div>
+    );
+  }
   if (f.type === 'segment') {
     // Sliding switch: one button per choice, the highlight slides to the chosen one
     const at = Math.max(0, f.options.findIndex(([v]) => v === value));
@@ -171,7 +179,7 @@ export default function App() {
     // Ticked pages (tools with pagePick): only those pages of that file, e.g. pageNumbers=1,3,5
     const pagesOf = (x) => (t.pagePick && x.pages?.size ? { [t.pagePick]: [...x.pages].sort((a, b) => a - b).join(',') } : {});
     const batches = t.together ? [{ files: files.map((x) => x.file), extra: {} }] : files.map((x) => ({ files: [x.file], extra: pagesOf(x) }));
-    setFiles([]);
+    // Files, ticked pages and options stay as they are (run again with other options, or remove them with ✕)
     setWarn('');
     for (const { files: batch, extra } of batches) {
       const id = nextId++;
@@ -194,13 +202,13 @@ export default function App() {
         <header className="tb-head">
           <div className="tb-tile"><tb-art name="tools" /></div>
           <div>
-            <h1>Công cụ PDF</h1>
-            <p>Sửa trang (gộp, tách, xoá, xoay), nén, chuyển đổi, đặt mật khẩu cho file PDF. File không được lưu lại trên máy chủ.</p>
+            <h1>Edit file</h1>
+            <p>Sửa trang PDF, nén, nhận dạng chữ, chuyển PDF sang Word, Excel, PowerPoint, ảnh, ebook và ngược lại. File không được lưu lại trên máy chủ.</p>
           </div>
         </header>
 
         {!user && !tool.local && (
-          <p className="notice">Công cụ PDF cần đăng nhập. Bấm <b>Đăng nhập</b> ở góc trên bên phải.</p>
+          <p className="notice">Edit file cần đăng nhập (trừ Sửa PDF). Bấm <b>Đăng nhập</b> ở góc trên bên phải.</p>
         )}
 
         <div className="bench">

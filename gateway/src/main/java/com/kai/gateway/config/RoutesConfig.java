@@ -38,6 +38,12 @@ public class RoutesConfig {
             // merge / split / remove / rotate pages: done in the browser ("Sửa PDF"), not forwarded
             "misc/compress-pdf", "convert/pdf/img", "convert/img/pdf",
             "security/add-password", "security/remove-password", "security/add-watermark", "misc/ocr-pdf",
+            // from PDF
+            "convert/pdf/word", "convert/pdf/xlsx", "convert/pdf/csv", "convert/pdf/presentation", "convert/pdf/text",
+            "convert/pdf/markdown", "convert/pdf/html", "convert/pdf/xml", "convert/pdf/pdfa", "convert/pdf/epub",
+            // to PDF
+            "convert/file/pdf", "convert/html/pdf", "convert/markdown/pdf", "convert/eml/pdf", "convert/ebook/pdf",
+            "convert/svg/pdf",
     };
 
     @Bean

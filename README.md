@@ -9,7 +9,7 @@ README riêng; file này là bản đồ chung: kiến trúc, cổng, thứ tự
 | Khung viết đáp án | `/answer-sheet/` | Thêm khung kẻ dòng bên phải mỗi trang PDF |
 | Thẻ ôn tập | `/study-quiz/` | Học thẻ Key – Đáp án, trắc nghiệm; lưu tiến độ, chia sẻ bộ |
 | Chuyển file | `/file-transfer/` | Gửi file giữa các máy (P2P mã hoá đầu cuối), kho lưu trữ R2 |
-| Công cụ PDF | `/pdf-tools/` | Gộp, tách, nén, chuyển ảnh, mật khẩu, đóng dấu, OCR (máy xử lý: Stirling-PDF, cần đăng nhập) |
+| Edit file | `/pdf-tools/` | Sửa trang PDF, nén, OCR, chuyển đổi PDF ↔ Office/ảnh/ebook/web, mật khẩu, đóng dấu (máy xử lý: Stirling-PDF, cần đăng nhập) |
 | Tài khoản của tôi | `/account/` | Đổi tên hiển thị, đổi mật khẩu, đăng xuất thiết bị khác |
 | Quản trị | `/admin/` | Tài khoản, phiên đăng nhập, số liệu (chỉ ADMIN) |
 
@@ -44,7 +44,7 @@ Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùn
 | `file-transfer/` | API + WebSocket Chuyển file, kho R2 | Spring Boot 3.5 | 8030 | GitHub Actions `file-transfer.yml` | [file-transfer/README.md](file-transfer/README.md) |
 | `mail-service/` | Gửi email qua Brevo cho các service khác (nội bộ) | Spring Boot 3.5 | 8040 (127.0.0.1, không qua gateway) | GitHub Actions `mail-service.yml` | [mail-service/README.md](mail-service/README.md) |
 | `pdf-add-blank-space/` | API Khung viết đáp án | Spring Boot 3.5, PDFBox | 8020 | GitHub Actions `pdf-add-blank-space.yml` | [pdf-add-blank-space/README.md](pdf-add-blank-space/README.md) |
-| `stirling-pdf/` | Máy xử lý PDF cho trang Công cụ PDF (chỉ API, giao diện gốc bị ẩn) | Stirling-PDF (Docker) | 8050 | Tay, một lần | [stirling-pdf/README.md](stirling-pdf/README.md) |
+| `stirling-pdf/` | Máy xử lý PDF cho trang Edit file (chỉ API, giao diện gốc bị ẩn) | Stirling-PDF (Docker) | 8050 | Tay, một lần | [stirling-pdf/README.md](stirling-pdf/README.md) |
 | `redis/` | Redis dùng chung: mã OTP đổi mật khẩu, giới hạn gửi mã | Docker | — (chỉ trong mạng Docker) | Tay, một lần | [redis/README.md](redis/README.md) |
 | `postgres/` | PostgreSQL 17 dùng chung | Docker | 5432 (127.0.0.1) | Tay, một lần | [postgres/README.md](postgres/README.md) |
 | `.github/workflows/` | 7 workflow deploy | GitHub Actions | | | mục [Deploy tự động](#deploy-tự-động-github-actions) |
@@ -72,7 +72,7 @@ Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository
 7. **Redis** (khi bật email) — [redis/README.md](redis/README.md): chạy một lần, ghi lại mật khẩu vào secret `REDIS_PASSWORD`.
    **mail-service** (khi cần gửi email) — tạo API key Brevo, đặt secret `MAIL_CLIENTS` + `BREVO_API_KEY`, *Run workflow*
    `mail-service.yml` (xem [mail-service/README.md](mail-service/README.md)).
-8. **gateway** — *Run workflow* `gateway.yml`. **Stirling-PDF** (trang Công cụ PDF) — [stirling-pdf/README.md](stirling-pdf/README.md): chạy một lần.
+8. **gateway** — *Run workflow* `gateway.yml`. **Stirling-PDF** (trang Edit file) — [stirling-pdf/README.md](stirling-pdf/README.md): chạy một lần.
 9. **Giao diện + nginx** — `sudo mkdir -p /var/www/toolbox && sudo chown ubuntu: /var/www/toolbox`, *Run workflow*
    `hub.yml`, rồi thêm 2 khối `kaidz.xyz` và `api.kaidz.xyz` trong [gateway/deploy/nginx-host.conf](gateway/deploy/nginx-host.conf)
    vào cấu hình nginx của VPS (chứng chỉ `/etc/nginx/ssl/kaidz.crt` có sẵn).

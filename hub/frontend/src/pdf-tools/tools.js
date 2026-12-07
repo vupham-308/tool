@@ -70,7 +70,7 @@ export const TOOLS = [
     slow: true,
   },
   {
-    id: 'pdf2img', group: 'Chuyển đổi', name: 'PDF sang ảnh', icon: 'image',
+    id: 'pdf2img', group: 'Từ PDF', name: 'PDF sang ảnh', icon: 'image',
     desc: 'Mỗi trang thành một ảnh. Kết quả là file ZIP.',
     path: 'convert/pdf/img', accept: 'pdf', suffix: 'anh',
     // tick pages -> pageNumbers "1,3,5" (only those pages); download icon on each page = that page as an image,
@@ -87,7 +87,71 @@ export const TOOLS = [
     ],
   },
   {
-    id: 'img2pdf', group: 'Chuyển đổi', name: 'Ảnh sang PDF', icon: 'topdf',
+    id: 'pdf2word', group: 'Từ PDF', name: 'PDF sang Word', icon: 'word',
+    desc: 'Chuyển PDF thành file Word sửa được. Bố cục phức tạp có thể lệch đôi chút.',
+    path: 'convert/pdf/word', accept: 'pdf', suffix: 'word', slow: true,
+    fields: [
+      { key: 'outputFormat', label: 'Định dạng', type: 'segment', value: 'docx',
+        options: [['docx', 'DOCX', 'Microsoft Word'], ['odt', 'ODT', 'LibreOffice, Google Docs']] },
+    ],
+  },
+  {
+    id: 'pdf2sheet', group: 'Từ PDF', name: 'PDF sang Excel', icon: 'sheet',
+    desc: 'Lấy các bảng trong PDF ra file Excel hoặc CSV. Tick trang để chỉ lấy bảng ở các trang đó.',
+    path: (v) => (v.format === 'csv' ? 'convert/pdf/csv' : 'convert/pdf/xlsx'), accept: 'pdf', suffix: 'bang',
+    pagePick: 'pageNumbers',
+    emptyHint: 'Không tìm thấy bảng nào trong file (hoặc trong các trang đã chọn).',
+    fields: [
+      { key: 'format', label: 'Định dạng', type: 'segment', value: 'xlsx', omit: true,
+        options: [['xlsx', 'Excel', 'Mỗi bảng một sheet'], ['csv', 'CSV', 'Nhiều bảng thì ra file ZIP, mỗi bảng một file CSV']] },
+    ],
+  },
+  {
+    id: 'pdf2ppt', group: 'Từ PDF', name: 'PDF sang PowerPoint', icon: 'slides',
+    desc: 'Mỗi trang PDF thành một slide.',
+    path: 'convert/pdf/presentation', accept: 'pdf', suffix: 'slide', slow: true,
+    fields: [
+      { key: 'outputFormat', label: 'Định dạng', type: 'segment', value: 'pptx',
+        options: [['pptx', 'PPTX', 'Microsoft PowerPoint'], ['odp', 'ODP', 'LibreOffice Impress']] },
+    ],
+  },
+  {
+    id: 'pdf2text', group: 'Từ PDF', name: 'PDF sang văn bản', icon: 'text',
+    desc: 'Lấy chữ trong PDF ra file văn bản. PDF scan cần chạy Nhận dạng chữ (OCR) trước.',
+    path: (v) => ({ txt: 'convert/pdf/text', md: 'convert/pdf/markdown', html: 'convert/pdf/html', xml: 'convert/pdf/xml' })[v.format],
+    fixed: (v) => (v.format === 'txt' ? { outputFormat: 'txt' } : {}),
+    accept: 'pdf', suffix: 'chu',
+    fields: [
+      { key: 'format', label: 'Định dạng', type: 'segment', value: 'txt', omit: true,
+        options: [['txt', 'TXT', 'Chỉ có chữ, không định dạng'], ['md', 'Markdown', 'Giữ tiêu đề, danh sách, bảng'],
+          ['html', 'HTML', 'Trang web, kết quả là file ZIP'], ['xml', 'XML', 'Cho phần mềm khác đọc']] },
+    ],
+  },
+  {
+    id: 'pdf2pdfa', group: 'Từ PDF', name: 'PDF sang PDF/A', icon: 'archive',
+    desc: 'Chuẩn PDF lưu trữ lâu dài, hay được yêu cầu khi nộp hồ sơ điện tử.',
+    path: 'convert/pdf/pdfa', accept: 'pdf', suffix: 'pdfa', slow: true,
+    fixed: { strict: 'false' },
+    fields: [
+      { key: 'outputFormat', label: 'Chuẩn', type: 'segment', value: 'pdfa-2b',
+        options: [['pdfa-1', 'PDF/A-1b', 'Cũ nhất, nơi nhận yêu cầu riêng mới chọn'], ['pdfa-2b', 'PDF/A-2b', 'Phổ biến nhất'],
+          ['pdfa-3b', 'PDF/A-3b', 'Cho phép đính kèm file khác trong PDF']] },
+    ],
+  },
+  {
+    id: 'pdf2ebook', group: 'Từ PDF', name: 'PDF sang ebook', icon: 'book',
+    desc: 'Đọc PDF trên điện thoại, Kindle: chữ tự xuống dòng theo màn hình.',
+    path: 'convert/pdf/epub', accept: 'pdf', suffix: 'ebook', slow: true,
+    fixed: { detectChapters: 'true' },
+    fields: [
+      { key: 'outputFormat', label: 'Định dạng', type: 'segment', value: 'EPUB',
+        options: [['EPUB', 'EPUB', 'Điện thoại, máy tính bảng, Kindle đời mới'], ['AZW3', 'AZW3', 'Kindle']] },
+      { key: 'targetDevice', label: 'Đọc trên', type: 'segment', value: 'TABLET_PHONE_IMAGES',
+        options: [['TABLET_PHONE_IMAGES', 'Điện thoại', 'Giữ ảnh, màn hình màu'], ['KINDLE_EINK_TEXT', 'Máy đọc sách', 'Ưu tiên chữ, màn hình e-ink']] },
+    ],
+  },
+  {
+    id: 'img2pdf', group: 'Sang PDF', name: 'Ảnh sang PDF', icon: 'topdf',
     desc: 'Gom nhiều ảnh (JPG, PNG…) thành một file PDF, mỗi ảnh một trang.',
     path: 'convert/img/pdf', accept: 'image', together: true, min: 1, suffix: 'tu_anh',
     imagePreview: 'fitOption', // ImagePreview.jsx: the PDF pages these images will become, for the chosen page size
@@ -95,6 +159,48 @@ export const TOOLS = [
     fields: [
       { key: 'fitOption', label: 'Khổ trang', type: 'select', value: 'fitDocumentToImage',
         options: [['fitDocumentToImage', 'Bằng khổ ảnh'], ['maintainAspectRatio', 'Khổ A4, giữ tỉ lệ ảnh'], ['fillPage', 'Khổ A4, kéo ảnh kín trang']] },
+    ],
+  },
+  {
+    id: 'office2pdf', group: 'Sang PDF', name: 'Office sang PDF', icon: 'word',
+    desc: 'Word, Excel, PowerPoint, OpenDocument, RTF, CSV, TXT thành PDF. Mỗi file một PDF.',
+    path: 'convert/file/pdf', accept: 'office', suffix: 'pdf', slow: true,
+    fields: [],
+  },
+  {
+    // HTML -> PDF and Markdown -> PDF: the endpoint follows the file (.md or .html)
+    id: 'web2pdf', group: 'Sang PDF', name: 'HTML, Markdown sang PDF', icon: 'code',
+    desc: 'Trang HTML hoặc file Markdown (.md) thành PDF. Ảnh trong trang nên nằm trong file ZIP cùng trang.',
+    path: (v, f) => (/\.(md|markdown)$/i.test(f.name) ? 'convert/markdown/pdf' : 'convert/html/pdf'),
+    fixed: (v, f) => (/\.(md|markdown)$/i.test(f.name) ? {} : { zoom: '1' }),
+    accept: 'web', suffix: 'pdf', fields: [],
+  },
+  {
+    id: 'eml2pdf', group: 'Sang PDF', name: 'Email sang PDF', icon: 'mail',
+    desc: 'File email (.eml của Gmail, Thunderbird; .msg của Outlook) thành PDF để lưu, in.',
+    path: 'convert/eml/pdf', accept: 'email', suffix: 'pdf',
+    fixed: { maxAttachmentSizeMB: '10', downloadHtml: 'false', includeAllRecipients: 'true' },
+    fields: [
+      { key: 'includeAttachments', label: 'Kèm file đính kèm (tối đa 10 MB mỗi file)', type: 'toggle', value: 'false' },
+    ],
+  },
+  {
+    id: 'ebook2pdf', group: 'Sang PDF', name: 'Ebook sang PDF', icon: 'book',
+    desc: 'EPUB, MOBI, AZW3, FB2 thành PDF để in hoặc đọc trên máy tính.',
+    path: 'convert/ebook/pdf', accept: 'ebook', suffix: 'pdf', slow: true,
+    fixed: { optimizeForEbook: 'false' },
+    fields: [
+      { key: 'includeTableOfContents', label: 'Thêm mục lục', type: 'toggle', value: 'true' },
+      { key: 'includePageNumbers', label: 'Đánh số trang', type: 'toggle', value: 'true' },
+    ],
+  },
+  {
+    id: 'svg2pdf', group: 'Sang PDF', name: 'SVG sang PDF', icon: 'vector',
+    desc: 'Hình vẽ SVG (logo, biểu đồ) thành PDF, giữ nét khi phóng to.',
+    path: 'convert/svg/pdf', accept: 'svg', together: true, min: 1, suffix: 'tu_svg',
+    fields: [
+      { key: 'combineIntoSinglePdf', label: 'Gộp tất cả vào một file PDF', type: 'toggle', value: 'true',
+        hint: 'Không gộp: mỗi SVG một PDF, kết quả là file ZIP.' },
     ],
   },
   {
@@ -135,6 +241,12 @@ export const GROUPS = [...new Set(TOOLS.map((t) => t.group))];
 
 export const ACCEPT = {
   pdf: { attr: 'application/pdf,.pdf', test: (f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf', word: 'file PDF' },
+  office: { attr: '.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.csv,.txt',
+    test: (f) => /\.(docx?|xlsx?|pptx?|od[tsp]|rtf|csv|txt)$/i.test(f.name), word: 'file Office' },
+  web: { attr: '.html,.md,.markdown,.zip', test: (f) => /\.(html|md|markdown|zip)$/i.test(f.name), word: 'file HTML, Markdown hoặc ZIP' },
+  email: { attr: '.eml,.msg', test: (f) => /\.(eml|msg)$/i.test(f.name), word: 'file email' },
+  ebook: { attr: '.epub,.mobi,.azw3,.fb2', test: (f) => /\.(epub|mobi|azw3|fb2)$/i.test(f.name), word: 'file ebook' },
+  svg: { attr: '.svg,image/svg+xml', test: (f) => /\.svg$/i.test(f.name), word: 'file SVG' },
   image: { attr: 'image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff', test: (f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|tiff?)$/i.test(f.name), word: 'ảnh' },
 };
 

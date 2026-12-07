@@ -13,7 +13,7 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 | `/answer-sheet/` Khung viết đáp án | `answer-sheet/`, `src/answer-sheet/` | `/answer-sheet/api/**` |
 | `/study-quiz/` Thẻ ôn tập | `study-quiz/`, `src/study-quiz/` | `/study-quiz/api/**` |
 | `/file-transfer/` Chuyển file | `file-transfer/`, `src/file-transfer/` | `/file-transfer/api/**`, WebSocket `/file-transfer/ws` |
-| `/pdf-tools/` Công cụ PDF (đã đăng nhập) | `pdf-tools/`, `src/pdf-tools/` | `/pdf-tools/api/v1/**` (Stirling-PDF qua gateway) |
+| `/pdf-tools/` Edit file (đã đăng nhập) | `pdf-tools/`, `src/pdf-tools/` | `/pdf-tools/api/v1/**` (Stirling-PDF qua gateway) |
 | (mọi trang) đăng nhập | `src/shared/` | `/user-service/**` |
 
 Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang chủ và quản trị không dùng React). Code chung:
@@ -49,7 +49,7 @@ chặn nếu không phải ADMIN.
 Không hiển thị nội dung của người dùng. Service nào đang tắt thì chỉ phần của service đó báo lỗi. Thao tác không hoàn
 tác được (xoá tài khoản, xoá file, đăng xuất phiên) đều hỏi xác nhận trước.
 
-## Công cụ PDF `/pdf-tools/`
+## Edit file `/pdf-tools/`
 
 Giao diện riêng cho [Stirling-PDF](../stirling-pdf/README.md): trình duyệt gọi `api/v1/<công cụ>` (multipart, file ở
 trường `fileInput`) → gateway (bắt đăng nhập, chỉ cho các công cụ trong `PDF_TOOLS`) → Stirling. Giao diện gốc của

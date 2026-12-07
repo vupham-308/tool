@@ -1,6 +1,23 @@
 import { authFetch } from '../shared/auth.js';
 
-const EXT = { 'application/pdf': 'pdf', 'application/zip': 'zip', 'application/x-zip-compressed': 'zip', 'image/png': 'png', 'image/jpeg': 'jpg' };
+const EXT = {
+  'application/pdf': 'pdf', 'application/zip': 'zip', 'application/x-zip-compressed': 'zip', 'image/png': 'png', 'image/jpeg': 'jpg',
+  'text/plain': 'txt', 'text/markdown': 'md', 'text/html': 'html', 'text/csv': 'csv', 'application/xml': 'xml', 'text/xml': 'xml',
+  'application/epub+zip': 'epub', 'application/vnd.amazon.ebook': 'azw3',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+};
+// Some Stirling endpoints refuse a PDF whose part is not sent as application/pdf (files picked without a type)
+const TYPE = { pdf: 'application/pdf' };
+
+/** The file as sent: extension in lower case (Stirling checks ".html" etc. case-sensitively), PDF typed as PDF. */
+function asSent(f) {
+  const m = /^(.*?)(\.[^.]+)?$/.exec(f.name);
+  const ext = (m[2] || '').toLowerCase();
+  const type = f.type || TYPE[ext.slice(1)] || 'application/octet-stream';
+  return ext === m[2] && type === f.type ? f : new File([f], m[1] + ext, { type });
+}
 
 /** File name from Content-Disposition (filename*=UTF-8''… wins over filename="…"), or null. */
 function nameFrom(header) {
@@ -19,19 +36,22 @@ const base = (name) => name.replace(/\.[^.]+$/, '');
  */
 export async function runTool(tool, files, values, extra = {}) {
   const fd = new FormData();
-  for (const f of files) fd.append('fileInput', f, f.name);
+  for (const f of files) { const s = asSent(f); fd.append('fileInput', s, s.name); }
   const put = (k, v) => (Array.isArray(v) ? v : [v]).forEach((x) => fd.append(k, String(x)));
-  for (const [k, v] of Object.entries({ ...tool.fixed, ...extra })) put(k, v);
+  // path / fixed may depend on the options (one tool, several Stirling endpoints) or on the file
+  const path = typeof tool.path === 'function' ? tool.path(values, files[0]) : tool.path;
+  const fixed = typeof tool.fixed === 'function' ? tool.fixed(values, files[0]) : tool.fixed;
+  for (const [k, v] of Object.entries({ ...fixed, ...extra })) put(k, v);
   for (const field of tool.fields) {
     const v = values[field.key];
-    if (v === '' || v == null) continue;
+    if (field.omit || v === '' || v == null) continue;
     put(field.key, field.send ? field.send(v) : v);
   }
 
   let resp;
   try {
     // Relative path: /pdf-tools/api/v1/... on the VPS (gateway), proxied to Stirling by vite when run locally
-    resp = await authFetch('api/v1/' + tool.path, { method: 'POST', body: fd });
+    resp = await authFetch('api/v1/' + path, { method: 'POST', body: fd });
   } catch {
     throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
   }
@@ -42,18 +62,20 @@ export async function runTool(tool, files, values, extra = {}) {
     if (s === 401) msg = 'Phiên đăng nhập đã hết. Đăng nhập lại rồi thử.';
     else if (s === 413) msg = 'File quá lớn so với giới hạn của máy chủ.';
     else if (s === 429) msg = 'Bạn thao tác hơi nhanh, đợi vài giây rồi thử lại.';
-    else if (s === 502 || s === 503 || s === 504) msg = 'Công cụ PDF đang tạm ngừng hoặc xử lý quá lâu. Thử lại sau ít phút.';
+    else if (s === 502 || s === 503 || s === 504) msg = 'Máy xử lý file đang tạm ngừng hoặc xử lý quá lâu. Thử lại sau ít phút.';
     else msg = 'Không xử lý được file này' + (tool.failHint ? '. ' + tool.failHint : '.') + ` (mã ${s})`;
     throw new Error(msg);
   }
 
+  if (resp.status === 204) throw new Error(tool.emptyHint || 'Không có gì để xuất từ file này.');
   const blob = await resp.blob();
   const type = (blob.type || '').split(';')[0];
   // Own Vietnamese name; the extension follows what the server sent (pdf, zip, png...)
   const server = nameFrom(resp.headers.get('Content-Disposition'));
   const ext = EXT[type] || (server && /\.([a-z0-9]{2,4})$/i.exec(server)?.[1].toLowerCase()) || 'pdf';
   const stem = files.length === 1 || !tool.together ? base(files[0].name) : 'ket_qua';
-  return { blob, name: `${stem}_${tool.suffix}.${ext}` };
+  const suffix = typeof tool.suffix === 'function' ? tool.suffix(values) : tool.suffix;
+  return { blob, name: `${stem}_${suffix}.${ext}` };
 }
 
 export function downloadBlob(blob, filename) {

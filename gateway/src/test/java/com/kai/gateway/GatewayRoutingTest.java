@@ -168,9 +168,10 @@ class GatewayRoutingTest {
                 .jsonPath("$.auth").isEqualTo("");
         post("/pdf-tools/api/v1/convert/pdf/img", token).expectStatus().isOk().expectBody()
                 .jsonPath("$.path").isEqualTo("/api/v1/convert/pdf/img");
+        post("/pdf-tools/api/v1/convert/pdf/word", token).expectStatus().isOk();
 
         // Other Stirling paths / methods are not forwarded
-        for (String p : new String[] {"/pdf-tools/api/v1/admin/settings", "/pdf-tools/api/v1/convert/pdf/word",
+        for (String p : new String[] {"/pdf-tools/api/v1/admin/settings", "/pdf-tools/api/v1/convert/url/pdf",
                 "/pdf-tools/api/v1/misc/compress-pdf/x", "/pdf-tools/swagger-ui/index.html",
                 "/pdf-tools/api/v1/general/merge-pdfs"}) {
             post(p, token).expectStatus().isNotFound();

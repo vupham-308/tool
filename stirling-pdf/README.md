@@ -1,4 +1,4 @@
-# Stirling-PDF (máy xử lý PDF của trang Công cụ PDF)
+# Stirling-PDF (máy xử lý file của trang Edit file)
 
 > Thuộc bộ **Hộp đồ nghề** — kiến trúc chung, thứ tự cài đặt, secrets: [README gốc](../README.md)
 
@@ -83,12 +83,23 @@ và [hub/frontend/src/pdf-tools/tools.js](../hub/frontend/src/pdf-tools/tools.js
 | Gỡ mật khẩu | `security/remove-password` |
 | Đóng dấu chữ | `security/add-watermark` |
 | Nhận dạng chữ (OCR) | `misc/ocr-pdf` |
+| PDF sang Word | `convert/pdf/word` (docx, odt) |
+| PDF sang Excel | `convert/pdf/xlsx`, `convert/pdf/csv` (204 khi không có bảng) |
+| PDF sang PowerPoint | `convert/pdf/presentation` (pptx, odp) |
+| PDF sang văn bản | `convert/pdf/text` (txt), `convert/pdf/markdown`, `convert/pdf/html` (zip), `convert/pdf/xml` |
+| PDF sang PDF/A | `convert/pdf/pdfa` |
+| PDF sang ebook | `convert/pdf/epub` (EPUB, AZW3; cần Calibre trong image) |
+| Office sang PDF | `convert/file/pdf` (LibreOffice) |
+| HTML, Markdown sang PDF | `convert/html/pdf`, `convert/markdown/pdf` (chọn theo đuôi file) |
+| Email sang PDF | `convert/eml/pdf` (.eml, .msg) |
+| Ebook sang PDF | `convert/ebook/pdf` (cần Calibre) |
+| SVG sang PDF | `convert/svg/pdf` |
 
 Gộp, tách, xoá và xoay trang không dùng Stirling: trang **Sửa PDF** làm ngay trên trình duyệt (pdf.js + pdf-lib, file không
 gửi lên máy chủ), xem [EditPdf.jsx](../hub/frontend/src/pdf-tools/EditPdf.jsx).
 
-Thêm công cụ: thêm đường dẫn vào cả hai nơi trên, kiểm tra tham số trong Swagger. Chuyển Word/Excel ↔ PDF cần
-LibreOffice: dùng image `-fat` (nặng hơn nhiều).
+Thêm công cụ: thêm đường dẫn vào cả hai nơi trên, kiểm tra tham số trong Swagger. Chuyển Office ↔ PDF cần
+LibreOffice (image đang chạy có `/usr/bin/soffice`). Kiểm tra Calibre cho ebook: `docker exec stirling-pdf which ebook-convert`.
 
 ## Nâng cấp
 

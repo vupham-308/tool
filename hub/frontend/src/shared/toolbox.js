@@ -14,7 +14,7 @@ export const TOOLS = [
   { id: 'pdf', path: 'answer-sheet/', name: 'Khung viết đáp án' },
   { id: 'cards', path: 'study-quiz/', name: 'Thẻ ôn tập' },
   { id: 'send', path: 'file-transfer/', name: 'Chuyển file' },
-  { id: 'pdftools', path: 'pdf-tools/', name: 'Công cụ PDF' },
+  { id: 'pdftools', path: 'pdf-tools/', name: 'Edit file' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
