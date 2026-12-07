@@ -42,6 +42,41 @@ function Segment({ f, id, value, onChange }) {
   );
 }
 
+/**
+ * Text with variables, e.g. "Trang {currentPage}/{totalPage}": chips insert a variable where the cursor is,
+ * ready-made patterns replace the text, the sample shows the result.
+ */
+function Pattern({ f, id, value, onChange }) {
+  const input = useRef(null);
+  const insert = (tok) => {
+    const el = input.current;
+    const a = el?.selectionStart ?? value.length;
+    const b = el?.selectionEnd ?? value.length;
+    onChange(value.slice(0, a) + tok + value.slice(b));
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(a + tok.length, a + tok.length); });
+  };
+  return (
+    <div className="opt wide pattern">
+      <label htmlFor={id}>{f.label}</label>
+      <div className="pattern-row">
+        <input id={id} ref={input} type="text" value={value} placeholder={f.placeholder} spellCheck={false}
+          onChange={(e) => onChange(e.target.value)} />
+        <output htmlFor={id} className="pattern-sample" title="Ví dụ ở trang 3 của file 12 trang">→ {f.sample(value) || '…'}</output>
+      </div>
+      <div className="pattern-chips">
+        <span>Chèn:</span>
+        {f.tokens.map(([tok, t]) => (
+          <button key={tok} type="button" className="chip" onClick={() => insert(tok)} title={tok}>+ {t}</button>
+        ))}
+        <span className="pattern-sep">Mẫu có sẵn:</span>
+        {f.presets.map((p) => (
+          <button key={p} type="button" className={'chip' + (p === value ? ' on' : '')} onClick={() => onChange(p)}>{f.sample(p)}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Field({ f, value, onChange, files }) {
   const id = 'opt-' + f.key;
   if (f.type === 'select') {
@@ -75,6 +110,7 @@ export default function Field({ f, value, onChange, files }) {
   }
   if (f.type === 'segment') return <Segment f={f} id={id} value={value} onChange={onChange} />;
   if (f.type === 'corner') return <Corner f={f} value={value} onChange={onChange} />;
+  if (f.type === 'pattern') return <Pattern f={f} id={id} value={value} onChange={onChange} />;
   if (f.type === 'textarea') {
     return (
       <div className="opt wide">

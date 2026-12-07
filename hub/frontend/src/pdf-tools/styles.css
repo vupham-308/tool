@@ -89,11 +89,17 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .opt { display: grid; gap: 6px; align-content: start; min-width: 0; margin: 0; padding: 0; border: 0; }
 .opt > label, .opt > legend { font-size: 13px; font-weight: 500; color: var(--muted); padding: 0; }
 .opt small { font-size: 12px; color: var(--faint); }
-.opt input[type=text], .opt input[type=password], .opt select {
+.opt input[type=text], .opt input[type=password], .opt input[type=number], .opt select, .opt textarea,
+.pe-pop input[type=number] {
   font: inherit; font-size: 14.5px; color: var(--text); background: var(--sunken);
   border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 9px 12px; min-width: 0; width: 100%;
 }
-.opt input:focus, .opt select:focus { outline: none; border-color: var(--accent); }
+.opt input:focus, .opt select:focus, .opt textarea:focus, .pe-pop input:focus { outline: none; border-color: var(--accent); }
+/* Numbers: short box, no browser spinner (type the number, or ↑ ↓ keys) */
+.opt input[type=number] { max-width: 140px; }
+.opt input[type=number], .pe-pop input[type=number] { -moz-appearance: textfield; appearance: textfield; font-variant-numeric: tabular-nums; }
+.opt input[type=number]::-webkit-inner-spin-button, .opt input[type=number]::-webkit-outer-spin-button,
+.pe-pop input[type=number]::-webkit-inner-spin-button, .pe-pop input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .opt.range { grid-template-columns: 1fr auto; align-items: center; }
 .opt.range output { font-size: 13px; font-weight: 600; color: var(--accent-text, var(--accent)); font-variant-numeric: tabular-nums; }
 .opt.range input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); }
@@ -380,7 +386,7 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .toc-rows li::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
 .toc-title { flex: 1; min-width: 0; }
 .toc-page { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
-.toc-page input { width: 70px; }
+.toc-page input { width: 70px; padding: 6px 10px; }
 .toc-acts { display: flex; gap: 2px; }
 .toc-add { justify-self: start; }
 
@@ -393,7 +399,7 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 }
 .pe-pop h3 { margin: 0; font-size: 14px; }
 .pe-pop .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pe-pop input[type=number] { width: 80px; }
+.pe-pop input[type=number] { width: 80px; padding: 5px 10px; }
 .pe-pop small { color: var(--muted); }
 .pe-sel-list { font-size: 13px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pe-crop-tag { position: absolute; left: 6px; bottom: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); pointer-events: none; }
@@ -414,3 +420,11 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .filepick input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .filepick-names { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .rv-text { margin: 0; max-width: min(1000px, 100%); max-height: 100%; overflow: auto; padding: 16px 18px; border-radius: 10px; background: var(--surface); color: var(--text); font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pattern-row { display: flex; align-items: center; gap: 12px; }
+.pattern-row input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; }
+.pattern-sample { flex: none; font-weight: 600; white-space: nowrap; color: var(--accent-text, var(--accent)); }
+.pattern-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.pattern-sep { margin-left: 8px; }
+.chip { border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); border-radius: 99px; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
