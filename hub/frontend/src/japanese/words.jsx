@@ -108,7 +108,7 @@ export function WordCard({ word, top, left, sentence, where, onClose }) {
           <button type="button" className="btn small" onClick={() => setAdding(true)}>+ Flashcard</button>
         </div>
       </div>
-      {adding && createPortal(<DeckDialog card={cardOf(word, sentence, where)} onClose={() => setAdding(false)} />, document.body)}
+      {adding && createPortal(<DeckDialog cards={[cardOf(word, sentence, where)]} onClose={() => setAdding(false)} />, document.body)}
     </>
   );
 }
@@ -117,8 +117,8 @@ export function WordCard({ word, top, left, sentence, where, onClose }) {
 
 const NEW = 'new';
 
-/** Pick one of the user's flashcard sets (last one ticked) or create one, then add the card. */
-export function DeckDialog({ card, onClose }) {
+/** Pick one of the user's flashcard sets (last one ticked) or create one, then add the cards (one word or several). */
+export function DeckDialog({ cards, onClose }) {
   const signedIn = !!readAuth();
   const [sets, setSets] = useState(null);
   const [pick, setPick] = useState(null);
@@ -148,11 +148,13 @@ export function DeckDialog({ card, onClose }) {
     setMsg(null);
     try {
       if (pick === NEW) {
-        const set = await addToNewSet(name, card);
-        setMsg({ ok: true, text: `Đã tạo bộ “${set.name}” và thêm từ.` });
+        const set = await addToNewSet(name, cards);
+        setMsg({ ok: true, text: `Đã tạo bộ “${set.name}” và thêm ${cards.length > 1 ? cards.length + ' từ' : 'từ'}.` });
       } else {
-        const r = await addToSet(pick, card);
-        setMsg(r.added ? { ok: true, text: `Đã thêm vào “${r.name}”.` } : { ok: true, text: `“${r.name}” đã có từ này.` });
+        const r = await addToSet(pick, cards);
+        const all = cards.length > 1 ? 'các từ này' : 'từ này';
+        setMsg({ ok: true, text: !r.added ? `“${r.name}” đã có ${all}.`
+          : `Đã thêm ${cards.length > 1 ? r.added + ' từ ' : ''}vào “${r.name}”${r.added < cards.length ? ` (bỏ qua ${cards.length - r.added} từ đã có)` : ''}.` });
       }
       setTimeout(onClose, 1100);
     } catch (e) {
@@ -166,7 +168,9 @@ export function DeckDialog({ card, onClose }) {
     <div className="deck-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="deck" role="dialog" aria-modal="true" aria-label="Thêm vào flashcard">
         <h3>Thêm vào flashcard</h3>
-        <p className="deck-card"><b lang="ja">{card.prompt}</b> — {card.answer}</p>
+        {cards.length === 1
+          ? <p className="deck-card"><b lang="ja">{cards[0].prompt}</b> — {cards[0].answer}</p>
+          : <p className="deck-card"><b>{cards.length} từ:</b> <span lang="ja">{cards.map((c) => c.prompt).join('、')}</span></p>}
         {!signedIn ? (
           <p className="note">Đăng nhập để lưu từ vào bộ flashcard (Thẻ ôn tập).</p>
         ) : !sets ? (

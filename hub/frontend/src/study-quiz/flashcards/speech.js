@@ -88,19 +88,22 @@ export function rankVoices(voices, lang = 'ja') {
 export const speechSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window
   && typeof window.SpeechSynthesisUtterance === 'function';
 
+/** Which faces are read aloud when they show: both, only the key, only the answer, none. */
+export const READ_MODES = ['both', 'k', 'a', 'off'];
+
 /**
- * { voices: { ja, vi, en } voice name chosen by the user or '' (= best available), auto: read each side when it
- * shows, rate }. Older saves kept a single Japanese voice in `voice`.
+ * { voices: { ja, vi, en } voice name chosen by the user or '' (= best available), read: READ_MODES (the faces read
+ * when they show), rate }. Older saves kept a single Japanese voice in `voice` and an on / off `auto`.
  */
 export function loadPrefs() {
-  const def = { voices: { ja: '', vi: '', en: '' }, auto: true, rate: 0.9 };
+  const def = { voices: { ja: '', vi: '', en: '' }, read: 'both', rate: 0.9 };
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null') || {};
     const v = p.voices && typeof p.voices === 'object' ? p.voices : {};
     const pick = (x) => (typeof x === 'string' ? x : '');
     return {
       voices: { ja: pick(v.ja ?? p.voice), vi: pick(v.vi), en: pick(v.en) },
-      auto: p.auto !== false,
+      read: READ_MODES.includes(p.read) ? p.read : p.auto === false ? 'off' : 'both',
       rate: Number(p.rate) || def.rate,
     };
   } catch {

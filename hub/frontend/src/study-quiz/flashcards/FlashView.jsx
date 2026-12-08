@@ -4,12 +4,25 @@ import { answerText, isChoice, isTyping, shuffle, sizeClass } from './utils.js';
 import {
   LANG_NAMES, loadPrefs, rankVoices, savePrefs, sideLang, speak, speechSupported, speechText, stopSpeaking, watchVoices,
 } from './speech.js';
+import { Choice, SettingsMenu, Switch } from './Settings.jsx';
+
+// Card options kept between visits: shuffle, reverse (answer side first), onlyUnknown
+const OPTS_KEY = 'sq-flash-opts';
+const loadOpts = () => {
+  try {
+    const o = JSON.parse(localStorage.getItem(OPTS_KEY) || 'null') || {};
+    return { shuffle: !!o.shuffle, reverse: !!o.reverse, onlyUnknown: !!o.onlyUnknown };
+  } catch { return { shuffle: false, reverse: false, onlyUnknown: false }; }
+};
+const saveOpts = (o) => { try { localStorage.setItem(OPTS_KEY, JSON.stringify(o)); } catch { /* ignore */ } };
+const RATES = [[0.7, 'Chậm'], [0.9, 'Vừa'], [1.1, 'Nhanh']];
 
 // "Microsoft Nanami Online (Natural) - Japanese (Japan)" -> "Nanami Online (Natural)"
 const shortVoice = (name) => name.replace(/^Microsoft\s+/i, '').replace(/\s+-\s+.*$/, '');
 
 export default function FlashView({ set, commit, active, preset, onTab, toast, onReset }) {
-  const [opts, setOpts] = useState({ shuffle: false, reverse: false, onlyUnknown: false });
+  const [opts, setOptsRaw] = useState(loadOpts);
+  const setOpts = (o) => { setOptsRaw(o); saveOpts(o); };
   const build = (o) => {
     let cards = set.cards;
     if (o.onlyUnknown) cards = cards.filter((c) => !c.known);
@@ -46,10 +59,11 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
   const cur = order.length && !st.done ? byKey(order[Math.min(st.i, order.length - 1)]) : null;
   const shownSide = !opts.reverse === !st.flipped ? 'k' : 'a';
   const shownText = textFor(cur, shownSide);
+  const autoRead = tts.read === 'both' || tts.read === shownSide;
   useEffect(() => {
-    if (!active || !tts.auto || !shownText) return;
+    if (!active || !autoRead || !shownText) return;
     say(cur, shownSide);
-  }, [active, tts.auto, shownText, shownSide, cur && cur.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, autoRead, shownText, shownSide, cur && cur.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The set just got cards (e.g. from empty): rebuild the order
   useEffect(() => {
@@ -103,31 +117,50 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
     }
   };
 
+  const hasFlash = flash.length > 0;
+  const voiceLangs = [...new Set([langs.k, langs.a].filter(Boolean))];
   const tools = (
-    <div className="fc-tools">
-      <button className="btn sm toggle" aria-pressed={opts.shuffle} type="button" onClick={() => toggle('shuffle')}>Trộn thẻ</button>
-      <button className="btn sm toggle" aria-pressed={opts.reverse} type="button" onClick={() => toggle('reverse')}>Hiện đáp án trước</button>
-      <button className="btn sm toggle" aria-pressed={opts.onlyUnknown} type="button" onClick={() => toggle('onlyUnknown')}>Chỉ thẻ chưa thuộc</button>
-      <button className="btn sm ghost" type="button" disabled={resetting} onClick={reset}>Đặt lại tiến độ</button>
-      {canSpeak && (
-        <>
-          <button className="btn sm toggle" aria-pressed={tts.auto} type="button" onClick={() => setPref({ auto: !tts.auto })}>Tự đọc</button>
-          {[...new Set([langs.k, langs.a].filter(Boolean))].map((lang) => {
-            const list = rankVoices(allVoices, lang);
-            const chosen = tts.voices[lang] || '';
-            return (
-              <select key={lang} className="fc-voice" aria-label={'Giọng đọc ' + LANG_NAMES[lang]}
-                value={list.some((v) => v.name === chosen) ? chosen : ''}
-                onChange={(e) => setPref({ voices: { ...tts.voices, [lang]: e.target.value } })}>
-                <option value="">
-                  {LANG_NAMES[lang] + ': ' + (list.length ? shortVoice(list[0].name) : 'chưa có giọng trên máy')}
-                </option>
-                {list.map((v) => <option key={v.name} value={v.name}>{shortVoice(v.name)}{v.localService ? '' : ' · online'}</option>)}
-              </select>
-            );
-          })}
-        </>
-      )}
+    <div className="fc-bar">
+      <SettingsMenu label="Cài đặt thẻ" id="flashSettings">
+        <Switch label="Trộn thẻ" hint="Xếp lại thứ tự từ đầu" on={opts.shuffle} onChange={() => toggle('shuffle')} />
+        <Switch label="Chỉ thẻ chưa thuộc" on={opts.onlyUnknown} onChange={() => toggle('onlyUnknown')} />
+        {hasFlash && (
+          <Choice label="Mặt trước của thẻ" value={opts.reverse} onChange={(v) => v !== opts.reverse && toggle('reverse')}
+            choices={[[false, 'Key'], [true, 'Đáp án']]} />
+        )}
+        {canSpeak && (
+          <>
+            <Choice label="Tự đọc khi thẻ hiện" value={tts.read} onChange={(read) => setPref({ read })}
+              choices={[['both', 'Cả hai mặt'], ['k', 'Chỉ key'], ['a', 'Chỉ đáp án'], ['off', 'Tắt']]}
+              hint={<>Bấm loa trên thẻ hoặc <kbd>R</kbd> để nghe lúc nào cũng được.</>} />
+            <Choice label="Tốc độ đọc" value={tts.rate} onChange={(rate) => setPref({ rate })} choices={RATES} />
+            {voiceLangs.map((lang) => {
+              const list = rankVoices(allVoices, lang);
+              const chosen = tts.voices[lang] || '';
+              return (
+                <label key={lang} className="set-row col">
+                  <span className="set-lbl">Giọng {LANG_NAMES[lang]}</span>
+                  <select className="fc-voice" value={list.some((v) => v.name === chosen) ? chosen : ''}
+                    onChange={(e) => setPref({ voices: { ...tts.voices, [lang]: e.target.value } })}>
+                    <option value="">{list.length ? 'Tự chọn: ' + shortVoice(list[0].name) : 'Máy chưa có giọng này'}</option>
+                    {list.map((v) => <option key={v.name} value={v.name}>{shortVoice(v.name)}{v.localService ? '' : ' · online'}</option>)}
+                  </select>
+                </label>
+              );
+            })}
+          </>
+        )}
+      </SettingsMenu>
+      <button className="icon-btn reveal-btn" type="button" aria-label="Đặt lại tiến độ" disabled={resetting} onClick={reset}>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>
+        <span className="reveal-text">Đặt lại tiến độ</span>
+      </button>
+      <span className="fc-chips">
+        {opts.shuffle && <span className="fc-chip">Đã trộn</span>}
+        {opts.onlyUnknown && <span className="fc-chip">Chưa thuộc</span>}
+        {opts.reverse && hasFlash && <span className="fc-chip">Đáp án trước</span>}
+        {canSpeak && <span className="fc-chip">{{ both: 'Tự đọc', k: 'Đọc key', a: 'Đọc đáp án', off: 'Không tự đọc' }[tts.read]}</span>}
+      </span>
     </div>
   );
 
@@ -137,7 +170,7 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
     return (
       <div className="fc-wrap">
         {tools}
-        <div className="panel empty" style={{ maxWidth: 700, width: '100%' }}>
+        <div className="panel empty fc-done">
           <p className="eyebrow">Hết lượt</p>
           <h2 style={{ fontSize: 22 }}>{order.length ? 'Bạn đã xem hết ' + order.length + ' thẻ' : 'Không còn thẻ chưa thuộc'}</h2>
           <p className="muted" style={{ margin: 0 }}>Đã thuộc {k}/{set.cards.length} thẻ{left ? ', còn ' + left + ' thẻ cần ôn' : ''}.</p>

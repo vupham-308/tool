@@ -13,6 +13,7 @@ kbd {
 }
 
 .tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+@media (min-width: 1500px) { .tools { grid-template-columns: repeat(6, 1fr); } }
 @media (max-width: 1060px) { .tools { grid-template-columns: repeat(2, 1fr); } }
 .tool {
   display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none;

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { readAuth } from '../shared/auth.js';
-import { Furi } from './furigana.jsx';
+import { Furi, kana, plain } from './furigana.jsx';
+import { cardOf } from './deck.js';
+import { DeckDialog } from './words.jsx';
 import Player from './Player.jsx';
 import { filled as isFilled, isRight, isText, score, shown } from './answers.js';
 import { addAttempt, attempts as loadAttempts, loadLesson, media, mediaJson, onProgress, saveSection, syncProgress } from './api.js';
@@ -139,7 +142,8 @@ function Lesson({ lesson, signedIn, section, onSection }) {
       </div>
 
       <div className="layout">
-        <Exercise sec={sec} image={sec.image && lesson.files[sec.image]} state={state} setState={update} onCheck={check}
+        <Exercise sec={sec} where={`${lesson.title} · bài ${sec.no} (Choukai Tasuku)`}
+          image={sec.image && lesson.files[sec.image]} state={state} setState={update} onCheck={check}
           score={score(sec, state.picks)} playPart={playPart}
           history={signedIn && <History lessonId={lesson.id} no={sec.no} version={historyVersion} />} />
         <section className="panel listen" aria-label="Nghe và script">
@@ -176,14 +180,18 @@ function History({ lessonId, no, version }) {
   );
 }
 
-function Exercise({ sec, image, state, setState, onCheck, score, playPart, history }) {
+function Exercise({ sec, where, image, state, setState, onCheck, score, playPart, history }) {
   const { picks, checked } = state;
+  const [adding, setAdding] = useState(null);   // flashcards about to be saved (the "Thêm vào flashcard" dialog)
+  const vocabCard = (v) => cardOf({ lemma: plain(v.jp), r: kana(v.jp), vi: v.vi }, '', where);
+  const started = checked || Object.values(picks).some((p) => Object.values(p || {}).some((x) => x != null && x !== ''));
+  const redo = () => setState(() => ({ picks: {}, checked: false }));
   const choose = (i, f, v) => setState((st) => (st.checked ? st : { ...st, picks: { ...st.picks, [i]: { ...st.picks[i], [f]: v } } }));
   const filled = isFilled(sec, picks);
 
   return (
     <>
-    <section className="panel prompt ex" aria-label="Đề bài">
+    <section className="panel stem ex" aria-label="Đề bài">
       <h2 className="q"><span className="qno">{sec.no}.</span> <Furi text={sec.question} /></h2>
 
       {image && <img className="ex-img" src={image} alt={`Hình bài ${sec.no} trong sách`} />}
@@ -199,9 +207,25 @@ function Exercise({ sec, image, state, setState, onCheck, score, playPart, histo
       {sec.vocab?.length > 0 && (
         <details className="vocab">
           <summary>Từ mới ({sec.vocab.length})</summary>
-          <dl>{sec.vocab.map((v, k) => <div key={k}><dt><Furi text={v.jp} /></dt><dd>{v.vi}</dd></div>)}</dl>
+          <dl>
+            {sec.vocab.map((v, k) => (
+              <div key={k}>
+                <dt><Furi text={v.jp} /></dt><dd>{v.vi}</dd>
+                <button type="button" className="vadd" title="Thêm vào flashcard" aria-label={`Thêm ${plain(v.jp)} vào flashcard`}
+                  onClick={() => setAdding([vocabCard(v)])}>+</button>
+              </div>
+            ))}
+          </dl>
+          {sec.vocab.length > 1 && (
+            <div className="vocab-foot">
+              <button type="button" className="btn small ghost" onClick={() => setAdding(sec.vocab.map(vocabCard))}>
+                + Thêm cả {sec.vocab.length} từ vào flashcard
+              </button>
+            </div>
+          )}
         </details>
       )}
+      {adding && createPortal(<DeckDialog cards={adding} onClose={() => setAdding(null)} />, document.body)}
     </section>
 
     <section className="panel answers ex" aria-label="Ví dụ và câu hỏi">
@@ -216,12 +240,13 @@ function Exercise({ sec, image, state, setState, onCheck, score, playPart, histo
         {!checked ? (
           <>
             <button type="button" className="btn" disabled={!filled} onClick={onCheck}>Kiểm tra</button>
+            {started && <button type="button" className="btn ghost" onClick={redo}>Làm lại bài</button>}
             {!filled && <span className="muted small">Trả lời đủ các câu để kiểm tra.</span>}
           </>
         ) : (
           <>
             <span className={'score ' + (score.ok === score.all ? 'good' : '')}>Đúng {score.ok}/{score.all}</span>
-            <button type="button" className="btn ghost" onClick={() => setState(() => ({ picks: {}, checked: false }))}>Làm lại</button>
+            <button type="button" className="btn ghost" onClick={redo}>Làm lại bài</button>
           </>
         )}
       </div>
@@ -251,7 +276,6 @@ function Item({ it, fields, pick, checked, onPick, onListen }) {
         {checked && !it.example && <span className={'mark ' + (allRight ? 'right' : 'wrong')}>{allRight ? 'Đúng' : 'Sai'}</span>}
         <button type="button" className="listen-btn" onClick={onListen} title="Nghe đoạn này" aria-label={`Nghe đoạn ${it.part}`}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11 5.5q1.5 2.5 0 5M12.8 3.8q3 4.2 0 8.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>
-          Nghe
         </button>
       </div>
       {fields.map((f, fi) => {

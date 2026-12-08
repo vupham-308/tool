@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Switch } from './Settings.jsx';
 import EditCardDialog from './EditCardDialog.jsx';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
@@ -548,16 +549,6 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
       </div>
     </div>
     </div>
-  );
-}
-
-/** On / off row of the settings popover. */
-function Switch({ label, hint, on, onChange }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} className="set-row switch-row" onClick={onChange}>
-      <span className="set-text"><span className="set-lbl">{label}</span>{hint && <span className="set-hint">{hint}</span>}</span>
-      <span className="switch" aria-hidden="true"><i /></span>
-    </button>
   );
 }
 

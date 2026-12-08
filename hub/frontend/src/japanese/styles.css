@@ -1,7 +1,7 @@
 /* Tiếng Nhật: shared colors come from ../shared/toolbox.css, the tool's own color = coral.
    Layout: lesson chips, section tabs (Bài 1–4), then exercise (left) + player and script (right, sticky). */
-/* Wider than the other tools (--max 1120px in toolbox.css): three columns need the room */
-:root { --max: 1760px; --accent: var(--coral); --jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; }
+
+:root { --accent: var(--coral); --jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; }
 
 .wrap { display: grid; gap: 18px; align-content: start; }
 .wrap > .tb-head { margin-bottom: 4px; }
@@ -37,18 +37,21 @@
 .layout {
   display: grid; gap: 16px; align-items: start;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "prompt answers listen";
+  grid-template-areas: "stem answers listen";
 }
-.prompt { grid-area: prompt; }
+.stem { grid-area: stem; }
 .answers { grid-area: answers; }
 .listen { grid-area: listen; }
 .panel { padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); min-width: 0; }
 .listen { position: sticky; top: 76px; }
+/* The đề stays on screen too while the questions scroll (its own scrollbar when taller than the window) */
+.stem { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; scrollbar-width: thin; }
 @media (max-width: 1280px) {
-  .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "prompt listen" "answers listen"; }
+  .stem { position: static; max-height: none; overflow: visible; }
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "stem listen" "answers listen"; }
 }
 @media (max-width: 960px) {
-  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "listen" "prompt" "answers"; }
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "listen" "stem" "answers"; }
   .listen { position: static; }
   .panel { padding: 14px; }
 }
@@ -69,7 +72,13 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .vocab { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--sunken); }
 .vocab summary { cursor: pointer; padding: 8px 14px; font-weight: 600; font-size: 14px; }
 .vocab dl { margin: 0; padding: 4px 14px 12px; display: grid; gap: 6px; }
-.vocab dl > div { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 12px; align-items: baseline; }
+.vocab dl > div { display: grid; grid-template-columns: minmax(120px, auto) 1fr auto; gap: 12px; align-items: center; }
+.vocab-foot { padding: 0 14px 12px; }
+.vadd {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; cursor: pointer; font: 600 17px/1 var(--font);
+  color: var(--muted); background: none; border: 1px solid var(--line-strong); border-radius: 50%;
+}
+.vadd:hover { color: var(--accent-text, var(--accent)); border-color: var(--accent); }
 .vocab dt { font-family: var(--jp), var(--font); font-size: 15px; line-height: 1.9; }
 .vocab dd { margin: 0; color: var(--muted); font-size: 14px; }
 
@@ -83,11 +92,11 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .mark.right { background: var(--ok-soft); color: var(--ok); }
 .mark.wrong { background: var(--bad-soft); color: var(--bad); }
 .listen-btn {
-  margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
-  color: var(--muted); background: none; border: 1px solid var(--line-strong); border-radius: 99px; padding: 3px 10px;
+  margin-left: auto; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; cursor: pointer; flex: none;
+  color: var(--muted); background: none; border: 1px solid var(--line-strong); border-radius: 50%;
 }
-.listen-btn svg { width: 14px; height: 14px; }
-.listen-btn:hover { color: var(--text); border-color: var(--accent); }
+.listen-btn svg { width: 16px; height: 16px; }
+.listen-btn:hover { color: var(--accent-text, var(--accent)); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 
 .field { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .flabel { font-family: var(--jp), var(--font); font-size: 13px; color: var(--muted); min-width: 6.5em; line-height: 1.8; }

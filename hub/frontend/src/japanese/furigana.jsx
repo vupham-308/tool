@@ -18,3 +18,6 @@ export function Furi({ text, ruby = true }) {
 
 /** Plain text without furigana marks. */
 export const plain = (text) => text.replace(FURI, '$1');
+
+/** The reading: kana in place of each furigana group. */
+export const kana = (text) => text.replace(FURI, '$2');

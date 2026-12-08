@@ -44,27 +44,29 @@ export function cardOf(word, sentence, where) {
   };
 }
 
-/** Creates a set with this card. Returns { id, name }. */
-export async function addToNewSet(name, card) {
-  const set = await call('POST', '', { name: name.trim(), kind: 'flashcard', questions: [card] });
+/** Creates a set with these cards. Returns { id, name }. */
+export async function addToNewSet(name, cards) {
+  const set = await call('POST', '', { name: name.trim(), kind: 'flashcard', questions: cards });
   remember(set.id);
   return { id: set.id, name: set.name };
 }
 
-/** Adds the card at the end of a set. { added: false } when the set already has this word. */
-export async function addToSet(id, card, retry = true) {
+/** Adds the cards at the end of a set, skipping words it already has. Returns { added, name }. */
+export async function addToSet(id, cards, retry = true) {
   const set = await call('GET', `/${id}`);
   remember(id);
-  if (set.questions.some((q) => q.prompt?.trim() === card.prompt)) return { added: false, name: set.name };
+  const have = new Set(set.questions.map((q) => q.prompt?.trim()));
+  const todo = cards.filter((c) => !have.has(c.prompt) && have.add(c.prompt));
+  if (!todo.length) return { added: 0, name: set.name };
   try {
     await call('PATCH', `/${id}`, {
       version: set.version,
-      changed: [{ ref: 'jp-word', position: set.questions.length, question: card }],
+      changed: todo.map((question, k) => ({ ref: 'jp-word-' + k, position: set.questions.length + k, question })),
     });
   } catch (e) {
     // Someone saved the set meanwhile: read it again and retry once
-    if (e.status === 409 && retry) return addToSet(id, card, false);
+    if (e.status === 409 && retry) return addToSet(id, cards, false);
     throw e;
   }
-  return { added: true, name: set.name };
+  return { added: todo.length, name: set.name };
 }

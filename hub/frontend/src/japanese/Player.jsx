@@ -106,10 +106,11 @@ export default function Player({ ref, src, script, words, where }) {
   // Lines move when the script mode changes: close the meaning card
   useEffect(() => setCard(null), [pref.mode]);
 
-  // A word clicked: show its meaning under it; read it aloud only when the audio is not playing
+  // A word clicked: show its meaning under it (clicked again: hide it); read it aloud only when the audio is not playing
   const openWord = (i, mark, el) => {
     const w = words?.[mark[2]];
     if (!w || !box.current) return;
+    if (card?.key === `${i}-${mark[0]}`) { setCard(null); return; }
     const b = box.current.getBoundingClientRect();
     const r = el.getBoundingClientRect();
     const width = Math.min(300, box.current.clientWidth - 16);

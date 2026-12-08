@@ -36,7 +36,7 @@
   --r-md: 14px;
   --r-sm: 10px;
   --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --max: 1120px;
+  --max: 1760px;
   color-scheme: dark;
 }
 :root[data-theme="light"] {
