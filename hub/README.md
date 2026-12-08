@@ -66,7 +66,8 @@ python -I tools/choukai/prepare.py 26 --book "<thư mục có Nghe hiểu.pdf v�
 ```
 
 Script chuyển WMA → MP3, cắt hình từ PDF (toạ độ trong `CROPS`) rồi cho Whisper nghe và ghép với script sách để ghi
-`start`/`end` từng câu (câu không khớp được thì đánh dấu `guess`). Muốn đưa lên VPS phải chép thư mục `data/` lên riêng,
+`start`/`end` từng câu (câu không khớp được thì đánh dấu `guess`). Máy ít RAM hoặc ổ C gần đầy thì thêm `--model base` (nhẹ hơn, vẫn khớp
+~80–90%) và đặt `HF_HOME` sang ổ khác để model không tải vào C. Khoảng lặng dài mà Whisper bỏ sót sẽ được nghe lại riêng. Muốn đưa lên VPS phải chép thư mục `data/` lên riêng,
 và nên đặt sau đăng nhập vì đây là tài liệu có bản quyền.
 
 ## Edit file `/pdf-tools/`

@@ -191,7 +191,11 @@ File gửi lên và kết quả tạm bị xoá ngay khi việc kết thúc.
 ]
 ```
 
-4. Bucket → **Settings → Object lifecycle rules** → thêm rule xoá object sau **91 ngày** (hoặc `npx wrangler r2 bucket lifecycle add <bucket> --expire-days 91`). Upload dở dang R2 mặc định tự huỷ sau 7 ngày; app tự huỷ sau ~1 giờ.
+4. Bucket → **Settings → Object lifecycle rules** → thêm rule xoá object sau **91 ngày**, **chỉ áp cho tiền tố `files/`** (hoặc `npx wrangler r2 bucket lifecycle add <bucket> files-91d files/ --expire-days 91`). Đừng để rule áp cho cả bucket: thư mục `library/` (mục dưới) sẽ bị xoá. Upload dở dang R2 mặc định tự huỷ sau 7 ngày; app tự huỷ sau ~1 giờ.
+
+**Thư mục `library/` (file tĩnh của trang khác, dùng chung bucket)**: `GET /api/library/<đường dẫn>` (không cần đăng nhập) chuyển hướng 302
+tới URL ký sẵn của `library/<đường dẫn>`; bucket vẫn private. Hiện dùng cho bài nghe Tiếng Nhật: `library/japanese/choukai/`,
+đẩy lên bằng `python -I hub/frontend/tools/choukai/prepare.py 26 --steps upload`. Đường dẫn chỉ gồm chữ, số, `_ - .` (không `..`).
 
 Thiếu bước 3 thì tải lên báo lỗi "R2 không trả ETag" hoặc lỗi CORS trong console.
 

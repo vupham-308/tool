@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Furi } from './furigana.jsx';
 import Player from './Player.jsx';
+import { filled as isFilled, isRight, isText, score, shown } from './answers.js';
 
-// Lesson files: japanese/data/choukai/index.json + <id>/lesson.json, <track>.mp3, images (made by tools/choukai/prepare.py).
-const DATA = 'data/choukai/';
+// Lesson files: index.json + <id>/lesson.json, <track>.mp3, images (made by tools/choukai/prepare.py into japanese/data/choukai/).
+// npm run dev: read straight from japanese/data/choukai/. Built site: from R2 (bucket of file-transfer, folder
+// library/japanese/choukai/, uploaded with prepare.py --steps upload) through file-transfer's /api/library redirect.
+const DATA = import.meta.env.DEV ? 'data/choukai/' : '/file-transfer/api/library/japanese/choukai/';
 const SAVE = (id) => `jp-choukai-${id}`;
 
 const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -24,7 +27,9 @@ export default function Choukai() {
   useEffect(() => {
     fetch(DATA + 'index.json').then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then(setIndex)
-      .catch(() => setError('Chưa có dữ liệu bài nghe. Chạy tools/choukai/prepare.py để tạo.'));
+      .catch(() => setError(import.meta.env.DEV
+        ? 'Chưa có dữ liệu bài nghe. Chạy tools/choukai/prepare.py để tạo.'
+        : 'Chưa tải được dữ liệu bài nghe (thư mục library/japanese/choukai/ trên R2). Chạy tools/choukai/prepare.py --steps upload để đẩy lên.'));
     const on = () => setPick(fromHash());
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
@@ -71,21 +76,12 @@ function Lesson({ lesson, section, onSection }) {
   const playerRef = useRef(null);
   const playPart = (part) => playerRef.current?.playPart(part);
 
-  const score = (s, st) => {
-    let ok = 0, all = 0;
-    s.items.forEach((it, i) => {
-      if (it.example) return;
-      it.answer.forEach((a, f) => { all++; if (st?.picks?.[i]?.[f] === a) ok++; });
-    });
-    return { ok, all };
-  };
-
   return (
     <>
       <div className="sections" role="tablist" aria-label="Bài tập">
         {lesson.sections.map((s) => {
           const st = saved[s.no];
-          const sc = st?.checked ? score(s, st) : null;
+          const sc = st?.checked ? score(s, st.picks) : null;
           return (
             <button key={s.no} type="button" role="tab" className="tab" aria-selected={s.no === sec.no} onClick={() => onSection(s.no)}>
               <b>Bài {s.no} <span className="cd">{s.cd}</span></b>
@@ -97,7 +93,7 @@ function Lesson({ lesson, section, onSection }) {
 
       <div className="layout">
         <section className="panel exercise" aria-label="Bài tập">
-          <Exercise lessonId={lesson.id} sec={sec} state={state} setState={setState} score={score(sec, state)} playPart={playPart} />
+          <Exercise lessonId={lesson.id} sec={sec} state={state} setState={setState} score={score(sec, state.picks)} playPart={playPart} />
         </section>
         <section className="panel listen" aria-label="Nghe và script">
           <Player ref={playerRef} key={sec.track} src={`${DATA}${lesson.id}/${sec.track}.mp3`} script={sec.script} />
@@ -110,7 +106,7 @@ function Lesson({ lesson, section, onSection }) {
 function Exercise({ lessonId, sec, state, setState, score, playPart }) {
   const { picks, checked } = state;
   const choose = (i, f, v) => setState((st) => (st.checked ? st : { ...st, picks: { ...st.picks, [i]: { ...st.picks[i], [f]: v } } }));
-  const filled = sec.items.every((it, i) => it.example || it.answer.every((_, f) => picks[i]?.[f] != null));
+  const filled = isFilled(sec, picks);
 
   return (
     <div className="ex">
@@ -118,13 +114,13 @@ function Exercise({ lessonId, sec, state, setState, score, playPart }) {
 
       {sec.image && <img className="ex-img" src={`${DATA}${lessonId}/${sec.image}`} alt={`Hình bài ${sec.no} trong sách`} />}
 
-      {sec.fields.some((f) => f.legend) && (
-        <ol className="legend">
-          {sec.fields.filter((f) => f.legend).flatMap((f) => f.legend.map((t, k) => (
-            <li key={k}><b>{f.options[k]}</b> <Furi text={t} /></li>
-          )))}
+      {[...sec.fields.filter((f) => f.legend), ...(sec.legends || [])].map((f, fi) => (
+        <ol key={fi} className="legend">
+          {f.legend.map((t, k) => <li key={k}><b>{f.options[k]}</b> <Furi text={t} /></li>)}
         </ol>
-      )}
+      ))}
+
+      {sec.passage && <div className="passage"><Furi text={sec.passage} /></div>}
 
       {sec.vocab?.length > 0 && (
         <details className="vocab">
@@ -135,8 +131,8 @@ function Exercise({ lessonId, sec, state, setState, score, playPart }) {
 
       <ol className="items">
         {sec.items.map((it, i) => (
-          <Item key={i} it={it} i={i} fields={sec.fields} pick={it.example ? it.answer : (picks[i] || {})}
-            checked={checked || it.example} onPick={(f, v) => choose(i, f, v)} onListen={() => playPart(it.part)} />
+          <Item key={i} it={it} fields={it.fields ?? sec.fields} pick={it.example ? it.answer : (picks[i] || {})}
+            checked={checked || it.example} onPick={(f, v) => choose(i, f, v)} onListen={() => playPart(it.listen ?? it.part)} />
         ))}
       </ol>
 
@@ -144,7 +140,7 @@ function Exercise({ lessonId, sec, state, setState, score, playPart }) {
         {!checked ? (
           <>
             <button type="button" className="btn" disabled={!filled} onClick={() => setState((st) => ({ ...st, checked: true }))}>Kiểm tra</button>
-            {!filled && <span className="muted small">Chọn đủ các câu để kiểm tra.</span>}
+            {!filled && <span className="muted small">Trả lời đủ các câu để kiểm tra.</span>}
           </>
         ) : (
           <>
@@ -157,15 +153,17 @@ function Exercise({ lessonId, sec, state, setState, score, playPart }) {
   );
 }
 
-function Item({ it, i, fields, pick, checked, onPick, onListen }) {
+function Item({ it, fields, pick, checked, onPick, onListen }) {
   // A field whose options are the item's own a/b choices shows the choice text on the buttons
-  const textChoices = (f) => it.choices && f.options.length === it.choices.length && f.options.every((o, k) => it.choices[k].startsWith(o + '.'));
+  const itemChoices = (f) => !isText(f) && !f.choices && it.choices && f.options.length === it.choices.length
+    && f.options.every((o, k) => it.choices[k].startsWith(o + '.'));
+  const choiceText = (f) => f.choices || (itemChoices(f) && it.choices);
   const status = (f, v) => {
     if (!checked) return pick[f] === v ? 'on' : '';
     if (v === it.answer[f]) return pick[f] === v ? 'on right' : 'right';
     return pick[f] === v ? 'on wrong' : '';
   };
-  const allRight = !it.example && checked && it.answer.every((a, f) => pick[f] === a);
+  const allRight = !it.example && checked && it.answer.every((a, f) => isRight(fields[f], a, pick[f]));
 
   return (
     <li className={'item' + (it.example ? ' example' : '')}>
@@ -178,19 +176,36 @@ function Item({ it, i, fields, pick, checked, onPick, onListen }) {
           Nghe
         </button>
       </div>
-      {fields.map((f, fi) => (
-        <div key={fi} className={'field' + (textChoices(f) ? ' text' : '')}>
-          {fields.length > 1 && <span className="flabel"><Furi text={f.label} /></span>}
-          <div className="opts" role="group">
-            {f.options.map((o, k) => (
-              <button key={o} type="button" className={'opt ' + status(fi, o)} disabled={checked}
-                aria-pressed={pick[fi] === o} onClick={() => onPick(fi, o)}>
-                {textChoices(f) ? <Furi text={it.choices[k]} /> : o}
-              </button>
-            ))}
+      {fields.map((f, fi) => {
+        const label = (fields.length > 1 || it.fields) && f.label && <span className="flabel"><Furi text={f.label} /></span>;
+        if (isText(f)) {
+          const a = it.answer[fi];
+          if (it.example) return <div key={fi} className="field">{label}<span className="typed"><Furi text={shown(a)} /></span></div>;
+          const right = checked && isRight(f, a, pick[fi]);
+          return (
+            <div key={fi} className="field">
+              {label}
+              <input type="text" lang="ja" className={'answer' + (checked && a != null ? (right ? ' right' : ' wrong') : '')}
+                value={pick[fi] ?? ''} disabled={checked} placeholder={a == null ? '(không cần)' : 'Gõ câu trả lời'}
+                onChange={(e) => onPick(fi, e.target.value)} />
+              {checked && a != null && !right && <span className="key">Đáp án: <Furi text={shown(a)} /></span>}
+            </div>
+          );
+        }
+        return (
+          <div key={fi} className={'field' + (itemChoices(f) ? ' text' : '')}>
+            {label}
+            <div className="opts" role="group">
+              {f.options.map((o, k) => (
+                <button key={o} type="button" className={'opt ' + status(fi, o)} disabled={checked}
+                  aria-pressed={pick[fi] === o} onClick={() => onPick(fi, o)}>
+                  {choiceText(f) ? <Furi text={choiceText(f)[k]} /> : o}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </li>
   );
 }

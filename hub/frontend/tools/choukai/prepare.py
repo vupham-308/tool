@@ -7,8 +7,13 @@ Ba bước, mỗi bước chạy lại được (bỏ qua nếu file đã có, t
 
 lesson.json (script có furigana, bài tập, đáp án) chép tay từ sách. Bước align chỉ ghi thêm "start"/"end" vào script.
 
+  4. upload : đẩy cả data/choukai lên R2 (bucket của file-transfer, thư mục library/japanese/choukai/);
+              trang web bản build đọc ở đó qua /file-transfer/api/library/... Khoá R2_* lấy từ biến môi trường
+              hoặc file-transfer/backend/.env. Token cần quyền Object Read & Write cho bucket.
+
   python -I tools/choukai/prepare.py 26 --book "C:/.../N4"
-Cần: pip install pymupdf faster-whisper imageio-ffmpeg pykakasi
+  python -I tools/choukai/prepare.py 26 --steps upload
+Cần: pip install pymupdf faster-whisper imageio-ffmpeg pykakasi boto3
 """
 import argparse
 import difflib
@@ -29,6 +34,27 @@ CROPS = {
         'ex1.jpg': (2, 58, 172, 474, 404),
         'ex3.jpg': (3, 50, 98, 474, 178),
         'ex4.jpg': (3, 52, 402, 330, 662),
+    },
+    '27': {
+        'ex1.jpg': (4, 50, 118, 470, 432),
+        'ex3.jpg': (5, 45, 172, 472, 230),
+    },
+    '28': {
+        'ex1.jpg': (6, 54, 112, 470, 248),
+        'ex2.jpg': (6, 44, 362, 470, 676),
+        'ex4.jpg': (7, 268, 558, 462, 672),
+    },
+    '29': {
+        'ex1.jpg': (8, 54, 112, 470, 314),
+        'ex2.jpg': (8, 54, 382, 470, 594),
+        'ex4.jpg': (9, 38, 164, 470, 377),
+        'ex5.jpg': (9, 40, 556, 422, 624),
+    },
+    '30': {
+        'ex1.jpg': (10, 60, 214, 356, 416),
+        'ex2.jpg': (10, 60, 464, 326, 638),
+        'ex3.jpg': (11, 298, 162, 462, 295),
+        'ex4.jpg': (11, 40, 398, 465, 662),
     },
 }
 
@@ -115,9 +141,19 @@ def transcribe(mp3: Path, prompt: str, model):
     cache = mp3.with_suffix('.words.json')
     if cache.exists():
         return json.loads(cache.read_text('utf-8'))
-    segs, _ = model().transcribe(str(mp3), language='ja', word_timestamps=True, initial_prompt=prompt[:200],
-                                 vad_filter=False, beam_size=1)
-    words = [[w.word, round(w.start, 3), round(w.end, 3)] for seg in segs for w in seg.words]
+    def run(**kw):
+        segs, _ = model().transcribe(str(mp3), language='ja', word_timestamps=True, vad_filter=False, beam_size=1,
+                                     condition_on_previous_text=False, **kw)
+        return [[w.word, round(w.start, 3), round(w.end, 3)] for seg in segs for w in seg.words]
+
+    words = run(initial_prompt=prompt[:200])
+    # Whisper đôi khi bỏ qua cả một đoạn hội thoại: nghe lại riêng những khoảng trống dài
+    gaps = [(a[2], b[1]) for a, b in zip(words, words[1:]) if b[1] - a[2] > 6]
+    for s, e in gaps:
+        extra = [w for w in run(clip_timestamps=[s, e]) if s - 0.5 <= w[1] <= e + 0.5]
+        if extra:
+            print(f'  {mp3.stem}: nghe lại {s:.0f}–{e:.0f}s, thêm {len(extra)} từ')
+            words = sorted(words + extra, key=lambda w: w[1])
     cache.write_text(json.dumps(words, ensure_ascii=False), 'utf-8')
     return words
 
@@ -190,20 +226,75 @@ def step_align(lesson, out: Path, force: bool):
         align_section(sec, words[sec['track']])
 
 
+R2_PREFIX = 'library/japanese/choukai/'
+ENV_FILE = Path(__file__).resolve().parents[4] / 'file-transfer' / 'backend' / '.env'
+TYPES = {'.json': 'application/json; charset=utf-8', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png'}
+
+
+def r2_settings():
+    """R2_* như của file-transfer: lấy từ biến môi trường, thiếu thì đọc file-transfer/backend/.env."""
+    import os
+    env = {}
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text('utf-8').splitlines():
+            k, sep, v = line.strip().partition('=')
+            if sep and not k.startswith('#'):
+                env[k.strip()] = v.strip().strip('"\'')
+    need = ['R2_ACCOUNT_ID', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY']
+    cfg = {k: os.environ.get(k) or env.get(k) for k in need}
+    missing = [k for k, v in cfg.items() if not v]
+    if missing:
+        raise SystemExit('Thiếu ' + ', '.join(missing) + f' (đặt biến môi trường hoặc điền vào {ENV_FILE})')
+    return cfg
+
+
+def step_upload(force: bool):
+    """Đẩy cả thư mục data/choukai (mọi bài + index.json) lên R2: <bucket>/library/japanese/choukai/. Bỏ qua file không đổi."""
+    import hashlib
+    import boto3
+    from botocore.exceptions import ClientError
+    cfg = r2_settings()
+    s3 = boto3.client('s3', endpoint_url=f"https://{cfg['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
+                      aws_access_key_id=cfg['R2_ACCESS_KEY_ID'], aws_secret_access_key=cfg['R2_SECRET_ACCESS_KEY'],
+                      region_name='auto')
+    sent = kept = 0
+    for f in sorted(DATA.rglob('*')):
+        if not f.is_file() or f.name.endswith('.words.json') or f.name.startswith('.'):
+            continue  # .words.json: kết quả Whisper để align lại, trang web không dùng
+        key = R2_PREFIX + f.relative_to(DATA).as_posix()
+        body = f.read_bytes()
+        md5 = hashlib.md5(body).hexdigest()
+        if not force:
+            try:
+                if s3.head_object(Bucket=cfg['R2_BUCKET'], Key=key)['ETag'].strip('"') == md5:
+                    kept += 1
+                    continue
+            except ClientError:
+                pass
+        print('upload', key)
+        s3.put_object(Bucket=cfg['R2_BUCKET'], Key=key, Body=body,
+                      ContentType=TYPES.get(f.suffix.lower(), 'application/octet-stream'),
+                      CacheControl='public, max-age=3600')
+        sent += 1
+    print(f'R2: tải lên {sent} file, giữ nguyên {kept} file')
+
+
 def main():
     global ARGS
     p = argparse.ArgumentParser()
     p.add_argument('lesson')
-    p.add_argument('--book', required=True, help='thư mục có Nghe hiểu.pdf và thư mục file nghe')
-    p.add_argument('--steps', default='audio,images,align')
+    p.add_argument('--book', help='thư mục có Nghe hiểu.pdf và thư mục file nghe (cần cho audio, images)')
+    p.add_argument('--steps', default='audio,images,align', help='audio,images,align,upload')
     p.add_argument('--model', default='small', help='model Whisper: small / medium / large-v3')
     p.add_argument('--force', action='store_true')
     ARGS = p.parse_args()
     out = DATA / ARGS.lesson
     path = out / 'lesson.json'
     lesson = json.loads(path.read_text('utf-8'))
-    book = Path(ARGS.book)
     steps = ARGS.steps.split(',')
+    if ('audio' in steps or 'images' in steps) and not ARGS.book:
+        raise SystemExit('Bước audio/images cần --book')
+    book = Path(ARGS.book) if ARGS.book else None
     if 'audio' in steps:
         step_audio(lesson, out, book, ARGS.force)
     if 'images' in steps:
@@ -219,6 +310,8 @@ def main():
             l = json.loads(f.read_text('utf-8'))
             idx.append({'id': l['id'], 'title': l['title'], 'sections': len(l['sections'])})
     (DATA / 'index.json').write_text(json.dumps(idx, ensure_ascii=False, indent=1), 'utf-8')
+    if 'upload' in steps:
+        step_upload(ARGS.force)
     print('xong')
 
 

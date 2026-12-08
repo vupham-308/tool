@@ -129,6 +129,24 @@ public class FileService {
         return cfg == null ? null : cfg.bucket();
     }
 
+    // ---------- library: static files of other pages, under library/ in the same bucket ----------
+
+    /** library/<path>: letters, digits, "_", "-", "." in each segment; no empty, hidden or ".." segment. */
+    static final java.util.regex.Pattern LIBRARY_PATH =
+            java.util.regex.Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}(/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}){0,9}");
+    static final String LIBRARY_PREFIX = "library/";
+
+    /**
+     * Presigned GET for a public library file (e.g. library/japanese/choukai/26/A-01.mp3, uploaded by hand / script).
+     * Signed at the start of the hour, valid 2 hours: the same URL for a whole hour, so the browser can cache it.
+     */
+    public String libraryUrl(String path) {
+        requireEnabled();
+        if (path == null || !LIBRARY_PATH.matcher(path).matches()) throw new ApiException(HttpStatus.NOT_FOUND, "Not found.");
+        Instant hour = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.HOURS);
+        return r2.presignGet(LIBRARY_PREFIX + path, Duration.ofHours(2), hour);
+    }
+
     // ---------- upload ----------
 
     /**

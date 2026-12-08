@@ -11,7 +11,7 @@ import react from '@vitejs/plugin-react';
 //   /pdf-tools/      PDF tools              pdf-tools/index.html      src/pdf-tools/      API: /pdf-tools/api/v1/** (Stirling-PDF)
 //   /dev-tools/      Dev tool               dev-tools/index.html      src/dev-tools/      (no API: all in the browser)
 //   /qr/             QR generator           qr/index.html             src/qr/             (no API: all in the browser)
-//   /japanese/       Tiếng Nhật (Nghe hiểu) japanese/index.html       src/japanese/       (no API: static lesson files in japanese/data/, not in the build)
+//   /japanese/       Tiếng Nhật (Nghe hiểu) japanese/index.html       src/japanese/       lessons: dev = japanese/data/, built = R2 via /file-transfer/api/library/
 // Shared: src/shared/ (top bar, colors, illustrations, sign-in).
 //
 // Local run (npm run dev, http://localhost:5170): API calls are proxied straight to each backend on its default port.

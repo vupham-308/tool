@@ -21,6 +21,19 @@ class FileServiceTest {
     }
 
     @Test
+    void libraryPathsAreLimited() {
+        java.util.function.Predicate<String> ok = p -> FileService.LIBRARY_PATH.matcher(p).matches();
+        assertEquals(true, ok.test("japanese/choukai/index.json"));
+        assertEquals(true, ok.test("japanese/choukai/26/A-01.mp3"));
+        assertEquals(false, ok.test(""));
+        assertEquals(false, ok.test("japanese/../files/x"));
+        assertEquals(false, ok.test("japanese//x"));
+        assertEquals(false, ok.test("/japanese/x"));
+        assertEquals(false, ok.test("japanese/.hidden"));
+        assertEquals(false, ok.test("japanese/a%2F..%2Fb"));
+    }
+
+    @Test
     void cleansNamesAndTypes() {
         assertEquals("a_b_c.txt", FileService.cleanName("a/b\\c.txt"));
         assertEquals("file", FileService.cleanName("  "));
