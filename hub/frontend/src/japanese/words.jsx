@@ -1,0 +1,205 @@
+// Vocabulary in the script: words underlined (lesson.json: line "w" = [[start, end, lemma, reading], ...], positions in
+// the text without furigana; lesson "words" = { lemma: { r, pos, vi } }), a card with the meaning, saving to flashcards.
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { readAuth } from '../shared/auth.js';
+import { SUGGESTED, addToNewSet, addToSet, cardOf, editableSets, lastSet } from './deck.js';
+
+const FURI = /\{([^|{}]+)\|([^{}]+)\}/g;
+
+/** Pieces of a line: plain text (splittable) and furigana groups (kept whole), with positions in the plain text. */
+function pieces(text) {
+  const out = [];
+  let last = 0;
+  let at = 0;
+  const plainPart = (s) => { for (const ch of s) { out.push({ s: at, e: at + ch.length, text: ch }); at += ch.length; } };
+  for (const m of text.matchAll(FURI)) {
+    if (m.index > last) plainPart(text.slice(last, m.index));
+    out.push({ s: at, e: at + m[1].length, text: m[1], ruby: m[2] });
+    at += m[1].length;
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) plainPart(text.slice(last));
+  return out;
+}
+
+/** A script line: furigana (or not) + underlined words; clicking a word calls onWord(mark, element). */
+export function ScriptText({ text, ruby, marks, onWord }) {
+  const ps = pieces(text);
+  const render = (p, k) => (p.ruby && ruby ? <ruby key={k}>{p.text}<rt>{p.ruby}</rt></ruby> : <span key={k}>{p.text}</span>);
+  if (!marks?.length || !onWord) return <>{ps.map(render)}</>;
+  const out = [];
+  let i = 0;
+  for (const m of marks) {
+    const [s, e] = m;
+    while (i < ps.length && ps[i].s < s) out.push(render(ps[i], i++));
+    const inner = [];
+    while (i < ps.length && ps[i].s < e) inner.push(render(ps[i], i++));
+    if (!inner.length) continue;
+    out.push(
+      <span key={'w' + s} className="w" role="button" tabIndex={-1}
+        onClick={(ev) => { ev.stopPropagation(); onWord(m, ev.currentTarget); }}>
+        {inner}
+      </span>,
+    );
+  }
+  while (i < ps.length) out.push(render(ps[i], i++));
+  return <>{out}</>;
+}
+
+/* ---------------- speaking ---------------- */
+
+let voice;
+function jaVoice() {
+  if (voice !== undefined) return voice;
+  const all = window.speechSynthesis?.getVoices() || [];
+  voice = all.find((v) => v.lang === 'ja-JP') || all.find((v) => v.lang?.startsWith('ja')) || null;
+  if (!all.length) voice = undefined;   // voices load later in Chrome: look again next time
+  return voice;
+}
+
+export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+/** Reads a Japanese word aloud with the browser's voice (nothing happens without speech support). */
+export function speak(text) {
+  if (!canSpeak() || !text) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ja-JP';
+  u.rate = 0.9;
+  const v = jaVoice();
+  if (v) u.voice = v;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+}
+
+/* ---------------- word card ---------------- */
+
+/**
+ * The meaning of a clicked word, placed under it inside the script box.
+ * word: { lemma, r, pos, vi }; sentence / where: shown on the flashcard.
+ */
+export function WordCard({ word, top, left, sentence, where, onClose }) {
+  const ref = useRef(null);
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target) && !e.target.closest?.('.w, .deck')) onClose(); };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
+  }, [onClose]);
+
+  return (
+    <>
+      <div ref={ref} className="wcard" style={{ top, left }} role="dialog" aria-label={`Nghĩa của ${word.lemma}`}>
+        <div className="wcard-head">
+          <span className="wlemma" lang="ja">{word.lemma}</span>
+          {word.r && word.r !== word.lemma && <span className="wread" lang="ja">{word.r}</span>}
+          {canSpeak() && (
+            <button type="button" className="wbtn" onClick={() => speak(word.r || word.lemma)} title="Đọc" aria-label="Đọc từ này">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11 5.5q1.5 2.5 0 5M12.8 3.8q3 4.2 0 8.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>
+            </button>
+          )}
+        </div>
+        <div className="wvi">{word.vi}</div>
+        <div className="wcard-foot">
+          <span className="wpos">{word.pos}</span>
+          <button type="button" className="btn small" onClick={() => setAdding(true)}>+ Flashcard</button>
+        </div>
+      </div>
+      {adding && createPortal(<DeckDialog card={cardOf(word, sentence, where)} onClose={() => setAdding(false)} />, document.body)}
+    </>
+  );
+}
+
+/* ---------------- choose a set ---------------- */
+
+const NEW = 'new';
+
+/** Pick one of the user's flashcard sets (last one ticked) or create one, then add the card. */
+export function DeckDialog({ card, onClose }) {
+  const signedIn = !!readAuth();
+  const [sets, setSets] = useState(null);
+  const [pick, setPick] = useState(null);
+  const [name, setName] = useState(SUGGESTED);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);   // { ok, text }
+
+  useEffect(() => {
+    if (!signedIn) return;
+    editableSets().then((list) => {
+      setSets(list);
+      const last = lastSet();
+      setPick(list.some((s) => s.id === last) ? last : list[0]?.id || NEW);
+      // Suggest the usual name only when the user does not have it yet
+      if (list.some((s) => s.name === SUGGESTED)) setName('');
+    }).catch((e) => setMsg({ ok: false, text: e.message }));
+  }, [signedIn]);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      if (pick === NEW) {
+        const set = await addToNewSet(name, card);
+        setMsg({ ok: true, text: `Đã tạo bộ “${set.name}” và thêm từ.` });
+      } else {
+        const r = await addToSet(pick, card);
+        setMsg(r.added ? { ok: true, text: `Đã thêm vào “${r.name}”.` } : { ok: true, text: `“${r.name}” đã có từ này.` });
+      }
+      setTimeout(onClose, 1100);
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="deck-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="deck" role="dialog" aria-modal="true" aria-label="Thêm vào flashcard">
+        <h3>Thêm vào flashcard</h3>
+        <p className="deck-card"><b lang="ja">{card.prompt}</b> — {card.answer}</p>
+        {!signedIn ? (
+          <p className="note">Đăng nhập để lưu từ vào bộ flashcard (Thẻ ôn tập).</p>
+        ) : !sets ? (
+          <p className="muted small">{msg ? '' : 'Đang tải các bộ…'}</p>
+        ) : (
+          <div className="deck-list" role="radiogroup" aria-label="Bộ flashcard">
+            {sets.map((s) => (
+              <label key={s.id} className="deck-row">
+                <input type="radio" name="deck" checked={pick === s.id} onChange={() => setPick(s.id)} />
+                <span className="deck-name">{s.name}</span>
+                <span className="muted small">{s.questionCount} thẻ{s.role === 'EDITOR' ? ' · được chia sẻ' : ''}</span>
+              </label>
+            ))}
+            <label className="deck-row">
+              <input type="radio" name="deck" checked={pick === NEW} onChange={() => setPick(NEW)} />
+              <span className="deck-name">Tạo bộ mới</span>
+            </label>
+            {pick === NEW && (
+              <input type="text" className="deck-input" value={name} placeholder="Tên bộ, ví dụ: Tiếng Nhật – Từ của tôi"
+                onChange={(e) => setName(e.target.value)} autoFocus maxLength={200} />
+            )}
+          </div>
+        )}
+        {msg && <p className={'small ' + (msg.ok ? 'deck-ok' : 'deck-bad')}>{msg.text}</p>}
+        <div className="deck-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>Đóng</button>
+          {signedIn && sets && (
+            <button type="button" className="btn" disabled={busy || (pick === NEW && !name.trim())} onClick={save}>
+              {busy ? 'Đang lưu…' : 'Thêm'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
