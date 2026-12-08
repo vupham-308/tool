@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
 import { answerText, isChoice, isTyping, shuffle, sizeClass } from './utils.js';
-import { loadPrefs, savePrefs, speak, speechSupported, speechText, stopSpeaking, watchVoices } from './speech.js';
+import {
+  LANG_NAMES, loadPrefs, rankVoices, savePrefs, sideLang, speak, speechSupported, speechText, stopSpeaking, watchVoices,
+} from './speech.js';
 
 // "Microsoft Nanami Online (Natural) - Japanese (Japan)" -> "Nanami Online (Natural)"
 const shortVoice = (name) => name.replace(/^Microsoft\s+/i, '').replace(/\s+-\s+.*$/, '');
@@ -24,22 +26,30 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
   const byKey = (key) => set.cards.find((c) => c.key === key);
   const order = st.order.filter(byKey);
 
-  // Reading Japanese keys aloud (Web Speech): only offered when the set has Japanese keys and the browser can speak
+  // Reading cards aloud (Web Speech). Each side (keys / answers) has one language for the whole set —
+  // Japanese, Vietnamese or English — read with that language's voice. Multiple-choice questions are not read.
   const [tts, setTts] = useState(loadPrefs);
-  const [voices, setVoices] = useState([]);
-  const canSpeak = speechSupported() && set.cards.some((c) => !isChoice(c) && speechText(c.k));
+  const [allVoices, setAllVoices] = useState([]);
+  const flash = set.cards.filter((c) => !isChoice(c));
+  const langs = useMemo(() => ({ k: sideLang(flash.map((c) => c.k)), a: sideLang(flash.map((c) => answerText(c))) }),
+    [set.cards, set.cards.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const canSpeak = speechSupported() && !!(langs.k || langs.a);
   const setPref = (p) => setTts((old) => { const n = { ...old, ...p }; savePrefs(n); return n; });
-  const say = (text) => speak(text, tts);
-  useEffect(() => (canSpeak ? watchVoices(setVoices) : undefined), [canSpeak]);
+  const textFor = (c, side) => {
+    if (!canSpeak || !c || isChoice(c) || !langs[side]) return '';
+    return speechText(side === 'k' ? c.k : answerText(c), langs[side]);
+  };
+  const say = (c, side) => { const t = textFor(c, side); if (t) speak(t, langs[side], tts); };
+  useEffect(() => (canSpeak ? watchVoices(setAllVoices) : undefined), [canSpeak]);
   useEffect(() => () => stopSpeaking(), []);
-  // What the visible face reads, if anything: the key side of a flashcard
+  // The side the visible face shows: the front is the key unless "Hiện đáp án trước"
   const cur = order.length && !st.done ? byKey(order[Math.min(st.i, order.length - 1)]) : null;
-  const keyShown = cur && !isChoice(cur) && (opts.reverse ? st.flipped : !st.flipped);
-  const curText = canSpeak && cur && !isChoice(cur) ? speechText(cur.k) : '';
+  const shownSide = !opts.reverse === !st.flipped ? 'k' : 'a';
+  const shownText = textFor(cur, shownSide);
   useEffect(() => {
-    if (!active || !tts.auto || !keyShown || !curText) return;
-    say(curText);
-  }, [active, tts.auto, keyShown, curText, cur && cur.key]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!active || !tts.auto || !shownText) return;
+    say(cur, shownSide);
+  }, [active, tts.auto, shownText, shownSide, cur && cur.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The set just got cards (e.g. from empty): rebuild the order
   useEffect(() => {
@@ -66,7 +76,7 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
       if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); flip(); }
       else if (e.key === 'ArrowRight') move(1);
       else if (e.key === 'ArrowLeft') move(-1);
-      else if ((e.key === 'r' || e.key === 'R') && curText) say(curText);
+      else if ((e.key === 'r' || e.key === 'R') && shownText) say(cur, shownSide);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -102,11 +112,20 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
       {canSpeak && (
         <>
           <button className="btn sm toggle" aria-pressed={tts.auto} type="button" onClick={() => setPref({ auto: !tts.auto })}>Tự đọc</button>
-          <select className="fc-voice" aria-label="Giọng đọc" value={voices.some((v) => v.name === tts.voice) ? tts.voice : ''}
-            onChange={(e) => setPref({ voice: e.target.value })}>
-            <option value="">{voices.length ? 'Giọng tốt nhất: ' + shortVoice(voices[0].name) : 'Giọng mặc định'}</option>
-            {voices.map((v) => <option key={v.name} value={v.name}>{shortVoice(v.name)}{v.localService ? '' : ' · online'}</option>)}
-          </select>
+          {[...new Set([langs.k, langs.a].filter(Boolean))].map((lang) => {
+            const list = rankVoices(allVoices, lang);
+            const chosen = tts.voices[lang] || '';
+            return (
+              <select key={lang} className="fc-voice" aria-label={'Giọng đọc ' + LANG_NAMES[lang]}
+                value={list.some((v) => v.name === chosen) ? chosen : ''}
+                onChange={(e) => setPref({ voices: { ...tts.voices, [lang]: e.target.value } })}>
+                <option value="">
+                  {LANG_NAMES[lang] + ': ' + (list.length ? shortVoice(list[0].name) : 'chưa có giọng trên máy')}
+                </option>
+                {list.map((v) => <option key={v.name} value={v.name}>{shortVoice(v.name)}{v.localService ? '' : ' · online'}</option>)}
+              </select>
+            );
+          })}
         </>
       )}
     </div>
@@ -147,18 +166,18 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
   const fl = isChoice(c) ? 'Câu hỏi' : reverse ? 'Đáp án' : 'Key';
   const bl = isChoice(c) ? 'Đáp án đúng' : reverse ? 'Key' : 'Đáp án';
   const tag = c.known ? <span className="known-tag">Đã thuộc</span> : <span />;
-  // Speaker on the key face (a span: the whole card is already a button)
-  const speakText = canSpeak && !isChoice(c) ? speechText(c.k) : '';
-  const speaker = speakText ? (
-    <span className="speak-btn" role="button" tabIndex={0} aria-label="Đọc từ này" title="Đọc (phím R)"
+  // Speaker on each readable face (a span: the whole card is already a button)
+  const speaker = (side) => (textFor(c, side) ? (
+    <span className="speak-btn" role="button" tabIndex={0} aria-label={'Đọc ' + LANG_NAMES[langs[side]]} title="Đọc (phím R)"
       onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => { e.stopPropagation(); say(speakText); }}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); say(speakText); } }}>
+      onClick={(e) => { e.stopPropagation(); say(c, side); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); say(c, side); } }}>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" /><path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
     </span>
-  ) : null;
-  const frontTag = !reverse && speaker ? <span className="face-tags">{speaker}{tag}</span> : tag;
-  const backTag = reverse && speaker ? <span className="face-tags">{speaker}{tag}</span> : tag;
+  ) : null);
+  const withSpeaker = (side) => { const s = speaker(side); return s ? <span className="face-tags">{s}{tag}</span> : tag; };
+  const frontTag = withSpeaker(reverse ? 'a' : 'k');
+  const backTag = withSpeaker(reverse ? 'k' : 'a');
 
   const mark = (yes) => {
     c.known = yes;
@@ -229,7 +248,7 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
           </span>
         </span>
       </button>
-      <p className="hint">Bấm vào thẻ hoặc <kbd>Space</kbd> để lật · kéo thẻ sang phải: đã thuộc, sang trái: chưa thuộc · <kbd>←</kbd> <kbd>→</kbd> để chuyển thẻ{speakText ? <> · <kbd>R</kbd> để nghe đọc</> : null}</p>
+      <p className="hint">Bấm vào thẻ hoặc <kbd>Space</kbd> để lật · kéo thẻ sang phải: đã thuộc, sang trái: chưa thuộc · <kbd>←</kbd> <kbd>→</kbd> để chuyển thẻ{canSpeak ? <> · <kbd>R</kbd> để nghe đọc</> : null}</p>
       <div className="fc-nav">
         <button className="btn" type="button" aria-label="Thẻ trước" disabled={i === 0} onClick={() => move(-1)}>←</button>
         <button className="btn mark-no" type="button" onClick={() => mark(false)}>Chưa thuộc</button>

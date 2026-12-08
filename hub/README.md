@@ -15,6 +15,7 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 | `/pdf-tools/` Edit file (đã đăng nhập) | `pdf-tools/`, `src/pdf-tools/` | `/pdf-tools/api/v1/**` (Stirling-PDF qua gateway) |
 | `/qr/` Tạo QR (mã tĩnh: link, VietQR, Wi-Fi, vCard…) | `qr/`, `src/qr/` | — (chạy hết trên trình duyệt) |
 | `/dev-tools/` Dev tool (JSON, JWT, sinh khoá, HTML Render, chữ hoa / thường, gọi API lặp) | `dev-tools/`, `src/dev-tools/` | — (chạy hết trên trình duyệt) |
+| `/japanese/` Tiếng Nhật (Nghe hiểu Choukai Tasuku: audio + script chạy theo câu + bài tập) | `japanese/`, `src/japanese/` | — (file tĩnh trong `japanese/data/`, xem dưới) |
 | (mọi trang) đăng nhập | `src/shared/` | `/user-service/**` |
 
 Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang chủ và quản trị không dùng React). Code chung:
@@ -49,6 +50,24 @@ chặn nếu không phải ADMIN.
 
 Không hiển thị nội dung của người dùng. Service nào đang tắt thì chỉ phần của service đó báo lỗi. Thao tác không hoàn
 tác được (xoá tài khoản, xoá file, đăng xuất phiên) đều hỏi xác nhận trước.
+
+## Tiếng Nhật `/japanese/`
+
+Nghe hiểu sách *Minna no Nihongo II – Choukai Tasuku 25*: mỗi bài có audio, script furigana sáng lên theo câu đang đọc
+(bấm câu để nhảy tới, lặp câu, đổi tốc độ, ẩn script), bài tập chọn đáp án và chấm theo đáp án cuối sách. Bài làm lưu
+trong `localStorage` của trình duyệt.
+
+Dữ liệu nằm ở `japanese/data/choukai/<bài>/` (**không commit** vì `**/data/` bị gitignore, và **không vào bản build**):
+`lesson.json` (script, bài tập, đáp án; chép tay từ sách scan), `A-01.mp3`…, ảnh hình bài tập. Tạo bằng:
+
+```
+pip install pymupdf faster-whisper imageio-ffmpeg pykakasi
+python -I tools/choukai/prepare.py 26 --book "<thư mục có Nghe hiểu.pdf và thư mục file nghe>"
+```
+
+Script chuyển WMA → MP3, cắt hình từ PDF (toạ độ trong `CROPS`) rồi cho Whisper nghe và ghép với script sách để ghi
+`start`/`end` từng câu (câu không khớp được thì đánh dấu `guess`). Muốn đưa lên VPS phải chép thư mục `data/` lên riêng,
+và nên đặt sau đăng nhập vì đây là tài liệu có bản quyền.
 
 ## Edit file `/pdf-tools/`
 

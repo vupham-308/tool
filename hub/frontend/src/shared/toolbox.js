@@ -16,6 +16,7 @@ export const TOOLS = [
   { id: 'pdftools', path: 'pdf-tools/', name: 'Edit file' },
   { id: 'qr', path: 'qr/', name: 'Tạo QR' },
   { id: 'dev', path: 'dev-tools/', name: 'Dev tool' },
+  { id: 'jp', path: 'japanese/', name: 'Tiếng Nhật' },
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -92,6 +93,13 @@ const ART = {
       <circle cx="120" cy="86" r="3.5" fill="var(--paper)" stroke="var(--line)" stroke-width="2.2"/>
       <path d="M131 86h22M146 86v7M152 86v5" fill="none" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
     </g></svg>`,
+  jp: `<svg viewBox="0 0 160 116" aria-hidden="true">
+    <rect x="18" y="16" width="86" height="64" rx="7" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+    <circle cx="61" cy="48" r="15" fill="var(--pen)" stroke="var(--line)" stroke-width="2.6"/>
+    <path d="M34 92q8-4 16 0t16 0" fill="none" stroke="var(--line)" stroke-width="3" stroke-linecap="round" opacity=".3"/>
+    <path d="M118 38a14 14 0 0 1 28 0v18a14 14 0 0 1-28 0z" fill="var(--paper)" stroke="var(--line)" stroke-width="3"/>
+    <path d="M110 54q0 24 22 24t22-24M132 78v14M120 94h24" fill="none" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M86 92q10-10 20 0M80 102q16-16 32 0" fill="none" stroke="var(--pencil)" stroke-width="3" stroke-linecap="round"/></svg>`,
 };
 
 const BOX = `<svg class="tb-box" viewBox="0 0 32 32" aria-hidden="true">

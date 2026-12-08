@@ -1,60 +1,110 @@
-// Reads Japanese card keys aloud with the browser's Web Speech API (no server, no audio files).
-// Prefers Microsoft Nanami Online (Natural) (Edge), then other natural / good Japanese voices.
+// Reads flashcard text aloud with the browser's Web Speech API (no server, no audio files).
+// Each side of a set is read in its own language — Japanese, Vietnamese or English — with the best voice the browser
+// has for it (Microsoft "Online (Natural)" voices in Edge first, e.g. Nanami for Japanese, HoaiMy for Vietnamese).
 
 const JP = /[぀-ヿ㐀-鿿]/;
+const JP_ALL = /[぀-ヿ㐀-鿿]/g;
 const KANA = /[぀-ヿ]/;
+const LATIN_ALL = /[A-Za-zÀ-ỹ]/g;
+const VI = /[ăâđêôơưĂÂĐÊÔƠƯàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
 const PREFS_KEY = 'sq-tts';
 
-/** Voice preference order: the first pattern a Japanese voice matches wins. */
-const PREFERRED = [
-  /Nanami.*Online/i,
-  /Keita.*Online/i,
-  /Online.*Natural/i,
-  /Google\s*日本語/,
-  /Kyoko|Otoya/i,
-];
+export const LANGS = { ja: 'ja-JP', vi: 'vi-VN', en: 'en-US' };
+export const LANG_NAMES = { ja: 'tiếng Nhật', vi: 'tiếng Việt', en: 'tiếng Anh' };
 
-/**
- * The text to read for a card key such as "おくれます (II) [じかんに～] / 遅れます [時間に～]":
- * the first part before " / " when it has kana (the reading, so kanji are never misread), else the whole key;
- * without verb groups "(I)", alternative readings "(まいねん)", context brackets "[じかんに～]", "～" and "－".
- * Optional parts such as "[お]さら" keep their text ("おさら"). '' when there is nothing Japanese to read.
- */
-export function speechText(key) {
-  if (!key || !JP.test(key)) return '';
-  const parts = String(key).split(/\s+\/\s+/);
-  let t = KANA.test(parts[0]) || parts.length === 1 ? parts[0] : parts[1];
-  t = t
-    .replace(/\((?:I{1,3}|[ⅠⅡⅢ])\)/g, ' ')
-    .replace(/[(（][^)）]*[)）]/g, ' ')
-    .replace(/[[［][^\]］]*[～~][^\]］]*[\]］]/g, ' ')
-    .replace(/[[\]［］]/g, '')
-    .replace(/[～~－]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return JP.test(t) ? t : '';
+/** Voice preference order per language: the first pattern a voice matches wins. */
+const PREFERRED = {
+  ja: [/Nanami.*Online/i, /Keita.*Online/i, /Online.*Natural/i, /Google\s*日本語/, /Kyoko|Otoya/i],
+  vi: [/HoaiMy.*Online/i, /NamMinh.*Online/i, /Online.*Natural/i, /Google\s*Tiếng Việt/i, /Linh/i],
+  en: [/Aria.*Online/i, /Jenny.*Online/i, /Guy.*Online/i, /Online.*Natural.*United States/i, /Online.*Natural/i,
+    /Google US English/i, /Samantha|Alex/i],
+};
+
+/** Language of one text: 'ja' when Japanese characters outnumber Latin letters, else 'vi' with Vietnamese marks, else 'en'. */
+export function detectLang(text) {
+  const s = String(text || '');
+  const jp = (s.match(JP_ALL) || []).length;
+  const latin = (s.match(LATIN_ALL) || []).length;
+  if (jp && jp >= latin) return 'ja';
+  if (!latin) return '';
+  return VI.test(s) ? 'vi' : 'en';
 }
 
-/** Japanese voices, best first (see PREFERRED). */
-export function rankVoices(voices) {
-  const ja = (voices || []).filter((v) => /^ja\b|^ja[-_]/i.test(v.lang || ''));
+/**
+ * Language of a whole side (texts = every card's key, or every answer), so short words without marks
+ * ("ga", "lon") are still read in Vietnamese when the rest of the side is Vietnamese. '' when nothing is readable.
+ */
+export function sideLang(texts) {
+  const n = { ja: 0, vi: 0, en: 0 };
+  for (const t of texts) { const l = detectLang(t); if (l) n[l] += 1; }
+  const latin = n.vi + n.en;
+  if (n.ja > latin) return 'ja';
+  if (!latin) return '';
+  return n.vi >= latin * 0.2 ? 'vi' : 'en';
+}
+
+/**
+ * The text to read in language lang.
+ * Japanese, for a key such as "おくれます (II) [じかんに～] / 遅れます [時間に～]": the first part before " / " when it has
+ * kana (the reading, so kanji are never misread), without verb groups "(I)", alternative readings "(まいねん)",
+ * context brackets "[じかんに～]", "～" and "－"; optional parts such as "[お]さら" keep their text ("おさら").
+ * Vietnamese / English: the text without "～", "－", brackets (their words kept) and parentheses holding Japanese.
+ * '' when there is nothing to read in that language.
+ */
+export function speechText(text, lang = 'ja') {
+  if (!text) return '';
+  let t = String(text);
+  if (lang === 'ja') {
+    if (!JP.test(t)) return '';
+    const parts = t.split(/\s+\/\s+/);
+    t = KANA.test(parts[0]) || parts.length === 1 ? parts[0] : parts[1];
+    t = t
+      .replace(/\((?:I{1,3}|[ⅠⅡⅢ])\)/g, ' ')
+      .replace(/[(（][^)）]*[)）]/g, ' ')
+      .replace(/[[［][^\]］]*[～~][^\]］]*[\]］]/g, ' ')
+      .replace(/[[\]［］]/g, '');
+  } else {
+    t = t
+      .replace(/[(（][^)）]*[぀-ヿ㐀-鿿][^)）]*[)）]/g, ' ')
+      .replace(/[[\]［］]/g, ' ');
+  }
+  t = t.replace(/[～~－]/g, ' ').replace(/\s+([,.;:!?])/g, '$1').replace(/\s+/g, ' ').trim();
+  if (lang === 'ja') return JP.test(t) ? t : '';
+  return /[A-Za-zÀ-ỹ0-9]/.test(t) ? t : '';
+}
+
+/** Voices for a language (ja / vi / en), best first. */
+export function rankVoices(voices, lang = 'ja') {
+  const code = lang.slice(0, 2);
+  const list = (voices || []).filter((v) => new RegExp('^' + code + '(?:$|[-_])', 'i').test(v.lang || ''));
+  const prefs = PREFERRED[code] || [];
   const rank = (v) => {
-    const i = PREFERRED.findIndex((re) => re.test(v.name));
-    return i < 0 ? PREFERRED.length + (v.localService ? 1 : 0) : i;
+    const i = prefs.findIndex((re) => re.test(v.name));
+    return i < 0 ? prefs.length + (v.localService ? 1 : 0) : i;
   };
-  return ja.map((v, i) => ({ v, i })).sort((a, b) => rank(a.v) - rank(b.v) || a.i - b.i).map((x) => x.v);
+  return list.map((v, i) => ({ v, i })).sort((a, b) => rank(a.v) - rank(b.v) || a.i - b.i).map((x) => x.v);
 }
 
 export const speechSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window
   && typeof window.SpeechSynthesisUtterance === 'function';
 
-/** { voice: name chosen by the user or '' (= best available), auto: read the Japanese side when it shows }. */
+/**
+ * { voices: { ja, vi, en } voice name chosen by the user or '' (= best available), auto: read each side when it
+ * shows, rate }. Older saves kept a single Japanese voice in `voice`.
+ */
 export function loadPrefs() {
+  const def = { voices: { ja: '', vi: '', en: '' }, auto: true, rate: 0.9 };
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null') || {};
-    return { voice: typeof p.voice === 'string' ? p.voice : '', auto: p.auto !== false, rate: Number(p.rate) || 0.9 };
+    const v = p.voices && typeof p.voices === 'object' ? p.voices : {};
+    const pick = (x) => (typeof x === 'string' ? x : '');
+    return {
+      voices: { ja: pick(v.ja ?? p.voice), vi: pick(v.vi), en: pick(v.en) },
+      auto: p.auto !== false,
+      rate: Number(p.rate) || def.rate,
+    };
   } catch {
-    return { voice: '', auto: true, rate: 0.9 };
+    return def;
   }
 }
 
@@ -62,25 +112,25 @@ export function savePrefs(p) {
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* private mode / full */ }
 }
 
-/** Current Japanese voices (best first); calls onChange when the browser loads its list (Chrome loads it late). */
+/** All voices the browser has; calls onChange again when it loads its list (Chrome loads it late). */
 export function watchVoices(onChange) {
   if (!speechSupported()) return () => {};
   const syn = window.speechSynthesis;
-  const fire = () => onChange(rankVoices(syn.getVoices()));
+  const fire = () => onChange(syn.getVoices());
   fire();
   syn.addEventListener?.('voiceschanged', fire);
   return () => syn.removeEventListener?.('voiceschanged', fire);
 }
 
-/** Reads text with the chosen voice (by name) or the best Japanese one; stops what was being read. */
-export function speak(text, { voice = '', rate = 0.9 } = {}) {
+/** Reads text in lang with the chosen voice (by name) or the best one for that language; stops what was being read. */
+export function speak(text, lang = 'ja', { voices = {}, rate = 0.9 } = {}) {
   if (!text || !speechSupported()) return;
   const syn = window.speechSynthesis;
-  const voices = rankVoices(syn.getVoices());
+  const list = rankVoices(syn.getVoices(), lang);
   const u = new window.SpeechSynthesisUtterance(text);
-  u.lang = 'ja-JP';
+  u.lang = LANGS[lang] || lang;
   u.rate = rate;
-  const v = voices.find((x) => x.name === voice) || voices[0];
+  const v = list.find((x) => x.name === voices[lang]) || list[0];
   if (v) u.voice = v;
   syn.cancel();
   syn.speak(u);
