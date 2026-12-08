@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import Copy from './Copy.jsx';
 import { errorIndex, lineCol, printJson, repairJson } from './jsonRepair.js';
+import { highlightJson } from './jsonHighlight.js';
 
 const STORE = 'dev-tools.json';
 const INDENTS = { 2: '2 dấu cách', 4: '4 dấu cách', tab: 'Tab', 0: 'Một dòng' };
@@ -66,7 +67,7 @@ export default function JsonTool() {
             {r?.out && r.fixes.length > 0 && <button type="button" className="btn ghost small" onClick={() => setSrc(r.out)}>Thay vào đầu vào</button>}
             <Copy text={r?.out || ''} className="btn small" />
           </div>
-          <textarea className="code" readOnly spellCheck={false} value={r?.out || ''} aria-label="JSON kết quả" placeholder="JSON đã làm đẹp hiện ở đây" />
+          <JsonView text={r?.out || ''} />
         </div>
       </div>
 
@@ -91,6 +92,19 @@ export default function JsonTool() {
           </ol>
         </details>
       )}
+    </div>
+  );
+}
+
+/** The result, read-only, coloured, with line numbers. Selecting and copying gives the plain text. */
+function JsonView({ text }) {
+  const html = useMemo(() => highlightJson(text), [text]);
+  const lines = useMemo(() => (text ? text.split('\n').length : 0), [text]);
+  if (!text) return <div className="code jview empty">JSON đã làm đẹp hiện ở đây</div>;
+  return (
+    <div className="code jview" role="region" aria-label="JSON kết quả" tabIndex={0}>
+      <div className="jview-n" aria-hidden="true">{Array.from({ length: lines }, (_, i) => i + 1).join('\n')}</div>
+      <pre className="jview-t" dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );
 }

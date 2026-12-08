@@ -165,3 +165,19 @@ test('clean spaces and text stats', () => {
   assert.deepEqual(textStats("Xin chào, đây là don't test\ndòng 2"), { chars: 34, words: 8, lines: 2 });
   assert.deepEqual(textStats(''), { chars: 0, words: 0, lines: 0 });
 });
+
+test('JSON colours: keys, values, brackets by depth, text escaped, same text when tags are removed', async () => {
+  const { highlightJson, HIGHLIGHT_MAX } = await import('../src/dev-tools/jsonHighlight.js');
+  const src = '{\n  "a": "x<b>",\n  "n": -1.5e3,\n  "t": [true, null, {"k": "v:\\"q\\""}]\n}';
+  const html = highlightJson(src);
+  assert.match(html, /<span class="j-key">"a"<\/span><span class="j-p">:<\/span>/);
+  assert.match(html, /<span class="j-str">"x&lt;b&gt;"<\/span>/);
+  assert.match(html, /<span class="j-num">-1.5e3<\/span>/);
+  assert.match(html, /<span class="j-bool">true<\/span>/);
+  assert.match(html, /<span class="j-null">null<\/span>/);
+  assert.match(html, /<span class="j-str">"v:\\"q\\""<\/span>/);
+  assert.match(html, /<span class="j-b0">\{<\/span>[\s\S]*<span class="j-b1">\[<\/span>[\s\S]*<span class="j-b2">\{<\/span>/);
+  const plain = html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  assert.equal(plain, src);
+  assert.ok(!highlightJson('"' + 'x'.repeat(HIGHLIGHT_MAX) + '"').includes('<span'));
+});

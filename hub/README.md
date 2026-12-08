@@ -14,7 +14,7 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 | `/file-transfer/` Chuyển file | `file-transfer/`, `src/file-transfer/` | `/file-transfer/api/**`, WebSocket `/file-transfer/ws` |
 | `/pdf-tools/` Edit file (đã đăng nhập) | `pdf-tools/`, `src/pdf-tools/` | `/pdf-tools/api/v1/**` (Stirling-PDF qua gateway) |
 | `/qr/` Tạo QR (mã tĩnh: link, VietQR, Wi-Fi, vCard…) | `qr/`, `src/qr/` | — (chạy hết trên trình duyệt) |
-| `/dev-tools/` Dev tool (JSON, JWT, sinh khoá, HTML Render, chữ hoa / thường) | `dev-tools/`, `src/dev-tools/` | — (chạy hết trên trình duyệt) |
+| `/dev-tools/` Dev tool (JSON, JWT, sinh khoá, HTML Render, chữ hoa / thường, gọi API lặp) | `dev-tools/`, `src/dev-tools/` | — (chạy hết trên trình duyệt) |
 | (mọi trang) đăng nhập | `src/shared/` | `/user-service/**` |
 
 Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang chủ và quản trị không dùng React). Code chung:
@@ -60,6 +60,11 @@ Mỗi công cụ là một mục trong `src/pdf-tools/tools.js` (đường dẫn
 cố định, các tuỳ chọn hiện cho người dùng). Thêm công cụ: thêm mục ở đó **và** đường dẫn vào `PDF_TOOLS` trong
 `gateway/.../RoutesConfig.java` **và** `JobService.TOOLS` của file-transfer; tham số xem trong Swagger của Stirling. File
 kết quả chỉ nằm trong trang (tải về bằng nút *Tải về*), không lưu trên máy chủ.
+
+Một số công cụ làm hẳn trên trình duyệt, không cần đăng nhập, file không gửi đi: *Sửa PDF* (`EditPdf.jsx`), nhóm
+*Trang và bố cục* (`pdfOps.js`) và *Bôi đen bằng tay* (`RedactBox.jsx` + `redact.js`: kéo ô trên trang PDF hoặc ảnh; trang
+PDF có ô được vẽ lại thành ảnh với ô đã phủ nên không còn chữ bên dưới, trang không có ô giữ nguyên; ảnh ra cùng cỡ,
+bỏ EXIF).
 
 Tài khoản đã xác minh (`VERIFIED_USER` / `ADMIN`, kho R2 của file-transfer đang bật) có thêm (`src/pdf-tools/MyFiles.jsx`):
 - **Chạy nền, lưu vào File của tôi** ở công cụ chạy trên máy chủ: form được gửi tới `/file-transfer/api/jobs` thay vì

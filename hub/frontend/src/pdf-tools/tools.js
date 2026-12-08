@@ -356,7 +356,7 @@ export const TOOLS = [
   },
   {
     id: 'autoredact', group: 'Bảo mật', name: 'Tự bôi đen', icon: 'redact',
-    desc: 'Tìm rồi xoá hẳn các chữ cần giấu (tên, số tài khoản, email, số điện thoại…), phủ ô màu lên chỗ đó.',
+    desc: 'Tìm rồi xoá hẳn các chữ cần giấu (tên, số tài khoản, email, số điện thoại…), phủ ô màu lên chỗ đó. Chỉ tìm được chữ thật: bản scan, ảnh thì dùng “Bôi đen bằng tay”.',
     path: 'security/auto-redact', accept: 'pdf', suffix: 'boi_den',
     paint: (v) => redactPaint(v, redactList(v)),
     // Plain words are escaped, the ticked kinds are patterns: all sent as one list of patterns
@@ -372,6 +372,12 @@ export const TOOLS = [
       { key: 'convertPDFToImage', label: 'Chuyển trang thành ảnh sau khi bôi', type: 'toggle', value: 'false',
         hint: 'Chắc chắn không còn chữ ẩn bên dưới, nhưng file nặng hơn và không chọn được chữ.' },
     ],
+  },
+  {
+    // Done in the browser (RedactBox.jsx + redact.js): the file is never sent, no sign-in needed
+    id: 'redactbox', group: 'Bảo mật', name: 'Bôi đen bằng tay', icon: 'redactbox', custom: 'redact', suffix: 'boi_den',
+    desc: 'Kéo ô phủ lên chỗ cần giấu trên trang PDF hoặc ảnh: bản scan, ảnh chụp CCCD, ảnh màn hình chuyển khoản… Làm ngay trên trình duyệt.',
+    accept: 'pdfimg', fields: [],
   },
   {
     id: 'sanitize', group: 'Bảo mật', name: 'Làm sạch file', icon: 'spark',

@@ -8,10 +8,12 @@ import PagePreview, { canView, ResultViewer } from './PagePreview.jsx';
 import ImagePreview from './ImagePreview.jsx';
 // pdf-lib (~200 KB) loads only when "Sửa PDF" is opened
 const EditPdf = lazy(() => import('./EditPdf.jsx'));
+const RedactBox = lazy(() => import('./RedactBox.jsx'));
 import { ACCEPT, defaults, GROUP_ICON, GROUPS, TOOLS } from './tools.js';
 
 const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const EDIT_TOOL = TOOLS.find((t) => t.editor);
+const REDACT_TOOL = TOOLS.find((t) => t.custom === 'redact');
 const base = (name) => name.replace(/\.[^.]+$/, '');
 // pdf-lib layout ops (tools with `run`), loaded when first used
 const localOps = () => import('./pdfOps.js');
@@ -54,6 +56,7 @@ export default function App() {
   const setValues = (fn) => setValuesBy((m) => ({ ...m, [tool.id]: typeof fn === 'function' ? fn(m[tool.id] || defaults(tool)) : fn }));
   // "Sửa PDF" stays mounted (hidden) once opened, so its pages and edits survive a switch to another tool
   const [editOpened, setEditOpened] = useState(!!tool.editor);
+  const [redactOpened, setRedactOpened] = useState(tool.custom === 'redact');
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState([]);       // [{ id, name, status, meta, blob }]
@@ -76,6 +79,7 @@ export default function App() {
   const pick = useCallback((t, scroll) => {
     setTool(t);
     if (t.editor) setEditOpened(true);
+    if (t.custom === 'redact') setRedactOpened(true);
     setWarn('');
     if (location.hash !== '#' + t.id) history.replaceState(null, '', '#' + t.id);
     if (scroll && window.matchMedia('(max-width: 860px)').matches) {
@@ -183,8 +187,8 @@ export default function App() {
     return () => { gone = true; clearInterval(t); };
   }, [waitingJobs]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const addLocal = ({ name, blob, pages }) => {
-    setResults((prev) => [{ id: nextId++, name, status: 'done', blob, meta: `${EDIT_TOOL.name} · ${pages} trang · ${kb(blob.size)}` }, ...prev]);
+  const addLocal = ({ name, blob, pages, meta }) => {
+    setResults((prev) => [{ id: nextId++, name, status: 'done', blob, meta: meta || `${EDIT_TOOL.name} · ${pages} trang · ${kb(blob.size)}` }, ...prev]);
   };
 
   const run = async (e) => {
@@ -231,7 +235,7 @@ export default function App() {
           </div>
         </header>
 
-        {!user && !tool.editor && !tool.run && (
+        {!user && !tool.editor && !tool.custom && !tool.run && (
           <p className="notice">Công cụ này cần đăng nhập (Sửa PDF và nhóm Trang và bố cục thì không). Bấm <b>Đăng nhập</b> ở góc trên bên phải.</p>
         )}
 
@@ -272,7 +276,12 @@ export default function App() {
               <Suspense fallback={<p className="pp-note">Đang tải…</p>}><EditPdf tool={EDIT_TOOL} onDone={addLocal} /></Suspense>
             </div>
           )}
-          {!tool.editor && (
+          {redactOpened && (
+            <div className="work" ref={tool.custom === 'redact' ? workRef : undefined} hidden={tool.custom !== 'redact'}>
+              <Suspense fallback={<p className="pp-note">Đang tải…</p>}><RedactBox tool={REDACT_TOOL} onDone={addLocal} /></Suspense>
+            </div>
+          )}
+          {!tool.editor && !tool.custom && (
           <form className="work" ref={workRef} onSubmit={run}>
             <div className="work-head">
               <span className="work-ico"><Icon name={tool.icon} size={22} /></span>

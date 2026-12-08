@@ -1,5 +1,5 @@
 /* Dev tool: shared colors come from ../shared/toolbox.css, the tool's own color = mint.
-   Layout: tab bar (JSON / JWT / keys / HTML / case), then the open tab's panel. */
+   Layout: tab bar (JSON / JWT / keys / HTML / case / poll), then the open tab's panel. */
 :root { --accent: var(--mint); }
 
 .wrap { display: grid; gap: 18px; align-content: start; }
@@ -11,7 +11,7 @@ h2 { margin: 0; font-size: 14px; font-weight: 600; }
 [hidden] { display: none !important; }
 
 /* ---------- tabs ---------- */
-.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 1100px) and (min-width: 701px) { .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .tab {
   display: grid; gap: 2px; text-align: left; font: inherit; color: var(--muted); cursor: pointer;
@@ -74,6 +74,29 @@ textarea.code.token { min-height: 110px; white-space: pre-wrap; word-break: brea
 textarea.code.keybox { min-height: 120px; }
 textarea.code.secret { min-height: 0; height: 46px; white-space: pre-wrap; }
 pre.code.out { white-space: pre-wrap; word-break: break-all; max-height: 420px; overflow: auto; }
+
+/* JSON result: coloured, line numbers (jsonHighlight.js) */
+.code.jview { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; height: 380px; min-height: 160px; resize: vertical; overflow: auto; padding: 0; }
+.code.jview.empty { display: block; padding: 12px 14px; color: var(--faint); }
+.jview-n { position: sticky; left: 0; padding: 12px 10px 12px 12px; min-width: 3ch; white-space: pre; text-align: right; color: var(--faint); user-select: none;
+  background: color-mix(in srgb, var(--sunken) 92%, var(--text)); border-right: 1px solid var(--line); font-variant-numeric: tabular-nums; min-height: 100%; }
+.jview-t { margin: 0; padding: 12px 14px; white-space: pre; font: inherit; tab-size: 2; color: var(--muted); }
+.jview-t::selection, .jview-t ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.j-key { color: var(--sky); }
+.j-str { color: var(--mint); }
+.j-num { color: var(--amber); }
+.j-bool { color: var(--lilac); font-weight: 600; }
+.j-null { color: var(--coral); font-style: italic; }
+.j-p { color: var(--faint); }
+.j-b0 { color: var(--text); font-weight: 600; }
+.j-b1 { color: var(--lilac); font-weight: 600; }
+.j-b2 { color: var(--sky); font-weight: 600; }
+:root[data-theme="light"] .j-key { color: #1F5FA8; }
+:root[data-theme="light"] .j-str { color: #1D7A4E; }
+:root[data-theme="light"] .j-num { color: #A3570A; }
+:root[data-theme="light"] .j-bool, :root[data-theme="light"] .j-b1 { color: #6B4FD8; }
+:root[data-theme="light"] .j-null { color: #B4372C; }
+:root[data-theme="light"] .j-b2 { color: #1F5FA8; }
 
 .status { margin: 0; padding: 10px 14px; border-radius: var(--r-sm); font-size: 14px; border: 1px solid; }
 .status.ok { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
@@ -197,3 +220,36 @@ textarea.code.prose { white-space: pre-wrap; overflow-wrap: anywhere; min-height
 .case-card .pane-head b { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .case-card .btn.small { padding: 4px 10px; font-size: 12.5px; }
 .case-card pre.code.out { max-height: 150px; padding: 8px 10px; word-break: normal; overflow-wrap: anywhere; }
+
+/* ---------- API polling snippet ---------- */
+.poll-split { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 22px; align-items: start; }
+@media (max-width: 1000px) { .poll-split { grid-template-columns: 1fr; } }
+.poll-form { display: grid; gap: 22px; min-width: 0; }
+.poll-form h2, .poll-out h2 { margin: 0; font-size: 16px; }
+.poll-form .pane { gap: 10px; }
+.poll-form textarea.code.token { min-height: 120px; }
+.poll-req { margin: 0; overflow-wrap: anywhere; }
+.poll-req code { font: 12.5px ui-monospace, Consolas, monospace; color: var(--text); }
+.meth { font: 700 12px ui-monospace, Consolas, monospace; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--text); }
+.meth.m-post, .meth.m-put, .meth.m-patch, .meth.m-delete { background: color-mix(in srgb, var(--warn) 22%, transparent); }
+.conds { display: grid; gap: 8px; }
+.cond { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.cond-n { font-size: 12px; font-weight: 700; color: var(--faint); min-width: 1.5ch; }
+.cond input[type=text] { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.cond .cond-path { flex: 2 1 180px; width: auto; }
+.cond .cond-val { flex: 1 1 110px; width: auto; }
+.cond .cond-expr { flex: 1 1 300px; width: auto; }
+.cond .cond-x { margin-left: auto; padding: 4px 10px; }
+.trial summary { font-size: 13.5px; }
+.trial-body { display: grid; gap: 10px; margin-top: 10px; }
+.trial-body textarea.code.token { min-height: 110px; }
+.trial-list { margin: 6px 0 0; padding-left: 4px; list-style: none; display: grid; gap: 3px; font-size: 13px; }
+.trial-list code, .poll-steps code, .poll .toolbar code { font: 12.5px ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.bad-text { color: var(--bad); }
+.wh-url { flex: 1 1 260px; width: auto !important; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.poll-out { position: sticky; top: 16px; }
+.poll-warn { margin: 0; padding-left: 30px; display: grid; gap: 4px; font-size: 13.5px; }
+.poll-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--muted); }
+.poll-steps b { color: var(--text); }
+.poll-steps kbd { font: 11.5px ui-monospace, Consolas, monospace; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--sunken); }
+pre.code.out.poll-code { font-variant-ligatures: none; max-height: 620px; white-space: pre; word-break: normal; overflow: auto; font-size: 12.5px; }

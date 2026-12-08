@@ -531,3 +531,30 @@ h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .item.job::before { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 .item.saved::before { background: var(--ok); }
 .item-acts { flex-wrap: wrap; justify-content: flex-end; }
+
+/* ---------- "Bôi đen bằng tay" (RedactBox.jsx) ---------- */
+.redactbox { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.rb-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.rb-bar .fname { flex: 0 1 auto; font-weight: 600; }
+.rb-bar .grow { flex: 1; }
+.rb-nav { display: inline-flex; align-items: center; gap: 2px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.rb-nav .mono { min-width: 92px; text-align: center; }
+.rb-stage { display: grid; place-items: center; min-height: 320px; padding: 14px; border-radius: var(--r-md); background: var(--sunken); overflow: hidden; }
+.rb-sheet {
+  position: relative; display: inline-block; line-height: 0; cursor: crosshair; touch-action: none; user-select: none;
+  box-shadow: 0 2px 14px rgb(0 0 0 / .22);
+}
+.rb-sheet img, .rb-sheet canvas { display: block; height: auto; pointer-events: none; }
+.rb-page.wait { width: 280px; height: 380px; background: #fff; opacity: .5; }
+.rb-box { position: absolute; outline: 1.5px solid color-mix(in srgb, var(--accent) 80%, transparent); outline-offset: 0; }
+.rb-box.draft { opacity: .65; outline-style: dashed; }
+.rb-del {
+  position: absolute; top: -10px; right: -10px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 99px; background: var(--bad); color: #fff; cursor: pointer; line-height: 1;
+  opacity: 0; transition: opacity .12s; box-shadow: 0 1px 4px rgb(0 0 0 / .3);
+}
+.rb-box:hover .rb-del, .rb-del:focus-visible { opacity: 1; }
+@media (hover: none) { .rb-del { opacity: 1; } }
+.rb-tip { margin: -6px 0 0; font-size: 13px; color: var(--muted); }
+.rb-marked { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.rb-marked .chip small { opacity: .7; margin-left: 2px; }
