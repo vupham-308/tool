@@ -1,165 +1,33 @@
-// "Gọi API lặp" tab: reads a request copied from DevTools (cURL bash / cmd, "Copy as fetch", or a bare URL)
-// and generates a snippet for the DevTools console of the target page. The snippet calls the API on a timer
-// (from that page's origin, with its cookies: no CORS, no backend) and notifies when conditions on the response hold.
+// "Gọi API lặp" tab: generates a script for the DevTools console (or a Tampermonkey userscript) that, on a timer,
+// either calls an API / downloads a page (from the target page's origin, with its cookies: no CORS, no backend)
+// or reads the page that is open, then checks conditions and acts: notify, click, save files, run custom code.
+// The script only contains the code of the features that are switched on.
 
-// ---------- request parsing ----------
+export { parseCurl, parseFetch, parseRequest, shellWords, splitHeaders } from './pollRequest.js';
+import { splitHeaders } from './pollRequest.js';
 
-/** Splits a POSIX shell command line into words: '…', "…", $'…', \-escapes, \-newline continuations. */
-export function shellWords(src) {
-  const out = [];
-  let cur = null;
-  let i = 0;
-  const push = () => { if (cur !== null) out.push(cur); cur = null; };
-  const ESC = { n: '\n', t: '\t', r: '\r', '0': '\0', a: '\x07', b: '\b', e: '\x1b', f: '\f', v: '\v' };
-  while (i < src.length) {
-    const c = src[i];
-    if (c === '\\' && (src[i + 1] === '\n' || (src[i + 1] === '\r' && src[i + 2] === '\n'))) { i += src[i + 1] === '\r' ? 3 : 2; continue; }
-    if (/\s/.test(c)) { push(); i++; continue; }
-    cur ??= '';
-    if (c === "'") {
-      const end = src.indexOf("'", i + 1);
-      if (end < 0) throw new Error('Thiếu dấu \' đóng');
-      cur += src.slice(i + 1, end); i = end + 1;
-    } else if (c === '$' && src[i + 1] === "'") {
-      i += 2;
-      while (i < src.length && src[i] !== "'") {
-        if (src[i] === '\\') {
-          const n = src[i + 1];
-          if (n === 'x' && /^[\da-f]{1,2}/i.test(src.slice(i + 2))) { const h = src.slice(i + 2).match(/^[\da-f]{1,2}/i)[0]; cur += String.fromCharCode(parseInt(h, 16)); i += 2 + h.length; continue; }
-          if ((n === 'u' || n === 'U') && /^[\da-f]{4}/i.test(src.slice(i + 2))) { const h = src.slice(i + 2).match(n === 'u' ? /^[\da-f]{4}/i : /^[\da-f]{4,8}/i)[0]; cur += String.fromCodePoint(parseInt(h, 16)); i += 2 + h.length; continue; }
-          cur += ESC[n] ?? n; i += 2;
-        } else cur += src[i++];
-      }
-      if (i >= src.length) throw new Error('Thiếu dấu \' đóng');
-      i++;
-    } else if (c === '"') {
-      i++;
-      while (i < src.length && src[i] !== '"') {
-        if (src[i] === '\\' && /["\\$`\n]/.test(src[i + 1])) { if (src[i + 1] !== '\n') cur += src[i + 1]; i += 2; } else cur += src[i++];
-      }
-      if (i >= src.length) throw new Error('Thiếu dấu " đóng');
-      i++;
-    } else if (c === '\\') {
-      cur += src[i + 1] ?? ''; i += 2;
-    } else cur += src[i++];
-  }
-  push();
-  return out;
-}
-
-/** Chrome's "Copy as cURL (cmd)" escapes with ^; turn it back into bash-style quoting. */
-const fromCmd = (s) => s.replace(/\^\r?\n\r?\n/g, '\n').replace(/\^\r?\n/g, ' ').replace(/\^(.)/g, '$1');
-
-const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
-const IGNORED_WITH_ARG = new Set(['-o', '--output', '-m', '--max-time', '--connect-timeout', '-w', '--write-out', '--retry', '-x', '--proxy', '--cacert', '--cert', '--key', '-E', '-c', '--cookie-jar', '-r', '--range', '--resolve', '--limit-rate']);
-const WITH_ARG = { X: '-X', H: '-H', d: '-d', A: '-A', b: '-b', u: '-u', e: '-e' };
-
-/** Parses `curl …` into { method, url, headers: [[name, value]], body }. */
-export function parseCurl(text) {
-  const src = /\^"/.test(text) ? fromCmd(text) : text;
-  const w = shellWords(src.trim());
-  if (!w.length || !/^curl(\.exe)?$/i.test(w[0])) throw new Error('Lệnh phải bắt đầu bằng curl');
-  let method = '', url = '', body = null, get = false, json = false;
-  const headers = [];
-  const data = [];
-  const setHeader = (name, value) => {
-    const i = headers.findIndex(([n]) => n.toLowerCase() === name.toLowerCase());
-    if (i >= 0) headers[i] = [name, value]; else headers.push([name, value]);
-  };
-  for (let i = 1; i < w.length; i++) {
-    let a = w[i], v;
-    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
-    if (eq > 0) { v = a.slice(eq + 1); a = a.slice(0, eq); }
-    else if (/^-[A-Za-z]./.test(a) && WITH_ARG[a[1]]) { v = a.slice(2); a = WITH_ARG[a[1]]; }
-    const arg = () => (v !== undefined ? v : w[++i] ?? '');
-    switch (a) {
-      case '-X': case '--request': method = arg().toUpperCase(); break;
-      case '-H': case '--header': {
-        const h = arg();
-        const c = h.indexOf(':');
-        if (c > 0) { const value = h.slice(c + 1).trim(); if (value) setHeader(h.slice(0, c).trim(), value); }
-        break;
-      }
-      case '-d': case '--data': case '--data-raw': case '--data-binary': case '--data-ascii': data.push(arg()); break;
-      case '--data-urlencode': {
-        const d = arg();
-        const e = d.indexOf('=');
-        data.push(e > 0 ? d.slice(0, e) + '=' + encodeURIComponent(d.slice(e + 1)) : encodeURIComponent(d.replace(/^=/, '')));
-        break;
-      }
-      case '--json': data.push(arg()); json = true; break;
-      case '-b': case '--cookie': setHeader('Cookie', arg()); break;
-      case '-u': case '--user': setHeader('Authorization', 'Basic ' + b64(arg())); break;
-      case '-A': case '--user-agent': setHeader('User-Agent', arg()); break;
-      case '-e': case '--referer': setHeader('Referer', arg()); break;
-      case '-G': case '--get': get = true; break;
-      case '-I': case '--head': method = 'HEAD'; break;
-      case '--url': url = arg(); break;
-      default:
-        if (IGNORED_WITH_ARG.has(a)) { arg(); break; }
-        if (a.startsWith('-')) break; // --compressed, -s, -L, -k, -sSL…: no effect on the request itself
-        if (!url) url = a;
-    }
-  }
-  if (!url) throw new Error('Không thấy URL trong lệnh curl');
-  if (data.length) {
-    const joined = data.join('&');
-    if (get) url += (url.includes('?') ? '&' : '?') + joined;
-    else {
-      body = joined;
-      if (!headers.some(([n]) => n.toLowerCase() === 'content-type')) {
-        setHeader('Content-Type', json ? 'application/json' : 'application/x-www-form-urlencoded');
-      }
-      if (json && !headers.some(([n]) => n.toLowerCase() === 'accept')) setHeader('Accept', 'application/json');
-    }
-  }
-  return { method: method || (body !== null ? 'POST' : 'GET'), url, headers, body };
-}
-
-/** Parses Chrome / Firefox "Copy as fetch": fetch("url", { …JSON… }); */
-export function parseFetch(text) {
-  const m = text.trim().match(/^(?:await\s+)?fetch\s*\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)\s*(?:,\s*([\s\S]*?))?\s*\)\s*;?$/);
-  if (!m) throw new Error('Không đọc được lệnh fetch(…)');
-  const q = m[1];
-  const url = q[0] === '"' ? JSON.parse(q) : q.slice(1, -1).replace(/\\(.)/g, '$1');
-  let init = {};
-  if (m[2]) {
-    try { init = JSON.parse(m[2]); } catch { throw new Error('Tham số thứ hai của fetch phải là JSON (như khi chép bằng "Copy as fetch")'); }
-  }
-  const headers = Object.entries(init.headers || {}).map(([n, v]) => [n, String(v)]);
-  const body = init.body == null ? null : String(init.body);
-  return { method: (init.method || (body !== null ? 'POST' : 'GET')).toUpperCase(), url, headers, body };
-}
-
-/** Any of: curl …, fetch(…), or a bare http(s) URL. */
-export function parseRequest(text) {
-  const t = (text || '').trim();
-  if (!t) throw new Error('Chưa có request');
-  if (/^curl(\.exe)?\s/i.test(t)) return parseCurl(t);
-  if (/^(await\s+)?fetch\s*\(/.test(t)) return parseFetch(t);
-  if (/^(https?:\/\/|\/)\S*$/i.test(t)) return { method: 'GET', url: t, headers: [], body: null };
-  throw new Error('Dán lệnh curl, lệnh fetch(…) hoặc một URL');
-}
-
-// The browser sets these itself (fetch refuses or ignores them); cookies go along anyway with credentials: 'include'.
-const FORBIDDEN = /^(:.*|accept-charset|accept-encoding|access-control-request-.*|connection|content-length|cookie2?|date|dnt|expect|host|keep-alive|origin|referer|te|trailer|transfer-encoding|upgrade|via|user-agent|priority|proxy-.*|sec-.*)$/i;
-
-/** Headers fetch may send, and the names it may not. */
-export function splitHeaders(headers) {
-  const kept = [], dropped = [];
-  for (const [n, v] of headers) (FORBIDDEN.test(n) ? dropped : kept).push([n, v]);
-  return { kept, dropped: dropped.map(([n]) => n) };
-}
-
-// ---------- conditions ----------
+// ---------- what a condition reads ----------
 
 export const SOURCES = [
-  { id: 'json', name: 'Trường JSON', hint: 'vd. data.items[0].status, items[-1].price' },
-  { id: 'status', name: 'HTTP status' },
-  { id: 'header', name: 'Header phản hồi', hint: 'tên header, vd. x-ratelimit-remaining' },
-  { id: 'text', name: 'Toàn bộ nội dung' },
-  { id: 'js', name: 'Biểu thức JS', hint: 'dùng json, status, text, headers, prev; vd. json.items.some(i => i.stock > 0)' },
+  { id: 'json', name: 'Trường JSON', api: true, hint: 'vd. data.items[0].status, items[-1].price' },
+  { id: 'el', name: 'Element (CSS selector)', api: true, page: true, hint: 'vd. #price, .product .stock, button.buy' },
+  { id: 'status', name: 'HTTP status', api: true },
+  { id: 'header', name: 'Header phản hồi', api: true, hint: 'tên header, vd. x-ratelimit-remaining' },
+  { id: 'text', name: 'Toàn bộ chữ', api: true, page: true },
+  { id: 'js', name: 'Biểu thức JS', api: true, page: true, hint: 'json, text, doc, $(sel), $$(sel), status, headers, prev, n — vd. $$(".item").length' },
 ];
+const SRC = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
+
+export const PICKS = [
+  { id: 'text', name: 'chữ' },
+  { id: 'number', name: 'số trong chữ' },
+  { id: 'count', name: 'số lượng' },
+  { id: 'exists', name: 'có hay không' },
+  { id: 'value', name: 'value (ô nhập)' },
+  { id: 'attr', name: 'thuộc tính…' },
+  { id: 'html', name: 'HTML bên trong' },
+];
+const PICK = Object.fromEntries(PICKS.map((p) => [p.id, p]));
 
 export const OPS = [
   { id: 'eq', name: '=', value: true },
@@ -218,115 +86,204 @@ export function parseRegex(text) {
 
 const js = (v) => JSON.stringify(v);
 const shorten = (s, n = 40) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const opOf = (c) => (OP[c.op] ? c.op : c.source === 'js' ? 'truthy' : 'eq');
 
-/** Human label for one condition, also used as the key in the console log. */
-export function conditionLabel(c) {
-  if (c.source === 'js') return 'JS: ' + shorten((c.expr || '').trim());
-  const field = c.source === 'json' ? (c.path || '').trim() || '(cả JSON)' : c.source === 'header' ? 'header ' + (c.path || '').trim() : c.source === 'status' ? 'HTTP status' : 'nội dung';
-  const op = OP[c.op] || OP.eq;
-  return field + ' ' + op.name + (op.value ? ' ' + shorten(String(c.value ?? '').trim(), 30) : '');
+/** What the condition / recorded value reads, as a short label. */
+export function readLabel(c) {
+  const p = (c.path || '').trim();
+  switch (c.source) {
+    case 'js': return 'JS: ' + shorten((c.expr || '').trim());
+    case 'status': return 'HTTP status';
+    case 'text': return 'toàn bộ chữ';
+    case 'header': return 'header ' + p;
+    case 'el': {
+      const pick = PICK[c.pick] ? c.pick : 'text';
+      return shorten(p, 34) + ' [' + (pick === 'attr' ? '@' + (c.attr || '').trim() : PICK[pick].name) + ']';
+    }
+    default: return p || '(cả JSON)';
+  }
 }
 
-/**
- * Source for `const CONDITIONS = [ … ]` in the snippet. Each entry: { label, read(r), test(v, prev, r) }.
- * Throws with the condition number when one is invalid.
- */
-export function conditionsSource(conds) {
-  const lines = conds.map((c, n) => {
-    const where = `Điều kiện ${n + 1}: `;
-    const label = js(conditionLabel(c));
-    if (c.source === 'js') {
+/** Human label for one condition, also the key in the console log and in saved files. */
+export function conditionLabel(c) {
+  const op = OP[opOf(c)];
+  if (c.source === 'js' && op.id === 'truthy') return readLabel(c);
+  return readLabel(c) + ' ' + op.name + (op.value ? ' ' + shorten(String(c.value ?? '').trim(), 30) : '');
+}
+
+const JS_VARS = ['json', 'text', 'status', 'headers', 'doc', 'n'];
+
+/** Source of `(r, p) => value` for a condition or a recorded value. r: this check, p: the previous one. */
+function readSource(c, where, target) {
+  const p = (c.path || '').trim();
+  if (target === 'page' && !SRC[c.source]?.page) throw new Error(where + `"${SRC[c.source]?.name || c.source}" chỉ dùng khi gọi API`);
+  switch (c.source) {
+    case 'status': return '(r) => r.status';
+    case 'text': return '(r) => r.text';
+    case 'header':
+      if (!p) throw new Error(where + 'chưa có tên header');
+      return `(r) => r.headers[${js(p.toLowerCase())}]`;
+    case 'el': {
+      if (!p) throw new Error(where + 'chưa có CSS selector');
+      if (typeof document !== 'undefined') { try { document.createDocumentFragment().querySelector(p); } catch { throw new Error(where + 'CSS selector sai: ' + p); } }
+      const pick = PICK[c.pick] ? c.pick : 'text';
+      if (pick === 'attr' && !(c.attr || '').trim()) throw new Error(where + 'chưa có tên thuộc tính');
+      return `(r) => pick(r.doc, ${js(p)}, ${js(pick)}${pick === 'attr' ? ', ' + js(c.attr.trim()) : ''})`;
+    }
+    case 'js': {
       const expr = (c.expr || '').trim();
       if (!expr) throw new Error(where + 'chưa có biểu thức');
-      try { new Function('json', 'status', 'text', 'headers', 'prev', `return (${expr});`); } catch (e) { throw new Error(where + e.message); }
-      return `  { label: ${label}, read: (r) => r,\n    test: ({ json, status, text, headers }, last) => { const prev = last === NONE ? undefined : last.json; return (${expr}); } },`;
+      try { new Function(...JS_VARS, '$', '$$', 'prev', `return (${expr});`); } catch (e) { throw new Error(where + e.message); }
+      // Only what the expression uses, so a JSON response is not parsed as HTML for nothing
+      const uses = (v) => new RegExp(`(^|[^\\w$.])${v.replace(/\$/g, '\\$')}(?![\\w$])`).test(expr);
+      const needDoc = uses('doc') || uses('$') || uses('$$');
+      const vars = JS_VARS.filter((v) => (v === 'doc' ? needDoc : uses(v)));
+      const pre = [
+        vars.length ? `const { ${vars.join(', ')} } = r;` : '',
+        uses('$') ? 'const $ = (s) => doc?.querySelector(s);' : '',
+        uses('$$') ? 'const $$ = (s) => [...(doc?.querySelectorAll(s) ?? [])];' : '',
+        uses('prev') ? 'const prev = p?.json;' : '',
+      ].filter(Boolean).join(' ');
+      return pre ? `(r, p) => { ${pre} return (${expr}); }` : `() => (${expr})`;
     }
-    let read;
-    if (c.source === 'status') read = '(r) => r.status';
-    else if (c.source === 'text') read = '(r) => r.text';
-    else if (c.source === 'header') {
-      const h = (c.path || '').trim().toLowerCase();
-      if (!h) throw new Error(where + 'chưa có tên header');
-      read = `(r) => r.headers[${js(h)}]`;
-    } else {
+    default: {
       let path;
-      try { path = parsePath(c.path); } catch (e) { throw new Error(where + e.message); }
-      read = path.length ? `(r) => get(r.json, ${js(path)})` : '(r) => r.json';
+      try { path = parsePath(p); } catch (e) { throw new Error(where + e.message); }
+      return path.length ? `(r) => get(r.json, ${js(path)})` : '(r) => r.json';
     }
-    const op = OP[c.op] ? c.op : 'eq';
-    const raw = String(c.value ?? '');
-    if (OP[op].value && !raw.trim() && op !== 'eq' && op !== 'ne') throw new Error(where + 'chưa có giá trị để so');
-    let test;
-    if (op === 'matches') {
-      let r;
-      try { r = parseRegex(raw); } catch (e) { throw new Error(where + 'regex sai: ' + e.message); }
-      test = `(v) => v != null && new RegExp(${js(r.source)}, ${js(r.flags)}).test(typeof v === 'object' ? JSON.stringify(v) : String(v))`;
-    } else {
-      const x = js(op === 'contains' || op === 'notContains' ? (c.source === 'json' ? parseLiteral(raw) : raw) : parseLiteral(raw));
-      test = {
-        eq: `(v) => same(v, ${x})`,
-        ne: `(v) => !same(v, ${x})`,
-        gt: `(v) => num(v) > num(${x})`,
-        gte: `(v) => num(v) >= num(${x})`,
-        lt: `(v) => num(v) < num(${x})`,
-        lte: `(v) => num(v) <= num(${x})`,
-        contains: `(v) => has(v, ${x})`,
-        notContains: `(v) => !has(v, ${x})`,
-        exists: '(v) => v != null',
-        missing: '(v) => v == null',
-        truthy: '(v) => !!v',
-        falsy: '(v) => !v',
-        changed: '(v, prev) => prev !== NONE && !same(v, prev)',
-      }[op];
-    }
-    return `  { label: ${label}, read: ${read}, test: ${test} },`;
+  }
+}
+
+function testSource(c, where) {
+  const op = opOf(c);
+  const raw = String(c.value ?? '');
+  if (OP[op].value && !raw.trim() && op !== 'eq' && op !== 'ne') throw new Error(where + 'chưa có giá trị để so');
+  if (op === 'matches') {
+    let r;
+    try { r = parseRegex(raw); } catch (e) { throw new Error(where + 'regex sai: ' + e.message); }
+    return `((re) => (v) => v != null && re.test(typeof v === 'object' ? JSON.stringify(v) : String(v)))(new RegExp(${js(r.source)}, ${js(r.flags)}))`;
+  }
+  const x = js(parseLiteral(raw));
+  return {
+    eq: `(v) => same(v, ${x})`,
+    ne: `(v) => !same(v, ${x})`,
+    gt: `(v) => num(v) > num(${x})`,
+    gte: `(v) => num(v) >= num(${x})`,
+    lt: `(v) => num(v) < num(${x})`,
+    lte: `(v) => num(v) <= num(${x})`,
+    contains: `(v) => has(v, ${x})`,
+    notContains: `(v) => !has(v, ${x})`,
+    exists: '(v) => v != null',
+    missing: '(v) => v == null',
+    truthy: '(v) => !!v',
+    falsy: '(v) => !v',
+    changed: '(v, last) => last !== NONE && !same(v, last)',
+  }[op];
+}
+
+/** Source of the CONDITIONS array: [{ label, read(r, p), test(v, last) }]. Throws, naming the condition, when one is invalid. */
+export function conditionsSource(conds, target = 'api') {
+  const lines = conds.map((c, n) => {
+    const where = `Điều kiện ${n + 1}: `;
+    return `  { label: ${js(conditionLabel(c))}, read: ${readSource(c, where, target)}, test: ${testSource(c, where)} },`;
   });
-  return `[\n${lines.join('\n')}\n]`;
+  return lines.length ? `[\n${lines.join('\n')}\n]` : '[]';
 }
 
-/** Helpers the conditions use; pasted as is into the snippet and evaluated as is by the sample tester. */
-export const RUNTIME = `const NONE = Symbol('none');
-  const get = (o, path) => path.reduce((v, k) => (v == null ? undefined
-    : typeof k === 'number' && k < 0 && Array.isArray(v) ? v[v.length + k] : v[k]), o);
-  const same = (a, b) => a === b
+/** Source of the RECORDS array: [{ label, read(r, p) }], values saved with every check. */
+export function recordsSource(records, target = 'api') {
+  const seen = new Map();
+  const lines = records.map((c, n) => {
+    let label = (c.label || '').trim() || readLabel(c);
+    const k = seen.get(label) || 0;
+    seen.set(label, k + 1);
+    if (k) label += ' (' + (k + 1) + ')';
+    return `  { label: ${js(label)}, read: ${readSource(c, `Giá trị ghi lại ${n + 1}: `, target)} },`;
+  });
+  return lines.length ? `[\n${lines.join('\n')}\n]` : '[]';
+}
+
+// Helpers, each pasted into the script only when the generated code uses it.
+const HELPERS = {
+  get: { deps: [], src: `const get = (o, path) => path.reduce((v, k) => (v == null ? undefined
+    : typeof k === 'number' && k < 0 && Array.isArray(v) ? v[v.length + k] : v[k]), o);` },
+  same: { deps: [], src: `const same = (a, b) => a === b
     || (a != null && b != null && typeof a !== 'object' && typeof b !== 'object' && String(a) === String(b))
-    || (typeof a === 'object' && a !== null && JSON.stringify(a) === JSON.stringify(b));
-  const has = (a, b) => (typeof a === 'string' ? a.includes(String(b))
+    || (typeof a === 'object' && a !== null && JSON.stringify(a) === JSON.stringify(b));` },
+  has: { deps: ['same'], src: `const has = (a, b) => (typeof a === 'string' ? a.includes(String(b))
     : Array.isArray(a) ? a.some((x) => same(x, b))
-    : a != null && typeof a === 'object' ? Object.prototype.hasOwnProperty.call(a, b) : false);
-  const num = (x) => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' ? Number(x) : NaN);`;
+    : a != null && typeof a === 'object' ? Object.prototype.hasOwnProperty.call(a, b) : false);` },
+  num: { deps: [], src: `const num = (x) => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' ? Number(x) : NaN);` },
+  toNum: { deps: [], src: `// "1.299.000 ₫" → 1299000 · "$1,299.50" → 1299.5 · "12,5" → 12.5
+  const toNum = (s) => {
+    let t = (String(s).match(/-?\\d[\\d.,\\s]*/) || [''])[0].replace(/\\s/g, '').replace(/[.,]$/, '');
+    if (!t) return NaN;
+    const dot = t.lastIndexOf('.'), comma = t.lastIndexOf(',');
+    if (dot >= 0 && comma >= 0) t = dot > comma ? t.replace(/,/g, '') : t.replace(/\\./g, '').replace(',', '.');
+    else if (dot >= 0 || comma >= 0) {
+      const sep = dot >= 0 ? '.' : ',', parts = t.split(sep);
+      t = parts.length > 2 || parts[1].length === 3 ? parts.join('') : parts.join('.');
+    }
+    return Number(t);
+  };` },
+  pick: { deps: ['toNum'], src: `const pick = (doc, sel, what, attr) => {
+    if (!doc) return undefined;
+    if (what === 'count') return doc.querySelectorAll(sel).length;
+    const e = doc.querySelector(sel);
+    if (what === 'exists') return !!e;
+    if (!e) return undefined;
+    if (what === 'html') return e.innerHTML;
+    if (what === 'value') return 'value' in e ? e.value : e.getAttribute('value');
+    if (what === 'attr') return e.getAttribute(attr);
+    const t = (e.innerText ?? e.textContent).replace(/\\s+/g, ' ').trim();
+    return what === 'number' ? toNum(t) : t;
+  };` },
+};
 
-/** Compiles the conditions as the snippet would (with `new Function`) for trying them on a sample response. */
-export function compileConditions(conds) {
-  return new Function(`${RUNTIME}\n  return { NONE, list: ${conditionsSource(conds)} };`)();
+/** The helper definitions the given code calls (with what they need), in a stable order. */
+function helpersFor(code) {
+  const need = new Set();
+  const add = (n) => { if (need.has(n)) return; need.add(n); HELPERS[n].deps.forEach(add); };
+  for (const n of Object.keys(HELPERS)) if (new RegExp(`\\b${n}\\(`).test(code)) add(n);
+  return Object.keys(HELPERS).filter((n) => need.has(n)).map((n) => HELPERS[n].src).join('\n  ');
 }
 
-/** Response object the conditions see, from text + status (+ headers). */
+/** Compiles conditions (and recorded values) exactly as the script does, to try them on a sample response. */
+export function compileConditions(conds, records = [], target = 'api') {
+  const list = conditionsSource(conds, target), recs = recordsSource(records, target);
+  return new Function(`const NONE = Symbol('none');\n  ${helpersFor(list + recs)}\n  return { NONE, list: ${list}, records: ${recs} };`)();
+}
+
+/** What conditions see: { status, ok, headers, text, json, doc }. doc is the text parsed as HTML, made on first use. */
 export function responseOf(text, status = 200, headers = {}) {
-  let json;
+  let json, doc;
   try { json = JSON.parse(text); } catch { /* not JSON */ }
-  return { status, ok: status >= 200 && status < 300, headers, text, json };
+  return {
+    status, ok: status >= 200 && status < 300, headers, text, json,
+    get doc() { return (doc ??= typeof DOMParser === 'undefined' ? undefined : new DOMParser().parseFromString(text, 'text/html')); },
+  };
 }
 
-/**
- * Runs compiled conditions against successive responses, keeping "previous" values like the snippet does.
- * Returns one result list per response.
- */
+/** Runs compiled conditions over successive responses, keeping the previous values like the script does. */
 export function evaluate(compiled, responses, mode = 'all') {
-  const prev = compiled.list.map(() => compiled.NONE);
-  return responses.map((r) => {
+  const last = compiled.list.map(() => compiled.NONE);
+  let prevR;
+  return responses.map((r, n) => {
+    r.n = n + 1;
     const results = compiled.list.map((c, i) => {
       let value, pass = false, error = '';
-      try { value = c.read(r); pass = !!c.test(value, prev[i], r); } catch (e) { error = e.message; }
-      prev[i] = value;
+      try { value = c.read(r, prevR); pass = !!c.test(value, last[i]); } catch (e) { error = e.message; }
+      last[i] = value;
       return { label: c.label, value, pass, error };
     });
+    const values = Object.fromEntries(compiled.records.map((c) => { try { return [c.label, c.read(r, prevR)]; } catch (e) { return [c.label, '⚠ ' + e.message]; } }));
+    prevR = r;
     const matched = results.length > 0 && (mode === 'any' ? results.some((x) => x.pass) : results.every((x) => x.pass));
-    return { results, matched };
+    return { results, values, matched };
   });
 }
 
-// ---------- snippet ----------
+// ---------- script ----------
 
 export const WEBHOOKS = [
   { id: '', name: 'Không' },
@@ -336,88 +293,175 @@ export const WEBHOOKS = [
   { id: 'slack', name: 'Slack webhook', ph: 'https://hooks.slack.com/services/…' },
   { id: 'json', name: 'URL tuỳ ý (POST JSON)', ph: 'https://…' },
 ];
-
 const WEBHOOK_SEND = {
-  ntfy: `fetch(url, { method: 'POST', body: msg, headers: { Title: 'poll ' + NAME, Tags: 'white_check_mark' } })`,
-  telegram: `fetch(url + (url.includes('?') ? '&' : '?') + 'text=' + encodeURIComponent(msg))`,
-  discord: `fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: msg }) })`,
-  slack: `fetch(url, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ text: msg }) })`,
-  json: `fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: NAME, message: msg, json: r.json, status: r.status }) })`,
+  ntfy: `fetch(WEBHOOK, { method: 'POST', body: msg, headers: { Title: 'poll ' + NAME, Tags: 'white_check_mark' } })`,
+  telegram: `fetch(WEBHOOK + (WEBHOOK.includes('?') ? '&' : '?') + 'text=' + encodeURIComponent(msg))`,
+  discord: `fetch(WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: msg }) })`,
+  slack: `fetch(WEBHOOK, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ text: msg }) })`,
+  json: `fetch(WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: NAME, message: msg, results: state.results, values: state.values, status: state.last?.status }) })`,
 };
 
-export const MIN_INTERVAL = 2;
+export const SAVES = [
+  { id: '', name: 'Không lưu' },
+  { id: 'response', name: 'Nội dung nhận được (API) / HTML trang' },
+  { id: 'values', name: 'Giá trị điều kiện + ghi lại (JSON)' },
+];
 
-/** ASCII name (it also goes into an ntfy header): accents removed, anything else becomes "-". */
+export const MIN_INTERVAL = 2;
+export const MAX_HISTORY = 10000;
+const PLACEHOLDERS = /\{\{(n|ts|now|date|rand)\}\}/;
+
+/** ASCII name (it also goes into an ntfy header and file names): accents removed, anything else becomes "-". */
 export const safeName = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
   .trim().replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'api';
 
 /** Body as code: pretty JSON when it is JSON, so it is easy to edit; otherwise the exact string. */
 function bodySource(body) {
-  if (body == null || body === '') return 'undefined';
   try {
     const v = JSON.parse(body);
-    if (v !== null && typeof v === 'object') return 'JSON.stringify(' + JSON.stringify(v, null, 2).replace(/\n/g, '\n  ') + ')';
+    if (v !== null && typeof v === 'object') return 'JSON.stringify(' + JSON.stringify(v, null, 2) + ')';
   } catch { /* not JSON */ }
   return js(body);
 }
 
+const indent = (s, pad) => s.replace(/\n/g, '\n' + pad);
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+const HOOK_VARS = ['r', 'json', 'text', 'doc', '$', '$$', 'results', 'values', 'state', 'stop', 'notify', 'download', 'saveLog', 'click', 'sleep', 'log'];
+
+/** "https://shop.vn/a/b" → "https://shop.vn/*" (for @match). */
+export const matchPattern = (url) => { try { return new URL(url).origin + '/*'; } catch { return ''; } };
+
 /**
- * Builds the console snippet.
- * opts: { request: { method, url, headers, body }, name, every (s), maxRuns, mode: 'all'|'any',
- *         onMatch: 'stop'|'continue', notify: { desktop, sound, title, webhook: { kind, url } }, conditions }
- * Returns { code, warnings, origin }; throws on an invalid condition.
+ * Builds the script. opts:
+ *   target: 'api' | 'page'            call an API / download a page, or read the page that is open
+ *   request: { method, url, headers, body }   (api)
+ *   name, every (s), jitter (%), timeout (s, api), maxRuns, mode: 'all'|'any', onMatch: 'stop'|'continue'
+ *   watchDom (page: also check when the page changes), background (timer in a Web Worker)
+ *   conditions: [{ source, path, pick, attr, expr, op, value }], records: [{ label, source, path, pick, attr, expr }]
+ *   actions: { desktop, sound, title, webhook: { kind, url }, click, save, keepLog, logFormat: 'csv'|'json', autoSave, onEach, onMatch }
+ *   output: 'console' | 'userscript', match (userscript @match), minify
+ * Returns { code, warnings, origin }; throws on invalid input.
  */
 export function buildSnippet(opts) {
-  const { request, conditions = [], notify = {} } = opts;
+  const target = opts.target === 'page' ? 'page' : 'api';
+  const api = target === 'api';
+  const a = opts.actions || {};
+  const conditions = opts.conditions || [];
+  const records = opts.records || [];
   const warnings = [];
   const name = safeName(opts.name);
+  const minify = !!opts.minify;
+  const cm = (s) => (minify ? '' : ' // ' + s);
+
   let every = Number(opts.every) || 10;
   if (every < MIN_INTERVAL) { warnings.push(`Khoảng cách tối thiểu là ${MIN_INTERVAL} giây, đã dùng ${MIN_INTERVAL} giây.`); every = MIN_INTERVAL; }
+  const jitter = Math.min(50, Math.max(0, Number(opts.jitter) || 0)) / 100;
+  const timeout = api ? Math.max(0, Number(opts.timeout) || 0) : 0;
   const maxRuns = Math.max(0, Math.floor(Number(opts.maxRuns) || 0));
-  const { kept, dropped } = splitHeaders(request.headers || []);
-  if (dropped.some((h) => /^cookie$/i.test(h))) warnings.push('Đã bỏ header Cookie: trình duyệt tự gửi cookie của trang khi bạn dán snippet vào đúng trang đó.');
-  const other = dropped.filter((h) => !/^cookie$/i.test(h));
-  if (other.length) warnings.push('Trình duyệt tự đặt các header này nên đã bỏ: ' + other.join(', ') + '.');
-  if (kept.some(([n]) => /^authorization$/i.test(n))) warnings.push('Snippet có header Authorization: đừng chia sẻ đoạn code này.');
-  if (!conditions.length) warnings.push('Chưa có điều kiện: snippet chỉ gọi API và ghi kết quả ra console.');
-  if (['GET', 'HEAD'].includes(request.method) && request.body) warnings.push(`Request ${request.method} không được có body, đã bỏ body.`);
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) warnings.push(`Request ${request.method} có thể thay đổi dữ liệu trên máy chủ: kiểm tra kỹ trước khi cho chạy lặp.`);
+  const background = opts.background !== false;
+  const watchDom = !api && !!opts.watchDom;
 
-  let origin = '';
-  try { origin = new URL(request.url).origin; } catch { /* relative URL: runs on whatever page it is pasted in */ }
-
-  const wh = notify.webhook && notify.webhook.kind && WEBHOOK_SEND[notify.webhook.kind] && (notify.webhook.url || '').trim()
-    ? { kind: notify.webhook.kind, url: notify.webhook.url.trim() } : null;
-  const hasBody = request.body && !['GET', 'HEAD'].includes(request.method);
-  const headerObj = Object.fromEntries(kept);
-  const headersSrc = kept.length ? JSON.stringify(headerObj, null, 2).replace(/\n/g, '\n    ') : '{}';
-
-  const code = `// ── Hộp đồ nghề · Gọi API lặp: ${name} ──
-// Dán vào Console (F12) của trang ${origin || 'gọi API này'} rồi Enter.
-// Dừng: poll[${js(name)}].stop()   ·   Xem lần gọi cuối: poll[${js(name)}].last
-(() => {
-  const NAME = ${js(name)};
-  const REQUEST = {
+  // ---- request ----
+  let origin = '', reqSrc = '', fill = false;
+  if (api) {
+    const request = opts.request;
+    if (!request?.url) throw new Error('Chưa có request');
+    const { kept, dropped } = splitHeaders(request.headers || []);
+    if (dropped.some((h) => /^cookie$/i.test(h))) warnings.push('Đã bỏ header Cookie: trình duyệt tự gửi cookie của trang khi bạn dán script vào đúng trang đó.');
+    const other = dropped.filter((h) => !/^cookie$/i.test(h));
+    if (other.length) warnings.push('Trình duyệt tự đặt các header này nên đã bỏ: ' + other.join(', ') + '.');
+    if (kept.some(([n]) => /^authorization$/i.test(n))) warnings.push('Script có header Authorization: đừng chia sẻ đoạn code này.');
+    if (['GET', 'HEAD'].includes(request.method) && request.body) warnings.push(`Request ${request.method} không được có body, đã bỏ body.`);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) warnings.push(`Request ${request.method} có thể thay đổi dữ liệu trên máy chủ: kiểm tra kỹ trước khi cho chạy lặp.`);
+    try { origin = new URL(request.url).origin; } catch { /* relative URL: runs on whatever page it is pasted in */ }
+    const hasBody = request.body != null && request.body !== '' && !['GET', 'HEAD'].includes(request.method);
+    fill = PLACEHOLDERS.test(request.url) || (hasBody && PLACEHOLDERS.test(request.body));
+    reqSrc = `  const REQUEST = {
     url: ${js(request.url)},
     method: ${js(request.method)},
-    headers: ${headersSrc},
-    body: ${hasBody ? bodySource(request.body).replace(/\n/g, '\n  ') : 'undefined'},
+    headers: ${indent(kept.length ? JSON.stringify(Object.fromEntries(kept), null, 2) : '{}', '    ')},
+    body: ${hasBody ? indent(bodySource(request.body), '    ') : 'undefined'},
+  };${fill && !minify ? ' // {{n}} lần thứ mấy · {{ts}} mili-giây · {{now}} giờ ISO · {{date}} ngày · {{rand}} số ngẫu nhiên' : ''}\n`;
+  }
+
+  // ---- conditions, recorded values ----
+  const condSrc = conditionsSource(conditions, target);
+  const recSrc = recordsSource(records, target);
+  if (!conditions.length) warnings.push('Chưa có điều kiện: script chỉ kiểm tra và ghi kết quả' + (a.keepLog ? ' vào nhật ký.' : ' ra console.'));
+  const usesDoc = /\bpick\(|r\.doc\b|\bdoc\b/.test(condSrc + recSrc);
+
+  // ---- actions ----
+  const hook = (code, label) => {
+    const c = (code || '').trim();
+    if (!c) return '';
+    try { new AsyncFunction(...HOOK_VARS, c); } catch (e) { throw new Error(`Code "${label}": ${e.message}`); }
+    return c;
   };
-  const EVERY = ${every * 1000}; // ms giữa hai lần gọi (lỗi 429 / 5xx / mạng: tự giãn ra, tối đa 5 phút)
-  const MAX_RUNS = ${maxRuns}; // 0 = không giới hạn
-  const MODE = ${js(opts.mode === 'any' ? 'any' : 'all')}; // 'all': mọi điều kiện cùng đạt · 'any': chỉ cần một
-  const ON_MATCH = ${js(opts.onMatch === 'continue' ? 'continue' : 'stop')}; // 'stop': dừng khi đạt · 'continue': chạy tiếp, báo lại khi đạt lần sau
-  const NOTIFY = { desktop: ${!!notify.desktop}, sound: ${!!notify.sound}, title: ${!!notify.title} };
-${wh ? `  const WEBHOOK = ${js(wh.url)};\n` : ''}
-  ${RUNTIME}
+  const onEach = hook(a.onEach, 'mỗi lần kiểm tra');
+  const onMatchCode = hook(a.onMatch, 'khi đạt');
+  const hooksUse = (v) => new RegExp(`\\b${v}\\b`).test(onEach + '\n' + onMatchCode);
+  const wh = a.webhook?.kind && WEBHOOK_SEND[a.webhook.kind] && (a.webhook.url || '').trim() ? { kind: a.webhook.kind, url: a.webhook.url.trim() } : null;
+  const clickSel = (a.click || '').trim();
+  const save = SAVES.some((s) => s.id === a.save) ? a.save : '';
+  const keepLog = !!a.keepLog || hooksUse('saveLog');
+  const logFormat = a.logFormat === 'json' ? 'json' : 'csv';
+  const needDownload = !!save || keepLog || hooksUse('download');
+  const needClick = !!clickSel || hooksUse('click');
+  const sound = !!a.sound, desktop = !!a.desktop, title = !!a.title;
+  const needNotify = sound || desktop || title || !!wh || hooksUse('notify');
+  if (!needNotify && !clickSel && !save && !onMatchCode && conditions.length) warnings.push('Chưa chọn cách báo hay hành động nào khi đạt: chỉ ghi ra console.');
+  if (needDownload && !minify) warnings.push('Lần đầu lưu file, trình duyệt có thể hỏi cho phép tải nhiều file từ trang này.');
 
-  const CONDITIONS = ${conditionsSource(conditions).replace(/\n/g, '\n  ')};
+  const output = opts.output === 'userscript' ? 'userscript' : 'console';
+  const match = (opts.match || '').trim() || (api ? matchPattern(opts.request?.url) : '');
+  if (output === 'userscript' && !match) throw new Error('Userscript cần trang áp dụng (@match), vd. https://shop.vn/*');
+  if (output === 'userscript' && opts.onMatch !== 'continue' && conditions.length) {
+    warnings.push('Userscript chạy lại mỗi lần tải trang: đạt rồi dừng chỉ có tác dụng tới lần tải trang sau.');
+  }
 
+  // ---- assemble ----
+  const S = [];
+  const add = (s) => { if (s) S.push(s); };
+  const where = api ? (origin ? `của trang ${origin}` : 'của trang có API này') : 'của trang cần theo dõi';
+  if (output === 'console' && !minify) {
+    add(`// ── Hộp đồ nghề · ${api ? 'Gọi API lặp' : 'Theo dõi trang'}: ${name} ──
+// Dán vào Console (F12) ${where} rồi Enter.
+// Dừng: poll[${js(name)}].stop()   ·   Lần cuối: poll[${js(name)}].last${keepLog ? `   ·   Lưu nhật ký: poll[${js(name)}].saveLog()` : ''}`);
+  }
+  add(`(() => {
+  const NAME = ${js(name)};`);
+  add(reqSrc.replace(/\n$/, ''));
+  add(`  const EVERY = ${every * 1000};${cm('ms giữa hai lần ' + (api ? 'gọi (lỗi 429 / 5xx / mạng: tự giãn, tối đa 5 phút)' : 'kiểm tra'))}`);
+  if (jitter) add(`  const JITTER = ${jitter};${cm('lệch ngẫu nhiên ±' + Math.round(jitter * 100) + '% để nhịp gọi không đều')}`);
+  if (timeout) add(`  const TIMEOUT = ${timeout * 1000};${cm('ms, quá thì huỷ request')}`);
+  add(`  const MAX_RUNS = ${maxRuns};${cm('0 = không giới hạn')}`);
+  if (conditions.length > 1) add(`  const MODE = ${js(opts.mode === 'any' ? 'any' : 'all')};${cm("'all': mọi điều kiện cùng đạt · 'any': chỉ cần một")}`);
+  add(`  const ON_MATCH = ${js(opts.onMatch === 'continue' ? 'continue' : 'stop')};${cm("'stop': dừng khi đạt · 'continue': chạy tiếp, báo lại khi đạt lần sau")}`);
+  if (wh) add(`  const WEBHOOK = ${js(wh.url)};`);
+  if (clickSel) add(`  const CLICK = ${js(clickSel)};${cm('bấm element này khi đạt')}`);
+  if (keepLog) add(`  const LOG_FORMAT = ${js(logFormat)};${cm(`'csv' | 'json' · giữ tối đa ${MAX_HISTORY} dòng`)}`);
+  add('');
+  add(`  const NONE = Symbol('none');`);
+  add('  ' + helpersFor(condSrc + recSrc));
+  add(`  const CONDITIONS = ${indent(condSrc, '  ')};`);
+  if (records.length) add(`  const RECORDS = ${indent(recSrc, '  ')};`);
+  add(`
   const log = (...a) => console.log('%c[poll ' + NAME + ']', 'color:#10b981;font-weight:bold', ...a);
+  const show = (v) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s === undefined ? 'undefined' : s.length > 80 ? s.slice(0, 79) + '…' : s; };
   const reg = (window.poll ||= {});
   reg[NAME]?.stop?.('chạy lại');
+  const state = { runs: 0, last: null, results: [], values: {}${keepLog ? ', history: []' : ''} };
+  let stopped = false;`);
 
-  // Hẹn giờ trong Web Worker: tab ẩn vẫn gọi đúng nhịp hơn (trang chặn Worker thì dùng setTimeout)
+  if (fill) {
+    add(`  const fill = (s, n) => s && s.replace(/\\{\\{(n|ts|now|date|rand)\\}\\}/g, (_, k) => ({
+    n, ts: Date.now(), now: new Date().toISOString(), date: new Date().toISOString().slice(0, 10), rand: Math.random().toString(36).slice(2, 10),
+  })[k]);`);
+  }
+
+  if (background) {
+    add(`
+  // Hẹn giờ trong Web Worker: tab ẩn vẫn chạy đúng nhịp hơn (trang chặn Worker thì dùng setTimeout)
   let worker = null;
   try { worker = new Worker(URL.createObjectURL(new Blob(['onmessage = (e) => setTimeout(() => postMessage(0), e.data)']))); } catch { /* CSP */ }
   let timer = 0, wake = null;
@@ -426,21 +470,24 @@ ${wh ? `  const WEBHOOK = ${js(wh.url)};\n` : ''}
     wake = done;
     timer = setTimeout(done, worker ? ms + 1500 : ms);
     if (worker) { worker.onmessage = done; worker.postMessage(ms); }
-  });
+  });`);
+  } else {
+    add(`
+  let timer = 0, wake = null;
+  const wait = (ms) => new Promise((ok) => { wake = () => { clearTimeout(timer); wake = null; ok(); }; timer = setTimeout(wake, ms); });`);
+  }
+  if (hooksUse('sleep')) add(`  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));`);
 
+  if (sound) {
+    add(`
   let audio = null;
-  if (NOTIFY.sound) {
-    try {
-      audio = new AudioContext();
-      if (audio.state === 'suspended') {
-        log('Bấm vào trang một lần để cho phép phát tiếng báo.');
-        addEventListener('pointerdown', () => audio.resume(), { once: true, capture: true });
-      }
-    } catch { audio = null; }
-  }
-  if (NOTIFY.desktop && 'Notification' in window && Notification.permission === 'default') {
-    Notification.requestPermission().then((p) => p !== 'granted' && log('Không có quyền thông báo, chỉ báo trong trang.'));
-  }
+  try {
+    audio = new AudioContext();
+    if (audio.state === 'suspended') {
+      log('Bấm vào trang một lần để cho phép phát tiếng báo.');
+      addEventListener('pointerdown', () => audio.resume(), { once: true, capture: true });
+    }
+  } catch { audio = null; }
   const beep = () => {
     if (!audio) return;
     [0, 0.3, 0.6].forEach((t) => {
@@ -451,8 +498,15 @@ ${wh ? `  const WEBHOOK = ${js(wh.url)};\n` : ''}
       o.connect(g).connect(audio.destination);
       o.start(at); o.stop(at + 0.25);
     });
-  };
-  let flash = 0;
+  };`);
+  }
+  if (desktop) {
+    add(`  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().then((p) => p !== 'granted' && log('Không có quyền thông báo màn hình.'));
+  }`);
+  }
+  if (title) {
+    add(`  let flash = 0;
   const flashTitle = (text) => {
     clearInterval(flash);
     const old = document.title;
@@ -461,77 +515,200 @@ ${wh ? `  const WEBHOOK = ${js(wh.url)};\n` : ''}
     const off = () => { clearInterval(flash); document.title = old; removeEventListener('focus', off); };
     addEventListener('focus', off);
     if (document.hasFocus()) setTimeout(off, 10000);
-  };
-
-  const notify = (results, r) => {
-    const msg = '✅ ' + NAME + ': đạt điều kiện\\n' + results.map((x) => (x.pass ? '✓ ' : '✗ ') + x.label + ' → ' + show(x.value)).join('\\n');
-    log(msg);
-    if (NOTIFY.sound) beep();
-    if (NOTIFY.title) flashTitle(NAME + ' đạt');
-    if (NOTIFY.desktop && 'Notification' in window && Notification.permission === 'granted') {
-      const n = new Notification('poll ' + NAME + ': đạt điều kiện', { body: msg.split('\\n').slice(1).join('\\n'), requireInteraction: true });
+  };`);
+  }
+  if (needNotify) {
+    add(`
+  const notify = (msg) => {
+    log(msg);${sound ? '\n    beep();' : ''}${title ? "\n    flashTitle(NAME + ' đạt');" : ''}${desktop ? `
+    if ('Notification' in window && Notification.permission === 'granted') {
+      const n = new Notification('poll ' + NAME, { body: msg, requireInteraction: true });
       n.onclick = () => { window.focus(); n.close(); };
-    }
-${wh ? `    const url = WEBHOOK;\n    ${WEBHOOK_SEND[wh.kind]}.catch((e) => log('Gửi webhook lỗi:', e.message));\n` : ''}  };
-  const show = (v) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s === undefined ? 'undefined' : s.length > 80 ? s.slice(0, 79) + '…' : s; };
-
-  const state = { runs: 0, last: null, results: [], stop: null };
-  const prev = CONDITIONS.map(() => NONE);
-  let stopped = false, wasMatch = false;
-
-  const once = async () => {
-    state.runs++;
-    let r, retryAfter = 0;
+    }` : ''}${wh ? `\n    ${WEBHOOK_SEND[wh.kind]}.catch((e) => log('Gửi webhook lỗi:', e.message));` : ''}
+  };`);
+  }
+  if (needDownload) {
+    add(`
+  const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const download = (data, file, type = 'text/plain') => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: type + ';charset=utf-8' }));
+    a.download = file;
+    a.style.display = 'none';
+    document.documentElement.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    log('Đã lưu file ' + file);
+  };`);
+  }
+  if (keepLog) {
+    add(`  const saveLog = (fmt = LOG_FORMAT) => {
+    const rows = state.history;
+    if (!rows.length) return log('Nhật ký trống.');
+    if (fmt === 'json') return download(JSON.stringify(rows, null, 2), NAME + '-log-' + stamp() + '.json', 'application/json');
+    const cell = (v) => { const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",\\r\\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const cols = [...new Set(rows.flatMap(Object.keys))];
+    download('\\ufeff' + [cols.map(cell).join(','), ...rows.map((row) => cols.map((k) => cell(row[k])).join(','))].join('\\r\\n'), NAME + '-log-' + stamp() + '.csv', 'text/csv');
+  };
+  state.saveLog = saveLog;`);
+  }
+  if (needClick) {
+    add(`  const click = (sel) => {
+    const e = document.querySelector(sel);
+    if (!e) return log('Không thấy element để bấm:', sel), false;
+    e.scrollIntoView({ block: 'center' });
+    e.click();
+    log('Đã bấm', sel);
+    return true;
+  };`);
+  }
+  if (onEach || onMatchCode) {
+    const ctx = `{ ${HOOK_VARS.filter((v) => new RegExp(`(^|[^\\w$.])${v.replace(/\$/g, '\\$')}(?![\\w$])`).test(onEach + '\n' + onMatchCode)).join(', ')} }`;
+    const fn = (id, code, label) => code && `  // ${label}: viết JS tuỳ ý (có await). Dùng được: ${HOOK_VARS.join(', ')}
+  const ${id} = async (${ctx}) => {
+    ${indent(code, '    ')}
+  };`;
+    add(fn('onEachHook', onEach, 'Mỗi lần kiểm tra'));
+    add(fn('onMatchHook', onMatchCode, 'Khi đạt điều kiện'));
+    add(`  const runHook = async (fn, label, r) => {
     try {
-      const res = await fetch(REQUEST.url, { method: REQUEST.method, headers: REQUEST.headers, body: REQUEST.body, credentials: 'include', cache: 'no-store' });
+      await fn({ r, json: r.json, get text() { return r.text; }, get doc() { return r.doc; },
+        $: (s) => r.doc?.querySelector(s), $$: (s) => [...(r.doc?.querySelectorAll(s) ?? [])],
+        results: state.results, values: state.values, state, stop, log${needNotify ? ', notify' : ''}${needDownload ? ', download' : ''}${keepLog ? ', saveLog' : ''}${needClick ? ', click' : ''}${hooksUse('sleep') ? ', sleep' : ''} });
+    } catch (e) { log('Lỗi trong code "' + label + '":', e); }
+  };`);
+  }
+
+  // what one check sees
+  if (api) {
+    add(`
+  const fetchOnce = async () => {
+    const n = state.runs + 1;
+    try {
+      const res = await fetch(${fill ? 'fill(REQUEST.url, n)' : 'REQUEST.url'}, {
+        method: REQUEST.method, headers: REQUEST.headers, body: ${fill ? 'fill(REQUEST.body, n)' : 'REQUEST.body'},
+        credentials: 'include', cache: 'no-store'${timeout ? ', signal: AbortSignal.timeout(TIMEOUT)' : ''},
+      });
       const text = await res.text();
-      let json;
+      let json${usesDoc ? ', doc' : ''};
       try { json = JSON.parse(text); } catch { /* not JSON */ }
-      r = { status: res.status, ok: res.ok, headers: Object.fromEntries(res.headers), text, json };
-      retryAfter = Number(res.headers.get('retry-after')) * 1000 || 0;
+      return {
+        r: { status: res.status, ok: res.ok, headers: Object.fromEntries(res.headers), text, json${usesDoc ? `,
+          get doc() { return (doc ??= new DOMParser().parseFromString(text, 'text/html')); }` : ''} },
+        error: res.status === 429 || res.status >= 500,
+        retryAfter: Number(res.headers.get('retry-after')) * 1000 || 0,
+      };
     } catch (e) {
-      log('#' + state.runs, 'Lỗi mạng / CORS:', e.message);
-      return { error: true };
+      return { failed: e.name === 'TimeoutError' ? 'Quá thời gian chờ' : 'Lỗi mạng / CORS: ' + e.message };
     }
+  };`);
+  } else {
+    add(`
+  const snapshot = () => ({ doc: document, url: location.href, get text() { return document.body.innerText; } });`);
+  }
+
+  // one check
+  const histRow = keepLog ? `
+    state.history.push({ '#': r.n, time: new Date().toISOString(),${api ? ' status: r.status,' : ''} matched,
+      ...Object.fromEntries(state.results.map((x) => [x.label, x.error ? '⚠ ' + x.error : x.value])), ...state.values });
+    if (state.history.length > ${MAX_HISTORY}) state.history.shift();` : '';
+  const ext = api ? `r.json !== undefined ? '.json' : /^\\s*</.test(r.text) ? '.html' : '.txt'` : '';
+  const saveAct = save === 'response'
+    ? (api ? `\n      download(r.text, NAME + '-' + stamp() + (${ext}), r.headers['content-type'] || 'text/plain');`
+      : `\n      download('<!DOCTYPE html>\\n' + document.documentElement.outerHTML, NAME + '-' + stamp() + '.html', 'text/html');`)
+    : save === 'values' ? `\n      download(JSON.stringify({ time: new Date().toISOString(), results: state.results, values: state.values }, null, 2), NAME + '-' + stamp() + '.json', 'application/json');` : '';
+  const anyAction = needNotify || clickSel || saveAct || onMatchCode;
+  add(`
+  let last = CONDITIONS.map(() => NONE), prevR, wasMatch = false, busy = false;
+  const check = async (r) => {
+    if (busy || stopped) return;
+    busy = true;
+    r.n = ++state.runs;
     state.last = r;
     state.results = CONDITIONS.map((c, i) => {
       let value, pass = false, error = '';
-      try { value = c.read(r); pass = !!c.test(value, prev[i], r); } catch (e) { error = e.message; }
-      prev[i] = value;
+      try { value = c.read(r, prevR); pass = !!c.test(value, last[i]); } catch (e) { error = e.message; }
+      last[i] = value;
       return { label: c.label, value, pass, error };
-    });
-    const matched = state.results.length > 0 && (MODE === 'any' ? state.results.some((x) => x.pass) : state.results.every((x) => x.pass));
-    log('#' + state.runs, 'HTTP ' + r.status, matched ? '✅ ĐẠT' : state.results.length ? '· chưa đạt' : '',
-      Object.fromEntries(state.results.map((x) => [(x.pass ? '✓ ' : '✗ ') + x.label, x.error ? '⚠ ' + x.error : x.value])));
-    if (matched && !wasMatch) notify(state.results, r);
+    });${records.length ? `
+    state.values = Object.fromEntries(RECORDS.map((c) => { try { return [c.label, c.read(r, prevR)]; } catch (e) { return [c.label, '⚠ ' + e.message]; } }));` : ''}
+    prevR = r;
+    const matched = state.results.length > 0 && ${conditions.length > 1 ? "(MODE === 'any' ? state.results.some((x) => x.pass) : state.results.every((x) => x.pass))" : 'state.results.every((x) => x.pass)'};
+    log('#' + r.n${api ? ", 'HTTP ' + r.status" : ''}, matched ? '✅ ĐẠT' : state.results.length ? '· chưa đạt' : '',
+      { ...Object.fromEntries(state.results.map((x) => [(x.pass ? '✓ ' : '✗ ') + x.label, x.error ? '⚠ ' + x.error : x.value])), ...state.values });${histRow}${onEach ? `
+    await runHook(onEachHook, 'mỗi lần kiểm tra', r);` : ''}
+    if (matched && !wasMatch) {${anyAction ? '' : `\n      log('✅ Đạt điều kiện.');`}${needNotify ? `
+      notify('✅ ' + NAME + ': đạt điều kiện\\n' + [...state.results.map((x) => (x.pass ? '✓ ' : '✗ ') + x.label + ' → ' + show(x.value)),
+        ...Object.entries(state.values).map(([k, v]) => '• ' + k + ': ' + show(v))].join('\\n'));` : !anyAction ? '' : `\n      log('✅ Đạt điều kiện.');`}${clickSel ? '\n      click(CLICK);' : ''}${saveAct}${onMatchCode ? `
+      await runHook(onMatchHook, 'khi đạt', r);` : ''}
+    }
     wasMatch = matched;
+    busy = false;
     if (matched && ON_MATCH === 'stop') stop('đạt điều kiện');
-    return { error: r.status === 429 || r.status >= 500, retryAfter };
-  };
+    else if (MAX_RUNS && state.runs >= MAX_RUNS) stop('đủ ' + MAX_RUNS + ' lần');
+  };`);
 
-  const stop = (why = 'dừng tay') => {
+  add(`
+  ${watchDom ? 'let mo = null;\n  ' : ''}const stop = (why = 'dừng tay') => {
     if (stopped) return;
     stopped = true;
-    wake?.();
-    worker?.terminate();
-    log('Đã dừng (' + why + ') sau ' + state.runs + ' lần gọi.');
+    wake?.();${background ? '\n    worker?.terminate();' : ''}${watchDom ? '\n    mo?.disconnect();' : ''}
+    log('Đã dừng (' + why + ') sau ' + state.runs + ' lần kiểm tra.');${keepLog && a.autoSave ? '\n    if (state.history.length) saveLog();' : ''}
   };
   state.stop = stop;
-  reg[NAME] = state;
+  reg[NAME] = state;`);
 
+  const nextDelay = jitter ? 'Math.round(delay * (1 + (Math.random() * 2 - 1) * JITTER))' : 'delay';
+  if (api) {
+    add(`
   (async () => {
     log('Bắt đầu: ' + REQUEST.method + ' ' + REQUEST.url + ' mỗi ' + EVERY / 1000 + ' giây' + (MAX_RUNS ? ', tối đa ' + MAX_RUNS + ' lần' : '') + '.');
     let delay = EVERY;
     while (!stopped) {
-      const out = await once();
+      const out = await fetchOnce();
       if (stopped) break;
-      if (MAX_RUNS && state.runs >= MAX_RUNS) { stop('đủ ' + MAX_RUNS + ' lần'); break; }
-      delay = out.error ? Math.max(out.retryAfter, Math.min(delay * 2, Math.max(EVERY, 300000))) : EVERY;
-      if (out.error) log('Chờ ' + Math.round(delay / 1000) + ' giây rồi thử lại.');
-      await wait(delay);
+      if (out.failed) {
+        state.runs++;
+        log('#' + state.runs, out.failed);
+        if (MAX_RUNS && state.runs >= MAX_RUNS) { stop('đủ ' + MAX_RUNS + ' lần'); break; }
+      } else await check(out.r);
+      if (stopped) break;
+      delay = out.failed || out.error ? Math.max(out.retryAfter || 0, Math.min(delay * 2, Math.max(EVERY, 300000))) : EVERY;
+      if (out.failed || out.error) log('Chờ ' + Math.round(delay / 1000) + ' giây rồi thử lại.');
+      await wait(${nextDelay});
     }
-  })();
-})();
-`;
-  return { code, warnings, origin };
+  })();`);
+  } else {
+    add(`
+  (async () => {
+    log('Bắt đầu theo dõi ' + location.href + ' mỗi ' + EVERY / 1000 + ' giây'${watchDom ? " + ' và mỗi khi trang thay đổi'" : ''} + '.');${watchDom ? `
+    let t = 0;
+    mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => check(snapshot()), 300); });
+    mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });` : ''}
+    const delay = EVERY;
+    while (!stopped) {
+      await check(snapshot());
+      if (stopped) break;
+      await wait(${nextDelay});
+    }
+  })();`);
+  }
+  add('})();');
+
+  let code = S.join('\n');
+  if (minify) code = code.split('\n').filter((l) => l.trim() && !/^\s*\/\/(?!\s*==)/.test(l)).join('\n');
+  if (output === 'userscript') {
+    code = `// ==UserScript==
+// @name         Hộp đồ nghề · poll ${name}
+// @namespace    hop-do-nghe
+// @version      1.0
+// @description  ${api ? 'Gọi API lặp' : 'Theo dõi trang'}, báo khi đạt điều kiện
+// @match        ${match}
+// @grant        none
+// @run-at       document-idle
+// ==/UserScript==
+${minify ? '' : `// Cài bằng Tampermonkey / Violentmonkey: Create a new script → dán đè toàn bộ → Save.\n// Dừng trong Console: poll[${js(name)}].stop()\n`}${code}`;
+  }
+  return { code: code + '\n', warnings, origin: api ? origin : '' };
 }

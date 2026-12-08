@@ -12,7 +12,7 @@ const TABS = [
   { id: 'keys', name: 'Sinh khoá bảo mật', desc: 'Secret, mật khẩu, UUID, cặp khoá RSA / EC', Comp: KeyTool },
   { id: 'html', name: 'HTML Render', desc: 'Soạn, kiểm tra, xem trước HTML có biến {userName}', Comp: HtmlTool },
   { id: 'case', name: 'Chữ hoa / thường', desc: 'VIẾT HOA, viết thường, hoa đầu câu, camelCase…', Comp: CaseTool },
-  { id: 'poll', name: 'Gọi API lặp', desc: 'Sinh code console: gọi API liên tục, báo khi đạt điều kiện', Comp: PollTool },
+  { id: 'poll', name: 'Gọi API lặp', desc: 'Sinh script theo dõi API / element: báo, bấm, lưu file', Comp: PollTool },
 ];
 const fromHash = () => TABS.find((t) => t.id === location.hash.slice(1)) || TABS[0];
 

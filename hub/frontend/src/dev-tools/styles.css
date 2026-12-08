@@ -240,13 +240,19 @@ textarea.code.prose { white-space: pre-wrap; overflow-wrap: anywhere; min-height
 .cond .cond-val { flex: 1 1 110px; width: auto; }
 .cond .cond-expr { flex: 1 1 300px; width: auto; }
 .cond .cond-x { margin-left: auto; padding: 4px 10px; }
+.cond .cond-label { flex: 0 1 120px; width: auto; }
+.cond .cond-attr { flex: 0 1 110px; width: auto; }
+.poll .opt:has(input.wide) { flex: 1 1 320px; }
+.poll input.wide { flex: 1 1 260px; width: auto; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.poll details.fixes { display: grid; gap: 8px; }
+textarea.code.hook { min-height: 110px; margin-top: 8px; white-space: pre; font-size: 12.5px; }
+.poll > .toolbar { margin-bottom: 16px; }
 .trial summary { font-size: 13.5px; }
 .trial-body { display: grid; gap: 10px; margin-top: 10px; }
 .trial-body textarea.code.token { min-height: 110px; }
 .trial-list { margin: 6px 0 0; padding-left: 4px; list-style: none; display: grid; gap: 3px; font-size: 13px; }
 .trial-list code, .poll-steps code, .poll .toolbar code { font: 12.5px ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
 .bad-text { color: var(--bad); }
-.wh-url { flex: 1 1 260px; width: auto !important; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
 .poll-out { position: sticky; top: 16px; }
 .poll-warn { margin: 0; padding-left: 30px; display: grid; gap: 4px; font-size: 13.5px; }
 .poll-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--muted); }
