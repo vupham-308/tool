@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { downloadBlob } from '../api.js';
 import { downloadUrl, shareLink, viewUrl } from '../cloud.js';
-import { fmtBytes, fmtDateTime, namePasted } from '../format.js';
+import { fmtBytes, fmtDateTime, namePasted, zipName } from '../format.js';
+import { zipRemoteFiles } from '../zipFiles.js';
 import { MAX_NOTE, Notes } from '../notes.js';
 import RetentionPicker from './RetentionPicker.jsx';
 
@@ -477,12 +479,73 @@ function downloadAll(list) {
   }, i * 400));
 }
 
+/** From this many files up, a group's download button opens a menu: one ZIP, or each file one after another. */
+const ZIP_MIN_FILES = 3;
+
+/** Download button of a group with ZIP_MIN_FILES+ files: a small menu with the two ways to download. */
+function DownloadMenu({ ready, zip, setZip }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+  const busy = !!zip && !zip.error;
+  const startZip = async () => {
+    setOpen(false);
+    const controller = new AbortController();
+    const total = ready.reduce((s, f) => s + f.size, 0);
+    setZip({ done: 0, total, controller });
+    try {
+      const blob = await zipRemoteFiles(ready.map((f) => ({ name: f.name, size: f.size, url: downloadUrl(f.shareToken) })), {
+        signal: controller.signal,
+        onProgress: (done) => setZip((z) => (z?.controller === controller ? { ...z, done } : z)),
+      });
+      if (controller.signal.aborted) return;
+      downloadBlob(blob, zipName());
+      setZip((z) => (z?.controller === controller ? null : z));
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      setZip((z) => (z?.controller === controller ? { error: e.message } : z));
+    }
+  };
+  return (
+    <div className="my-dl-menu" ref={ref}>
+      <button type="button" className={'btn icon ghost' + (open ? ' on' : '')} disabled={busy}
+        title={busy ? 'Đang gộp ZIP…' : `Tải về cả ${ready.length} file`} aria-label={`Tải về cả ${ready.length} file`}
+        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Icon name="download" />
+      </button>
+      {open && (
+        <div className="my-dl-pop" role="menu">
+          <button type="button" role="menuitem" onClick={startZip}>
+            <Icon name="zip" />
+            <span><strong>Tải 1 file ZIP</strong><small>Gộp cả {ready.length} file vào một file .zip</small></span>
+          </button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); downloadAll(ready); }}>
+            <Icon name="files" />
+            <span><strong>Tải lần lượt {ready.length} file</strong><small>Mỗi file một lượt tải, trình duyệt có thể hỏi cho phép</small></span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Files uploaded together: one entry with all their thumbnails, download all / extend all / delete all. */
 function FileGroup({ list, max, DEFAULT, onPreview, extending, setExtending, act, cloud }) {
   const ready = list.filter((f) => f.status === 'READY');
   const size = list.reduce((s, f) => s + f.size, 0);
   const exp = list.map((f) => f.expiresAt).sort()[0];
   const minutes = list[0].retentionMinutes;
+  const [zip, setZip] = useState(null);   // { done, total, controller } while building, { error } if it failed
+  const zipRef = useRef(zip);
+  zipRef.current = zip;
+  useEffect(() => () => zipRef.current?.controller?.abort(), []);   // entry gone (deleted / expired): stop fetching
   return (
     <article className="my-item group">
       <div className="my-main">
@@ -491,12 +554,13 @@ function FileGroup({ list, max, DEFAULT, onPreview, extending, setExtending, act
         {ready.length < list.length ? <span className="my-exp">đang tải lên…</span> : <Countdown iso={exp} />}
       </div>
       <div className="my-actions-col icons">
-        {ready.length > 0 && (
+        {ready.length > 0 && list.length < ZIP_MIN_FILES && (
           <button type="button" className="btn icon ghost" title={`Tải về cả ${ready.length} file`} aria-label={`Tải về cả ${ready.length} file`}
             onClick={() => downloadAll(ready)}>
             <Icon name="download" />
           </button>
         )}
+        {ready.length > 0 && list.length >= ZIP_MIN_FILES && <DownloadMenu ready={ready} zip={zip} setZip={setZip} />}
         <button type="button" className={'btn icon ghost' + (extending ? ' on' : '')}
           title="Gia hạn cả nhóm" aria-label="Gia hạn cả nhóm" aria-expanded={!!extending}
           onClick={() => setExtending(extending ? undefined : minutes || DEFAULT)}>
@@ -522,6 +586,21 @@ function FileGroup({ list, max, DEFAULT, onPreview, extending, setExtending, act
           );
         })}
       </ul>
+      {zip && (
+        <div className="my-zip" role="status">
+          {zip.error
+            ? <span className="err small">{zip.error}</span>
+            : (
+              <>
+                <span className="muted">Đang gộp ZIP {Math.floor((zip.done / Math.max(1, zip.total)) * 100)}% · {fmtBytes(zip.done)} / {fmtBytes(zip.total)}</span>
+                <div className="bar"><i style={{ width: `${(zip.done / Math.max(1, zip.total)) * 100}%` }} /></div>
+              </>
+            )}
+          <button type="button" className="btn small ghost" onClick={() => { zip.controller?.abort(); setZip(null); }}>
+            {zip.error ? 'Đóng' : 'Huỷ'}
+          </button>
+        </div>
+      )}
       {extending && (
         <div className="extend my-extend">
           <span className="muted">Lưu thêm cả nhóm kể từ bây giờ:</span>
@@ -544,6 +623,8 @@ const ICON_PATHS = {
   clock: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5" /><path d="M10 2h4" /></>,
   trash: <><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" /><path d="M9 7V4h6v3" /></>,
   check: <path d="m5 12 5 5 9-10" />,
+  zip: <><path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v2h2v2h-2v2h2v2h-2" /><rect x="10" y="13" width="4" height="4" rx="1" /></>,
+  files: <><path d="M8 3h7l4 4v10a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M4 7v13a1 1 0 0 0 1 1h10" /></>,
   external: <><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" /></>,
 };
 

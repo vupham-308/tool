@@ -8,6 +8,7 @@ import { parseHash } from '../src/file-transfer/transfer/session.js';
 import { SecureLink } from '../src/file-transfer/transfer/link.js';
 import { MAX_TEXT, TransferManager } from '../src/file-transfer/transfer/transfers.js';
 import { buildZip, CRC_INIT, crc32Final, crc32Update, uniqueNames } from '../src/file-transfer/transfer/zip.js';
+import { zipRemoteFiles } from '../src/file-transfer/zipFiles.js';
 
 const LIMITS = { maxTransfer: 16 * 1024 * 1024, maxFiles: 10, maxSend: 16 * 1024 * 1024, maxReceive: 16 * 1024 * 1024 };
 
@@ -201,6 +202,38 @@ test('zip: ten trung duoc danh so, cau truc hop le', async () => {
   assert.equal(dv.getUint32(0, true), 0x04034b50);
   assert.equal(dv.getUint32(zip.length - 22, true), 0x06054b50);
   assert.equal(dv.getUint16(zip.length - 22 + 10, true), 2);
+});
+
+test('zip tu kho: tai tung file, CRC dung, ten trung danh so, bao tien do', async () => {
+  const store = { u1: 'xin chào', u2: 'B'.repeat(70_000), u3: '' };
+  const fetchFn = async (url) => new Response(new Blob([store[url]]), { status: 200 });
+  const files = [{ name: 'a.txt', url: 'u1' }, { name: 'a.txt', url: 'u2' }, { name: 'rỗng.bin', url: 'u3' }]
+    .map((f) => ({ ...f, size: new TextEncoder().encode(store[f.url]).length }));
+  const seen = [];
+  const zip = await bytesOf(await zipRemoteFiles(files, { fetchFn, onProgress: (d, t) => seen.push([d, t]) }));
+  const total = files.reduce((s, f) => s + f.size, 0);
+  assert.deepEqual(seen.at(-1), [total, total]);
+  const dv = new DataView(zip.buffer);
+  const end = zip.length - 22;
+  assert.equal(dv.getUint32(end, true), 0x06054b50);
+  assert.equal(dv.getUint16(end + 10, true), 3);
+  // Walk the central directory: names and CRCs
+  let p = dv.getUint32(end + 16, true);
+  const got = [];
+  for (let i = 0; i < 3; i++) {
+    const n = dv.getUint16(p + 28, true);
+    got.push([new TextDecoder().decode(zip.subarray(p + 46, p + 46 + n)), dv.getUint32(p + 16, true)]);
+    p += 46 + n;
+  }
+  const crcOf = (t) => crc32Final(crc32Update(CRC_INIT, new TextEncoder().encode(t)));
+  assert.deepEqual(got, [['a.txt', crcOf(store.u1)], ['a (2).txt', crcOf(store.u2)], ['rỗng.bin', crcOf('')]]);
+});
+
+test('zip tu kho: loi mang / HTTP bao ro ten file; qua 4 GB bi tu choi', async () => {
+  const files = [{ name: 'x.pdf', size: 3, url: 'u' }];
+  await assert.rejects(zipRemoteFiles(files, { fetchFn: async () => { throw new TypeError('Failed to fetch'); } }), /x\.pdf.*lần lượt/);
+  await assert.rejects(zipRemoteFiles(files, { fetchFn: async () => new Response('', { status: 404 }) }), /x\.pdf.*404/);
+  await assert.rejects(zipRemoteFiles([{ name: 'big', size: 5 * 1024 ** 3, url: 'u' }], { fetchFn: async () => assert.fail() }), /4 GB/);
 });
 
 test('gui link kho R2 qua kenh ma hoa; link sai dinh dang bi bo qua', async () => {
