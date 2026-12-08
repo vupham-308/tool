@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import HtmlTool from './HtmlTool.jsx';
 import JsonTool from './JsonTool.jsx';
 import JwtTool from './JwtTool.jsx';
 import KeyTool from './KeyTool.jsx';
@@ -7,6 +8,7 @@ const TABS = [
   { id: 'json', name: 'JSON', desc: 'Làm đẹp, thu gọn, tự sửa JSON lỗi', Comp: JsonTool },
   { id: 'jwt', name: 'Giải mã JWT', desc: 'Đọc header, payload, hạn dùng, kiểm tra chữ ký', Comp: JwtTool },
   { id: 'keys', name: 'Sinh khoá bảo mật', desc: 'Secret, mật khẩu, UUID, cặp khoá RSA / EC', Comp: KeyTool },
+  { id: 'html', name: 'HTML Render', desc: 'Soạn, kiểm tra, xem trước HTML có biến {userName}', Comp: HtmlTool },
 ];
 const fromHash = () => TABS.find((t) => t.id === location.hash.slice(1)) || TABS[0];
 

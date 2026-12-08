@@ -71,3 +71,61 @@ test('positions', () => {
   assert.equal(errorIndex('ab\ncd', 'Unexpected token (line 2 column 2)'), 4);
   assert.equal(errorIndex('x', 'Unexpected token at position 7'), 7);
 });
+
+/* ---------- HTML render ---------- */
+import { fill, findVars, highlight, lint, varNames } from '../src/dev-tools/htmlTemplate.js';
+
+test('html: template variables are recognized in text, attributes and tag positions', () => {
+  const src = '<p class="{cls}" data-x={id}>Xin chào {userName}, đơn {{ orderId }} giá ${total}</p>';
+  assert.deepEqual(varNames(findVars(src)), ['cls', 'id', 'userName', 'orderId', 'total']);
+  assert.deepEqual(lint(src), []);
+});
+
+test('html: variables never produce structure errors', () => {
+  const srcs = [
+    '<a href={link}>{label}</a>',
+    '<div {attrs}><span>{a}</span></div>',
+    '<{tag}>x</{tag}>',
+    '<img src="{{ avatar }}" alt={name}>',
+    '<ul>{{#each items}}<li>{{name}}</li>{{/each}}</ul>',
+    '<p title="a > b {x}">ok</p>',
+  ];
+  for (const s of srcs) assert.deepEqual(lint(s), [], s);
+});
+
+test('html: structure problems are reported with a position', () => {
+  const msgs = (s) => lint(s).map((p) => p.msg);
+  assert.match(msgs('<div><span>x</div>')[0], /<span> chưa được đóng trước <\/div>/);
+  assert.match(msgs('<div>x</div></section>')[0], /<\/section> không có thẻ mở/);
+  assert.match(msgs('<div>open')[0], /<div> chưa được đóng/);
+  assert.match(msgs('<a href="x>link</a>')[0], /thiếu dấu >/);
+  assert.match(msgs('<!-- hi')[0], /Chú thích/);
+  assert.equal(lint('<div id="a"></div><p id="a"></p>')[0].level, 'warn');
+  assert.deepEqual(lint('<div id="{x}"></div><p id="{x}"></p>'), []);
+  // Optional closing tags, void elements and svg self-closing are fine
+  assert.deepEqual(lint('<ul><li>a<li>b</ul><br><img src=x><svg><path d="M0 0"/></svg><table><tr><td>1</table>'), []);
+  assert.equal(lint('<div>x</div>').length, 0);
+  assert.equal(lint('<p>a</p>\n<div/>')[0].level, 'warn');
+});
+
+test('html: code in script/style is not taken for variables, {{x}} still is', () => {
+  const src = '<style>.a{color:red}</style><script>if (a) {go} const s = `${b}`; var t = "{{token}}";</script><p>{name}</p>';
+  assert.deepEqual(varNames(findVars(src)), ['token', 'name']);
+  assert.deepEqual(lint(src), []);
+});
+
+test('html: fill escapes values for where they land, marks the empty ones', () => {
+  const src = '<a title="{t}">{name} {missing}</a><script>var x = {{n}};</script>';
+  const vals = { t: '"q" & <b>', name: '<i>An</i>', n: '42' };
+  assert.equal(fill(src, vals), '<a title="&quot;q&quot; &amp; &lt;b&gt;">&lt;i&gt;An&lt;/i&gt; {missing}</a><script>var x = 42;</script>');
+  assert.match(fill(src, vals, { mark: true }), /<mark class="__tpl-var"[^>]*>\{missing\}<\/mark>/);
+  // A variable inside an attribute is never wrapped in <mark> (that would break the tag)
+  assert.equal(fill('<a href="{u}">x</a>', {}, { mark: true }), '<a href="{u}">x</a>');
+});
+
+test('html: editor coloring escapes everything and tags variables', () => {
+  const h = highlight('<b class="x">{user}</b><script>1<2</script>');
+  assert.ok(!/<b /.test(h) && h.includes('&lt;b'));
+  assert.match(h, /<span class="h-var">\{user\}<\/span>/);
+  assert.match(h, /<span class="h-attr">class<\/span>/);
+});

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { setToJson } from './jsonImport.js';
 import { ShareButton } from './SharePanel.jsx';
 import { groupStats, pctText, setStats } from './LibraryView.jsx';
 import { fmtAgo, fmtDateTime } from './utils.js';
@@ -93,6 +94,62 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
   };
   const toggle = (id) => setEditing(editing.includes(id) ? editing.filter((x) => x !== id) : [...editing, id]);
 
+  // ---------- the ticked sets: copy their JSON, or delete them for good ----------
+  const [copyText, setCopyText] = useState('');   // shown to copy by hand when the clipboard is blocked
+  const ticked = (editing || []).map((id) => byId.get(id)).filter(Boolean);
+  const mineTicked = ticked.filter((s) => s.role === 'OWNER');
+
+  const copyJson = async () => {
+    setCopyText('');
+    await run(async () => {
+      await ctrl.loadMany(ticked.map((s) => s.id));
+      const ok = ticked.filter((s) => s.loaded);
+      if (!ok.length) throw new Error('Không tải được nội dung các bộ đã chọn.');
+      // One set: the same JSON as "Sao chép" of the set; several: a list of them
+      const txt = ok.length === 1 ? setToJson(ok[0]) : JSON.stringify(ok.map((s) => JSON.parse(setToJson(s))), null, 2);
+      const n = ok.reduce((a, s) => a + s.cards.filter((c) => c.k).length, 0);
+      const missed = ticked.length - ok.length;
+      try {
+        await navigator.clipboard.writeText(txt);
+        toast(`Đã sao chép JSON ${ok.length} bộ · ${n} ${K.unit}` + (missed ? ` (${missed} bộ không tải được)` : ''));
+      } catch {
+        setCopyText(txt);
+        toast('Đã chọn sẵn nội dung, nhấn Ctrl+C để sao chép');
+      }
+    });
+  };
+
+  const deleteTicked = async () => {
+    const list = mineTicked;
+    const others = ticked.length - list.length;
+    const names = list.slice(0, 5).map((s) => '“' + s.name + '”').join(', ') + (list.length > 5 ? ` và ${list.length - 5} bộ khác` : '');
+    const ok = await confirm({
+      title: `Xoá vĩnh viễn ${list.length} ${K.setWord}?`,
+      message: names + '. Xoá mọi ' + K.unit + ', tiến độ, lịch sử và bộ con của các bộ này, kể cả với những người được chia sẻ, '
+        + 'và bỏ chúng khỏi mọi folder. Không khôi phục được.'
+        + (others ? ` ${others} bộ được chia sẻ cho bạn không xoá được, giữ nguyên.` : ''),
+      confirmLabel: `Xoá ${list.length} bộ`,
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    const gone = [];
+    let err = null;
+    for (const s of list) {
+      try {
+        await ctrl.deleteSet(s);
+        gone.push(s.id);
+      } catch (e) {
+        err = e.message;
+      }
+    }
+    setEditing((ed) => (ed || []).filter((id) => !gone.includes(id)));
+    g.setIds = g.setIds.filter((id) => !gone.includes(id));
+    ctrl.reloadList();   // folders drop the deleted sets too
+    setBusy(false);
+    toast(err ? `Đã xoá ${gone.length}/${list.length} bộ. Lỗi: ${err}` : `Đã xoá ${gone.length} bộ`);
+  };
+
   return (
     <div className="group-view">
       <div className="group-head panel">
@@ -136,7 +193,7 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
       {editing !== null ? (
         <section className="panel">
           <h3 style={{ fontSize: 16 }}>Chọn bộ cho folder</h3>
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>Tick để thêm hoặc bỏ. Một bộ có thể nằm trong nhiều folder.</p>
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>Tick để thêm hoặc bỏ. Một bộ có thể nằm trong nhiều folder. Các bộ đang tick cũng sao chép JSON hoặc xoá được cùng lúc.</p>
           {editing.length > 0 && (
             <ol className="group-order">
               {editing.map((id, i) => (
@@ -160,9 +217,22 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
             ))}
             {!candidates.length && <p className="muted">Chưa có bộ nào để thêm.</p>}
           </div>
+          {ticked.length > 0 && (
+            <div className="group-bulk">
+              <span className="muted">Đang tick {ticked.length} bộ:</span>
+              <button className="btn sm" type="button" disabled={busy} onClick={copyJson}>Sao chép JSON</button>
+              {mineTicked.length > 0 && (
+                <button className="btn sm danger" type="button" disabled={busy} onClick={deleteTicked}>Xoá vĩnh viễn {mineTicked.length} bộ</button>
+              )}
+            </div>
+          )}
+          {copyText && (
+            <textarea className="group-copy" readOnly value={copyText} aria-label="JSON các bộ đã chọn"
+              ref={(el) => { if (el && document.activeElement !== el) { el.focus(); el.select(); } }} />
+          )}
           <div className="actions">
             <button className="btn primary" type="button" disabled={busy} onClick={saveSets}>{busy ? 'Đang lưu…' : 'Lưu danh sách'}</button>
-            <button className="btn" type="button" onClick={() => setEditing(null)}>Huỷ</button>
+            <button className="btn" type="button" onClick={() => { setEditing(null); setCopyText(''); }}>Huỷ</button>
           </div>
         </section>
       ) : (

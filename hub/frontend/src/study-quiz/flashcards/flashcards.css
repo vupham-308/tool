@@ -237,6 +237,8 @@ button.lib-open:hover{background:var(--raised)}
 .group-order{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
 .group-order li{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .group-pick{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto;padding:4px 0}
+.group-bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--text) 3%,transparent);font-size:14px}
+.group-copy{width:100%;min-height:160px;font:12.5px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical}
 .group-setup{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
 .group-setup fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;width:100%}
 .group-limit{display:flex;gap:8px;align-items:center;font-size:14px}
