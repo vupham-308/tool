@@ -36,7 +36,8 @@
   --r-md: 14px;
   --r-sm: 10px;
   --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --max: 1760px;
+  --max: 1120px;      /* content of a tool page (Trang chủ, Thẻ ôn tập, Tiếng Nhật set 1760px) */
+  --bar-max: 1760px;  /* top bar: the same width on every page */
   color-scheme: dark;
 }
 :root[data-theme="light"] {
@@ -84,7 +85,7 @@ body {
 /* ---------- top bar ---------- */
 tb-topbar { display: block; border-bottom: 1px solid var(--line); }
 .tb-bar {
-  max-width: var(--max); margin: 0 auto; height: 68px;
+  max-width: var(--bar-max); margin: 0 auto; height: 68px;
   padding-left: max(32px, env(safe-area-inset-left, 0px));
   padding-right: max(32px, env(safe-area-inset-right, 0px));
   display: flex; align-items: center; gap: 28px;

@@ -1,7 +1,8 @@
 /* Tiếng Nhật: shared colors come from ../shared/toolbox.css, the tool's own color = coral.
    Layout: lesson chips, section tabs (Bài 1–4), then exercise (left) + player and script (right, sticky). */
 
-:root { --accent: var(--coral); --jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; }
+/* Wider than the default (--max 1120px in toolbox.css): three columns need the room */
+:root { --max: 1760px; --accent: var(--coral); --jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; }
 
 .wrap { display: grid; gap: 18px; align-content: start; }
 .wrap > .tb-head { margin-bottom: 4px; }
