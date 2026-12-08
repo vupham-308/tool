@@ -229,7 +229,7 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
     return () => clearInterval(t);
   }, [doing, saveLocal, send]);
 
-  // While doing the test: ← / → previous / next question, 1-9 pick an option of the question on screen
+  // While doing the test: ← / → previous / next question, A–E or 1–9 pick an option of the question on screen
   useEffect(() => {
     if (!doing || !active) return undefined;
     const onKey = (e) => {
@@ -237,6 +237,7 @@ export default function TestView({ set, onTab, studyCards, kind, onFlag, navHead
       if (e.key === 'ArrowRight') { e.preventDefault(); setT((t) => ({ ...t, cur: Math.min(t.qs.length - 1, t.cur + 1) })); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); setT((t) => ({ ...t, cur: Math.max(0, t.cur - 1) })); }
       else if (/^[1-9]$/.test(e.key)) document.querySelectorAll('.test-one .opt')[+e.key - 1]?.click();
+      else if (/^[a-e]$/i.test(e.key)) document.querySelectorAll('.test-one .opt')[e.key.toLowerCase().charCodeAt(0) - 97]?.click();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -693,7 +694,7 @@ function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag, c
             else if (o.id === q.user) cls = ' picked';
             return (
               <button key={o.id} className={'opt' + cls} type="button" disabled={submitted} aria-pressed={o.id === q.user} onClick={() => onAnswer(o.id)}>
-                <span className="k">{'ABCD'[j]}</span><span className="t">{o.text}</span>
+                <span className="k">{String.fromCharCode(65 + j)}</span><span className="t">{o.text}</span>
               </button>
             );
           })}

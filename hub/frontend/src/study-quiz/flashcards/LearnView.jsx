@@ -290,12 +290,13 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     return () => clearTimeout(t);
   }, [active, L, autoNext]);
 
-  // Keys 1–9 pick an option, Enter checks / goes to the next question
+  // Keys A–E or 1–9 pick an option, Enter checks / goes to the next question
   useEffect(() => {
     if (!active || !L) return undefined;
     const onKey = (e) => {
       if (editing || e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
       if (/^[1-9]$/.test(e.key)) choose(+e.key - 1);
+      else if (/^[a-e]$/i.test(e.key)) choose(e.key.toLowerCase().charCodeAt(0) - 97);
       else if ((e.key === 'f' || e.key === 'F') && onFlag && L.queue.length) { const c = byKey(L.queue[0]); if (c) onFlag(c); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
@@ -510,7 +511,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
           {choice && c.multi
             ? <><b className="pick-n">Chọn {c.correct.length} đáp án</b>{!L.answered && L.picks.length > 0 ? ' · đã chọn ' + L.picks.length + '/' + c.correct.length : ''}</>
             : 'Chọn ' + (choice ? 'đáp án' : L.dir === 'k2a' ? 'đáp án' : 'Key') + ' đúng'}
-          {' · phím '}<kbd>1</kbd>–<kbd>{Math.min(9, L.opts.length)}</kbd>
+          {' · phím '}<kbd>A</kbd>–<kbd>{String.fromCharCode(64 + Math.min(5, L.opts.length))}</kbd>
         </p>
         <div className="opts">
           {L.opts.map((o, i) => {
@@ -519,7 +520,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
             else if (picked(o)) cls = ' picked';
             return (
               <button key={o.id} className={'opt' + cls} type="button" disabled={L.answered} aria-pressed={choice && c.multi ? picked(o) : undefined} onClick={() => choose(i)}>
-                <span className="k">{i + 1}</span><span className="t">{o.text}</span>
+                <span className="k">{i < 26 ? String.fromCharCode(65 + i) : i + 1}</span><span className="t">{o.text}</span>
               </button>
             );
           })}

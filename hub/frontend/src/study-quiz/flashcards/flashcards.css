@@ -131,9 +131,9 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 .learn-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .qcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px;display:flex;flex-direction:column;gap:18px}
 .prompt{font-family:var(--f-display);font-size:clamp(20px,3.4vw,28px);font-weight:500;overflow-wrap:anywhere;white-space:pre-wrap}
-.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media (max-width:620px){.opts{grid-template-columns:1fr}}
-.opt{display:flex;align-items:flex-start;gap:12px;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface-2);cursor:pointer;min-height:52px;min-width:0}
+/* Options: one full-width row each, labelled A, B, C, D */
+.opts{display:grid;grid-template-columns:1fr;gap:8px}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface-2);cursor:pointer;min-height:48px;min-width:0}
 .opt:hover:not([disabled]){border-color:var(--accent)}
 .opt .k{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--raised);color:var(--text)}
 .opt .t{min-width:0;overflow-wrap:anywhere;padding-top:1px}
