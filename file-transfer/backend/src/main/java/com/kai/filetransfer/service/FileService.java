@@ -133,8 +133,14 @@ public class FileService {
 
     /**
      * Starts a (multipart) upload. For kind TEMP retentionMinutes is ignored. Returns URLs for the first parts.
+     * batch: optional id shared by files uploaded together (shown as one entry in My file).
      */
     public Started start(Caller c, String name, long size, String contentType, StoredFile.Kind kind, Long retentionMinutes) {
+        return start(c, name, size, contentType, kind, retentionMinutes, null);
+    }
+
+    public Started start(Caller c, String name, long size, String contentType, StoredFile.Kind kind, Long retentionMinutes,
+                         UUID batch) {
         requireEnabled();
         if (size < 0) throw bad("Invalid file size.");
         String fileName = cleanName(name);
@@ -151,6 +157,7 @@ public class FileService {
         StoredFile f = new StoredFile(id, c.id(), c.email(), key, fileName, type, size, kind,
                 kind == StoredFile.Kind.KEEP ? retentionMinutes : null, partSize, partCount, uploadId,
                 newToken(), now, now.plus(UPLOAD_WINDOW));
+        f.setBatchId(batch);
         repo.save(f);
         expiry().schedule(ExpiryScheduler.Kind.FILE, id, f.getExpiresAt());   // abandoned upload: cleaned when the window ends
         List<Integer> first = new ArrayList<>();

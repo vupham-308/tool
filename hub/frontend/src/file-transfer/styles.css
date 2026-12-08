@@ -409,3 +409,30 @@ a.btn { display: inline-block; text-decoration: none; }
 .bar.indeterminate i { width: 35%; animation: bar-slide 1.4s ease-in-out infinite; }
 @keyframes bar-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { .bar.indeterminate i { animation: none; width: 100%; opacity: .5; } }
+
+/* My file: files waiting to be uploaded together */
+.my-pending { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--sunken); }
+.my-pending-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.my-pending-head .count { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text, var(--accent)); margin-left: 4px; }
+.my-pending-head .muted { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.my-pending-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 260px; overflow: auto; }
+.my-pending-item { position: relative; display: grid; gap: 4px; min-width: 0; }
+.my-pending-item img, .my-pending-item .ext { width: 100%; aspect-ratio: 1; border-radius: 8px; border: 1px solid var(--line); object-fit: cover; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent-text, var(--accent)); font-size: 12px; font-weight: 800; letter-spacing: .04em; box-sizing: border-box; }
+.my-pending-item .nm { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-pending-item .rm { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  background: rgba(0, 0, 0, .65); color: #fff; font-size: 11px; line-height: 22px; }
+.my-pending-item .rm:hover { background: var(--bad, #e5484d); }
+.my-pending-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* My file: a group of files uploaded together */
+.my-item.group { grid-template-columns: minmax(0, 1fr) auto; }
+.my-group-grid { grid-column: 1 / -1; list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.my-group-cell { display: grid; gap: 3px; min-width: 0; }
+.my-group-cell .my-thumb { width: 100%; height: auto; aspect-ratio: 1; }
+.my-group-cell .nm { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-group-cell .sz { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); }
+.my-group-cell .sz a { color: var(--muted); display: inline-flex; }
+.my-group-cell .sz a:hover { color: var(--accent-text, var(--accent)); }
+.my-group-cell .sz svg { width: 15px; height: 15px; }
+@media (max-width: 560px) { .my-item.group { grid-template-columns: minmax(0, 1fr); } }

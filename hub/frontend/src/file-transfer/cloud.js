@@ -45,11 +45,12 @@ export class Cloud {
 
   /**
    * Uploads one file. kind: 'TEMP' (deleted after a few minutes) | 'KEEP' (retentionMinutes).
-   * onProgress(bytesUploaded). signal: AbortSignal to cancel. Returns the file info (with shareToken).
+   * onProgress(bytesUploaded). signal: AbortSignal to cancel. batch: id shared by files uploaded together.
+   * Returns the file info (with shareToken).
    */
-  async upload(file, { kind, retentionMinutes, onProgress, signal } = {}) {
+  async upload(file, { kind, retentionMinutes, batch, onProgress, signal } = {}) {
     const started = await this.auth.fetch('api/files', body({
-      name: file.name, size: file.size, type: file.type, kind, retentionMinutes,
+      name: file.name, size: file.size, type: file.type, kind, retentionMinutes, batch: batch || undefined,
     })).then(json);
     const { file: meta, partSize, partCount } = started;
     const urls = new Map(Object.entries(started.urls || {}).map(([k, v]) => [Number(k), v]));

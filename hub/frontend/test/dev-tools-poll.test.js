@@ -129,7 +129,7 @@ test('snippet: valid JS, forbidden headers dropped, warnings, interval floor', (
   assert.equal(origin, 'https://shop.vn');
   assert.match(code, /"authorization": "Bearer t"/);
   assert.doesNotMatch(code, /cookie|sec-ch-ua|user-agent/i);
-  assert.match(code, /const EVERY = 2000;/);
+  assert.match(code, /let EVERY = 2000;/);
   assert.match(code, /ntfy\.sh\/k/);
   assert.match(code, /poll\["don"\]\.stop\(\)/);
   assert.ok(warnings.some((w) => /Cookie/.test(w)) && warnings.some((w) => /tối thiểu/.test(w)) && warnings.some((w) => /Authorization/.test(w)));
@@ -251,7 +251,8 @@ test('custom code is checked for syntax errors', () => {
 /** Runs a script with the given globals; resolves once it says it stopped. */
 async function runWith(code, globals) {
   const logs = [];
-  const g = { console: { log: (...a) => logs.push(a.map((x) => (typeof x === 'object' ? JSON.stringify(x) : x)).join(' ')) }, addEventListener() {}, removeEventListener() {}, ...globals };
+  const g = { console: { log: (...a) => logs.push(a.map((x) => (typeof x === 'object' ? JSON.stringify(x) : x)).join(' ')) }, addEventListener() {}, removeEventListener() {},
+    setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), clearTimeout, ...globals }; // short timers: the script's 60 s cleanup would keep the test alive
   g.window = g;
   new Function(...Object.keys(g), code)(...Object.values(g));
   for (let i = 0; i < 100 && !logs.some((l) => /Đã dừng/.test(l)); i++) await new Promise((ok) => setTimeout(ok, 5));

@@ -54,7 +54,8 @@ function MyFilesBody({ auth, cloud, config }) {
   const [text, setText] = useState('');
   const [retention, setRetention] = useState(DEFAULT);
   const [busy, setBusy] = useState(false);
-  const [uploads, setUploads] = useState([]);
+  const [uploads, setUploads] = useState([]);         // uploads in progress / failed, one entry per batch
+  const [pending, setPending] = useState([]);         // files picked / pasted, not uploaded yet: { key, file, url }
   const [extending, setExtending] = useState(null);   // { key, minutes }
   const [preview, setPreview] = useState(null);       // file being previewed
   const [over, setOver] = useState(false);            // files dragged over the drop zone
@@ -103,34 +104,69 @@ function MyFilesBody({ auth, cloud, config }) {
     }
   };
 
-  const uploadFiles = async (list) => {
-    if (!cloud || !retention) return;
+  // Pasted / dropped / picked files wait here (with a preview) until "Tải lên": then they go up together, as one entry.
+  const addPending = useCallback((list) => {
+    const added = [...list].map((file) => ({
+      key: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
+      file,
+      url: /^image\//.test(file.type) ? URL.createObjectURL(file) : null,
+    }));
+    if (added.length) { setPending((p) => [...p, ...added]); setError(null); }
+  }, []);
+  const dropPending = (key) => setPending((p) => p.filter((x) => {
+    if (x.key === key && x.url) URL.revokeObjectURL(x.url);
+    return x.key !== key;
+  }));
+  const clearPending = () => setPending((p) => { p.forEach((x) => x.url && URL.revokeObjectURL(x.url)); return []; });
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+  useEffect(() => () => pendingRef.current.forEach((x) => x.url && URL.revokeObjectURL(x.url)), []);
+
+  /** Uploads all waiting files in one go (3 at a time). Several files share a batch id: one entry in the list. */
+  const uploadPending = async () => {
+    if (!cloud || !retention || !pending.length) return;
     const minutes = retention;
+    const list = pending.map((p) => p.file);
+    clearPending();
     setRetention(DEFAULT);
     setError(null);
-    for (const file of [...list]) {
-      const entry = { key: `${file.name}-${Date.now()}`, name: file.name, size: file.size, done: 0, status: 'uploading', controller: new AbortController() };
-      setUploads((u) => [entry, ...u]);
-      const update = (patch) => setUploads((u) => u.map((x) => (x.key === entry.key ? { ...x, ...patch } : x)));
-      try {
-        await cloud.upload(file, {
-          kind: 'KEEP', retentionMinutes: minutes, signal: entry.controller.signal,
-          onProgress: (done) => update({ done }),
-        });
-        setUploads((u) => u.filter((x) => x.key !== entry.key));
-        refresh();
-      } catch (e) {
-        update({ status: 'failed', error: e.name === 'AbortError' ? 'Đã huỷ.' : e.message });
+    const batch = list.length > 1 ? newId() : null;
+    const key = batch || 'u' + Date.now();
+    const controller = new AbortController();
+    setUploads((u) => [{ key, batch, status: 'uploading', controller, files: list.map((f) => ({ name: f.name, size: f.size, done: 0 })) }, ...u]);
+    const update = (fn) => setUploads((u) => u.map((x) => (x.key === key ? fn(x) : x)));
+    const setDone = (i, done) => update((x) => ({ ...x, files: x.files.map((f, j) => (j === i ? { ...f, done } : f)) }));
+
+    const failed = [];
+    let next = 0;
+    const worker = async () => {
+      while (next < list.length) {
+        const i = next++;
+        try {
+          await cloud.upload(list[i], {
+            kind: 'KEEP', retentionMinutes: minutes, batch, signal: controller.signal,
+            onProgress: (done) => setDone(i, done),
+          });
+          setDone(i, list[i].size);
+        } catch (e) {
+          failed.push({ file: list[i], error: e.name === 'AbortError' ? 'Đã huỷ.' : e.message });
+        }
       }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, list.length) }, worker));
+    if (!failed.length) setUploads((u) => u.filter((x) => x.key !== key));
+    else {
+      update((x) => ({
+        ...x, status: 'failed', failed: failed.map((f) => f.file),
+        error: failed.length === 1 ? failed[0].error : `${failed.length}/${list.length} file chưa tải lên được. ${failed[0].error}`,
+      }));
     }
+    refresh();
   };
 
-  // Ctrl+V anywhere on the page uploads copied images / files. Plain text pastes are left alone (e.g. into the note box).
-  const uploadRef = useRef(uploadFiles);
-  uploadRef.current = uploadFiles;
-  const pasteReady = useRef(false);
-  pasteReady.current = !!cloud && !!retention;
+  // Ctrl+V anywhere on the page adds copied images / files to the waiting list. Plain text pastes are left alone.
   useEffect(() => {
+    if (!cloud) return undefined;
     const onPaste = (e) => {
       const pasted = [...(e.clipboardData?.files || [])];
       if (!pasted.length) return;
@@ -138,12 +174,11 @@ function MyFilesBody({ auth, cloud, config }) {
       const t = e.target;
       if (t instanceof Element && t.closest('textarea, input, [contenteditable]') && e.clipboardData.types.includes('text/plain')) return;
       e.preventDefault();
-      if (!pasteReady.current) { setError('Chọn thời gian tự xoá trước khi dán ảnh.'); return; }
-      uploadRef.current(namePasted(pasted));
+      addPending(namePasted(pasted));
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, []);
+  }, [cloud, addPending]);
 
   // Button for phones (no Ctrl+V): reads images from the clipboard; the browser may ask for permission first
   const canRead = typeof navigator !== 'undefined' && !!navigator.clipboard?.read;
@@ -155,7 +190,7 @@ function MyFilesBody({ auth, cloud, config }) {
         if (type) found.push(new File([await item.getType(type)], '', { type }));
       }
       if (!found.length) { setError('Bộ nhớ tạm không có ảnh. Hãy copy một ảnh rồi bấm lại.'); return; }
-      uploadFiles(namePasted(found));
+      addPending(namePasted(found));
     } catch (e) {
       setError(e.name === 'NotAllowedError'
         ? 'Trình duyệt chưa cho đọc bộ nhớ tạm. Hãy cho phép, hoặc bấm Ctrl+V trên trang.'
@@ -167,11 +202,28 @@ function MyFilesBody({ auth, cloud, config }) {
     try { await fn(); await refresh(); } catch (e) { setError(e.message); }
   };
 
-  // One list, newest first
+  // One list, newest first. Files uploaded together (same batch) make one entry; while that batch is still going up
+  // from this page, its progress entry stands in for it.
+  const uploadingBatches = new Set(uploads.filter((u) => u.status === 'uploading' && u.batch).map((u) => u.batch));
+  const groups = new Map();
+  const fileItems = [];
+  for (const f of files || []) {
+    if (f.status === 'DELETED') continue;
+    if (!f.batch) { fileItems.push({ kind: 'file', key: 'f' + f.id, at: f.createdAt, f }); continue; }
+    if (uploadingBatches.has(f.batch)) continue;
+    if (!groups.has(f.batch)) groups.set(f.batch, []);
+    groups.get(f.batch).push(f);
+  }
+  for (const [batch, list] of groups) {
+    list.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    if (list.length === 1) fileItems.push({ kind: 'file', key: 'f' + list[0].id, at: list[0].createdAt, f: list[0] });
+    else fileItems.push({ kind: 'group', key: 'g' + batch, at: list[0].createdAt, list });
+  }
   const items = [
     ...(notes || []).map((n) => ({ kind: 'text', key: 'n' + n.id, at: n.createdAt, n })),
-    ...(files || []).filter((f) => f.status !== 'DELETED').map((f) => ({ kind: 'file', key: 'f' + f.id, at: f.createdAt, f })),
+    ...fileItems,
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
+  const pendingBytes = pending.reduce((s, p) => s + p.file.size, 0);
   const loading = notes === null || (cloud && files === null);
 
   return (
@@ -215,11 +267,11 @@ function MyFilesBody({ auth, cloud, config }) {
         {cloud && (
           // Click to pick, or drop files here
           <label
-            className={'drop my-drop' + (over ? ' over' : '') + (retention ? '' : ' off')}
+            className={'drop my-drop' + (over ? ' over' : '')}
             onDragEnter={(e) => { e.preventDefault(); setOver(true); }}
             onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}
-            onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files); }}
+            onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) addPending(e.dataTransfer.files); }}
           >
             <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 16V4" />
@@ -227,14 +279,40 @@ function MyFilesBody({ auth, cloud, config }) {
               <path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
             </svg>
             <span className="my-drop-txt"><strong>Kéo thả file vào đây</strong><span>hoặc bấm để chọn, được nhiều file</span></span>
-            <input ref={inputRef} type="file" multiple disabled={!retention}
-              onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} />
+            <input ref={inputRef} type="file" multiple
+              onChange={(e) => { addPending(e.target.files); e.target.value = ''; }} />
           </label>
         )}
         {cloud && (
           <div className="my-paste">
-            <span className="hint">Hoặc bấm <kbd>Ctrl</kbd>+<kbd>V</kbd> để tải lên ảnh vừa copy</span>
-            {canRead && <button type="button" className="link-btn" disabled={!retention} onClick={pasteFromClipboard}>Dán ảnh từ bộ nhớ</button>}
+            <span className="hint">Hoặc bấm <kbd>Ctrl</kbd>+<kbd>V</kbd> để thêm ảnh vừa copy</span>
+            {canRead && <button type="button" className="link-btn" onClick={pasteFromClipboard}>Dán ảnh từ bộ nhớ</button>}
+          </div>
+        )}
+        {cloud && pending.length > 0 && (
+          <div className="my-pending" aria-label="File chờ tải lên">
+            <div className="my-pending-head">
+              <strong>Chờ tải lên <span className="count">{pending.length}</span></strong>
+              <span className="muted">{fmtBytes(pendingBytes)}</span>
+            </div>
+            <ul className="my-pending-grid">
+              {pending.map((p) => (
+                <li key={p.key} className="my-pending-item" title={p.file.name}>
+                  {p.url
+                    ? <img src={p.url} alt="" />
+                    : <span className="ext">{(p.file.name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase()}</span>}
+                  <span className="nm">{p.file.name}</span>
+                  <button type="button" className="rm" aria-label={`Bỏ ${p.file.name}`} title="Bỏ" onClick={() => dropPending(p.key)}>✕</button>
+                </li>
+              ))}
+            </ul>
+            <div className="my-pending-foot">
+              <button type="button" className="link-btn" onClick={clearPending}>Bỏ hết</button>
+              <button type="button" className="btn small" disabled={!retention} onClick={uploadPending}>
+                Tải lên {pending.length > 1 ? `${pending.length} file` : ''}
+              </button>
+            </div>
+            {!retention && <p className="hint">Chọn thời gian tự xoá để tải lên.</p>}
           </div>
         )}
         {!cloud && <p className="hint">Kho lưu file (Cloudflare R2) chưa được bật trên máy chủ.</p>}
@@ -251,25 +329,36 @@ function MyFilesBody({ auth, cloud, config }) {
         </div>
         {error && <p className="err">{error}</p>}
 
-        {uploads.map((u) => (
-          <article key={u.key} className={'my-item ' + u.status}>
-            <div className="my-thumb icon" aria-hidden="true">{u.status === 'uploading' ? '↑' : '!'}</div>
-            <div className="my-main">
-              <span className="fname" title={u.name}>{u.name}</span>
-              <span className="my-meta">
-                {u.status === 'uploading' ? `Đang tải lên ${Math.floor((u.done / Math.max(1, u.size)) * 100)}% · ` : ''}{fmtBytes(u.size)}
-              </span>
-              {u.status === 'uploading'
-                ? <div className="bar"><i style={{ width: `${(u.done / Math.max(1, u.size)) * 100}%` }} /></div>
-                : <span className="err small">{u.error}</span>}
-            </div>
-            <div className="my-actions-col">
-              {u.status === 'uploading'
-                ? <button type="button" className="btn small ghost" onClick={() => u.controller.abort()}>Huỷ</button>
-                : <button type="button" className="btn small ghost" aria-label="Bỏ" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>Bỏ</button>}
-            </div>
-          </article>
-        ))}
+        {uploads.map((u) => {
+          const size = u.files.reduce((s, f) => s + f.size, 0);
+          const done = u.files.reduce((s, f) => s + Math.min(f.done, f.size), 0);
+          const pct = (done / Math.max(1, size)) * 100;
+          const name = u.files.length === 1 ? u.files[0].name : `${u.files.length} file`;
+          return (
+            <article key={u.key} className={'my-item ' + u.status}>
+              <div className="my-thumb icon" aria-hidden="true">{u.status === 'uploading' ? '↑' : '!'}</div>
+              <div className="my-main">
+                <span className="fname" title={u.files.map((f) => f.name).join('\n')}>{name}</span>
+                <span className="my-meta">
+                  {u.status === 'uploading' ? `Đang tải lên ${Math.floor(pct)}% · ` : ''}{fmtBytes(size)}
+                </span>
+                {u.status === 'uploading'
+                  ? <div className="bar"><i style={{ width: `${pct}%` }} /></div>
+                  : <span className="err small">{u.error}</span>}
+              </div>
+              <div className="my-actions-col">
+                {u.status === 'uploading' && <button type="button" className="btn small ghost" onClick={() => u.controller.abort()}>Huỷ</button>}
+                {u.status !== 'uploading' && u.failed?.length > 0 && (
+                  <button type="button" className="btn small ghost" title="Đưa file chưa tải được về hàng chờ"
+                    onClick={() => { addPending(u.failed); setUploads((x) => x.filter((y) => y.key !== u.key)); }}>Thử lại</button>
+                )}
+                {u.status !== 'uploading' && (
+                  <button type="button" className="btn small ghost" aria-label="Bỏ" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>Bỏ</button>
+                )}
+              </div>
+            </article>
+          );
+        })}
 
         {jobs.map((j) => {
           const active = j.status === 'QUEUED' || j.status === 'RUNNING';
@@ -300,6 +389,14 @@ function MyFilesBody({ auth, cloud, config }) {
         {!loading && !items.length && !uploads.length && !jobs.length && <p className="empty">Chưa lưu gì. Text và file bạn lưu sẽ hiện ở đây trên mọi máy của bạn.</p>}
 
         {items.map((it) => {
+          if (it.kind === 'group') {
+            return (
+              <FileGroup key={it.key} list={it.list} max={max} DEFAULT={DEFAULT} onPreview={setPreview}
+                extending={extending?.key === it.key ? extending : null}
+                setExtending={(m) => setExtending(m === undefined ? null : { key: it.key, minutes: m })}
+                act={act} cloud={cloud} />
+            );
+          }
           const exp = it.kind === 'text' ? it.n.expiresAt : it.f.expiresAt;
           const minutes = it.kind === 'text' ? it.n.retentionMinutes : it.f.retentionMinutes;
           const ready = it.kind === 'file' && it.f.status === 'READY';
@@ -359,6 +456,84 @@ function MyFilesBody({ auth, cloud, config }) {
       </section>
       {preview && <Preview f={preview} onClose={() => setPreview(null)} />}
     </div>
+  );
+}
+
+const newId = () => (crypto.randomUUID ? crypto.randomUUID()
+  : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+
+/**
+ * Downloads several stored files at once. Each goes through a hidden iframe (the download link redirects to R2,
+ * which answers "attachment"), a moment apart so the browser does not drop any; it may ask once to allow
+ * multiple downloads.
+ */
+function downloadAll(list) {
+  list.forEach((f, i) => setTimeout(() => {
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.src = downloadUrl(f.shareToken);
+    document.body.appendChild(frame);
+    setTimeout(() => frame.remove(), 60_000);
+  }, i * 400));
+}
+
+/** Files uploaded together: one entry with all their thumbnails, download all / extend all / delete all. */
+function FileGroup({ list, max, DEFAULT, onPreview, extending, setExtending, act, cloud }) {
+  const ready = list.filter((f) => f.status === 'READY');
+  const size = list.reduce((s, f) => s + f.size, 0);
+  const exp = list.map((f) => f.expiresAt).sort()[0];
+  const minutes = list[0].retentionMinutes;
+  return (
+    <article className="my-item group">
+      <div className="my-main">
+        <span className="fname">{list.length} file</span>
+        <span className="my-meta">{fmtBytes(size)}</span>
+        {ready.length < list.length ? <span className="my-exp">đang tải lên…</span> : <Countdown iso={exp} />}
+      </div>
+      <div className="my-actions-col icons">
+        {ready.length > 0 && (
+          <button type="button" className="btn icon ghost" title={`Tải về cả ${ready.length} file`} aria-label={`Tải về cả ${ready.length} file`}
+            onClick={() => downloadAll(ready)}>
+            <Icon name="download" />
+          </button>
+        )}
+        <button type="button" className={'btn icon ghost' + (extending ? ' on' : '')}
+          title="Gia hạn cả nhóm" aria-label="Gia hạn cả nhóm" aria-expanded={!!extending}
+          onClick={() => setExtending(extending ? undefined : minutes || DEFAULT)}>
+          <Icon name="clock" />
+        </button>
+        <button type="button" className="btn icon ghost danger" title="Xoá cả nhóm" aria-label="Xoá cả nhóm"
+          onClick={() => act(() => Promise.all(list.map((f) => cloud.remove(f.id))))}>
+          <Icon name="trash" />
+        </button>
+      </div>
+      <ul className="my-group-grid">
+        {list.map((f) => {
+          const ok = f.status === 'READY';
+          return (
+            <li key={f.id} className="my-group-cell">
+              <Thumb f={f} onOpen={() => onPreview(f)} />
+              <span className="nm" title={f.name}>{f.name}</span>
+              <span className="sz">
+                {fmtBytes(f.size)}
+                {ok && <a href={downloadUrl(f.shareToken)} title={`Tải ${f.name}`} aria-label={`Tải ${f.name}`}><Icon name="download" /></a>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {extending && (
+        <div className="extend my-extend">
+          <span className="muted">Lưu thêm cả nhóm kể từ bây giờ:</span>
+          <RetentionPicker value={extending.minutes} onChange={(m) => setExtending(m)} maxMinutes={max} />
+          <button type="button" className="btn small" disabled={!extending.minutes}
+            onClick={() => act(async () => {
+              await Promise.all(list.map((f) => cloud.extend(f.id, extending.minutes)));
+              setExtending(undefined);
+            })}>Lưu</button>
+        </div>
+      )}
+    </article>
   );
 }
 

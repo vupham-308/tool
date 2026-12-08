@@ -55,7 +55,7 @@ public class FileController {
     public StartUploadResponse start(@AuthenticationPrincipal Jwt jwt, @RequestBody StartUploadRequest body) {
         if (body.size() == null) throw new ApiException(HttpStatus.BAD_REQUEST, "File size is required.");
         FileService.Started s = files.start(caller(jwt), body.name(), body.size(), body.type(),
-                body.kind() == null ? StoredFile.Kind.KEEP : body.kind(), body.retentionMinutes());
+                body.kind() == null ? StoredFile.Kind.KEEP : body.kind(), body.retentionMinutes(), body.batch());
         return new StartUploadResponse(FileResponse.of(s.file()), s.file().getPartSize(), s.file().getPartCount(), s.firstUrls());
     }
 

@@ -78,6 +78,9 @@ public class StoredFile implements Persistable<UUID> {
     private Instant expiresAt;
     @Column(name = "deleted_at")
     private Instant deletedAt;
+    /** Files uploaded together in one go share this id (My file shows them as one entry); null = alone. */
+    @Column(name = "batch_id")
+    private UUID batchId;
 
     @Transient
     private boolean isNew = true;
@@ -141,6 +144,7 @@ public class StoredFile implements Persistable<UUID> {
     }
 
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
+    public void setBatchId(UUID batchId) { this.batchId = batchId; }
     public void countDownload() { this.downloadCount++; }
 
     @Override
@@ -162,4 +166,5 @@ public class StoredFile implements Persistable<UUID> {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getDeletedAt() { return deletedAt; }
+    public UUID getBatchId() { return batchId; }
 }

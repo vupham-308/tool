@@ -1,0 +1,277 @@
+// Pieces of the "Gọi API lặp" form: condition / value rows, pre-request steps, media options,
+// the element picker, and the profiles / presets / share bar.
+import { useRef, useState } from 'react';
+import Copy from './Copy.jsx';
+import { decodeShare, encodeShare, normalizeConfig, PRESETS, stripSecrets } from './pollConfig.js';
+import { canQuant, MEDIA_TYPES, OPS, parsePicks, PICKS, pickerScript, QUANTS, quantOf, SOURCES } from './pollSnippet.js';
+
+const SRC = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
+const OP_NEEDS_VALUE = Object.fromEntries(OPS.map((o) => [o.id, !!o.value]));
+let nextId = 1;
+export const withId = (c) => ({ ...c, id: nextId++ });
+
+/** Operations on a list of rows inside the config: change(id, patch), remove(id), add(row). */
+export const listOps = (setCfg, key) => ({
+  change: (id, patch) => setCfg((c) => ({ ...c, [key]: c[key].map((r) => (r.id === id ? { ...r, ...patch } : r)) })),
+  remove: (id) => setCfg((c) => ({ ...c, [key]: c[key].filter((r) => r.id !== id) })),
+  add: (row = {}) => setCfg((c) => ({ ...c, [key]: [...c[key], withId({ source: 'json', path: '', pick: 'text', op: 'eq', value: '', ...row })] })),
+});
+
+/** One condition (withOp), recorded value (withLabel) or step variable (withName). */
+export function Row({ c, n, env, withOp, withLabel, withName, onChange, onRemove }) {
+  const set = (patch) => onChange(c.id, patch);
+  const sources = SOURCES.filter((s) => s[env]);
+  const src = SRC[c.source]?.[env] ? c.source : sources[0].id;
+  const pick = c.pick || 'text';
+  const multi = canQuant({ ...c, source: src, pick });
+  const quant = quantOf({ ...c, source: src, pick });
+  return (
+    <div className="cond">
+      <span className="cond-n">{n}</span>
+      {withName && <input type="text" className="cond-label" value={c.name || ''} placeholder="tên biến" aria-label="Tên biến" onChange={(e) => set({ name: e.target.value })} />}
+      {withLabel && <input type="text" className="cond-label" value={c.label || ''} placeholder="tên cột" aria-label="Tên cột" onChange={(e) => set({ label: e.target.value })} />}
+      <select value={src} aria-label="Lấy từ" onChange={(e) => set({ source: e.target.value, ...(e.target.value === 'js' && withOp && c.op === 'eq' && !c.value ? { op: 'truthy' } : {}) })}>
+        {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+      {src === 'js' && (
+        <input type="text" className="cond-expr" spellCheck={false} value={c.expr || ''} placeholder={SRC.js.hint}
+          aria-label="Biểu thức JS" onChange={(e) => set({ expr: e.target.value })} />
+      )}
+      {(src === 'json' || src === 'header' || src === 'el') && (
+        <input type="text" className="cond-path" spellCheck={false} value={c.path || ''} placeholder={SRC[src].hint}
+          aria-label={src === 'el' ? 'CSS selector' : 'Đường dẫn'} onChange={(e) => set({ path: e.target.value })} />
+      )}
+      {src === 'el' && (
+        <select value={pick} aria-label="Lấy gì" onChange={(e) => set({ pick: e.target.value })}>
+          {PICKS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      )}
+      {src === 'el' && pick === 'attr' && (
+        <input type="text" className="cond-attr" spellCheck={false} value={c.attr || ''} placeholder="href, data-id…" aria-label="Tên thuộc tính" onChange={(e) => set({ attr: e.target.value })} />
+      )}
+      {multi && (withOp || src === 'el') && (
+        <select value={quant} aria-label="Bao nhiêu phần tử" onChange={(e) => set({ quant: e.target.value })}>
+          {QUANTS.filter((q) => (src === 'el' || !q.el) && (withOp || q.id === 'one' || q.id === 'any')).map((q) => (
+            <option key={q.id} value={q.id}>{withOp ? q.name : q.id === 'one' ? 'phần tử đầu' : 'tất cả (danh sách)'}</option>
+          ))}
+        </select>
+      )}
+      {withOp && multi && quant === 'atLeast' && (
+        <input type="number" min="1" value={c.quantN || 1} aria-label="N" onChange={(e) => set({ quantN: e.target.value })} />
+      )}
+      {withOp && (
+        <select value={c.op || 'eq'} aria-label="Phép so" onChange={(e) => set({ op: e.target.value })}>
+          {OPS.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      )}
+      {withOp && OP_NEEDS_VALUE[c.op || 'eq'] && (
+        <input type="text" className="cond-val" spellCheck={false} value={c.value ?? ''}
+          placeholder={c.op === 'matches' ? '/mẫu/i' : /Pct$/.test(c.op) ? '%' : 'giá trị'} aria-label="Giá trị" onChange={(e) => set({ value: e.target.value })} />
+      )}
+      <button type="button" className="btn ghost small cond-x" aria-label={'Bỏ dòng ' + n} onClick={() => onRemove(c.id)}>✕</button>
+    </div>
+  );
+}
+
+/** Requests run before the main one; their values become {{name}}. */
+export function StepsEditor({ steps, setCfg }) {
+  const setStep = (id, patch) => setCfg((c) => ({ ...c, steps: c.steps.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
+  const exOps = (step) => ({
+    change: (id, patch) => setStep(step.id, { extracts: step.extracts.map((x) => (x.id === id ? { ...x, ...patch } : x)) }),
+    remove: (id) => setStep(step.id, { extracts: step.extracts.filter((x) => x.id !== id) }),
+  });
+  return (
+    <div className="steps">
+      {steps.map((s, i) => {
+        const ops = exOps(s);
+        return (
+          <div key={s.id} className="step">
+            <div className="toolbar">
+              <b className="small">Bước {i + 1}</b>
+              <input type="text" value={s.name} placeholder="tên, vd. đăng nhập" aria-label="Tên bước" onChange={(e) => setStep(s.id, { name: e.target.value })} />
+              <label className="check"><input type="checkbox" checked={s.each} onChange={(e) => setStep(s.id, { each: e.target.checked })} /> chạy lại mỗi lần</label>
+              <span className="grow" />
+              <button type="button" className="btn ghost small" onClick={() => setCfg((c) => ({ ...c, steps: c.steps.filter((x) => x.id !== s.id) }))}>Bỏ bước</button>
+            </div>
+            <textarea className="code token small-ta" spellCheck={false} value={s.reqText} aria-label={'Request bước ' + (i + 1)}
+              placeholder="cURL / fetch / URL của request chạy trước (vd. lấy token)" onChange={(e) => setStep(s.id, { reqText: e.target.value })} />
+            <div className="conds">
+              {s.extracts.map((x, k) => <Row key={x.id} c={x} n={k + 1} env="api" withName onChange={ops.change} onRemove={ops.remove} />)}
+            </div>
+            <button type="button" className="btn ghost small" onClick={() => setStep(s.id, { extracts: [...s.extracts, withId({ name: '', source: 'json', path: '' })] })}>+ Lấy biến</button>
+          </div>
+        );
+      })}
+      <div className="toolbar">
+        <button type="button" className="btn ghost small" onClick={() => setCfg((c) => ({ ...c, steps: [...c.steps, withId({ name: '', each: false, reqText: '', extracts: [withId({ name: 'token', source: 'json', path: 'token' })] })] }))}>+ Thêm bước chạy trước</button>
+        <span className="muted small">Dùng biến trong URL, header, body: <code>{'{{token}}'}</code>. Request chính trả 401/403 thì tự chạy lại các bước.</span>
+      </div>
+    </div>
+  );
+}
+
+/** Options for saving images / video / audio found on the page (or in the downloaded HTML). */
+export function MediaEditor({ media, set }) {
+  const m = media;
+  const up = (k) => (e) => set({ ...m, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const toggleType = (id) => set({ ...m, types: m.types.includes(id) ? m.types.filter((t) => t !== id) : [...m.types, id] });
+  return (
+    <div className="media-opts">
+      <label className="check"><input type="checkbox" checked={m.on} onChange={up('on')} /> <b>Lưu ảnh, video, âm thanh trên trang</b></label>
+      {m.on && (
+        <>
+          <div className="toolbar">
+            <label className="opt">Khi
+              <select value={m.when} onChange={up('when')}>
+                <option value="match">đạt điều kiện</option>
+                <option value="each">mỗi lần kiểm tra (gom dần)</option>
+              </select>
+            </label>
+            {MEDIA_TYPES.map((t) => <label key={t.id} className="check"><input type="checkbox" checked={m.types.includes(t.id)} onChange={() => toggleType(t.id)} /> {t.name}</label>)}
+          </div>
+          <div className="toolbar">
+            <label className="opt">Vùng chứa <input type="text" className="wide" spellCheck={false} value={m.scope} placeholder="body, .post, article…" onChange={up('scope')} /></label>
+            <label className="opt">chỉ vùng có chữ <input type="text" spellCheck={false} value={m.text} placeholder="/sale|giảm/i" onChange={up('text')} /></label>
+          </div>
+          <div className="toolbar">
+            <label className="opt">Đuôi <input type="text" spellCheck={false} value={m.exts} placeholder="jpg, png, mp4 (trống = mọi)" onChange={up('exts')} /></label>
+            <label className="opt">URL khớp <input type="text" spellCheck={false} value={m.url} placeholder="/cdn\.shop/" onChange={up('url')} /></label>
+            <label className="opt">Tối thiểu <input type="number" min="0" value={m.minW} onChange={up('minW')} /> × <input type="number" min="0" value={m.minH} onChange={up('minH')} /> px</label>
+          </div>
+          <div className="toolbar">
+            <label className="opt">Tên file <input type="text" className="wide" spellCheck={false} value={m.naming} onChange={up('naming')} /></label>
+          </div>
+          <div className="toolbar">
+            <label className="check"><input type="checkbox" checked={m.onlyNew} onChange={up('onlyNew')} /> Chỉ media chưa lưu</label>
+            <label className="check"><input type="checkbox" checked={m.zip} onChange={up('zip')} /> Gom thành 1 file ZIP</label>
+            <label className="opt">Tải cùng lúc <input type="number" min="1" max="8" value={m.conc} onChange={up('conc')} /></label>
+            <label className="opt">Thử lại <input type="number" min="0" max="5" value={m.retries} onChange={up('retries')} /> lần</label>
+          </div>
+          <p className="muted small">
+            Tên file: <code>{'{name} {date} {time} {n} {i} {alt} {file} {ext} {host} {kind}'}</code>. Lấy được ảnh lazy-load (<code>data-src</code>, <code>srcset</code> bản nét nhất).
+            Media bị CDN chặn CORS và video stream (<code>.m3u8</code>, <code>blob:</code>) không tải thẳng được: script ghi link vào file <code>.txt</code> kèm theo.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The picker script to paste on the target page, and the box to paste what it copied. */
+export function PickerPanel({ onPicks }) {
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState(null);
+  const code = pickerScript();
+  const apply = () => {
+    try {
+      const { items } = parsePicks(text);
+      if (!items.length) throw new Error('Chưa chọn element nào');
+      onPicks(items);
+      setMsg({ ok: true, text: `Đã thêm ${items.length} mục.` });
+      setText('');
+    } catch (e) { setMsg({ ok: false, text: e.message }); }
+  };
+  return (
+    <details className="fixes picker">
+      <summary>Chọn element bằng chuột trên trang đích (không cần tự viết selector)</summary>
+      <div className="trial-body">
+        <ol className="poll-steps small">
+          <li>Chép script chọn element <Copy text={code} label="Chép script chọn" /> rồi dán vào Console của trang đích.</li>
+          <li>Rê chuột để xem, bấm vào phần tử cần dùng (<kbd>↑</kbd> chọn khối cha, <kbd>Esc</kbd> thoát). Chọn vai trò: điều kiện, ghi lại, bấm, vùng media.</li>
+          <li>Bấm <b>Chép cho tool</b> trên trang đó rồi dán vào ô dưới.</li>
+        </ol>
+        <textarea className="code token small-ta" spellCheck={false} value={text} onChange={(e) => { setText(e.target.value); setMsg(null); }}
+          aria-label="Kết quả chọn" placeholder='Kết quả chọn ({"hdnPick":1,…})' />
+        <div className="toolbar">
+          <button type="button" className="btn small" disabled={!text.trim()} onClick={apply}>Thêm vào cấu hình</button>
+          {msg && <span className={'small ' + (msg.ok ? 'muted' : 'bad-text')}>{msg.text}</span>}
+        </div>
+      </div>
+    </details>
+  );
+}
+
+const PROFILES = 'dev-tools.poll.profiles';
+const loadProfiles = () => { try { return JSON.parse(localStorage.getItem(PROFILES) || '{}') || {}; } catch { return {}; } };
+
+/** Presets, named profiles (this browser), JSON export / import, share link. */
+export function ProfileBar({ cfg, reqText, webhookUrl, onLoad }) {
+  const [profiles, setProfiles] = useState(loadProfiles);
+  const [sel, setSel] = useState('');
+  const [withSecrets, setWithSecrets] = useState(false);
+  const [msg, setMsg] = useState('');
+  const file = useRef(null);
+  const say = (t) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
+  const strip = (c) => JSON.parse(JSON.stringify(c, (k, v) => (k === 'id' ? undefined : v)));
+  const store = (p) => { setProfiles(p); try { localStorage.setItem(PROFILES, JSON.stringify(p)); } catch { say('Không lưu được (bộ nhớ đầy)'); } };
+  const snapshot = () => {
+    const c = strip(cfg);
+    return withSecrets ? { config: c, reqText, webhookUrl } : { config: stripSecrets(c) };
+  };
+  const save = () => {
+    const name = (prompt('Tên cấu hình', sel || cfg.name) || '').trim();
+    if (!name) return;
+    store({ ...profiles, [name]: { ...snapshot(), savedAt: new Date().toISOString() } });
+    setSel(name);
+    say('Đã lưu "' + name + '"' + (withSecrets ? ' (kèm request, webhook)' : ''));
+  };
+  const load = (name) => {
+    setSel(name);
+    const p = profiles[name];
+    if (p) { onLoad(normalizeConfig(p.config), p.reqText, p.webhookUrl); say('Đã mở "' + name + '"'); }
+  };
+  const remove = () => {
+    if (!sel || !confirm('Xoá cấu hình "' + sel + '"?')) return;
+    const { [sel]: _, ...rest } = profiles;
+    store(rest);
+    setSel('');
+  };
+  const exportFile = () => {
+    const blob = new Blob([JSON.stringify({ hdnPollConfig: 1, ...snapshot() }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'poll-' + (cfg.name || 'config') + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+  const importFile = async (f) => {
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data?.hdnPollConfig) throw new Error('Không phải file cấu hình của tool');
+      onLoad(normalizeConfig(data.config), data.reqText, data.webhookUrl);
+      say('Đã nhập ' + f.name);
+    } catch (e) { say(e.message); }
+  };
+  const shareLink = location.origin + location.pathname + '#poll=' + encodeShare(strip(cfg));
+  return (
+    <div className="profile-bar">
+      <label className="opt">Mẫu
+        <select value="" onChange={(e) => e.target.value && onLoad(null, undefined, undefined, e.target.value)}>
+          <option value="">Chọn mẫu dựng sẵn…</option>
+          {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.desc}</option>)}
+        </select>
+      </label>
+      <label className="opt">Đã lưu
+        <select value={sel} onChange={(e) => load(e.target.value)}>
+          <option value="">{Object.keys(profiles).length ? 'Mở cấu hình…' : '(chưa có)'}</option>
+          {Object.keys(profiles).sort().map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <button type="button" className="btn ghost small" onClick={save}>Lưu</button>
+      {sel && <button type="button" className="btn ghost small" onClick={remove}>Xoá</button>}
+      <button type="button" className="btn ghost small" onClick={exportFile}>Xuất file</button>
+      <button type="button" className="btn ghost small" onClick={() => file.current?.click()}>Nhập file</button>
+      <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { if (e.target.files[0]) importFile(e.target.files[0]); e.target.value = ''; }} />
+      <Copy text={shareLink} label="Chép link chia sẻ" />
+      <label className="check small"><input type="checkbox" checked={withSecrets} onChange={(e) => setWithSecrets(e.target.checked)} /> Lưu / xuất kèm request + webhook</label>
+      {msg && <span className="muted small">{msg}</span>}
+    </div>
+  );
+}
+
+/** Config from a "#poll=…" link, or null. */
+export function configFromHash() {
+  const m = location.hash.match(/[#&]poll=([\w-]+)/);
+  if (!m) return null;
+  try { return decodeShare(m[1]); } catch { return null; }
+}

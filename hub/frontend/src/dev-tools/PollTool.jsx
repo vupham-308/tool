@@ -1,30 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
 import Copy from './Copy.jsx';
+import { CONFIG_DEFAULTS, normalizeConfig, optsFromConfig, presetConfig, stripSecrets } from './pollConfig.js';
+import { configFromHash, listOps, MediaEditor, PickerPanel, ProfileBar, Row, StepsEditor, withId } from './PollParts.jsx';
 import {
-  buildSnippet, compileConditions, evaluate, matchPattern, MIN_INTERVAL, OPS, parseRequest, PICKS, responseOf, safeName, SAVES,
-  SOURCES, splitHeaders, WEBHOOKS,
+  buildSnippet, compileConditions, evaluate, matchPattern, MIN_INTERVAL, parseRequest, responseOf, safeName, SAVES, splitHeaders, WEBHOOKS,
 } from './pollSnippet.js';
 
-// Saved between visits: everything except the request (may hold tokens / cookies) and the webhook URL (holds a secret).
+// The form is saved between visits without secrets: request texts (tokens / cookies) and the webhook URL stay out.
 const STORE = 'dev-tools.poll';
-const OP_NEEDS_VALUE = Object.fromEntries(OPS.map((o) => [o.id, !!o.value]));
-const SRC = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
-let nextId = 1;
-const newRow = (c = {}) => ({ id: nextId++, source: 'json', path: '', pick: 'text', attr: '', op: 'eq', value: '', expr: '', label: '', ...c });
 
-const DEFAULTS = {
-  target: 'api', name: 'api', every: 10, jitter: 0, timeout: 0, maxRuns: 0, mode: 'all', onMatch: 'stop',
-  watchDom: true, background: true, output: 'console', match: '', minify: false,
-  desktop: true, sound: true, title: true, webhookKind: '', click: '', save: '',
-  keepLog: false, logFormat: 'csv', autoSave: true, onEach: '', onMatchCode: '',
-  conds: [{ source: 'json', path: 'status', op: 'eq', value: 'DONE' }],
-  records: [],
-};
-function load() {
-  let s = DEFAULTS;
-  try { s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch { /* default */ }
-  const rows = (x) => (Array.isArray(x) ? x : []).map((c) => newRow(c));
-  return { ...s, conds: rows(s.conds), records: rows(s.records) };
+const addIds = (c) => ({
+  ...c,
+  conds: c.conds.map(withId),
+  records: c.records.map(withId),
+  steps: c.steps.map((s) => withId({ ...s, extracts: s.extracts.map(withId) })),
+});
+const noIds = (c) => JSON.parse(JSON.stringify(c, (k, v) => (k === 'id' ? undefined : v)));
+
+function initial() {
+  const shared = configFromHash();
+  if (shared) { history.replaceState(null, '', '#poll'); return { cfg: addIds(shared), shared: true }; }
+  try { return { cfg: addIds(normalizeConfig(JSON.parse(localStorage.getItem(STORE) || 'null') || CONFIG_DEFAULTS)) }; } catch { return { cfg: addIds(normalizeConfig()) }; }
 }
 
 const show = (v) => {
@@ -33,86 +29,80 @@ const show = (v) => {
   return s.length > 120 ? s.slice(0, 119) + '…' : s;
 };
 
-/** One condition (withOp) or one recorded value (withLabel). */
-function Row({ c, n, target, withOp, withLabel, onChange, onRemove }) {
-  const set = (patch) => onChange(c.id, patch);
-  const sources = SOURCES.filter((s) => s[target]);
-  const src = SRC[c.source] && SRC[c.source][target] ? c.source : sources[0].id;
-  return (
-    <div className="cond">
-      <span className="cond-n">{n}</span>
-      {withLabel && <input type="text" className="cond-label" value={c.label} placeholder="tên cột" aria-label="Tên cột" onChange={(e) => set({ label: e.target.value })} />}
-      <select value={src} aria-label="Lấy từ" onChange={(e) => set({ source: e.target.value, ...(e.target.value === 'js' && c.op === 'eq' && !c.value ? { op: 'truthy' } : {}) })}>
-        {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>
-      {src === 'js' && (
-        <input type="text" className="cond-expr" spellCheck={false} value={c.expr} placeholder={SRC.js.hint}
-          aria-label="Biểu thức JS" onChange={(e) => set({ expr: e.target.value })} />
-      )}
-      {(src === 'json' || src === 'header' || src === 'el') && (
-        <input type="text" className="cond-path" spellCheck={false} value={c.path} placeholder={SRC[src].hint}
-          aria-label={src === 'el' ? 'CSS selector' : 'Đường dẫn'} onChange={(e) => set({ path: e.target.value })} />
-      )}
-      {src === 'el' && (
-        <select value={c.pick} aria-label="Lấy gì" onChange={(e) => set({ pick: e.target.value })}>
-          {PICKS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      )}
-      {src === 'el' && c.pick === 'attr' && (
-        <input type="text" className="cond-attr" spellCheck={false} value={c.attr} placeholder="href, data-id…" aria-label="Tên thuộc tính"
-          onChange={(e) => set({ attr: e.target.value })} />
-      )}
-      {withOp && (
-        <select value={c.op} aria-label="Phép so" onChange={(e) => set({ op: e.target.value })}>
-          {OPS.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-        </select>
-      )}
-      {withOp && OP_NEEDS_VALUE[c.op] && (
-        <input type="text" className="cond-val" spellCheck={false} value={c.value}
-          placeholder={c.op === 'matches' ? '/mẫu/i' : 'giá trị'} aria-label="Giá trị" onChange={(e) => set({ value: e.target.value })} />
-      )}
-      <button type="button" className="btn ghost small cond-x" aria-label={'Bỏ dòng ' + n} onClick={() => onRemove(c.id)}>✕</button>
-    </div>
-  );
-}
-
-function useRows(initial, onTouch) {
-  const [rows, setRows] = useState(initial);
-  return [rows, {
-    change: (id, patch) => { setRows((rs) => rs.map((c) => (c.id === id ? { ...c, ...patch } : c))); onTouch(); },
-    remove: (id) => { setRows((rs) => rs.filter((c) => c.id !== id)); onTouch(); },
-    add: (c) => { setRows((rs) => [...rs, newRow(c)]); onTouch(); },
-    map: (fn) => setRows((rs) => rs.map(fn)),
-  }];
-}
-
 export default function PollTool() {
-  const [init] = useState(load);
-  const [o, setO] = useState(() => { const { conds, records, ...rest } = init; return rest; });
-  const set = (k) => (e) => setO((s) => ({ ...s, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e }));
+  const [init] = useState(initial);
+  const [cfg, setCfg] = useState(init.cfg);
   const [reqText, setReqText] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
-  const [trial, setTrial] = useState(null);
-  const touch = () => setTrial(null);
-  const [conds, condOps] = useRows(init.conds, touch);
-  const [records, recOps] = useRows(init.records, touch);
   const [sample, setSample] = useState('');
   const [sampleStatus, setSampleStatus] = useState(200);
-  const api = o.target === 'api';
-  // Sources the page mode cannot read (JSON, status, header) become an element when switching to it
-  const pickTarget = (t) => {
-    set('target')(t);
-    touch();
-    if (t === 'page') { const fix = (c) => (SRC[c.source]?.page ? c : { ...c, source: 'el', path: '' }); condOps.map(fix); recOps.map(fix); }
+  const [trial, setTrial] = useState(null);
+  const [note, setNote] = useState(init.shared ? 'Đã mở cấu hình từ link chia sẻ (link không kèm request và webhook).' : '');
+  const api = cfg.target === 'api';
+  const node = cfg.output === 'node';
+  const env = api ? 'api' : 'page';
+
+  const set = (k) => (e) => {
+    const v = e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? e.target.value : e.target.value) : e;
+    setCfg((c) => ({ ...c, [k]: v }));
+    setTrial(null);
   };
+  const num = (k) => (e) => setCfg((c) => ({ ...c, [k]: e.target.value === '' ? '' : Number(e.target.value) }));
+  const conds = listOps(setCfg, 'conds');
+  const records = listOps(setCfg, 'records');
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      const strip = (rs) => rs.map(({ id, ...c }) => c);
-      try { localStorage.setItem(STORE, JSON.stringify({ ...o, conds: strip(conds), records: strip(records) })); } catch { /* full */ }
-    }, 400);
+    const t = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(stripSecrets(noIds(cfg)))); } catch { /* full */ } }, 400);
     return () => clearTimeout(t);
-  }, [o, conds, records]);
+  }, [cfg]);
+
+  // Sources the page mode cannot read (JSON, status, header) become an element when switching to it
+  const pickTarget = (t) => {
+    setTrial(null);
+    setCfg((c) => {
+      const fix = (r) => (t === 'page' && !['el', 'text', 'js'].includes(r.source) ? { ...r, source: 'el', path: '' } : r);
+      return { ...c, target: t, output: t === 'page' && c.output === 'node' ? 'console' : c.output, conds: c.conds.map(fix), records: c.records.map(fix) };
+    });
+  };
+
+  const onLoad = (config, req, hook, presetId) => {
+    if (presetId) {
+      const p = presetConfig(presetId);
+      setCfg(addIds({ ...p, output: cfg.output === 'node' && p.target === 'page' ? 'console' : cfg.output }));
+      setNote('Đã áp dụng mẫu: sửa selector / đường dẫn cho đúng trang của bạn.');
+    } else {
+      setCfg(addIds(config));
+      if (req !== undefined) setReqText(req || '');
+      if (hook !== undefined) setWebhookUrl(hook || '');
+      setNote('');
+    }
+    setTrial(null);
+  };
+
+  const onPicks = (items) => {
+    setCfg((c) => {
+      let next = { ...c };
+      if (next.target === 'api' && !reqText.trim()) next.target = 'page';
+      for (const it of items) {
+        const isNum = typeof it.number === 'number' && Number.isFinite(it.number);
+        const quant = it.many ? 'any' : undefined;
+        if (it.role === 'cond') {
+          next.conds = [...next.conds, withId(isNum
+            ? { source: 'el', path: it.selector, pick: 'number', op: 'lt', value: String(it.number), quant }
+            : { source: 'el', path: it.selector, pick: 'text', op: it.text ? 'ne' : 'exists', value: it.text || '', quant })];
+        } else if (it.role === 'record') {
+          next.records = [...next.records, withId({ label: (it.text || it.tag).slice(0, 24), source: 'el', path: it.selector, pick: isNum ? 'number' : 'text', quant })];
+        } else if (it.role === 'click') {
+          next.click = it.selector;
+        } else if (it.role === 'media') {
+          const kind = { img: 'img', picture: 'img', video: 'video', audio: 'audio' }[it.tag];
+          next.media = { ...next.media, on: true, scope: it.selector, types: kind ? [...new Set([...next.media.types, kind])] : next.media.types };
+        }
+      }
+      return next;
+    });
+    setTrial(null);
+  };
 
   const parsed = useMemo(() => {
     if (!api || !reqText.trim()) return null;
@@ -121,110 +111,122 @@ export default function PollTool() {
 
   const out = useMemo(() => {
     if (api && !parsed?.req) return null;
-    try {
-      return buildSnippet({
-        target: o.target, request: parsed?.req, name: o.name, every: o.every, jitter: o.jitter, timeout: o.timeout, maxRuns: o.maxRuns,
-        mode: o.mode, onMatch: o.onMatch, watchDom: o.watchDom, background: o.background, conditions: conds, records,
-        actions: {
-          desktop: o.desktop, sound: o.sound, title: o.title, webhook: { kind: o.webhookKind, url: webhookUrl }, click: o.click, save: o.save,
-          keepLog: o.keepLog, logFormat: o.logFormat, autoSave: o.autoSave, onEach: o.onEach, onMatch: o.onMatchCode,
-        },
-        output: o.output, match: o.match, minify: o.minify,
-      });
-    } catch (e) { return { error: e.message }; }
-  }, [api, parsed, o, conds, records, webhookUrl]);
+    try { return buildSnippet(optsFromConfig(cfg, reqText, webhookUrl)); } catch (e) { return { error: e.message }; }
+  }, [api, parsed, cfg, reqText, webhookUrl]);
 
   const runTrial = () => {
     try {
-      const compiled = compileConditions(conds, records, o.target);
+      const compiled = compileConditions(cfg.conds, cfg.records, env);
       let r = responseOf(sample, Number(sampleStatus) || 200);
-      if (!api) { const doc = r.doc; r = { doc, text: doc?.body?.textContent ?? sample, json: undefined, headers: {} }; }
-      setTrial(evaluate(compiled, [r], o.mode)[0]);
+      if (!api) { const doc = r.doc; r = { doc, text: doc?.body?.textContent ?? sample, json: undefined, headers: {}, vars: {} }; }
+      setTrial(evaluate(compiled, [r], cfg.mode, 1)[0]);
     } catch (e) { setTrial({ error: e.message }); }
   };
 
-  const wh = WEBHOOKS.find((w) => w.id === o.webhookKind) || WEBHOOKS[0];
+  const saveFile = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([out.code], { type: 'text/javascript' }));
+    a.download = out.file;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+
+  const wh = WEBHOOKS.find((w) => w.id === cfg.webhookKind) || WEBHOOKS[0];
   const headerInfo = parsed?.req ? splitHeaders(parsed.req.headers) : null;
-  const cleanName = safeName(o.name);
+  const cleanName = safeName(cfg.name);
   const matchPh = api ? matchPattern(parsed?.req?.url) || 'https://shop.vn/*' : 'https://shop.vn/san-pham/*';
+  const ctl = `poll["${cleanName}"]`;
 
   return (
     <div className="poll">
+      <ProfileBar cfg={cfg} reqText={reqText} webhookUrl={webhookUrl} onLoad={onLoad} />
+      {note && <p className="status ok poll-note">{note} <button type="button" className="linkish" onClick={() => setNote('')}>Ẩn</button></p>}
+
       <div className="toolbar">
         <div className="seg" role="radiogroup" aria-label="Theo dõi gì">
           <button type="button" role="radio" aria-checked={api} onClick={() => pickTarget('api')}>Gọi API / tải trang</button>
           <button type="button" role="radio" aria-checked={!api} onClick={() => pickTarget('page')}>Trang đang mở</button>
         </div>
         <span className="muted small">{api
-          ? 'Script gọi một request theo nhịp rồi đọc JSON, HTML (element) hoặc header trả về.'
-          : 'Script đọc thẳng element trên trang bạn dán nó vào: giá, tình trạng, số lượng…'}</span>
+          ? 'Script gọi request theo nhịp rồi đọc JSON, HTML (element) hoặc header trả về.'
+          : 'Script đọc thẳng element trên trang bạn chạy nó: giá, tình trạng, số lượng, ảnh…'}</span>
       </div>
 
       <div className="poll-split">
         <div className="poll-form">
-          {api ? (
-            <section className="pane">
-              <div className="pane-head">
-                <h2>1. Request</h2><span className="grow" />
-                {reqText && <button type="button" className="btn ghost small" onClick={() => setReqText('')}>Xoá</button>}
-              </div>
-              <textarea className="code token" spellCheck={false} value={reqText} onChange={(e) => setReqText(e.target.value)}
-                aria-label="Request" placeholder={'Trong tab Network (F12): chuột phải vào request → Copy → Copy as cURL (bash hoặc cmd) hoặc Copy as fetch, rồi dán vào đây.\nCũng có thể dán một URL (kể cả trang HTML để đọc element).'} />
-              {parsed?.error && <p className="status bad">{parsed.error}</p>}
-              {parsed?.req && (
-                <p className="muted small poll-req">
-                  <b className={'meth m-' + parsed.req.method.toLowerCase()}>{parsed.req.method}</b> <code>{parsed.req.url}</code>
-                  {' · '}{headerInfo.kept.length} header{parsed.req.body ? ' · có body' : ''}
-                </p>
-              )}
-              <p className="muted small">Có thể chèn <code>{'{{n}}'}</code> (lần thứ mấy), <code>{'{{ts}}'}</code>, <code>{'{{now}}'}</code>, <code>{'{{date}}'}</code>, <code>{'{{rand}}'}</code> vào URL hoặc body. Trang này không gửi gì lên máy chủ; request và webhook không được lưu lại.</p>
-            </section>
-          ) : (
-            <section className="pane">
-              <h2>1. Trang</h2>
-              <p className="muted small">Mở trang cần theo dõi, chuột phải vào phần tử → <b>Inspect</b> → chuột phải dòng HTML → <b>Copy → Copy selector</b> để lấy CSS selector.</p>
-              <label className="check"><input type="checkbox" checked={o.watchDom} onChange={set('watchDom')} /> Kiểm tra ngay khi trang thay đổi (MutationObserver), ngoài nhịp hẹn giờ</label>
-            </section>
-          )}
+          <section className="pane">
+            {api ? (
+              <>
+                <div className="pane-head">
+                  <h2>1. Request</h2><span className="grow" />
+                  {reqText && <button type="button" className="btn ghost small" onClick={() => setReqText('')}>Xoá</button>}
+                </div>
+                <textarea className="code token" spellCheck={false} value={reqText} onChange={(e) => setReqText(e.target.value)} aria-label="Request"
+                  placeholder={'Trong tab Network (F12): chuột phải vào request → Copy → Copy as cURL (bash hoặc cmd) hoặc Copy as fetch, rồi dán vào đây.\nCũng có thể dán một URL (kể cả trang HTML để đọc element).'} />
+                {parsed?.error && <p className="status bad">{parsed.error}</p>}
+                {parsed?.req && (
+                  <p className="muted small poll-req">
+                    <b className={'meth m-' + parsed.req.method.toLowerCase()}>{parsed.req.method}</b> <code>{parsed.req.url}</code>
+                    {' · '}{headerInfo.kept.length} header{parsed.req.body ? ' · có body' : ''}
+                  </p>
+                )}
+                <p className="muted small">Biến dùng trong URL / header / body: <code>{'{{n}}'}</code> lần thứ mấy, <code>{'{{ts}}'}</code>, <code>{'{{now}}'}</code>, <code>{'{{date}}'}</code>, <code>{'{{rand}}'}</code> và biến lấy từ các bước chạy trước.</p>
+                <details className="fixes" open={cfg.steps.length > 0}>
+                  <summary>Request chạy trước (đăng nhập, lấy token, lấy id…) {cfg.steps.length > 0 && `· ${cfg.steps.length} bước`}</summary>
+                  <StepsEditor steps={cfg.steps} setCfg={setCfg} />
+                </details>
+              </>
+            ) : (
+              <>
+                <h2>1. Trang</h2>
+                <label className="check"><input type="checkbox" checked={cfg.watchDom} onChange={set('watchDom')} /> Kiểm tra ngay khi trang thay đổi (MutationObserver), ngoài nhịp hẹn giờ</label>
+              </>
+            )}
+            {!node && <PickerPanel onPicks={onPicks} />}
+          </section>
 
           <section className="pane">
             <div className="pane-head">
               <h2>2. Điều kiện</h2><span className="grow" />
-              {conds.length > 1 && (
+              {cfg.conds.length > 1 && (
                 <div className="seg" role="radiogroup" aria-label="Cách kết hợp">
-                  <button type="button" role="radio" aria-checked={o.mode === 'all'} onClick={() => set('mode')('all')}>Đạt tất cả</button>
-                  <button type="button" role="radio" aria-checked={o.mode === 'any'} onClick={() => set('mode')('any')}>Đạt một</button>
+                  <button type="button" role="radio" aria-checked={cfg.mode === 'all'} onClick={() => set('mode')('all')}>Đạt tất cả</button>
+                  <button type="button" role="radio" aria-checked={cfg.mode === 'any'} onClick={() => set('mode')('any')}>Đạt một</button>
                 </div>
               )}
             </div>
             <div className="conds">
-              {conds.map((c, i) => <Row key={c.id} c={c} n={i + 1} target={o.target} withOp onChange={condOps.change} onRemove={condOps.remove} />)}
+              {cfg.conds.map((c, i) => <Row key={c.id} c={c} n={i + 1} env={node ? 'node' : env} withOp onChange={conds.change} onRemove={conds.remove} />)}
             </div>
             <div className="toolbar">
-              <button type="button" className="btn ghost small" onClick={() => condOps.add(api ? {} : { source: 'el' })}>+ Thêm điều kiện</button>
-              <span className="muted small">Giá trị <code>42</code>, <code>true</code>, <code>null</code> là số / logic, chữ khác là chuỗi; <code>"42"</code> vẫn bằng <code>42</code>. "Số trong chữ" đọc được <code>1.299.000 ₫</code>.</span>
+              <button type="button" className="btn ghost small" onClick={() => conds.add(api ? {} : { source: 'el' })}>+ Thêm điều kiện</button>
+              <label className="opt">Phải đạt <input type="number" min="1" max="100" value={cfg.streak} onChange={num('streak')} /> lần liền mới báo</label>
             </div>
+            <p className="muted small">
+              <code>items[*].stock</code> xét mọi phần tử; selector khớp nhiều element cũng chọn được "có ít nhất 1 / tất cả / không cái nào / ít nhất N".
+              Giá trị <code>42</code>, <code>true</code>, <code>null</code> là số / logic; "số trong chữ" đọc được <code>1.299.000 ₫</code>; "% so với lần đầu" so với giá trị lúc bắt đầu.
+            </p>
 
             <details className="fixes trial">
               <summary>Thử với {api ? 'một response mẫu' : 'HTML mẫu của trang'}</summary>
               <div className="trial-body">
-                <textarea className="code token" spellCheck={false} value={sample} onChange={(e) => { setSample(e.target.value); touch(); }}
+                <textarea className="code token" spellCheck={false} value={sample} onChange={(e) => { setSample(e.target.value); setTrial(null); }}
                   aria-label="Dữ liệu mẫu" placeholder={api ? 'Dán nội dung response (JSON hoặc HTML) từ tab Network → Response' : 'Dán HTML của phần trang (Inspect → chuột phải → Copy → Copy outerHTML)'} />
                 <div className="toolbar">
-                  {api && <label className="opt">HTTP status <input type="number" min="100" max="599" value={sampleStatus} onChange={(e) => { setSampleStatus(e.target.value); touch(); }} /></label>}
-                  <button type="button" className="btn small" onClick={runTrial} disabled={!conds.length && !records.length}>Thử</button>
+                  {api && <label className="opt">HTTP status <input type="number" min="100" max="599" value={sampleStatus} onChange={(e) => { setSampleStatus(e.target.value); setTrial(null); }} /></label>}
+                  <button type="button" className="btn small" onClick={runTrial} disabled={!cfg.conds.length && !cfg.records.length}>Thử</button>
                 </div>
                 {trial?.error && <p className="status bad">{trial.error}</p>}
                 {trial?.results && (
                   <div className={'status ' + (trial.matched ? 'ok' : 'warn')}>
-                    <b>{trial.matched ? '✅ Đạt, script sẽ báo' : 'Chưa đạt'}</b>
+                    <b>{trial.matched ? '✅ Đạt' + (cfg.streak > 1 ? ` (script cần ${cfg.streak} lần liền)` : ', script sẽ báo') : 'Chưa đạt'}</b>
                     <ul className="trial-list">
                       {trial.results.map((r, i) => (
                         <li key={i}>{r.pass ? '✓' : '✗'} <code>{r.label}</code> → {r.error ? <span className="bad-text">lỗi: {r.error}</span> : <code>{show(r.value)}</code>}</li>
                       ))}
                       {Object.entries(trial.values).map(([k, v]) => <li key={'v' + k}>• <code>{k}</code> → <code>{show(v)}</code></li>)}
                     </ul>
-                    {conds.some((c) => c.op === 'changed') && <p className="muted small">"Đổi so với lần trước" luôn chưa đạt ở lần đầu.</p>}
+                    {cfg.conds.some((c) => /^(changed|inc|dec)$/.test(c.op)) && <p className="muted small">Phép so với lần trước luôn chưa đạt ở lần đầu.</p>}
                   </div>
                 )}
               </div>
@@ -232,108 +234,129 @@ export default function PollTool() {
           </section>
 
           <section className="pane">
-            <div className="pane-head"><h2>3. Ghi lại thêm</h2><span className="muted small">giá trị in ra mỗi lần, đưa vào thông báo và nhật ký</span></div>
-            {records.length > 0 && (
+            <div className="pane-head"><h2>3. Ghi lại thêm</h2><span className="muted small">in ra mỗi lần, vào bảng nổi, thông báo và nhật ký</span></div>
+            {cfg.records.length > 0 && (
               <div className="conds">
-                {records.map((c, i) => <Row key={c.id} c={c} n={i + 1} target={o.target} withLabel onChange={recOps.change} onRemove={recOps.remove} />)}
+                {cfg.records.map((c, i) => <Row key={c.id} c={c} n={i + 1} env={node ? 'node' : env} withLabel onChange={records.change} onRemove={records.remove} />)}
               </div>
             )}
-            <div className="toolbar">
-              <button type="button" className="btn ghost small" onClick={() => recOps.add(api ? {} : { source: 'el' })}>+ Thêm giá trị</button>
-            </div>
+            <div className="toolbar"><button type="button" className="btn ghost small" onClick={() => records.add(api ? {} : { source: 'el' })}>+ Thêm giá trị</button></div>
           </section>
 
           <section className="pane">
             <h2>4. Khi đạt điều kiện</h2>
             <div className="toolbar">
               <label className="opt">Sau đó
-                <select value={o.onMatch} onChange={set('onMatch')}>
+                <select value={cfg.onMatch} onChange={set('onMatch')}>
                   <option value="stop">dừng lại</option>
                   <option value="continue">chạy tiếp (báo lại khi đạt lần sau)</option>
                 </select>
               </label>
+              {cfg.onMatch === 'continue' && <label className="opt">Giãn cách báo <input type="number" min="0" value={cfg.cooldown} onChange={num('cooldown')} /> giây</label>}
             </div>
             <div className="toolbar">
-              <label className="check"><input type="checkbox" checked={o.desktop} onChange={set('desktop')} /> Thông báo màn hình</label>
-              <label className="check"><input type="checkbox" checked={o.sound} onChange={set('sound')} /> Tiếng bíp</label>
-              <label className="check"><input type="checkbox" checked={o.title} onChange={set('title')} /> Nháy tiêu đề tab</label>
+              {!node && <label className="check"><input type="checkbox" checked={cfg.desktop} onChange={set('desktop')} /> Thông báo màn hình</label>}
+              <label className="check"><input type="checkbox" checked={cfg.sound} onChange={set('sound')} /> {node ? 'Chuông terminal' : 'Tiếng bíp'}</label>
+              {!node && <label className="check"><input type="checkbox" checked={cfg.title} onChange={set('title')} /> Nháy tiêu đề tab</label>}
             </div>
             <div className="toolbar">
               <label className="opt">Gửi tới
-                <select value={o.webhookKind} onChange={set('webhookKind')}>
+                <select value={cfg.webhookKind} onChange={set('webhookKind')}>
                   {WEBHOOKS.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </select>
               </label>
-              {o.webhookKind && (
-                <input type="text" className="wide" spellCheck={false} value={webhookUrl} placeholder={wh.ph}
-                  aria-label="Địa chỉ webhook" onChange={(e) => setWebhookUrl(e.target.value)} />
-              )}
+              {cfg.webhookKind && <input type="text" className="wide" spellCheck={false} value={webhookUrl} placeholder={wh.ph} aria-label="Địa chỉ webhook" onChange={(e) => setWebhookUrl(e.target.value)} />}
             </div>
-            {o.webhookKind === 'ntfy' && <p className="muted small">Cài app ntfy, đăng ký cùng tên kênh là nhận được trên điện thoại. Chọn tên khó đoán vì kênh ntfy.sh là công khai.</p>}
+            {cfg.webhookKind === 'ntfy' && <p className="muted small">Cài app ntfy, đăng ký cùng tên kênh là nhận được trên điện thoại. Chọn tên khó đoán vì kênh ntfy.sh là công khai.</p>}
             <div className="toolbar">
-              <label className="opt">Bấm vào
-                <input type="text" className="wide" spellCheck={false} value={o.click} placeholder="CSS selector trên trang, vd. button.add-to-cart (để trống: không bấm)" onChange={set('click')} />
-              </label>
+              <label className="opt">Nội dung báo <input type="text" className="wide" spellCheck={false} value={cfg.message} onChange={set('message')}
+                placeholder="(mặc định: liệt kê điều kiện) vd. Giá còn {Giá} — {url}" /></label>
             </div>
+            <p className="muted small">Biến: <code>{'{all}'}</code> mọi giá trị, <code>{'{name}'}</code>, <code>{'{n}'}</code>, <code>{'{time}'}</code>, <code>{'{url}'}</code>, <code>{'{status}'}</code>, và <code>{'{tên cột}'}</code> của mục Ghi lại thêm.</p>
+            {!node && (
+              <div className="toolbar">
+                <label className="opt">Bấm vào <input type="text" className="wide" spellCheck={false} value={cfg.click} onChange={set('click')} placeholder="CSS selector trên trang, vd. button.add-to-cart (trống: không bấm)" /></label>
+              </div>
+            )}
             <div className="toolbar">
               <label className="opt">Lưu file
-                <select value={o.save} onChange={set('save')}>
-                  {SAVES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                <select value={cfg.save} onChange={set('save')}>{SAVES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
               </label>
             </div>
-            <details className="fixes" open={!!o.onMatchCode}>
+            {!node && <MediaEditor media={cfg.media} set={set('media')} />}
+            <details className="fixes" open={!!cfg.onMatchCode}>
               <summary>Code tuỳ ý khi đạt</summary>
-              <textarea className="code hook" spellCheck={false} value={o.onMatchCode} onChange={set('onMatchCode')} aria-label="Code khi đạt"
-                placeholder={"// có await; dùng được r, json, text, doc, $, $$, results, values, state,\n// stop(), notify(msg), download(data, file), saveLog(), click(sel), sleep(ms), log()\nclick('#checkout');\nawait sleep(1500);\nnotify('Đã đặt: ' + $('.order-id')?.textContent);"} />
+              <textarea className="code hook" spellCheck={false} value={cfg.onMatchCode} onChange={set('onMatchCode')} aria-label="Code khi đạt"
+                placeholder={"// có await; dùng được r, json, text, doc, $, $$, results, values, vars, state,\n// stop(), notify(msg), download(data, file), saveLog(), saveMedia(), click(sel), sleep(ms), log()\nclick('#checkout');\nawait sleep(1500);\nnotify('Đã đặt: ' + $('.order-id')?.textContent);"} />
             </details>
           </section>
 
           <section className="pane">
             <h2>5. Mỗi lần kiểm tra</h2>
             <div className="toolbar">
-              <label className="check"><input type="checkbox" checked={o.keepLog} onChange={set('keepLog')} /> Ghi nhật ký</label>
-              {o.keepLog && (
+              <label className="check"><input type="checkbox" checked={cfg.keepLog} onChange={set('keepLog')} /> Ghi nhật ký</label>
+              {cfg.keepLog && (
                 <>
-                  <select value={o.logFormat} aria-label="Định dạng nhật ký" onChange={set('logFormat')}>
+                  <select value={cfg.logFormat} aria-label="Định dạng nhật ký" onChange={set('logFormat')}>
                     <option value="csv">CSV (mở bằng Excel)</option>
                     <option value="json">JSON</option>
                   </select>
-                  <label className="check"><input type="checkbox" checked={o.autoSave} onChange={set('autoSave')} /> Tự tải về khi dừng</label>
+                  <label className="check"><input type="checkbox" checked={cfg.autoSave} onChange={set('autoSave')} /> Tự lưu khi dừng</label>
                 </>
               )}
             </div>
-            {o.keepLog && <p className="muted small">Lưu bất cứ lúc nào: <code>poll["{cleanName}"].saveLog()</code> hoặc <code>.saveLog('json')</code>.</p>}
-            <details className="fixes" open={!!o.onEach}>
+            <details className="fixes" open={!!cfg.onEach}>
               <summary>Code tuỳ ý mỗi lần kiểm tra</summary>
-              <textarea className="code hook" spellCheck={false} value={o.onEach} onChange={set('onEach')} aria-label="Code mỗi lần kiểm tra"
-                placeholder={"// vd. tự dừng sau 18h, hoặc tải lại dữ liệu trên trang\nif (new Date().getHours() >= 18) stop('hết giờ');\nif (values['Giá'] < 500000) notify('Giá giảm: ' + values['Giá']);"} />
+              <textarea className="code hook" spellCheck={false} value={cfg.onEach} onChange={set('onEach')} aria-label="Code mỗi lần kiểm tra"
+                placeholder={"// vd. tự dừng sau 18h, hay báo khi một giá trị vượt ngưỡng\nif (new Date().getHours() >= 18) stop('hết giờ');\nif (values['Giá'] < 500000) notify('Giá: ' + values['Giá']);"} />
             </details>
           </section>
 
           <section className="pane">
-            <h2>6. Nhịp và xuất</h2>
+            <h2>6. Nhịp và lịch chạy</h2>
             <div className="toolbar">
-              <label className="opt">Tên <input type="text" value={o.name} maxLength={40} onChange={set('name')} /></label>
-              <label className="opt">Mỗi <input type="number" min={MIN_INTERVAL} max="86400" value={o.every} onChange={set('every')} /> giây</label>
-              <label className="opt">Lệch ± <input type="number" min="0" max="50" value={o.jitter} onChange={set('jitter')} /> %</label>
-              <label className="opt">Tối đa <input type="number" min="0" value={o.maxRuns} onChange={set('maxRuns')} /> lần <span className="muted">(0 = mãi)</span></label>
-              {api && <label className="opt">Timeout <input type="number" min="0" value={o.timeout} onChange={set('timeout')} /> giây <span className="muted">(0 = không)</span></label>}
+              <label className="opt">Tên <input type="text" value={cfg.name} maxLength={40} onChange={set('name')} /></label>
+              <label className="opt">Mỗi <input type="number" min={MIN_INTERVAL} max="86400" value={cfg.every} onChange={num('every')} /> giây</label>
+              <label className="opt">Lệch ± <input type="number" min="0" max="50" value={cfg.jitter} onChange={num('jitter')} /> %</label>
+              <label className="opt">Tối đa <input type="number" min="0" value={cfg.maxRuns} onChange={num('maxRuns')} /> lần <span className="muted">(0 = mãi)</span></label>
+              {api && <label className="opt">Timeout <input type="number" min="0" value={cfg.timeout} onChange={num('timeout')} /> giây</label>}
             </div>
             <div className="toolbar">
-              <label className="check"><input type="checkbox" checked={o.background} onChange={set('background')} /> Giữ nhịp khi tab ẩn (Web Worker)</label>
-              <label className="check"><input type="checkbox" checked={o.minify} onChange={set('minify')} /> Bỏ chú thích (code gọn)</label>
+              <label className="opt">Chỉ chạy từ <input type="time" value={cfg.hoursFrom} onChange={set('hoursFrom')} /> tới <input type="time" value={cfg.hoursTo} onChange={set('hoursTo')} /></label>
+              <label className="opt">Bắt đầu lúc <input type="datetime-local" value={cfg.startAt} onChange={set('startAt')} /></label>
             </div>
+            <div className="toolbar">
+              {!node && <label className="check"><input type="checkbox" checked={cfg.panel} onChange={set('panel')} /> Bảng điều khiển nổi trên trang</label>}
+              {!node && <label className="check"><input type="checkbox" checked={cfg.background} onChange={set('background')} /> Giữ nhịp khi tab ẩn</label>}
+              <label className="check"><input type="checkbox" checked={cfg.persist} onChange={set('persist')} /> Nhớ trạng thái {node ? 'giữa các lần chạy' : 'qua lần tải lại trang'}</label>
+            </div>
+          </section>
+
+          <section className="pane">
+            <h2>7. Phát hiện lỗi "im lặng"</h2>
+            <div className="toolbar">
+              {api && <label className="check"><input type="checkbox" checked={cfg.guardAuth} onChange={set('guardAuth')} /> Báo và dừng khi hết phiên đăng nhập (401 / 403 / bị chuyển về trang login)</label>}
+            </div>
+            <div className="toolbar">
+              <label className="opt">Báo khi lỗi <input type="number" min="0" value={cfg.guardErrors} onChange={num('guardErrors')} /> lần liền</label>
+              {!node && <label className="opt">Báo khi không thấy element <input type="number" min="0" value={cfg.guardMissing} onChange={num('guardMissing')} /> lần liền</label>}
+              <span className="muted small">(0 = tắt)</span>
+            </div>
+          </section>
+
+          <section className="pane">
+            <h2>8. Xuất</h2>
             <div className="toolbar">
               <div className="seg" role="radiogroup" aria-label="Dạng xuất">
-                <button type="button" role="radio" aria-checked={o.output === 'console'} onClick={() => set('output')('console')}>Console</button>
-                <button type="button" role="radio" aria-checked={o.output === 'userscript'} onClick={() => set('output')('userscript')}>Userscript</button>
+                <button type="button" role="radio" aria-checked={cfg.output === 'console'} onClick={() => set('output')('console')}>Console</button>
+                <button type="button" role="radio" aria-checked={cfg.output === 'userscript'} onClick={() => set('output')('userscript')}>Userscript</button>
+                {api && <button type="button" role="radio" aria-checked={node} onClick={() => set('output')('node')}>Node.js</button>}
               </div>
-              {o.output === 'userscript' && (
-                <label className="opt">@match <input type="text" className="wide" spellCheck={false} value={o.match} placeholder={matchPh} onChange={set('match')} /></label>
-              )}
+              {cfg.output === 'userscript' && <label className="opt">@match <input type="text" className="wide" spellCheck={false} value={cfg.match} placeholder={matchPh} onChange={set('match')} /></label>}
+              <label className="check"><input type="checkbox" checked={cfg.minify} onChange={set('minify')} /> Bỏ chú thích</label>
             </div>
-            {o.output === 'userscript' && <p className="muted small">Userscript (Tampermonkey / Violentmonkey) tự chạy mỗi lần mở trang khớp <code>@match</code>, không cần dán lại sau khi tải lại trang.</p>}
+            {cfg.output === 'userscript' && <p className="muted small">Userscript (Tampermonkey / Violentmonkey) tự chạy mỗi lần mở trang khớp <code>@match</code>.</p>}
+            {node && <p className="muted small">Chạy 24/7 trên máy chủ, không cần trình duyệt. Request giữ nguyên header Cookie / Authorization đã chép, nên phiên hết hạn thì phải chép lại. Không đọc được element và không lưu media.</p>}
           </section>
         </div>
 
@@ -342,31 +365,37 @@ export default function PollTool() {
             <h2>Script</h2>
             {out?.code && <span className="muted small">{out.code.split('\n').length} dòng · {(new Blob([out.code]).size / 1024).toFixed(1)} KB</span>}
             <span className="grow" />
+            {out?.code && <button type="button" className="btn ghost small" onClick={saveFile}>Tải {out.file}</button>}
             <Copy text={out?.code || ''} label="Sao chép" className="btn small" />
           </div>
           {api && !parsed && <p className="status warn">Dán request ở bước 1 để sinh code.</p>}
           {out?.error && <p className="status bad">{out.error}</p>}
-          {out?.warnings?.length > 0 && (
-            <ul className="status warn poll-warn">{out.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-          )}
+          {out?.warnings?.length > 0 && <ul className="status warn poll-warn">{out.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
           {out?.code && (
             <>
-              {o.output === 'console' ? (
+              {cfg.output === 'console' && (
                 <ol className="poll-steps small">
                   <li>Mở trang <b>{api ? out.origin || 'có API này' : 'cần theo dõi'}</b>{api ? ' (đã đăng nhập nếu cần)' : ''}, bấm <kbd>F12</kbd> → <b>Console</b>.</li>
                   <li>Dán script rồi <kbd>Enter</kbd>. Lần đầu Chrome có thể bắt gõ <code>allow pasting</code> trước.</li>
                   <li>Cho phép thông báo khi được hỏi; bấm vào trang một lần để bật tiếng.</li>
-                  <li>Dừng: <code>poll["{cleanName}"].stop()</code>. Dán lại cùng tên sẽ dừng bản cũ.</li>
+                  <li>Điều khiển: bảng nổi trên trang, hoặc <code>{ctl}.stop()</code> · <code>.pause()</code> · <code>.runNow()</code>{cfg.keepLog ? <> · <code>.saveLog()</code></> : null}.</li>
                 </ol>
-              ) : (
+              )}
+              {cfg.output === 'userscript' && (
                 <ol className="poll-steps small">
-                  <li>Cài Tampermonkey hoặc Violentmonkey cho trình duyệt.</li>
+                  <li>Cài Tampermonkey hoặc Violentmonkey.</li>
                   <li>Biểu tượng extension → <b>Create a new script</b> → xoá hết, dán script → <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
-                  <li>Mở trang khớp <code>@match</code>: script tự chạy. Dừng: <code>poll["{cleanName}"].stop()</code> trong Console.</li>
+                  <li>Mở trang khớp <code>@match</code>: script tự chạy. Điều khiển bằng bảng nổi hoặc <code>{ctl}</code> trong Console.</li>
+                </ol>
+              )}
+              {node && (
+                <ol className="poll-steps small">
+                  <li>Cần Node.js 18 trở lên. Bấm <b>Tải {out.file}</b> (hoặc sao chép vào file cùng tên).</li>
+                  <li>Chạy <code>node {out.file}</code>; <kbd>Ctrl</kbd>+<kbd>C</kbd> để dừng. File lưu trong thư mục <code>poll-{cleanName}/</code>.</li>
+                  <li>Chạy nền lâu dài: <code>pm2 start {out.file}</code> hoặc một service của hệ điều hành.</li>
                 </ol>
               )}
               <pre className="code out poll-code">{out.code}</pre>
-              <p className="muted small">Để tab đó mở (có thể ẩn); đóng tab là dừng{o.output === 'console' ? ', tải lại trang cũng dừng' : ''}.</p>
             </>
           )}
         </div>
