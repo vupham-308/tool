@@ -345,6 +345,9 @@ a.btn { display: inline-block; text-decoration: none; }
 .my-drop-txt strong { font-size: 14px; }
 .my-drop-txt span { font-size: 12.5px; }
 .my-foot { line-height: 1.5; }
+.my-paste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: -6px; }
+.my-paste kbd { font: 11.5px ui-monospace, Consolas, monospace; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--sunken); }
+.my-paste .link-btn[disabled] { opacity: .45; cursor: default; }
 
 .my-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; display: grid; gap: 8px;
   align-content: start; min-height: 320px; max-height: calc(100vh - 24px); overflow: auto; position: sticky; top: 12px; }

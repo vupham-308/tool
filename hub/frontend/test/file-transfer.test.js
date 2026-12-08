@@ -228,3 +228,16 @@ test('gioi han nhan phu thuoc may gui da xac minh hay chua', async () => {
   await until(() => itemsA[0]?.status === 'done');
   assert.equal(itemsB[0].status, 'done');
 });
+
+test('namePasted: screenshots get a dated name, real names are kept', async () => {
+  const { namePasted } = await import('../src/file-transfer/format.js');
+  const d = new Date(2026, 11, 8, 15, 30, 12);
+  const out = namePasted([
+    new File(['a'], 'image.png', { type: 'image/png' }),
+    new File(['b'], '', { type: 'image/jpeg' }),
+    new File(['c'], 'bao-cao.pdf', { type: 'application/pdf' }),
+  ], d);
+  assert.deepEqual(out.map((f) => f.name), ['anh-dan-20261208-153012.png', 'anh-dan-20261208-153012-2.jpg', 'bao-cao.pdf']);
+  assert.equal(out[0].type, 'image/png');
+  assert.equal(await out[1].text(), 'b');
+});

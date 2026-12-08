@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { downloadUrl, shareLink, viewUrl } from '../cloud.js';
-import { fmtBytes, fmtDateTime } from '../format.js';
+import { fmtBytes, fmtDateTime, namePasted } from '../format.js';
 import { MAX_NOTE, Notes } from '../notes.js';
 import RetentionPicker from './RetentionPicker.jsx';
 
@@ -125,6 +125,44 @@ function MyFilesBody({ auth, cloud, config }) {
     }
   };
 
+  // Ctrl+V anywhere on the page uploads copied images / files. Plain text pastes are left alone (e.g. into the note box).
+  const uploadRef = useRef(uploadFiles);
+  uploadRef.current = uploadFiles;
+  const pasteReady = useRef(false);
+  pasteReady.current = !!cloud && !!retention;
+  useEffect(() => {
+    const onPaste = (e) => {
+      const pasted = [...(e.clipboardData?.files || [])];
+      if (!pasted.length) return;
+      // Copying from Word / a web page gives text plus a picture of it: in a text box, paste the text as usual
+      const t = e.target;
+      if (t instanceof Element && t.closest('textarea, input, [contenteditable]') && e.clipboardData.types.includes('text/plain')) return;
+      e.preventDefault();
+      if (!pasteReady.current) { setError('Chọn thời gian tự xoá trước khi dán ảnh.'); return; }
+      uploadRef.current(namePasted(pasted));
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
+
+  // Button for phones (no Ctrl+V): reads images from the clipboard; the browser may ask for permission first
+  const canRead = typeof navigator !== 'undefined' && !!navigator.clipboard?.read;
+  const pasteFromClipboard = async () => {
+    try {
+      const found = [];
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) found.push(new File([await item.getType(type)], '', { type }));
+      }
+      if (!found.length) { setError('Bộ nhớ tạm không có ảnh. Hãy copy một ảnh rồi bấm lại.'); return; }
+      uploadFiles(namePasted(found));
+    } catch (e) {
+      setError(e.name === 'NotAllowedError'
+        ? 'Trình duyệt chưa cho đọc bộ nhớ tạm. Hãy cho phép, hoặc bấm Ctrl+V trên trang.'
+        : 'Không đọc được bộ nhớ tạm: ' + e.message);
+    }
+  };
+
   const act = async (fn) => {
     try { await fn(); await refresh(); } catch (e) { setError(e.message); }
   };
@@ -174,7 +212,7 @@ function MyFilesBody({ auth, cloud, config }) {
           </div>
         </div>
 
-        {cloud ? (
+        {cloud && (
           // Click to pick, or drop files here
           <label
             className={'drop my-drop' + (over ? ' over' : '') + (retention ? '' : ' off')}
@@ -192,7 +230,14 @@ function MyFilesBody({ auth, cloud, config }) {
             <input ref={inputRef} type="file" multiple disabled={!retention}
               onChange={(e) => { uploadFiles(e.target.files); e.target.value = ''; }} />
           </label>
-        ) : <p className="hint">Kho lưu file (Cloudflare R2) chưa được bật trên máy chủ.</p>}
+        )}
+        {cloud && (
+          <div className="my-paste">
+            <span className="hint">Hoặc bấm <kbd>Ctrl</kbd>+<kbd>V</kbd> để tải lên ảnh vừa copy</span>
+            {canRead && <button type="button" className="link-btn" disabled={!retention} onClick={pasteFromClipboard}>Dán ảnh từ bộ nhớ</button>}
+          </div>
+        )}
+        {!cloud && <p className="hint">Kho lưu file (Cloudflare R2) chưa được bật trên máy chủ.</p>}
 
         <p className="hint my-foot">
           Máy nào đăng nhập cùng tài khoản cũng thấy. Mã hoá khi truyền (HTTPS), không mã hoá đầu-cuối như khi gửi giữa hai máy.

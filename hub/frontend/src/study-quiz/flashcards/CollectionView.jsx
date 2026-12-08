@@ -93,6 +93,8 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
     setEditing(next);
   };
   const toggle = (id) => setEditing(editing.includes(id) ? editing.filter((x) => x !== id) : [...editing, id]);
+  const [q, setQ] = useState('');
+  const shownCands = q.trim() ? candidates.filter((s) => s.name.toLowerCase().includes(q.trim().toLowerCase())) : candidates;
 
   // ---------- the ticked sets: copy their JSON, or delete them for good ----------
   const [copyText, setCopyText] = useState('');   // shown to copy by hand when the clipboard is blocked
@@ -191,31 +193,63 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
       </div>
 
       {editing !== null ? (
-        <section className="panel">
-          <h3 style={{ fontSize: 16 }}>Chọn bộ cho folder</h3>
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>Tick để thêm hoặc bỏ. Một bộ có thể nằm trong nhiều folder. Các bộ đang tick cũng sao chép JSON hoặc xoá được cùng lúc.</p>
-          {editing.length > 0 && (
-            <ol className="group-order">
-              {editing.map((id, i) => (
-                <li key={id}>
-                  <span>{byId.get(id)?.name || 'Bộ không mở được'}</span>
-                  <span className="actions">
-                    <button className="btn sm" type="button" disabled={i === 0} aria-label="Lên" onClick={() => move(i, -1)}>↑</button>
-                    <button className="btn sm" type="button" disabled={i === editing.length - 1} aria-label="Xuống" onClick={() => move(i, 1)}>↓</button>
-                    <button className="btn sm danger" type="button" aria-label="Bỏ khỏi folder" onClick={() => toggle(id)}>×</button>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-          <div className="group-pick">
-            {candidates.map((s) => (
-              <label key={s.id} className="check">
-                <input type="checkbox" checked={editing.includes(s.id)} onChange={() => toggle(s.id)} />
-                {' '}{s.name}{s.role !== 'OWNER' ? ' · được chia sẻ' : ''}
-              </label>
-            ))}
-            {!candidates.length && <p className="muted">Chưa có bộ nào để thêm.</p>}
+        <section className="panel group-edit">
+          <div className="ge-head">
+            <h3>Chọn bộ cho folder</h3>
+            <p className="muted">Tick để thêm hoặc bỏ; một bộ có thể nằm trong nhiều folder. Các bộ đang tick cũng sao chép JSON hoặc xoá được cùng lúc.</p>
+          </div>
+          <div className="ge-cols">
+            <div className="ge-col">
+              <div className="ge-col-head">
+                <span className="ge-title">Bộ của bạn <span className="ge-count">{editing.length}/{candidates.length}</span></span>
+                <span className="ge-tools">
+                  <button type="button" className="linkish" disabled={!shownCands.length}
+                    onClick={() => setEditing([...editing, ...shownCands.map((x) => x.id).filter((id) => !editing.includes(id))])}>Chọn hết</button>
+                  <button type="button" className="linkish" disabled={!editing.length}
+                    onClick={() => setEditing(editing.filter((id) => !shownCands.some((x) => x.id === id)))}>Bỏ hết</button>
+                </span>
+              </div>
+              {candidates.length > 6 && (
+                <input className="ge-search" type="search" placeholder="Lọc theo tên…" aria-label="Lọc bộ theo tên" value={q}
+                  onChange={(e) => setQ(e.target.value)} />
+              )}
+              <ul className="ge-list">
+                {shownCands.map((s) => {
+                  const on = editing.includes(s.id);
+                  return (
+                    <li key={s.id}>
+                      <label className={'ge-row' + (on ? ' on' : '')}>
+                        <input type="checkbox" className="ge-box" checked={on} onChange={() => toggle(s.id)} />
+                        <span className="ge-name">{s.name}</span>
+                        <span className="ge-sub">{setStats(s).total} {K.unit}{s.role !== 'OWNER' ? ' · được chia sẻ' : ''}</span>
+                      </label>
+                    </li>
+                  );
+                })}
+                {!candidates.length && <li className="ge-empty">Chưa có bộ nào để thêm.</li>}
+                {candidates.length > 0 && !shownCands.length && <li className="ge-empty">Không có bộ nào khớp “{q}”.</li>}
+              </ul>
+            </div>
+            <div className="ge-col">
+              <div className="ge-col-head">
+                <span className="ge-title">Thứ tự trong folder <span className="ge-count">{editing.length}</span></span>
+              </div>
+              {editing.length > 0 ? (
+                <ol className="ge-list ge-order">
+                  {editing.map((id, i) => (
+                    <li key={id} className="ge-row">
+                      <span className="ge-pos">{i + 1}</span>
+                      <span className="ge-name">{byId.get(id)?.name || 'Bộ không mở được'}</span>
+                      <span className="ge-ctl">
+                        <button className="order-btn" type="button" disabled={i === 0} aria-label="Lên" title="Lên" onClick={() => move(i, -1)}>↑</button>
+                        <button className="order-btn" type="button" disabled={i === editing.length - 1} aria-label="Xuống" title="Xuống" onClick={() => move(i, 1)}>↓</button>
+                        <button className="order-btn del" type="button" aria-label="Bỏ khỏi folder" title="Bỏ khỏi folder" onClick={() => toggle(id)}>×</button>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="ge-empty">Chưa chọn bộ nào.</p>}
+            </div>
           </div>
           {ticked.length > 0 && (
             <div className="group-bulk">

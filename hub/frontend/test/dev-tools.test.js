@@ -129,3 +129,39 @@ test('html: editor coloring escapes everything and tags variables', () => {
   assert.match(h, /<span class="h-var">\{user\}<\/span>/);
   assert.match(h, /<span class="h-attr">class<\/span>/);
 });
+
+// ---------- letter case ----------
+import { camelCase, cleanSpaces, constantCase, kebabCase, pascalCase, sentenceCase, snakeCase, stripAccents, textStats, titleCase, toggleCase } from '../src/dev-tools/textCase.js';
+
+test('sentence case: start, after . ! ? …, each line, list markers; decimals and TP.HCM left alone', () => {
+  const src = 'xin chào VIỆT NAM. tôi là kai! giá 3.5 triệu ở TP.HCM? ok… được\n- mục một\n1. mục hai\n"trích" nhé';
+  assert.equal(sentenceCase(src), 'Xin chào việt nam. Tôi là kai! Giá 3.5 triệu ở tp.hcm? Ok… Được\n- Mục một\n1. Mục hai\n"Trích" nhé');
+  assert.equal(sentenceCase(src, true), 'Xin chào VIỆT NAM. Tôi là kai! Giá 3.5 triệu ở TP.HCM? Ok… Được\n- Mục một\n1. Mục hai\n"Trích" nhé');
+});
+
+test('decomposed (NFD) Vietnamese is normalized before changing case', () => {
+  assert.equal(sentenceCase('ê'.normalize('NFD') + 'm đẹp'), 'Êm đẹp');
+  assert.equal(titleCase('đường phố hà nội'.normalize('NFD')), 'Đường Phố Hà Nội');
+});
+
+test('title case, toggle case, accents removed', () => {
+  assert.equal(titleCase("đường PHỐ don't stop"), "Đường Phố Don't Stop");
+  assert.equal(titleCase('iPhone của tôi', true), 'IPhone Của Tôi');
+  assert.equal(toggleCase('Xin Chào Đây'), 'xIN cHÀO đÂY');
+  assert.equal(stripAccents('Đường phố Hà Nội ưởỡ'), 'Duong pho Ha Noi uoo');
+});
+
+test('code identifiers: accents removed, humps split, one per line', () => {
+  const src = 'Xin chào Việt Nam\nuserName\nHTMLParser v2\nuser_name-id';
+  assert.equal(camelCase(src), 'xinChaoVietNam\nuserName\nhtmlParserV2\nuserNameId');
+  assert.equal(pascalCase(src), 'XinChaoVietNam\nUserName\nHtmlParserV2\nUserNameId');
+  assert.equal(snakeCase(src), 'xin_chao_viet_nam\nuser_name\nhtml_parser_v2\nuser_name_id');
+  assert.equal(constantCase(src), 'XIN_CHAO_VIET_NAM\nUSER_NAME\nHTML_PARSER_V2\nUSER_NAME_ID');
+  assert.equal(kebabCase(src), 'xin-chao-viet-nam\nuser-name\nhtml-parser-v2\nuser-name-id');
+});
+
+test('clean spaces and text stats', () => {
+  assert.equal(cleanSpaces('  xin   chào ,bạn  ( nhé ) .ok,được\n\n\n\nhết  '), 'xin chào, bạn (nhé).ok, được\n\nhết');
+  assert.deepEqual(textStats("Xin chào, đây là don't test\ndòng 2"), { chars: 34, words: 8, lines: 2 });
+  assert.deepEqual(textStats(''), { chars: 0, words: 0, lines: 0 });
+});

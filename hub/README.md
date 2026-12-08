@@ -14,7 +14,7 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 | `/file-transfer/` Chuyển file | `file-transfer/`, `src/file-transfer/` | `/file-transfer/api/**`, WebSocket `/file-transfer/ws` |
 | `/pdf-tools/` Edit file (đã đăng nhập) | `pdf-tools/`, `src/pdf-tools/` | `/pdf-tools/api/v1/**` (Stirling-PDF qua gateway) |
 | `/qr/` Tạo QR (mã tĩnh: link, VietQR, Wi-Fi, vCard…) | `qr/`, `src/qr/` | — (chạy hết trên trình duyệt) |
-| `/dev-tools/` Dev tool (JSON, JWT, sinh khoá, HTML Render) | `dev-tools/`, `src/dev-tools/` | — (chạy hết trên trình duyệt) |
+| `/dev-tools/` Dev tool (JSON, JWT, sinh khoá, HTML Render, chữ hoa / thường) | `dev-tools/`, `src/dev-tools/` | — (chạy hết trên trình duyệt) |
 | (mọi trang) đăng nhập | `src/shared/` | `/user-service/**` |
 
 Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang chủ và quản trị không dùng React). Code chung:
