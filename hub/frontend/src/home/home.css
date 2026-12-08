@@ -1,4 +1,4 @@
-/* Home: wide (6 tools in one row on big screens), like Thẻ ôn tập and Tiếng Nhật; the other tools keep --max 1120px */
+/* Home: wide (6 tools in one row on big screens), like Tiếng Nhật; the other tools keep --max 1120px */
 :root { --max: 1760px; }
 /* Home page: greeting + 5 tools */
 .home {

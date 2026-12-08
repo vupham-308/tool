@@ -464,7 +464,7 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 /* ---- study: question list sidebar + flags ---- */
 .fc{
 .study-split{display:grid;grid-template-columns:236px minmax(0,1fr);gap:24px;align-items:start}
-.study-split > .learn{margin:0;max-width:none}
+.study-split > .learn{margin:0;max-width:760px}
 .qnav{position:sticky;top:calc(var(--topbar-h) + var(--tabs-h) + 14px);max-height:calc(100vh - var(--topbar-h) - var(--tabs-h) - 28px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
 .qnav-toggle{display:none}
 .qnav-body{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:0;overflow:auto}
@@ -637,5 +637,3 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 @media (max-width:760px){:root{--topbar-h:61px}}
 tb-topbar{position:sticky;top:0;z-index:40;background:var(--bg)}
 
-/* Wide page, like Tiếng Nhật (the other tools keep --max 1120px from toolbox.css) */
-:root{--max:1760px}

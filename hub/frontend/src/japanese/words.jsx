@@ -1,6 +1,6 @@
 // Vocabulary in the script: words underlined (lesson.json: line "w" = [[start, end, lemma, reading], ...], positions in
 // the text without furigana; lesson "words" = { lemma: { r, pos, vi } }), a card with the meaning, saving to flashcards.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { readAuth } from '../shared/auth.js';
 import { SUGGESTED, addToNewSet, addToSet, cardOf, editableSets, lastSet } from './deck.js';
@@ -105,10 +105,10 @@ export function WordCard({ word, top, left, sentence, where, onClose }) {
         <div className="wvi">{word.vi}</div>
         <div className="wcard-foot">
           <span className="wpos">{word.pos}</span>
-          <button type="button" className="btn small" onClick={() => setAdding(true)}>+ Flashcard</button>
+          <button type="button" className="btn small" onClick={(e) => { const el = e.currentTarget; setAdding((a) => (a ? null : el)); }}>+ Flashcard</button>
         </div>
       </div>
-      {adding && createPortal(<DeckDialog cards={[cardOf(word, sentence, where)]} onClose={() => setAdding(false)} />, document.body)}
+      {adding && <DeckDialog cards={[cardOf(word, sentence, where)]} anchor={adding} onClose={() => setAdding(null)} />}
     </>
   );
 }
@@ -117,12 +117,18 @@ export function WordCard({ word, top, left, sentence, where, onClose }) {
 
 const NEW = 'new';
 
-/** Pick one of the user's flashcard sets (last one ticked) or create one, then add the cards (one word or several). */
-export function DeckDialog({ cards, onClose }) {
+/**
+ * Small popup under the button that opened it (anchor): pick one of the user's flashcard sets (the last one ticked) or
+ * create one, then add the cards (one word or several). Closes on a click outside it or Esc.
+ */
+export function DeckDialog({ cards, anchor, onClose }) {
+  const ref = useRef(null);
+  const [pos, setPos] = useState(null);
   const signedIn = !!readAuth();
   const [sets, setSets] = useState(null);
   const [pick, setPick] = useState(null);
   const [name, setName] = useState(SUGGESTED);
+  const [all, setAll] = useState(false);   // false: only "Tạo bộ mới" + the set saved to last time (else the first one)
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);   // { ok, text }
 
@@ -139,9 +145,35 @@ export function DeckDialog({ cards, onClose }) {
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    // The anchor toggles the popup itself
+    const onDown = (e) => { if (!ref.current?.contains(e.target) && !anchor?.contains(e.target)) onClose(); };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    document.addEventListener('pointerdown', onDown);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
+  }, [onClose, anchor]);
+
+  // Under the button (above it when there is no room below), kept inside the window; follows it on scroll
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = ref.current;
+      if (!el || !anchor?.isConnected) return;
+      const r = anchor.getBoundingClientRect();
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+      const below = r.bottom + 8;
+      const top = below + h <= window.innerHeight - 8 || r.top - 8 - h < 8 ? below : r.top - 8 - h;
+      const next = { top: Math.round(Math.max(8, top)), left: Math.round(left) };
+      setPos((p) => (p && p.top === next.top && p.left === next.left ? p : next));
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+  });
+
+  // The set shown when the list is folded: the one saved to last time, else the most recently changed one
+  const home = sets?.some((s) => s.id === lastSet()) ? lastSet() : sets?.[0]?.id;
 
   const save = async () => {
     setBusy(true);
@@ -164,9 +196,9 @@ export function DeckDialog({ cards, onClose }) {
     }
   };
 
-  return (
-    <div className="deck-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="deck" role="dialog" aria-modal="true" aria-label="Thêm vào flashcard">
+  return createPortal(
+    <div ref={ref} className="deck" role="dialog" aria-label="Thêm vào flashcard"
+      style={pos ? { top: pos.top, left: pos.left } : { visibility: 'hidden', top: 0, left: 0 }}>
         <h3>Thêm vào flashcard</h3>
         {cards.length === 1
           ? <p className="deck-card"><b lang="ja">{cards[0].prompt}</b> — {cards[0].answer}</p>
@@ -177,13 +209,6 @@ export function DeckDialog({ cards, onClose }) {
           <p className="muted small">{msg ? '' : 'Đang tải các bộ…'}</p>
         ) : (
           <div className="deck-list" role="radiogroup" aria-label="Bộ flashcard">
-            {sets.map((s) => (
-              <label key={s.id} className="deck-row">
-                <input type="radio" name="deck" checked={pick === s.id} onChange={() => setPick(s.id)} />
-                <span className="deck-name">{s.name}</span>
-                <span className="muted small">{s.questionCount} thẻ{s.role === 'EDITOR' ? ' · được chia sẻ' : ''}</span>
-              </label>
-            ))}
             <label className="deck-row">
               <input type="radio" name="deck" checked={pick === NEW} onChange={() => setPick(NEW)} />
               <span className="deck-name">Tạo bộ mới</span>
@@ -192,18 +217,32 @@ export function DeckDialog({ cards, onClose }) {
               <input type="text" className="deck-input" value={name} placeholder="Tên bộ, ví dụ: Tiếng Nhật – Từ của tôi"
                 onChange={(e) => setName(e.target.value)} autoFocus maxLength={200} />
             )}
+            <div className={'deck-sets' + (all ? ' all' : '')}>
+              {(all ? sets : sets.filter((s) => s.id === home || s.id === pick)).map((s) => (
+                <label key={s.id} className="deck-row">
+                  <input type="radio" name="deck" checked={pick === s.id} onChange={() => setPick(s.id)} />
+                  <span className="deck-name">{s.name}</span>
+                  <span className="muted small">{s.questionCount} thẻ{s.role === 'EDITOR' ? ' · được chia sẻ' : ''}</span>
+                </label>
+              ))}
+            </div>
+            {sets.length > 1 && (
+              <button type="button" className="deck-more" onClick={() => setAll(!all)} aria-expanded={all}>
+                {all ? 'Thu gọn' : `Xem tất cả (${sets.length} bộ)`}
+              </button>
+            )}
           </div>
         )}
         {msg && <p className={'small ' + (msg.ok ? 'deck-ok' : 'deck-bad')}>{msg.text}</p>}
         <div className="deck-actions">
-          <button type="button" className="btn ghost" onClick={onClose}>Đóng</button>
+          <button type="button" className="btn small ghost" onClick={onClose}>Đóng</button>
           {signedIn && sets && (
-            <button type="button" className="btn" disabled={busy || (pick === NEW && !name.trim())} onClick={save}>
+            <button type="button" className="btn small" disabled={busy || (pick === NEW && !name.trim())} onClick={save}>
               {busy ? 'Đang lưu…' : 'Thêm'}
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

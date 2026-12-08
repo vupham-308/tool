@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { readAuth } from '../shared/auth.js';
 import { Furi, kana, plain } from './furigana.jsx';
 import { cardOf } from './deck.js';
@@ -183,7 +182,10 @@ function History({ lessonId, no, version }) {
 function Exercise({ sec, where, image, state, setState, onCheck, score, playPart, history }) {
   const { picks, checked } = state;
   const [adding, setAdding] = useState(null);   // flashcards about to be saved (the "Thêm vào flashcard" dialog)
-  const vocabCard = (v) => cardOf({ lemma: plain(v.jp), r: kana(v.jp), vi: v.vi }, '', where);
+  // The same button again closes the popup
+  const open = (e, cards) => { const el = e.currentTarget; setAdding((a) => (a?.el === el ? null : { el, cards })); };
+  // Reading without the bracketed context: 燃えない（ごみ） -> もえない
+  const vocabCard = (v) => cardOf({ lemma: plain(v.jp), r: kana(v.jp).replace(/[（(][^）)]*[）)]/g, '').trim(), vi: v.vi }, '', where);
   const started = checked || Object.values(picks).some((p) => Object.values(p || {}).some((x) => x != null && x !== ''));
   const redo = () => setState(() => ({ picks: {}, checked: false }));
   const choose = (i, f, v) => setState((st) => (st.checked ? st : { ...st, picks: { ...st.picks, [i]: { ...st.picks[i], [f]: v } } }));
@@ -212,20 +214,20 @@ function Exercise({ sec, where, image, state, setState, onCheck, score, playPart
               <div key={k}>
                 <dt><Furi text={v.jp} /></dt><dd>{v.vi}</dd>
                 <button type="button" className="vadd" title="Thêm vào flashcard" aria-label={`Thêm ${plain(v.jp)} vào flashcard`}
-                  onClick={() => setAdding([vocabCard(v)])}>+</button>
+                  onClick={(e) => open(e, [vocabCard(v)])}>+</button>
               </div>
             ))}
           </dl>
           {sec.vocab.length > 1 && (
             <div className="vocab-foot">
-              <button type="button" className="btn small ghost" onClick={() => setAdding(sec.vocab.map(vocabCard))}>
+              <button type="button" className="btn small ghost" onClick={(e) => open(e, sec.vocab.map(vocabCard))}>
                 + Thêm cả {sec.vocab.length} từ vào flashcard
               </button>
             </div>
           )}
         </details>
       )}
-      {adding && createPortal(<DeckDialog cards={adding} onClose={() => setAdding(null)} />, document.body)}
+      {adding && <DeckDialog cards={adding.cards} anchor={adding.el} onClose={() => setAdding(null)} />}
     </section>
 
     <section className="panel answers ex" aria-label="Ví dụ và câu hỏi">
