@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Furi } from './furigana.jsx';
+import { plain } from './furigana.jsx';
+import { ScriptText, WordCard, speak } from './words.jsx';
 
-const RATES = [0.75, 0.9, 1, 1.25];
 const MODES = [
   { id: 'hide', name: 'Ẩn' },
   { id: 'plain', name: 'Chữ' },
@@ -13,13 +13,14 @@ const loadPref = () => { try { return JSON.parse(localStorage.getItem(PREF)) || 
 const fmt = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
 /** Audio of one track + its script; the line being spoken is highlighted and kept in view. */
-export default function Player({ ref, src, script }) {
+export default function Player({ ref, src, script, words, where }) {
   const audio = useRef(null);
   const box = useRef(null);
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [pref, setPref] = useState(() => ({ rate: 1, mode: 'hide', loop: false, ...loadPref() }));
+  const [card, setCard] = useState(null);   // the word whose meaning is shown
   const stopAt = useRef(null); // "Nghe đoạn này": pause at the end of that part
   const loopLine = useRef(null); // index of the line "Lặp câu" repeats
   const timed = script.length > 0 && script.every((l) => typeof l.start === 'number');
@@ -93,11 +94,34 @@ export default function Player({ ref, src, script }) {
     const el = box.current.querySelector(`[data-i="${active}"]`);
     if (!el) return;
     const b = box.current;
-    const top = el.offsetTop - b.offsetTop;
-    if (top < b.scrollTop + 40 || top + el.offsetHeight > b.scrollTop + b.clientHeight - 40) {
-      b.scrollTo({ top: top - b.clientHeight / 3, behavior: 'smooth' });
+    // Position of the line inside the box's scrolled content (rects: independent of offsetParent)
+    const top = el.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop;
+    const view = top - b.scrollTop;
+    // Keep it in the upper third: follow as soon as it leaves the band, so nobody has to scroll by hand
+    if (view < b.clientHeight * 0.15 || view + el.offsetHeight > b.clientHeight * 0.6) {
+      b.scrollTo({ top: Math.max(0, top - b.clientHeight / 3), behavior: 'smooth' });
     }
-  }, [active]);
+  }, [active, pref.mode]);
+
+  // Lines move when the script mode changes: close the meaning card
+  useEffect(() => setCard(null), [pref.mode]);
+
+  // A word clicked: show its meaning under it; read it aloud only when the audio is not playing
+  const openWord = (i, mark, el) => {
+    const w = words?.[mark[2]];
+    if (!w || !box.current) return;
+    const b = box.current.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const width = Math.min(300, box.current.clientWidth - 16);
+    setCard({
+      key: `${i}-${mark[0]}`,
+      word: { lemma: mark[2], ...w },
+      top: r.bottom - b.top + box.current.scrollTop + 6,
+      left: Math.max(8, Math.min(r.left - b.left, box.current.clientWidth - width - 8)),
+      sentence: plain(script[i].t),
+    });
+    if (audio.current?.paused !== false) speak(w.r || mark[2]);
+  };
 
   // Keys: Space play / pause, ← → previous / next line, R repeat the line
   useEffect(() => {
@@ -147,11 +171,13 @@ export default function Player({ ref, src, script }) {
       </div>
 
       <div className="toolbar">
-        <div className="seg" role="group" aria-label="Tốc độ">
-          {RATES.map((r) => (
-            <button key={r} type="button" aria-pressed={pref.rate === r} onClick={() => setPref((p) => ({ ...p, rate: r }))}>{r}×</button>
-          ))}
-        </div>
+        <label className="speed" title="Tốc độ (bấm đúp để về 1×)">
+          Tốc độ
+          <input type="range" min="0.5" max="1.5" step="0.05" value={pref.rate} aria-label="Tốc độ"
+            onChange={(e) => { const rate = Number(e.target.value); setPref((p) => ({ ...p, rate })); }}
+            onDoubleClick={() => setPref((p) => ({ ...p, rate: 1 }))} />
+          <output>{pref.rate.toFixed(2)}×</output>
+        </label>
         <label className="check" title="Lặp lại câu đang nghe (R)">
           <input type="checkbox" checked={pref.loop} onChange={(e) => { loopLine.current = active >= 0 ? active : null; setPref((p) => ({ ...p, loop: e.target.checked })); }} />
           Lặp câu
@@ -175,13 +201,20 @@ export default function Player({ ref, src, script }) {
                   <button key={i} type="button" data-i={i} onClick={() => playLine(i)}
                     className={'line' + (i === active ? ' active' : '') + (l.sp ? '' : ' title') + (l.guess ? ' guess' : '')}>
                     {l.sp && <span className={'sp sp-' + l.sp}>{l.sp}</span>}
-                    <span className="jt"><Furi text={l.t} ruby={pref.mode === 'furi'} /></span>
+                    <span className="jt">
+                      <ScriptText text={l.t} ruby={pref.mode === 'furi'} marks={pref.mode === 'hide' ? null : l.w}
+                        onWord={(mark, el) => openWord(i, mark, el)} />
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
         ))}
+        {card && pref.mode !== 'hide' && (
+          <WordCard key={card.key} word={card.word} top={card.top} left={card.left} sentence={card.sentence} where={where}
+            onClose={() => setCard(null)} />
+        )}
       </div>
       {!timed && <p className="note small">Bài này chưa có thời điểm từng câu, bấm câu sẽ không nhảy được.</p>}
     </div>

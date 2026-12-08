@@ -96,11 +96,6 @@ public class R2Client {
                 ttl.toSeconds(), Instant.now());
     }
 
-    /** Plain presigned GET signed at a given time (callers round it so the URL, and the browser cache, stay the same for a while). */
-    public String presignGet(String key, Duration ttl, Instant signedAt) {
-        return signer.presign("GET", scheme, host, path(key), Map.of(), ttl.toSeconds(), signedAt);
-    }
-
     // ---------- server-side calls ----------
 
     public String createMultipartUpload(String key, String contentType) {

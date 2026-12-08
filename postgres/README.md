@@ -10,6 +10,7 @@ Một PostgreSQL 17 (Docker) cho mọi service trên VPS. Mỗi service có **da
 | `users` | user-service (secret `USER_SERVICE_DB_PASSWORD` trên GitHub) | mật khẩu role `users` |
 | `flashcard` | study-quiz (secret `STUDY_QUIZ_DB_PASSWORD` trên GitHub) | mật khẩu role `flashcard` |
 | `filetransfer` | file-transfer | mật khẩu role `filetransfer` |
+| `japanese` | japanese (secret `JAPANESE_DB_PASSWORD` trên GitHub) | mật khẩu role `japanese` |
 
 ```
 container "postgres" (postgres:17-alpine)
@@ -73,10 +74,10 @@ Script deploy của các service tự đọc tên mạng từ container `postgre
 `SHARED_NETWORK` cho chúng. Chỉ khi chạy lại `docker compose` trong thư mục này mới cần file `.env` ở trên
 (VPS đã có mạng từ trước: ghi đúng tên mạng đang dùng, xem bằng `docker inspect -f '{{json .NetworkSettings.Networks}}' postgres`).
 
-**2. Tạo database + role cho 3 service** (đợi ~5 giây cho PostgreSQL sẵn sàng)
+**2. Tạo database + role cho các service** (đợi ~5 giây cho PostgreSQL sẵn sàng)
 
 ```bash
-for db in users flashcard filetransfer; do
+for db in users flashcard filetransfer japanese; do
   pw=$(openssl rand -hex 16)
   docker exec postgres psql -U postgres -q \
     -c "CREATE ROLE $db LOGIN PASSWORD '$pw'" \
@@ -85,7 +86,10 @@ for db in users flashcard filetransfer; do
 done
 ```
 
-**Chép lại 4 mật khẩu vừa in ra** (`postgres` ở bước 1 + 3 dòng ở bước 2) vào trình quản lý mật khẩu. Không lưu ở đâu trên VPS.
+**Chép lại các mật khẩu vừa in ra** (`postgres` ở bước 1 + các dòng ở bước 2) vào trình quản lý mật khẩu. Không lưu ở đâu trên VPS.
+
+VPS đã cài từ trước, chỉ thêm database cho service mới (ví dụ `japanese`): chạy vòng lặp trên với `for db in japanese; do`,
+rồi thêm tên database vào dòng `pg_dump` của crontab (bước 3).
 
 **3. Sao lưu tự động mỗi ngày**
 
@@ -93,14 +97,14 @@ done
 # Ubuntu tối giản (Oracle) chưa có cron
 sudo apt update && sudo apt install -y cron && sudo systemctl enable --now cron
 mkdir -p ~/backups/postgres && chmod 700 ~/backups/postgres
-(crontab -l 2>/dev/null | grep -v 'pg_dump'; echo '30 3 * * * for db in users flashcard filetransfer; do docker exec postgres pg_dump -U postgres -Fc $db > $HOME/backups/postgres/$db-$(date +\%F).dump; done; find $HOME/backups/postgres -name "*.dump" -mtime +14 -delete') | crontab -
+(crontab -l 2>/dev/null | grep -v 'pg_dump'; echo '30 3 * * * for db in users flashcard filetransfer japanese; do docker exec postgres pg_dump -U postgres -Fc $db > $HOME/backups/postgres/$db-$(date +\%F).dump; done; find $HOME/backups/postgres -name "*.dump" -mtime +14 -delete') | crontab -
 ```
 
 **4. Kiểm tra**
 
 ```bash
 docker ps --filter name=postgres                 # STATUS có (healthy)
-docker exec postgres psql -U postgres -c '\l'    # có users, flashcard, filetransfer
+docker exec postgres psql -U postgres -c '\l'    # có users, flashcard, filetransfer, japanese
 crontab -l                                       # có dòng pg_dump
 ```
 

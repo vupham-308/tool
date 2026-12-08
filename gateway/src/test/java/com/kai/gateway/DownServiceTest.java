@@ -22,7 +22,7 @@ class DownServiceTest {
 
     @DynamicPropertySource
     static void targets(DynamicPropertyRegistry r) {
-        for (String t : new String[] {"study-quiz-api", "user-service", "file-transfer", "pdf-tools"}) {
+        for (String t : new String[] {"study-quiz-api", "user-service", "file-transfer", "pdf-tools", "japanese"}) {
             r.add("app.targets." + t, StubService::deadUrl);
         }
         r.add("app.auth.jwks-url", () -> "http://127.0.0.1:9/khong-dung");

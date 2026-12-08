@@ -8,6 +8,7 @@ README riêng; file này là bản đồ chung: kiến trúc, cổng, thứ tự
 | Trang chủ | `/` | Lối vào 3 công cụ, đăng nhập |
 | Thẻ ôn tập | `/study-quiz/` | Học thẻ Key – Đáp án, trắc nghiệm; lưu tiến độ, chia sẻ bộ |
 | Chuyển file | `/file-transfer/` | Gửi file giữa các máy (P2P mã hoá đầu cuối), kho lưu trữ R2 |
+| Tiếng Nhật | `/japanese/` | Nghe hiểu N4: audio + script chạy theo câu, bài tập, chấm đáp án; lưu tiến độ vào tài khoản (cần đăng nhập) |
 | Edit file | `/pdf-tools/` | Sửa trang PDF, khung viết đáp án, đánh số trang, con dấu (làm trên trình duyệt); nén, OCR, chuyển đổi PDF ↔ Office/ảnh/ebook/web, mật khẩu (máy xử lý: Stirling-PDF, cần đăng nhập) |
 | Tài khoản của tôi | `/account/` | Đổi tên hiển thị, đổi mật khẩu, đăng xuất thiết bị khác |
 | Quản trị | `/admin/` | Tài khoản, phiên đăng nhập, số liệu (chỉ ADMIN) |
@@ -16,11 +17,12 @@ README riêng; file này là bản đồ chung: kiến trúc, cổng, thứ tự
 
 ```
 Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùng tên miền), api.kaidz.xyz (chỉ API)
-                      ├─ /, /admin/, /study-quiz/, /file-transfer/, /pdf-tools/ ─► file tĩnh /var/www/toolbox/current  (hub)
+                      ├─ /, /admin/, /study-quiz/, /file-transfer/, /pdf-tools/, /japanese/ ─► file tĩnh /var/www/toolbox/current  (hub)
                       └─ API ─► gateway 127.0.0.1:8000  (kiểm tra JWT, chặn API admin, giới hạn request)
                                  ├─ /study-quiz/api/**            ─► study-quiz     127.0.0.1:8010 ─┐
                                  ├─ /user-service/**              ─► user-service   127.0.0.1:8002 ─┼─► postgres (mạng chung)
-                                 ├─ /file-transfer/api/**, /ws    ─► file-transfer  127.0.0.1:8030 ─┘
+                                 ├─ /file-transfer/api/**, /ws    ─► file-transfer  127.0.0.1:8030 ─┤
+                                 ├─ /japanese/api/**              ─► japanese       127.0.0.1:8020 ─┘  (+ link ký sẵn tới R2)
                                  └─ /pdf-tools/api/v1/<công cụ>   ─► Stirling-PDF   127.0.0.1:8050  (chỉ các công cụ đã chọn)
 ```
 
@@ -40,6 +42,7 @@ Trình duyệt ─HTTPS─► nginx trên VPS: kaidz.xyz (giao diện + API cùn
 | `user-service/` | Tài khoản, đăng nhập, phiên, JWT | Spring Boot 3.5 | 8002 | GitHub Actions `user-service.yml` | [user-service/README.md](user-service/README.md) |
 | `study-quiz/` | API Thẻ ôn tập | Spring Boot 3.5 | 8010 | GitHub Actions `study-quiz.yml` | [study-quiz/README.md](study-quiz/README.md) |
 | `file-transfer/` | API + WebSocket Chuyển file, kho R2 | Spring Boot 3.5 | 8030 | GitHub Actions `file-transfer.yml` | [file-transfer/README.md](file-transfer/README.md) |
+| `japanese/` | API Tiếng Nhật: tiến độ, link media R2 | Spring Boot 3.5 | 8020 | GitHub Actions `japanese.yml` | [japanese/README.md](japanese/README.md) |
 | `mail-service/` | Gửi email qua Brevo cho các service khác (nội bộ) | Spring Boot 3.5 | 8040 (127.0.0.1, không qua gateway) | GitHub Actions `mail-service.yml` | [mail-service/README.md](mail-service/README.md) |
 | `stirling-pdf/` | Máy xử lý PDF cho trang Edit file (chỉ API, giao diện gốc bị ẩn) | Stirling-PDF (Docker) | 8050 | Tay, một lần | [stirling-pdf/README.md](stirling-pdf/README.md) |
 | `redis/` | Redis dùng chung: mã OTP đổi mật khẩu, giới hạn gửi mã | Docker | — (chỉ trong mạng Docker) | Tay, một lần | [redis/README.md](redis/README.md) |
@@ -66,6 +69,7 @@ Java 21, Node 22. Mỗi backend theo MVC: `controller → service → repository
 4. **user-service** — push (hoặc *Run workflow* `user-service.yml`). Lần đầu cần `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
 5. **study-quiz** — *Run workflow* `study-quiz.yml`.
 6. **file-transfer** — *Run workflow* `file-transfer.yml`.
+   **japanese** — *Run workflow* `japanese.yml` (cần database `japanese`, xem postgres/README.md).
 7. **Redis** (khi bật email) — [redis/README.md](redis/README.md): chạy một lần, ghi lại mật khẩu vào secret `REDIS_PASSWORD`.
    **mail-service** (khi cần gửi email) — tạo API key Brevo, đặt secret `MAIL_CLIENTS` + `BREVO_API_KEY`, *Run workflow*
    `mail-service.yml` (xem [mail-service/README.md](mail-service/README.md)).
@@ -89,6 +93,7 @@ Lần sau chỉ cần push: workflow nào có thư mục thay đổi thì chạy
 | `user-service.yml` | `user-service/**` | `/home/ubuntu/app/user-service` (docker compose) |
 | `study-quiz.yml` | `study-quiz/**` | `/home/ubuntu/app/study-quiz` (docker compose) |
 | `file-transfer.yml` | `file-transfer/**` | `/home/ubuntu/app/file-transfer` (docker compose) |
+| `japanese.yml` | `japanese/**` | `/home/ubuntu/app/japanese` (docker compose) |
 | `mail-service.yml` | `mail-service/**` | `/home/ubuntu/app/mail-service` (docker compose) |
 
 Mọi biến nạp từ **Settings → Secrets and variables → Actions** của repo này, không có file `.env` trên VPS
@@ -104,7 +109,9 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 | `USER_SERVICE_DB_PASSWORD` | ✓ | user-service | Mật khẩu tài khoản `users` trong PostgreSQL |
 | `STUDY_QUIZ_DB_PASSWORD` | ✓ | study-quiz | Mật khẩu tài khoản `flashcard` |
 | `FILE_TRANSFER_DB_PASSWORD` | ✓ | file-transfer | Mật khẩu tài khoản `filetransfer` |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | | file-transfer | Kho Cloudflare R2; bỏ trống = tắt kho (mọi người gửi P2P) |
+| `JAPANESE_DB_PASSWORD` | ✓ | japanese | Mật khẩu tài khoản `japanese` |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | | file-transfer, japanese | Kho Cloudflare R2; bỏ trống = tắt kho (mọi người gửi P2P) và không có bài nghe Tiếng Nhật |
+| `JAPANESE_R2_ACCESS_KEY_ID`, `JAPANESE_R2_SECRET_ACCESS_KEY` | | japanese | Token R2 riêng (chỉ đọc là đủ); bỏ trống = dùng chung `R2_*` |
 | `TURN_CREDENTIAL` | | file-transfer | Mật khẩu máy chủ TURN (nếu dùng) |
 | `MAIL_CLIENTS` | ✓ (mail-service) | mail-service | Service được gửi mail và key của chúng: `user-service=KEY,file-transfer=KEY` |
 | `BREVO_API_KEY` | | mail-service | API key Brevo; bỏ trống = chỉ ghi log, không gửi |
@@ -117,12 +124,12 @@ Mọi biến nạp từ **Settings → Secrets and variables → Actions** của
 
 | Variable | Mặc định | Dùng bởi |
 |---|---|---|
-| `DB_HOST`, `DB_PORT` | `postgres`, `5432` | user-service, study-quiz, file-transfer |
-| `AUTH_ISSUER` | `user-service` | gateway, study-quiz, file-transfer (phải trùng `JWT_ISSUER`) |
+| `DB_HOST`, `DB_PORT` | `postgres`, `5432` | user-service, study-quiz, file-transfer, japanese |
+| `AUTH_ISSUER` | `user-service` | gateway, study-quiz, file-transfer, japanese (phải trùng `JWT_ISSUER`) |
 | `JWT_ISSUER`, `JWT_ACCESS_TTL` | `user-service`, `15m` | user-service |
 | `SESSION_IDLE_TTL`, `SESSION_MAX_AGE`, `MAX_SESSIONS_PER_USER` | `30d`, `90d`, `20` | user-service |
 | `MAX_LOGIN_FAILS`, `LOGIN_FAIL_WINDOW`, `ADMIN_NAME`, `CORS_ORIGINS` | `10`, `15m`, Quản trị viên, trống | user-service |
-| `AUTH_JWKS_URL`, `AUTH_PUBLIC_URL` | `http://user-service:8080/.well-known/jwks.json`, `/user-service` | study-quiz, file-transfer |
+| `AUTH_JWKS_URL`, `AUTH_PUBLIC_URL` | `http://user-service:8080/.well-known/jwks.json`, `/user-service` | study-quiz, file-transfer, japanese |
 | `MAX_SETS_PER_USER`, `MAX_QUESTIONS_PER_SET`, `MAX_OPTIONS`, `MAX_PROGRESS_BATCH`, `MAX_ROUNDS_PER_SET`, `MAX_SHARES_PER_SET` | 500, 2000, 20, 500, 50, 100 | study-quiz |
 | `R2_BUCKET`, `R2_ENDPOINT`, `TEMP_TTL`, `MAX_RETENTION`, `USER_QUOTA`, `R2_BUCKET_LIMIT` | trống, trống, `5m`, `90d`, `20GB`, `10GB` | file-transfer |
 | `MAX_TRANSFER`, `MAX_FILES`, `RELAY_QUOTA`, `MAX_ROOMS`, `MAX_ROOMS_PER_IP` | `100MB`, 200, `50MB`, 1000, 10 | file-transfer |

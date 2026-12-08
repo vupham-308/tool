@@ -15,7 +15,7 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 | `/pdf-tools/` Edit file (đã đăng nhập) | `pdf-tools/`, `src/pdf-tools/` | `/pdf-tools/api/v1/**` (Stirling-PDF qua gateway) |
 | `/qr/` Tạo QR (mã tĩnh: link, VietQR, Wi-Fi, vCard…) | `qr/`, `src/qr/` | — (chạy hết trên trình duyệt) |
 | `/dev-tools/` Dev tool (JSON, JWT, sinh khoá, HTML Render, chữ hoa / thường, gọi API lặp) | `dev-tools/`, `src/dev-tools/` | — (chạy hết trên trình duyệt) |
-| `/japanese/` Tiếng Nhật (Nghe hiểu Choukai Tasuku: audio + script chạy theo câu + bài tập) | `japanese/`, `src/japanese/` | — (file tĩnh trong `japanese/data/`, xem dưới) |
+| `/japanese/` Tiếng Nhật (Nghe hiểu Choukai Tasuku: audio + script chạy theo câu + bài tập) | `japanese/`, `src/japanese/` | `/japanese/api/**` ([japanese](../japanese/README.md): tiến độ, link bài học trên R2) |
 | (mọi trang) đăng nhập | `src/shared/` | `/user-service/**` |
 
 Mỗi trang là một trang HTML riêng (multi-page), có React riêng (trang chủ và quản trị không dùng React). Code chung:
@@ -54,8 +54,11 @@ tác được (xoá tài khoản, xoá file, đăng xuất phiên) đều hỏi 
 ## Tiếng Nhật `/japanese/`
 
 Nghe hiểu sách *Minna no Nihongo II – Choukai Tasuku 25*: mỗi bài có audio, script furigana sáng lên theo câu đang đọc
-(bấm câu để nhảy tới, lặp câu, đổi tốc độ, ẩn script), bài tập chọn đáp án và chấm theo đáp án cuối sách. Bài làm lưu
-trong `localStorage` của trình duyệt.
+(bấm câu để nhảy tới, lặp câu, thanh trượt tốc độ, ẩn script; khung script tự cuộn theo câu đang đọc), bài tập chọn đáp án
+và chấm theo đáp án cuối sách. Trang rộng hơn các công cụ khác (`--max: 1760px`), 3 cột: đề | ví dụ + câu hỏi | nghe.
+
+Site thật **bắt buộc đăng nhập**: bài học tải từ R2 qua link ký sẵn của service japanese, bài làm lưu trên trình duyệt rồi
+gửi vào tài khoản (`src/japanese/api.js`), kèm lịch sử các lần Kiểm tra. `npm run dev` không cần đăng nhập.
 
 Dữ liệu nằm ở `japanese/data/choukai/<bài>/` (**không commit** vì `**/data/` bị gitignore, và **không vào bản build**):
 `lesson.json` (script, bài tập, đáp án; chép tay từ sách scan), `A-01.mp3`…, ảnh hình bài tập. Tạo bằng:
@@ -67,8 +70,18 @@ python -I tools/choukai/prepare.py 26 --book "<thư mục có Nghe hiểu.pdf v�
 
 Script chuyển WMA → MP3, cắt hình từ PDF (toạ độ trong `CROPS`) rồi cho Whisper nghe và ghép với script sách để ghi
 `start`/`end` từng câu (câu không khớp được thì đánh dấu `guess`). Máy ít RAM hoặc ổ C gần đầy thì thêm `--model base` (nhẹ hơn, vẫn khớp
-~80–90%) và đặt `HF_HOME` sang ổ khác để model không tải vào C. Khoảng lặng dài mà Whisper bỏ sót sẽ được nghe lại riêng. Muốn đưa lên VPS phải chép thư mục `data/` lên riêng,
-và nên đặt sau đăng nhập vì đây là tài liệu có bản quyền.
+~80–90%) và đặt `HF_HOME` sang ổ khác để model không tải vào C. Khoảng lặng dài mà Whisper bỏ sót sẽ được nghe lại riêng. **Từ vựng trong script**: từ có gạch chân chấm mờ (chế độ Chữ / Furigana); bấm vào hiện nghĩa, loại từ, nút đọc (giọng đọc
+tiếng Nhật của trình duyệt) và **+ Flashcard**. Đang phát audio thì chỉ hiện nghĩa; audio đang dừng thì đọc luôn từ đó.
++ Flashcard (`src/japanese/deck.js`, `words.jsx`): chọn một bộ flashcard của mình (hoặc được chia sẻ quyền sửa) trong
+Thẻ ôn tập, hoặc tạo bộ mới (gợi ý tên "Tiếng Nhật – Từ của tôi"); bộ vừa chọn được nhớ (`localStorage['jp-flashcard-set']`)
+và tick sẵn lần sau. Thẻ: mặt trước `từ（cách đọc）`, mặt sau nghĩa, giải thích là câu trong script; từ đã có trong bộ thì không thêm lại.
+
+Dữ liệu từ: `pip install fugashi unidic-lite` rồi `python -I tools/choukai/prepare.py 26 --steps words` (tách từ bằng
+UniDic, nghĩa lấy từ `tools/choukai/vocab-vi.json`: `"từ": "nghĩa"`, `"26:từ"` nghĩa riêng một bài, `"-"` không gạch chân).
+Từ chưa có nghĩa được ghi vào `tools/choukai/vocab-todo.json` để bổ sung rồi chạy lại.
+
+Đưa lên site: `python -I tools/choukai/prepare.py 26 --steps upload` (đẩy cả `data/choukai` lên R2, thư mục
+`library/japanese/choukai/`; cần `pip install boto3` và khoá `R2_*`).
 
 ## Edit file `/pdf-tools/`
 

@@ -8,12 +8,18 @@ Ba bước, mỗi bước chạy lại được (bỏ qua nếu file đã có, t
 lesson.json (script có furigana, bài tập, đáp án) chép tay từ sách. Bước align chỉ ghi thêm "start"/"end" vào script.
 
   4. upload : đẩy cả data/choukai lên R2 (bucket của file-transfer, thư mục library/japanese/choukai/);
-              trang web bản build đọc ở đó qua /file-transfer/api/library/... Khoá R2_* lấy từ biến môi trường
+              trang web bản build đọc ở đó qua link ký sẵn của service japanese (/japanese/api/library/sign). Khoá R2_* lấy từ biến môi trường
               hoặc file-transfer/backend/.env. Token cần quyền Object Read & Write cho bucket.
 
+  5. words  : tách từ từng câu script (fugashi + UniDic), ghép nghĩa tiếng Việt từ vocab-vi.json (cạnh file này) rồi
+              ghi vào lesson.json: "words" {từ: {r, pos, vi}} và mỗi câu "w" [[đầu, cuối, từ, cách đọc], ...] (vị trí
+              tính trên chữ không furigana). Từ chưa có nghĩa ghi vào vocab-todo.json, không gạch chân trên trang.
+              Trong vocab-vi.json: "từ": "nghĩa", "26:từ": nghĩa riêng cho bài 26, "-" = không gạch chân (tên riêng…).
+
   python -I tools/choukai/prepare.py 26 --book "C:/.../N4"
+  python -I tools/choukai/prepare.py 26 --steps words
   python -I tools/choukai/prepare.py 26 --steps upload
-Cần: pip install pymupdf faster-whisper imageio-ffmpeg pykakasi boto3
+Cần: pip install pymupdf faster-whisper imageio-ffmpeg pykakasi boto3 fugashi unidic-lite
 """
 import argparse
 import difflib
@@ -59,6 +65,7 @@ CROPS = {
 }
 
 FURI = re.compile(r'\{([^|{}]+)\|([^{}]+)\}')
+HERE = Path(__file__).resolve().parent
 
 
 def ffmpeg():
@@ -231,6 +238,127 @@ ENV_FILE = Path(__file__).resolve().parents[4] / 'file-transfer' / 'backend' / '
 TYPES = {'.json': 'application/json; charset=utf-8', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png'}
 
 
+# ---------- words: vocabulary under each script line ----------
+
+POS_VI = {'名詞': 'danh từ', '動詞': 'động từ', '形容詞': 'tính từ い', '形状詞': 'tính từ な', '副詞': 'phó từ',
+          '連体詞': 'từ bổ nghĩa', '感動詞': 'thán từ', '接続詞': 'liên từ'}
+# Too basic / grammar words: never underlined
+STOP = {'する', 'いる', 'ある', 'なる', 'くださる', 'こと', 'もの', 'の', 'ん', 'よう', 'ため', 'ところ', 'はず', 'わけ',
+        'そう', 'これ', 'それ', 'あれ', 'どれ', 'ここ', 'そこ', 'あそこ', 'どこ', 'この', 'その', 'あの', 'どの', 'いう', '言う',
+        'おる', 'しまう', 'みる', 'いく', 'くる', 'おく', 'あげる', 'もらう', 'くれる', 'さん', 'ちゃん', 'くん', 'ええ', 'はい',
+        'いいえ', 'うん', 'ううん', 'もう', 'まだ'}
+
+
+def tokens(plain: str, tagger):
+    """[(start, end, node)] of plain text."""
+    out, pos = [], 0
+    for w in tagger(plain):
+        at = plain.find(w.surface, pos)
+        if at < 0:
+            continue
+        out.append([at, at + len(w.surface), [w]])
+        pos = at + len(w.surface)
+    return out
+
+
+def ruby_spans(t: str):
+    """Spans of {漢字|かな} groups in the text without furigana marks."""
+    spans, shift = [], 0
+    for m in FURI.finditer(t):
+        start = m.start() - shift
+        spans.append((start, start + len(m.group(1)), to_hira(m.group(2))))
+        shift += len(m.group(0)) - len(m.group(1))
+    return spans
+
+
+def content(nodes) -> bool:
+    f = nodes[-1].feature if len(nodes) == 1 else nodes[0].feature
+    if f.pos1 not in POS_VI:
+        return False
+    if f.pos2 in ('数詞', '固有名詞') or f.pos1 == '感動詞' and f.pos2 == 'フィラー':
+        return False
+    return True
+
+
+def lemma_of(nodes) -> tuple:
+    """(dictionary form, its reading in hiragana, POS) of a token (or tokens merged by a furigana group)."""
+    if len(nodes) == 1:
+        f = nodes[0].feature
+        base = f.orthBase if f.orthBase and f.orthBase != '*' else nodes[0].surface
+        # Words that do not inflect: the reading as written (土曜日 = どようび; the lemma reading would be どようひ)
+        kana = f.kanaBase if f.pos1 in ('動詞', '形容詞') else f.kana
+        return base, to_hira(kana or f.kana or ''), POS_VI[f.pos1]
+    surface = ''.join(n.surface for n in nodes)
+    return surface, to_hira(''.join(n.feature.kana or '' for n in nodes)), POS_VI.get(nodes[0].feature.pos1, 'danh từ')
+
+
+def step_words(lesson):
+    import fugashi
+    tagger = fugashi.Tagger()
+    vocab_file = HERE / 'vocab-vi.json'
+    vocab = json.loads(vocab_file.read_text('utf-8')) if vocab_file.exists() else {}
+    lid = lesson['id']
+    words, todo = {}, {}
+    for sec in lesson['sections']:
+        for line in sec['script']:
+            plain = FURI.sub(r'\1', line['t'])
+            toks = tokens(plain, tagger)
+            # A furigana group split into several tokens (郵便|局) becomes one word
+            spans = ruby_spans(line['t'])
+            for rs, re_, _ in spans:
+                i = 0
+                while i < len(toks) - 1:
+                    a, b = toks[i], toks[i + 1]
+                    if rs <= a[0] < re_ and a[1] < re_ and b[0] < re_:
+                        toks[i] = [a[0], b[1], a[2] + b[2]]
+                        del toks[i + 1]
+                    else:
+                        i += 1
+            # Katakana nouns written together are one word (ボール|ペン, アイス|クリーム)
+            KATA = re.compile('^[ァ-ヶー]+$')
+            i = 0
+            while i < len(toks) - 1:
+                a, b = toks[i], toks[i + 1]
+                if a[1] == b[0] and all(KATA.match(n.surface) and n.feature.pos1 == '名詞' for n in a[2] + b[2]):
+                    toks[i] = [a[0], b[1], a[2] + b[2]]
+                    del toks[i + 1]
+                else:
+                    i += 1
+            marks = []
+            for s0, e0, nodes in toks:
+                if not content(nodes):
+                    continue
+                lemma, reading, pos = lemma_of(nodes)
+                said = to_hira(''.join(n.feature.kana or n.surface for n in nodes))
+                # A word that is exactly one furigana group: the book's reading wins (土曜日 = どようび, not どようひ)
+                book = next((k for a, b, k in spans if a == s0 and b == e0), None)
+                if book:
+                    said = book
+                    if lemma == plain[s0:e0]:
+                        reading = book
+                if lemma in STOP or not lemma.strip():
+                    continue
+                vi = vocab.get(f'{lid}:{lemma}') or vocab.get(lemma)
+                if vi == '-':   # names, pieces of greetings: not underlined
+                    continue
+                if not vi:
+                    todo.setdefault(lemma, {'r': reading, 'pos': pos, 'lesson': lid, 'ex': plain})
+                    continue
+                words[lemma] = {'r': reading, 'pos': pos, 'vi': vi}
+                marks.append([s0, e0, lemma, said])
+            if marks:
+                line['w'] = marks
+            else:
+                line.pop('w', None)
+    lesson['words'] = words
+    todo_file = HERE / 'vocab-todo.json'
+    old = json.loads(todo_file.read_text('utf-8')) if todo_file.exists() else {}
+    old = {k: v for k, v in old.items() if v.get('lesson') != lid and k not in vocab}
+    old.update(todo)
+    todo_file.write_text(json.dumps(old, ensure_ascii=False, indent=1), 'utf-8')
+    print(f'words: {len(words)} từ có nghĩa, {len(todo)} từ chưa có nghĩa (vocab-todo.json)')
+
+
 def r2_settings():
     """R2_* như của file-transfer: lấy từ biến môi trường, thiếu thì đọc file-transfer/backend/.env."""
     import os
@@ -284,7 +412,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('lesson')
     p.add_argument('--book', help='thư mục có Nghe hiểu.pdf và thư mục file nghe (cần cho audio, images)')
-    p.add_argument('--steps', default='audio,images,align', help='audio,images,align,upload')
+    p.add_argument('--steps', default='audio,images,align', help='audio,images,align,words,upload')
     p.add_argument('--model', default='small', help='model Whisper: small / medium / large-v3')
     p.add_argument('--force', action='store_true')
     ARGS = p.parse_args()
@@ -301,6 +429,9 @@ def main():
         step_images(ARGS.lesson, out, book, ARGS.force)
     if 'align' in steps:
         step_align(lesson, out, ARGS.force)
+        path.write_text(json.dumps(lesson, ensure_ascii=False, indent=1), 'utf-8')
+    if 'words' in steps:
+        step_words(lesson)
         path.write_text(json.dumps(lesson, ensure_ascii=False, indent=1), 'utf-8')
     # Danh sách bài cho trang web
     idx = []

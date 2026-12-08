@@ -10,13 +10,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 
 /**
- * Routing table: the gateway only receives API calls. The UI (home, /admin/, /study-quiz/, /file-transfer/, /pdf-tools/)
+ * Routing table: the gateway only receives API calls. The UI (home, /admin/, /study-quiz/, /file-transfer/, /pdf-tools/, /japanese/)
  * is static files from hub/frontend, served directly by nginx on the VPS, never through here.
  * <pre>
  *   /study-quiz/api/**    -> study-quiz                        127.0.0.1:8010
  *   /user-service/**      -> user-service (sign-in, JWKS)      127.0.0.1:8002
  *   /file-transfer/api/**   -> file-transfer                     127.0.0.1:8030
  *   /file-transfer/ws       -> file-transfer (WebSocket)         127.0.0.1:8030
+ *   /japanese/api/**        -> japanese (Tiếng Nhật)             127.0.0.1:8020
  *   /pdf-tools/api/v1/{tool} -> Stirling-PDF                      127.0.0.1:8050  (only the tools in PDF_TOOLS)
  * </pre>
  * The gateway strips the first prefix (e.g. /study-quiz/api/sets -> /api/sets) and forwards. WebSocket (Upgrade) is
@@ -64,6 +65,8 @@ public class RoutesConfig {
                         .filters(f -> f.stripPrefix(1).preserveHostHeader()).uri(t.userService()))
                 .route("file-transfer", r -> r.path("/file-transfer/api/**", "/file-transfer/ws")
                         .filters(f -> f.stripPrefix(1).preserveHostHeader()).uri(t.fileTransfer()))
+                .route("japanese", r -> r.path("/japanese/api/**")
+                        .filters(f -> f.stripPrefix(1).preserveHostHeader()).uri(t.japanese()))
                 // Stirling has its own sign-in turned off: the toolbox token and cookies are not its business
                 .route("pdf-tools", r -> r.method(HttpMethod.POST)
                         .and().path(Arrays.stream(PDF_TOOLS).map(p -> "/pdf-tools/api/v1/" + p).toArray(String[]::new))

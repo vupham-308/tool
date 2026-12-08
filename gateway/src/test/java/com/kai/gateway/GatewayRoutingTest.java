@@ -25,6 +25,7 @@ class GatewayRoutingTest {
     static final StubService USERS = StubService.start("users");
     static final StubService FILES = StubService.start("files");
     static final StubService PDF = StubService.start("pdf");
+    static final StubService JP = StubService.start("japanese");
 
     @DynamicPropertySource
     static void targets(DynamicPropertyRegistry r) {
@@ -32,6 +33,7 @@ class GatewayRoutingTest {
         r.add("app.targets.user-service", USERS::url);
         r.add("app.targets.file-transfer", FILES::url);
         r.add("app.targets.pdf-tools", PDF::url);
+        r.add("app.targets.japanese", JP::url);
         r.add("app.auth.jwks-url", () -> "http://127.0.0.1:9/khong-dung");
     }
 
@@ -41,6 +43,7 @@ class GatewayRoutingTest {
         USERS.close();
         FILES.close();
         PDF.close();
+        JP.close();
     }
 
     @Autowired
@@ -62,6 +65,8 @@ class GatewayRoutingTest {
                 .jsonPath("$.server").isEqualTo("files").jsonPath("$.path").isEqualTo("/api/config");
         get("/file-transfer/ws", null).expectStatus().isOk().expectBody()
                 .jsonPath("$.server").isEqualTo("files").jsonPath("$.path").isEqualTo("/ws");
+        get("/japanese/api/config", null).expectStatus().isOk().expectBody()
+                .jsonPath("$.server").isEqualTo("japanese").jsonPath("$.path").isEqualTo("/api/config");
         get("/user-service/.well-known/jwks.json", null).expectStatus().isOk().expectBody()
                 .jsonPath("$.server").isEqualTo("users").jsonPath("$.path").isEqualTo("/.well-known/jwks.json");
     }
@@ -81,7 +86,7 @@ class GatewayRoutingTest {
     void staticPagesAreNotRouted() {
         // The UI is static files served by nginx; the gateway only receives API calls
         for (String p : new String[] {"/study-quiz/", "/study-quiz/assets/app.js", "/file-transfer/", "/pdf-tools/",
-                "/admin/", "/pdf-tools", "/file-transfer/wsx", "/answer-sheet/api/answer-sheet"}) {
+                "/admin/", "/japanese/", "/japanese/data/choukai/index.json", "/pdf-tools", "/file-transfer/wsx", "/answer-sheet/api/answer-sheet"}) {
             get(p, null).expectStatus().isNotFound().expectBody().jsonPath("$.message").isEqualTo("Not found.");
         }
     }

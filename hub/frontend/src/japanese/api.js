@@ -1,0 +1,200 @@
+// Calls to the japanese service (japanese/backend, /japanese/api/** through the gateway) and the lesson progress store.
+//
+// Media: lesson files live on R2 (library/japanese/), the bucket is private. Signed-in users ask the service for
+// presigned links (POST api/library/sign) and use them directly in fetch / <audio> / <img>.
+// npm run dev: files come straight from japanese/data/ (no sign-in needed).
+//
+// Progress: localStorage first (works offline / signed out), then sent to the account:
+//   jp-choukai-<lesson>  { <section>: { picks, checked, ok, all, at } }   at = time of the last change (ms)
+//   jp-choukai-queue     ["<lesson>-<section>", ...]                       not sent yet
+//   jp-choukai-owner     id of the account the local data belongs to
+// Changes are sent ~1.5 s after the last one and when leaving the tab. On sign-in the account's progress is merged in:
+// for each exercise the newer side (at) wins.
+import { authFetch, readAuth } from '../shared/auth.js';
+
+export const COURSE = 'choukai';
+const DEV = import.meta.env.DEV;
+
+/* ---------------- media ---------------- */
+
+const LINK_TTL = 50 * 60_000;   // the service's links stay valid at least 1 hour
+const links = new Map();        // path -> { url, exp }
+
+/** { path: url } for files under library/japanese/ (e.g. "choukai/26/A-01.mp3"). */
+export async function media(paths) {
+  if (DEV) return Object.fromEntries(paths.map((p) => [p, 'data/' + p]));
+  const now = Date.now();
+  const missing = paths.filter((p) => !(links.get(p)?.exp > now));
+  for (let i = 0; i < missing.length; i += 100) {
+    const resp = await authFetch('api/library/sign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paths: missing.slice(i, i + 100) }),
+    });
+    if (!resp.ok) throw new Error(String(resp.status));
+    const { urls } = await resp.json();
+    for (const [p, url] of Object.entries(urls)) links.set(p, { url, exp: now + LINK_TTL });
+  }
+  return Object.fromEntries(paths.map((p) => [p, links.get(p)?.url]));
+}
+
+export async function mediaJson(path) {
+  const url = (await media([path]))[path];
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(String(resp.status));
+  return resp.json();
+}
+
+/* ---------------- progress ---------------- */
+
+const KEY = (lesson) => `jp-choukai-${lesson}`;
+const QUEUE = 'jp-choukai-queue';
+const OWNER = 'jp-choukai-owner';
+const EVENT = 'jp-progress';
+const NOT_LESSON = new Set([QUEUE, OWNER, 'jp-choukai-player']);
+
+const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
+const emit = () => window.dispatchEvent(new Event(EVENT));
+
+/** Calls fn whenever the stored progress changes (merge from the account, another tab). */
+export function onProgress(fn) {
+  const storage = (e) => { if (e.key === null || e.key?.startsWith('jp-choukai-')) fn(); };
+  window.addEventListener(EVENT, fn);
+  window.addEventListener('storage', storage);
+  return () => { window.removeEventListener(EVENT, fn); window.removeEventListener('storage', storage); };
+}
+
+/** { <section>: { picks, checked, ok, all, at } } of one lesson. */
+export const loadLesson = (lesson) => read(KEY(lesson), {});
+
+/** Saves one exercise here and queues it for the account. */
+export function saveSection(lesson, section, state, { at = Date.now(), quiet = false } = {}) {
+  write(KEY(lesson), { ...loadLesson(lesson), [section]: { ...state, at } });
+  enqueue(`${lesson}-${section}`);
+  if (!quiet) emit();
+}
+
+function enqueue(key) {
+  const q = read(QUEUE, []);
+  if (!q.includes(key)) write(QUEUE, [...q, key]);
+  schedule();
+}
+
+let timer = null;
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(() => flush(), 1500);
+}
+
+const body = (st) => JSON.stringify({
+  picks: st.picks || {},
+  // a check saved before scores were kept: sent as not checked (the next check stores the score)
+  checked: !!st.checked && st.ok != null,
+  ok: st.ok ?? null,
+  all: st.all ?? null,
+  at: st.at || Date.now(),
+});
+
+let flushing = null;
+/** Sends the queued exercises (signed in only). keepalive: the tab is closing. */
+export function flush(keepalive = false) {
+  if (!readAuth() || !ownedBySignedIn()) return Promise.resolve();
+  if (flushing && !keepalive) return flushing;
+  const run = (async () => {
+    for (const key of read(QUEUE, [])) {
+      const cut = key.lastIndexOf('-');
+      const lesson = key.slice(0, cut), section = key.slice(cut + 1);
+      const st = loadLesson(lesson)[section];
+      let resp;
+      try {
+        resp = st && await authFetch(`api/progress/${COURSE}/${lesson}/${section}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body(st), keepalive,
+        });
+      } catch {
+        return;   // offline: try again later
+      }
+      if (resp && (resp.status === 401 || resp.status >= 500)) return;
+      write(QUEUE, read(QUEUE, []).filter((k) => k !== key));
+    }
+  })();
+  if (keepalive) return run;
+  flushing = run.finally(() => { flushing = null; });
+  return flushing;
+}
+
+const ownedBySignedIn = () => {
+  const owner = read(OWNER, null);
+  return !owner || owner === readAuth()?.user?.id;
+};
+
+function lessonKeys() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (/^jp-choukai-[A-Za-z0-9_]+$/.test(k) && !NOT_LESSON.has(k)) out.push(k);
+  }
+  return out;
+}
+
+/**
+ * Signed in: merges the account's progress with this browser's (newer wins), then sends what only this browser has.
+ * Another account's local data is dropped first; progress made while signed out joins the account.
+ */
+export async function syncProgress() {
+  const user = readAuth()?.user;
+  if (!user) return;
+  const owner = read(OWNER, null);
+  if (owner && owner !== user.id) {
+    lessonKeys().forEach((k) => localStorage.removeItem(k));
+    write(QUEUE, []);
+  }
+  write(OWNER, user.id);
+
+  const resp = await authFetch(`api/progress/${COURSE}`);
+  if (!resp.ok) return;
+  const rows = await resp.json();
+  const seen = new Set();
+  const lessons = {};
+  const get = (l) => (lessons[l] ??= loadLesson(l));
+  for (const r of rows) {
+    const mine = get(r.lesson)[r.section];
+    seen.add(`${r.lesson}-${r.section}`);
+    if (!mine || (mine.at || 0) < r.at) {
+      lessons[r.lesson][r.section] = { picks: r.picks || {}, checked: r.checked, ok: r.ok, all: r.all, at: r.at };
+    } else if (mine.at > r.at) {
+      enqueue(`${r.lesson}-${r.section}`);
+    }
+  }
+  for (const k of lessonKeys()) {
+    const lesson = k.slice('jp-choukai-'.length);
+    for (const section of Object.keys(get(lesson))) {
+      if (!seen.has(`${lesson}-${section}`)) enqueue(`${lesson}-${section}`);
+    }
+  }
+  for (const [l, v] of Object.entries(lessons)) write(KEY(l), v);
+  emit();
+  await flush();
+}
+
+/** One press of "Kiểm tra" into the account's history (signed in only; best effort). */
+export async function addAttempt(lesson, section, picks, ok, all) {
+  if (!readAuth()) return;
+  try {
+    await authFetch(`api/progress/${COURSE}/${lesson}/${section}/attempts`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks, ok, all }),
+    });
+  } catch { /* offline: only the history misses this one */ }
+}
+
+/** History of one exercise, newest first: [{ id, ok, all, createdAt }]. */
+export async function attempts(lesson, section) {
+  if (!readAuth()) return [];
+  const resp = await authFetch(`api/progress/${COURSE}/${lesson}/${section}/attempts`);
+  return resp.ok ? resp.json() : [];
+}
+
+if (typeof window !== 'undefined') {
+  // Leaving the tab: send what is left right away
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(true); });
+}

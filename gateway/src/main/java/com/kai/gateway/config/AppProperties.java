@@ -11,7 +11,7 @@ public record AppProperties(Auth auth, Targets targets, RateLimit rateLimit, Hea
     }
 
     /** Base URL of each service (the gateway uses the host network, so 127.0.0.1:port). */
-    public record Targets(String studyQuizApi, String userService, String fileTransfer, String pdfTools) {
+    public record Targets(String studyQuizApi, String userService, String fileTransfer, String pdfTools, String japanese) {
     }
 
     /**

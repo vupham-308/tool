@@ -100,7 +100,7 @@ kiểm tra `127.0.0.1:8001/actuator/health`; không được thì tự quay về
 | Secret | `ORACLE_USER`, `ORACLE_PORT` | `ubuntu`, `22` |
 | Variable | `GATEWAY_APP_DIR` | `/home/ubuntu/app/gateway` |
 | Variable | `AUTH_ISSUER` | `user-service` (khoá công khai lấy từ user-service ở `USER_SERVICE_PORT`) |
-| Variable | `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT`, `PDF_TOOLS_PORT` | `8010`, `8002`, `8030`, `8050` (chỉ cổng; địa chỉ luôn là `127.0.0.1`) |
+| Variable | `STUDY_QUIZ_PORT`, `USER_SERVICE_PORT`, `FILE_TRANSFER_PORT`, `JAPANESE_PORT`, `PDF_TOOLS_PORT` | `8010`, `8002`, `8030`, `8020`, `8050` (chỉ cổng; địa chỉ luôn là `127.0.0.1`) |
 | Variable | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_BURST`, `RATE_LIMIT_PER_SECOND` | `true`, `60`, `10` |
 | Variable | `MAIL_SERVICE_PORT`, `POSTGRES_PORT`, `HEALTH_TIMEOUT` | `8040`, `5432`, `3s` (chỉ dùng cho kiểm tra sức khoẻ; mail-service không đi qua gateway) |
 | Variable | `GATEWAY_PORT`, `GATEWAY_MANAGEMENT_PORT`, `GATEWAY_JAVA_OPTS` | `8000`, `8001`, `-XX:MaxRAMPercentage=60 -Dreactor.netty.http.server.accessLogEnabled=true` |

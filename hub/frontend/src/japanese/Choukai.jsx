@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { readAuth } from '../shared/auth.js';
 import { Furi } from './furigana.jsx';
 import Player from './Player.jsx';
 import { filled as isFilled, isRight, isText, score, shown } from './answers.js';
+import { addAttempt, attempts as loadAttempts, loadLesson, media, mediaJson, onProgress, saveSection, syncProgress } from './api.js';
 
-// Lesson files: index.json + <id>/lesson.json, <track>.mp3, images (made by tools/choukai/prepare.py into japanese/data/choukai/).
-// npm run dev: read straight from japanese/data/choukai/. Built site: from R2 (bucket of file-transfer, folder
-// library/japanese/choukai/, uploaded with prepare.py --steps upload) through file-transfer's /api/library redirect.
-const DATA = import.meta.env.DEV ? 'data/choukai/' : '/file-transfer/api/library/japanese/choukai/';
-const SAVE = (id) => `jp-choukai-${id}`;
-
-const load = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-const store = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage blocked */ } };
+// Lesson files: choukai/index.json + choukai/<id>/lesson.json, <track>.mp3, images (made by tools/choukai/prepare.py into
+// japanese/data/choukai/). npm run dev: read straight from japanese/data/. Built site: R2 (library/japanese/, uploaded with
+// prepare.py --steps upload) through presigned links from the japanese service: signing in is required.
+// Answers / scores: api.js (this browser first, then the account).
+const EMPTY = { picks: {}, checked: false };
 
 // #26-3 = lesson 26, section 3
 const fromHash = () => {
@@ -18,34 +17,62 @@ const fromHash = () => {
   return { lesson: l || null, section: Number(s) || 1 };
 };
 
+function useUser() {
+  const [user, setUser] = useState(() => readAuth()?.user || null);
+  useEffect(() => {
+    const on = () => setUser(readAuth()?.user || null);
+    window.addEventListener('tb-auth', on);
+    return () => window.removeEventListener('tb-auth', on);
+  }, []);
+  return user;
+}
+
 export default function Choukai() {
+  const user = useUser();
+  const needSignIn = !import.meta.env.DEV && !user;
   const [index, setIndex] = useState(null);
   const [error, setError] = useState('');
   const [pick, setPick] = useState(fromHash);
   const [lesson, setLesson] = useState(null);
 
   useEffect(() => {
-    fetch(DATA + 'index.json').then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then(setIndex)
-      .catch(() => setError(import.meta.env.DEV
-        ? 'Chưa có dữ liệu bài nghe. Chạy tools/choukai/prepare.py để tạo.'
-        : 'Chưa tải được dữ liệu bài nghe (thư mục library/japanese/choukai/ trên R2). Chạy tools/choukai/prepare.py --steps upload để đẩy lên.'));
     const on = () => setPick(fromHash());
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
 
+  // Signed in: bring this browser and the account up to date with each other
+  useEffect(() => { if (user) syncProgress().catch(() => {}); }, [user?.id]);
+
+  useEffect(() => {
+    if (needSignIn) return;
+    setError('');
+    mediaJson('choukai/index.json').then(setIndex)
+      .catch(() => setError(import.meta.env.DEV
+        ? 'Chưa có dữ liệu bài nghe. Chạy tools/choukai/prepare.py để tạo.'
+        : 'Chưa tải được danh sách bài nghe. Thử tải lại trang.'));
+  }, [needSignIn]);
+
   const lessonId = pick.lesson || index?.[0]?.id;
   useEffect(() => {
-    if (!lessonId) return;
+    if (!lessonId || needSignIn || !index) return;
+    let live = true;
     setLesson(null);
-    fetch(`${DATA}${lessonId}/lesson.json`).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then(setLesson)
-      .catch(() => setError(`Không mở được bài ${lessonId}.`));
-  }, [lessonId]);
+    (async () => {
+      const data = await mediaJson(`choukai/${lessonId}/lesson.json`);
+      const names = [...new Set(data.sections.flatMap((s) => [`${s.track}.mp3`, s.image].filter(Boolean)))];
+      const urls = await media(names.map((n) => `choukai/${lessonId}/${n}`));
+      const files = Object.fromEntries(names.map((n) => [n, urls[`choukai/${lessonId}/${n}`]]));
+      if (live) setLesson({ ...data, files });
+    })().catch(() => live && setError(`Không mở được bài ${lessonId}.`));
+    return () => { live = false; };
+  }, [lessonId, needSignIn, index]);
 
   const go = (l, s) => history.replaceState(null, '', `#${l}-${s}`) || setPick({ lesson: l, section: s });
 
+  if (needSignIn) {
+    return <p className="note">Đăng nhập (nút ở góc trên bên phải) để nghe bài và lưu tiến độ học vào tài khoản.</p>;
+  }
   if (error) return <p className="note bad">{error}</p>;
   if (!index) return <p className="muted">Đang tải…</p>;
 
@@ -57,21 +84,41 @@ export default function Choukai() {
             Bài {l.id}
           </button>
         ))}
-        <span className="muted small">Các bài khác sẽ thêm sau.</span>
+        <span className="muted small">{user ? 'Tiến độ được lưu vào tài khoản.' : 'Chưa đăng nhập: tiến độ chỉ lưu trên trình duyệt này.'}</span>
       </nav>
-      {lesson ? <Lesson key={lesson.id} lesson={lesson} section={pick.section} onSection={(s) => go(lesson.id, s)} />
+      {lesson ? <Lesson key={lesson.id} lesson={lesson} signedIn={!!user} section={pick.section} onSection={(s) => go(lesson.id, s)} />
         : <p className="muted">Đang tải bài…</p>}
     </div>
   );
 }
 
-function Lesson({ lesson, section, onSection }) {
+function Lesson({ lesson, signedIn, section, onSection }) {
   const sec = lesson.sections.find((s) => s.no === section) || lesson.sections[0];
-  const [saved, setSaved] = useState(() => load(SAVE(lesson.id), {}));
-  useEffect(() => store(SAVE(lesson.id), saved), [lesson.id, saved]);
+  const [saved, setSaved] = useState(() => loadLesson(lesson.id));
+  useEffect(() => onProgress(() => setSaved(loadLesson(lesson.id))), [lesson.id]);
 
-  const state = saved[sec.no] || { picks: {}, checked: false };
-  const setState = (fn) => setSaved((all) => ({ ...all, [sec.no]: fn(all[sec.no] || { picks: {}, checked: false }) }));
+  // Checks saved before scores were kept: add the score (same time, so it does not count as a new change)
+  useEffect(() => {
+    const all = loadLesson(lesson.id);
+    lesson.sections.forEach((s) => {
+      const st = all[s.no];
+      if (st?.checked && st.ok == null) saveSection(lesson.id, s.no, { ...st, ...score(s, st.picks) }, { at: st.at || 1, quiet: true });
+    });
+    setSaved(loadLesson(lesson.id));
+  }, [lesson]);
+
+  const state = saved[sec.no] || EMPTY;
+  const update = (fn) => {
+    saveSection(lesson.id, sec.no, fn(loadLesson(lesson.id)[sec.no] || EMPTY));
+    setSaved(loadLesson(lesson.id));
+  };
+
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const check = () => {
+    const sc = score(sec, state.picks);
+    update((st) => ({ ...st, checked: true, ok: sc.ok, all: sc.all }));
+    addAttempt(lesson.id, sec.no, state.picks, sc.ok, sc.all).then(() => setHistoryVersion((v) => v + 1));
+  };
 
   const playerRef = useRef(null);
   const playPart = (part) => playerRef.current?.playPart(part);
@@ -92,27 +139,54 @@ function Lesson({ lesson, section, onSection }) {
       </div>
 
       <div className="layout">
-        <section className="panel exercise" aria-label="Bài tập">
-          <Exercise lessonId={lesson.id} sec={sec} state={state} setState={setState} score={score(sec, state.picks)} playPart={playPart} />
-        </section>
+        <Exercise sec={sec} image={sec.image && lesson.files[sec.image]} state={state} setState={update} onCheck={check}
+          score={score(sec, state.picks)} playPart={playPart}
+          history={signedIn && <History lessonId={lesson.id} no={sec.no} version={historyVersion} />} />
         <section className="panel listen" aria-label="Nghe và script">
-          <Player ref={playerRef} key={sec.track} src={`${DATA}${lesson.id}/${sec.track}.mp3`} script={sec.script} />
+          <Player ref={playerRef} key={sec.track} src={lesson.files[`${sec.track}.mp3`]} script={sec.script}
+            words={lesson.words} where={`${lesson.title} · bài ${sec.no} (Choukai Tasuku)`} />
         </section>
       </div>
     </>
   );
 }
 
-function Exercise({ lessonId, sec, state, setState, score, playPart }) {
+const when = (iso) => new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/** The latest checks of this exercise (from the account). */
+function History({ lessonId, no, version }) {
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    let live = true;
+    loadAttempts(lessonId, no).then((l) => live && setList(l)).catch(() => {});
+    return () => { live = false; };
+  }, [lessonId, no, version]);
+  if (!list.length) return null;
+  return (
+    <div className="history">
+      <span className="muted small">Các lần kiểm tra</span>
+      <ol>
+        {list.slice(0, 8).map((a) => (
+          <li key={a.id} className={a.ok === a.all ? 'good' : ''} title={when(a.createdAt)}>
+            <b>{a.ok}/{a.all}</b> <time dateTime={a.createdAt}>{when(a.createdAt)}</time>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function Exercise({ sec, image, state, setState, onCheck, score, playPart, history }) {
   const { picks, checked } = state;
   const choose = (i, f, v) => setState((st) => (st.checked ? st : { ...st, picks: { ...st.picks, [i]: { ...st.picks[i], [f]: v } } }));
   const filled = isFilled(sec, picks);
 
   return (
-    <div className="ex">
+    <>
+    <section className="panel prompt ex" aria-label="Đề bài">
       <h2 className="q"><span className="qno">{sec.no}.</span> <Furi text={sec.question} /></h2>
 
-      {sec.image && <img className="ex-img" src={`${DATA}${lessonId}/${sec.image}`} alt={`Hình bài ${sec.no} trong sách`} />}
+      {image && <img className="ex-img" src={image} alt={`Hình bài ${sec.no} trong sách`} />}
 
       {[...sec.fields.filter((f) => f.legend), ...(sec.legends || [])].map((f, fi) => (
         <ol key={fi} className="legend">
@@ -128,7 +202,9 @@ function Exercise({ lessonId, sec, state, setState, score, playPart }) {
           <dl>{sec.vocab.map((v, k) => <div key={k}><dt><Furi text={v.jp} /></dt><dd>{v.vi}</dd></div>)}</dl>
         </details>
       )}
+    </section>
 
+    <section className="panel answers ex" aria-label="Ví dụ và câu hỏi">
       <ol className="items">
         {sec.items.map((it, i) => (
           <Item key={i} it={it} fields={it.fields ?? sec.fields} pick={it.example ? it.answer : (picks[i] || {})}
@@ -139,7 +215,7 @@ function Exercise({ lessonId, sec, state, setState, score, playPart }) {
       <div className="actions">
         {!checked ? (
           <>
-            <button type="button" className="btn" disabled={!filled} onClick={() => setState((st) => ({ ...st, checked: true }))}>Kiểm tra</button>
+            <button type="button" className="btn" disabled={!filled} onClick={onCheck}>Kiểm tra</button>
             {!filled && <span className="muted small">Trả lời đủ các câu để kiểm tra.</span>}
           </>
         ) : (
@@ -149,7 +225,9 @@ function Exercise({ lessonId, sec, state, setState, score, playPart }) {
           </>
         )}
       </div>
-    </div>
+      {history}
+    </section>
+    </>
   );
 }
 

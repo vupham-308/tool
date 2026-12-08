@@ -41,6 +41,7 @@ class StatusTest {
         r.add("app.targets.study-quiz-api", QUIZ::url);
         r.add("app.targets.file-transfer", StubService::deadUrl);
         r.add("app.targets.pdf-tools", StubService::deadUrl);
+        r.add("app.targets.japanese", StubService::deadUrl);
         r.add("app.health.mail-service", MAIL::url);
         r.add("app.health.postgres", () -> "127.0.0.1:" + POSTGRES.getLocalPort());
         r.add("app.auth.jwks-url", () -> "http://127.0.0.1:9/khong-dung");
@@ -64,13 +65,14 @@ class StatusTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.services.length()").isEqualTo(6)
+                .jsonPath("$.services.length()").isEqualTo(7)
                 .jsonPath("$.services[?(@.id=='user-service')].up").isEqualTo(true)
                 .jsonPath("$.services[?(@.id=='study-quiz')].up").isEqualTo(true)
                 .jsonPath("$.services[?(@.id=='mail-service')].up").isEqualTo(true)
                 .jsonPath("$.services[?(@.id=='postgres')].up").isEqualTo(true)
                 .jsonPath("$.services[?(@.id=='file-transfer')].up").isEqualTo(false)
                 .jsonPath("$.services[?(@.id=='pdf-tools')].up").isEqualTo(false)
+                .jsonPath("$.services[?(@.id=='japanese')].up").isEqualTo(false)
                 .jsonPath("$.gateway.uptimeSeconds").exists()
                 // Only names: no internal addresses in the answer
                 .jsonPath("$.services[0].target").doesNotExist();

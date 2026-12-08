@@ -52,6 +52,7 @@ public class StatusController {
         checks.add(new Check("user-service", "Tài khoản (user-service)", "http", t.userService() + "/.well-known/jwks.json"));
         checks.add(new Check("study-quiz", "Thẻ ôn tập (study-quiz)", "http", t.studyQuizApi() + "/api/config"));
         checks.add(new Check("file-transfer", "Chuyển file (file-transfer)", "http", t.fileTransfer() + "/api/config"));
+        checks.add(new Check("japanese", "Tiếng Nhật (japanese)", "http", t.japanese() + "/api/config"));
         checks.add(new Check("pdf-tools", "Edit file (Stirling-PDF)", "http", t.pdfTools() + "/api/v1/info/status"));
         if (h != null && notBlank(h.mailService())) {
             checks.add(new Check("mail-service", "Gửi mail (mail-service)", "http", h.mailService() + "/"));
