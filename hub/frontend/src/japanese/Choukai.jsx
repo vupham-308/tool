@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { readAuth } from '../shared/auth.js';
 import { Furi, kana, plain } from './furigana.jsx';
 import { cardOf } from './deck.js';
-import { DeckDialog } from './words.jsx';
+import { DeckDialog, canSpeak, speak } from './words.jsx';
 import Player from './Player.jsx';
 import { filled as isFilled, isRight, isText, score, shown } from './answers.js';
 import { addAttempt, attempts as loadAttempts, loadLesson, media, mediaJson, onProgress, saveSection, syncProgress } from './api.js';
@@ -219,6 +219,15 @@ function Exercise({ sec, where, image, state, setState, onCheck, score, playPart
             {sec.vocab.map((v, k) => (
               <div key={k}>
                 <dt><Furi text={v.jp} /></dt><dd>{v.vi}</dd>
+                {canSpeak() && (
+                  <button type="button" className="vadd vsay" title="Đọc" aria-label={`Đọc ${plain(v.jp)}`}
+                    onClick={() => speak(kana(v.jp))}>
+                    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor"
+                      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+                    </svg>
+                  </button>
+                )}
                 <button type="button" className="vadd" title="Thêm vào flashcard" aria-label={`Thêm ${plain(v.jp)} vào flashcard`}
                   onClick={(e) => open(e, [vocabCard(v)])}>+</button>
               </div>
