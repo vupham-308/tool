@@ -62,6 +62,100 @@ CROPS = {
         'ex3.jpg': (11, 298, 162, 462, 295),
         'ex4.jpg': (11, 40, 398, 465, 662),
     },
+    '31': {
+        'ex2.jpg': (12, 50, 292, 472, 658),
+        'ex3.jpg': (13, 48, 52, 392, 346),
+        'ex4.jpg': (13, 45, 395, 472, 660),
+    },
+    '33': {
+        'ex1.jpg': (16, 60, 122, 470, 330),
+        'ex2.jpg': (16, 55, 425, 470, 660),
+        'ex4.jpg': (17, 45, 328, 472, 650),
+    },
+    '34': {
+        'ex1.jpg': (18, 45, 112, 472, 388),
+        'ex2.jpg': (18, 55, 462, 474, 658),
+        'ex3.jpg': (19, 45, 98, 472, 468),
+    },
+    '32': {
+        'ex2.jpg': (14, 45, 413, 472, 660),
+        'ex3.jpg': (15, 38, 138, 470, 455),
+        'ex4.jpg': (15, 45, 495, 472, 658),
+    },
+    '35': {
+        'ex1.jpg': (20, 45, 125, 472, 474),
+        'ex2.jpg': (20, 45, 500, 472, 642),
+        'ex4.jpg': (21, 45, 396, 472, 664),
+    },
+    '36': {
+        'ex1.jpg': (22, 45, 130, 472, 328),
+        'ex2.jpg': (22, 45, 428, 472, 664),
+        'ex3.jpg': (23, 45, 163, 472, 396),
+        'ex4.jpg': (23, 45, 445, 472, 605),
+    },
+    '37': {
+        'ex2.jpg': (24, 45, 478, 472, 684),
+        'ex3.jpg': (25, 45, 62, 400, 405),
+        'ex4.jpg': (25, 45, 386, 325, 658),
+    },
+    '40': {
+        'ex2.jpg': (30, 60, 290, 470, 684),
+        'ex3.jpg': (31, 38, 125, 462, 362),
+    },
+    '46': {
+        'ex1.jpg': (42, 60, 207, 472, 558),
+    },
+    '48': {
+        'ex1.jpg': (46, 60, 242, 472, 305),
+    },
+    '49': {
+        'ex4.jpg': (49, 45, 48, 472, 248),
+        'ex5.jpg': (49, 45, 366, 472, 660),
+    },
+    '50': {
+        'ex1.jpg': (50, 60, 180, 472, 354),
+        'ex4.jpg': (51, 45, 400, 472, 598),
+    },
+    '38': {
+        'ex2.jpg': (26, 45, 325, 400, 664),
+        'ex4.jpg': (27, 45, 248, 472, 504),
+    },
+    '39': {
+        'ex2.jpg': (28, 45, 347, 472, 648),
+        'ex3.jpg': (29, 45, 55, 472, 390),
+        'ex4.jpg': (29, 45, 440, 472, 622),
+    },
+    '41': {
+        'ex1.jpg': (32, 45, 100, 470, 398),
+        'ex3.jpg': (33, 45, 98, 470, 363),
+        'ex4.jpg': (33, 45, 455, 470, 680),
+    },
+    '42': {
+        'ex1.jpg': (34, 45, 222, 472, 658),
+        'ex2.jpg': (35, 45, 108, 472, 312),
+    },
+    '43': {
+        'ex2.jpg': (36, 65, 312, 478, 660),
+        'ex3.jpg': (37, 45, 104, 472, 344),
+        'ex4.jpg': (37, 40, 398, 460, 572),
+    },
+    '44': {
+        'ex1.jpg': (38, 60, 112, 472, 292),
+        'ex3.jpg': (39, 45, 46, 410, 134),
+        'ex4.jpg': (39, 45, 310, 472, 400),
+        'ex5.jpg': (39, 45, 450, 390, 516),
+    },
+    '45': {
+        'ex1.jpg': (40, 60, 132, 470, 418),
+        'ex2.jpg': (40, 60, 568, 472, 643),
+        'ex3.jpg': (41, 40, 143, 472, 327),
+        'ex4.jpg': (41, 45, 528, 472, 646),
+    },
+    '47': {
+        'ex1.jpg': (44, 60, 139, 472, 334),
+        'ex2.jpg': (44, 140, 392, 300, 568),
+        'ex4.jpg': (45, 45, 396, 472, 676),
+    },
 }
 
 FURI = re.compile(r'\{([^|{}]+)\|([^{}]+)\}')
@@ -78,7 +172,7 @@ def find_wma(book: Path, track: str) -> Path:
     folder = book / AUDIO_ROOT / CD_DIR[cd]
     hits = [p for p in folder.glob(f'{int(num):02d} *.wma') if not p.name.startswith('._')]
     if not hits:
-        raise SystemExit(f'Không thấy file nghe {track} trong {folder}')
+        return None
     return hits[0]
 
 
@@ -88,6 +182,10 @@ def step_audio(lesson, out: Path, book: Path, force: bool):
         if dst.exists() and not force:
             continue
         src = find_wma(book, s['track'])
+        if src is None:
+            # Bộ file nghe thiếu vài track (A-24, A-36): bài đó chỉ có script, đánh dấu noAudio trong lesson.json
+            print('  ! không có file nghe', s['track'], '-> cần "noAudio": true trong lesson.json')
+            continue
         print('audio', src.name, '->', dst.name)
         subprocess.run([ffmpeg(), '-y', '-loglevel', 'error', '-i', str(src), '-ac', '1', '-b:a', '96k', str(dst)], check=True)
 
@@ -212,7 +310,7 @@ def align_section(sec, words):
 
 
 def step_align(lesson, out: Path, force: bool):
-    todo = [s for s in lesson['sections'] if force or not all('start' in l for l in s['script'])]
+    todo = [s for s in lesson['sections'] if not s.get('noAudio') and (force or not all('start' in l for l in s['script']))]
     # Pha 1: Whisper nghe hết các track. Pha 2 mới nạp pykakasi: máy ít RAM trống thì nạp cả hai cùng lúc dễ hết bộ nhớ.
     holder = {}
 

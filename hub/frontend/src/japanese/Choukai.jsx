@@ -62,7 +62,7 @@ export default function Choukai() {
     setLesson(null);
     (async () => {
       const data = await mediaJson(`choukai/${lessonId}/lesson.json`);
-      const names = [...new Set(data.sections.flatMap((s) => [`${s.track}.mp3`, s.image].filter(Boolean)))];
+      const names = [...new Set(data.sections.flatMap((s) => [!s.noAudio && `${s.track}.mp3`, s.image].filter(Boolean)))];
       const urls = await media(names.map((n) => `choukai/${lessonId}/${n}`));
       const files = Object.fromEntries(names.map((n) => [n, urls[`choukai/${lessonId}/${n}`]]));
       if (live) setLesson({ ...data, files });
@@ -77,15 +77,20 @@ export default function Choukai() {
   }
   if (error) return <p className="note bad">{error}</p>;
   if (!index) return <p className="muted">Đang tải…</p>;
+  const at = index.findIndex((l) => l.id === lessonId);
 
   return (
     <div className="ck">
       <nav className="lessons" aria-label="Bài">
-        {index.map((l) => (
-          <button key={l.id} type="button" className="chip-btn" aria-pressed={l.id === lessonId} onClick={() => go(l.id, 1)}>
-            Bài {l.id}
-          </button>
-        ))}
+        <div className="lesson-pick">
+          <button type="button" className="lesson-step" aria-label="Bài trước" disabled={at <= 0}
+            onClick={() => go(index[at - 1].id, 1)}>‹</button>
+          <select className="lesson-select" aria-label="Chọn bài" value={lessonId} onChange={(e) => go(e.target.value, 1)}>
+            {index.map((l) => <option key={l.id} value={l.id}>Bài {l.id}　{l.title}</option>)}
+          </select>
+          <button type="button" className="lesson-step" aria-label="Bài sau" disabled={at >= index.length - 1}
+            onClick={() => go(index[at + 1].id, 1)}>›</button>
+        </div>
         <span className="muted small">{user ? 'Tiến độ được lưu vào tài khoản.' : 'Chưa đăng nhập: tiến độ chỉ lưu trên trình duyệt này.'}</span>
       </nav>
       {lesson ? <Lesson key={lesson.id} lesson={lesson} signedIn={!!user} section={pick.section} onSection={(s) => go(lesson.id, s)} />
@@ -146,7 +151,8 @@ function Lesson({ lesson, signedIn, section, onSection }) {
           score={score(sec, state.picks)} playPart={playPart}
           history={signedIn && <History lessonId={lesson.id} no={sec.no} version={historyVersion} />} />
         <section className="panel listen" aria-label="Nghe và script">
-          <Player ref={playerRef} key={sec.track} src={lesson.files[`${sec.track}.mp3`]} script={sec.script}
+          {sec.noAudio && <p className="muted">Bộ file nghe đang có thiếu track {sec.cd}, bài này chỉ xem được script.</p>}
+          <Player ref={playerRef} key={sec.track} src={sec.noAudio ? undefined : lesson.files[`${sec.track}.mp3`]} script={sec.script}
             words={lesson.words} where={`${lesson.title} · bài ${sec.no} (Choukai Tasuku)`} />
         </section>
       </div>
