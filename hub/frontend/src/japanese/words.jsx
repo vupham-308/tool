@@ -62,40 +62,55 @@ function jaVoices() {
 }
 if (canSpeak()) window.speechSynthesis.addEventListener?.('voiceschanged', () => { voices = null; });
 
+// Words wait in a queue and are read one after another, each to its end: clicking fast never cuts one off.
+// Nothing calls speechSynthesis.cancel() (Chrome often swallows what is spoken right after it).
+const queue = [];
 let current = null;   // the utterance being read: Chrome drops one that is garbage-collected before it ends
-let timer = 0;
+let watchdog = 0;
+const MAX_QUEUE = 20;
 
-/**
- * Reads a Japanese word aloud with the browser's voice (nothing happens without speech support).
- * Chrome quirks handled: speak() right after cancel() is often swallowed (wait a moment), the queue can stay
- * "paused" (resume), and a voice that fails is retried with the next Japanese voice / the default one.
- */
+function next() {
+  if (current || !queue.length) return;
+  read(queue.shift(), 0);
+}
+
+function read(text, n) {
+  const syn = window.speechSynthesis;
+  const list = jaVoices();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ja-JP';
+  u.rate = 0.9;
+  u.volume = 1;   // the most the Web Speech API allows
+  if (list[n]) u.voice = list[n];
+  let started = false;
+  const done = (retry) => {
+    if (current !== u) return;
+    clearTimeout(watchdog);
+    current = null;
+    // this voice failed: try the next Japanese voice (past the end = the browser's default), else the next word
+    if (retry && n < list.length) setTimeout(() => read(text, n + 1), 80); else setTimeout(next, 60);
+  };
+  u.onstart = () => {
+    started = true;
+    clearTimeout(watchdog);
+    // Chrome sometimes never fires "end": give up on it well after the word must have finished
+    watchdog = setTimeout(() => done(false), 1500 + text.length * 400);
+  };
+  u.onend = () => done(false);
+  u.onerror = (e) => done(e.error !== 'interrupted' && e.error !== 'canceled');
+  current = u;
+  if (syn.paused) syn.resume();
+  syn.speak(u);
+  // Never started (seen with online voices, or a stuck engine): try another voice
+  watchdog = setTimeout(() => { if (!started) { syn.cancel(); done(true); } }, 2500);
+}
+
+/** Reads a Japanese word aloud with the browser's voice, after any words still waiting (no speech support: nothing). */
 export function speak(text) {
   if (!canSpeak() || !text) return;
-  const syn = window.speechSynthesis;
-  clearTimeout(timer);
-  const busy = syn.speaking || syn.pending;
-  syn.cancel();
-  const say = (n) => {
-    const list = jaVoices();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ja-JP';
-    u.rate = 0.9;
-    if (list[n]) u.voice = list[n];
-    let started = false;
-    u.onstart = () => { started = true; };
-    u.onend = () => { if (current === u) current = null; };
-    u.onerror = (e) => {
-      if (current !== u || e.error === 'interrupted' || e.error === 'canceled') return;
-      if (n < list.length) say(n + 1);   // this voice failed: try the next one (past the end = browser default)
-    };
-    current = u;
-    syn.resume();
-    syn.speak(u);
-    // A voice that neither starts nor errors (seen with online voices): move on after a while
-    timer = setTimeout(() => { if (current === u && !started && n < list.length) { syn.cancel(); timer = setTimeout(() => say(n + 1), 80); } }, 2500);
-  };
-  if (busy) timer = setTimeout(() => say(0), 80); else say(0);
+  if (queue.length >= MAX_QUEUE) return;
+  queue.push(text);
+  next();
 }
 
 /* ---------------- word card ---------------- */
