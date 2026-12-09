@@ -158,6 +158,14 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .speed { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
 .speed input { width: 130px; accent-color: var(--accent); }
 .speed output { min-width: 44px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.rates { display: inline-flex; align-items: center; gap: 2px; }
+.rates-label { font-size: 13.5px; margin-right: 6px; }
+.rates button {
+  font: inherit; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer;
+  color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px;
+}
+.rates button:hover { color: var(--text); }
+.rates button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .vol { gap: 6px; }
 .vol input { width: 100px; }
 .vol-btn {

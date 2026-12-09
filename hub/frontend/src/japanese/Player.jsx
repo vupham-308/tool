@@ -13,16 +13,25 @@ const loadPref = () => { try { return JSON.parse(localStorage.getItem(PREF)) || 
 const fmt = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
 /** Audio of one track + its script; the line being spoken is highlighted and kept in view. */
+const RATES = [0.25, 0.5, 0.75, 0.9, 1];   // the speed buttons
+
 export default function Player({ ref, src, script, words, where }) {
   const audio = useRef(null);
   const box = useRef(null);
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [pref, setPref] = useState(() => ({ rate: 1, volume: 1, muted: false, mode: 'hide', loop: false, ...loadPref() }));
+  const [pref, setPref] = useState(() => {
+    const p = { rate: 1, volume: 1, muted: false, mode: 'hide', loop: false, ...loadPref() };
+    // a speed saved from the old slider (e.g. 0.8): the nearest button
+    p.rate = RATES.reduce((a, b) => (Math.abs(b - p.rate) < Math.abs(a - p.rate) ? b : a));
+    return p;
+  });
   const [card, setCard] = useState(null);   // the word whose meaning is shown
   const stopAt = useRef(null); // "Nghe đoạn này": pause at the end of that part
   const loopLine = useRef(null); // index of the line "Lặp câu" repeats
+  const gapTimer = useRef(0);    // "Lặp câu": the 1 s pause before the line starts again
+  const [gap, setGap] = useState(false);
   const timed = script.length > 0 && script.every((l) => typeof l.start === 'number');
 
   useEffect(() => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* ignore */ } }, [pref]);
@@ -47,7 +56,8 @@ export default function Player({ ref, src, script, words, where }) {
         // Repeat one line: the one picked, else the one playing when "Lặp câu" was turned on
         if (loopLine.current == null) loopLine.current = Math.max(0, script.findLastIndex((l) => l.start <= now + 0.05));
         const l = script[loopLine.current];
-        if (now >= l.end || now < l.start - 0.3) a.currentTime = l.start;
+        if (now >= l.end) { repeatAfterGap(l.start); return; }
+        if (now < l.start - 0.3) a.currentTime = l.start;
       }
       setT(a.currentTime);
       id = requestAnimationFrame(tick);
@@ -56,9 +66,30 @@ export default function Player({ ref, src, script, words, where }) {
     return () => cancelAnimationFrame(id);
   }, [playing, pref.loop, script, timed]);
 
+  const cancelGap = () => { clearTimeout(gapTimer.current); gapTimer.current = 0; setGap(false); };
+  useEffect(() => () => clearTimeout(gapTimer.current), []);
+  useEffect(() => { if (!pref.loop) cancelGap(); }, [pref.loop]);
+
+  // End of the repeated line: stop, go back to its start, wait 1 s, play it again
+  const LOOP_GAP_MS = 1000;
+  function repeatAfterGap(start) {
+    const a = audio.current;
+    if (!a || gapTimer.current) return;
+    a.pause();
+    a.currentTime = start;
+    setT(start);
+    setGap(true);
+    gapTimer.current = setTimeout(() => {
+      gapTimer.current = 0;
+      setGap(false);
+      a.play().catch(() => {});
+    }, LOOP_GAP_MS);
+  }
+
   const seek = useCallback((sec, play = true) => {
     const a = audio.current;
     if (!a) return;
+    clearTimeout(gapTimer.current); gapTimer.current = 0; setGap(false);
     a.currentTime = Math.max(0, sec);
     setT(a.currentTime);
     if (play) a.play().catch(() => {});
@@ -85,6 +116,7 @@ export default function Player({ ref, src, script, words, where }) {
   const toggle = () => {
     const a = audio.current;
     if (!a) return;
+    if (gapTimer.current) { cancelGap(); return; }   // pausing during the pause between repeats
     if (a.paused) { stopAt.current = null; a.play().catch(() => {}); } else a.pause();
   };
   const step = (d) => playLine(Math.min(script.length - 1, Math.max(0, (active < 0 ? 0 : active) + d)));
@@ -154,14 +186,18 @@ export default function Player({ ref, src, script, words, where }) {
       <audio ref={audio} src={src} preload="metadata"
         onLoadedMetadata={(e) => { setDur(e.currentTarget.duration); e.currentTarget.playbackRate = pref.rate; e.currentTarget.volume = pref.volume; e.currentTarget.muted = pref.muted; }}
         onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); setT(audio.current?.currentTime || 0); }}
-        onEnded={() => setPlaying(false)} onTimeUpdate={(e) => !playing && setT(e.currentTarget.currentTime)} />
+        onEnded={() => {
+          setPlaying(false);
+          const l = pref.loop && timed && script[loopLine.current ?? script.length - 1];
+          if (l) { loopLine.current ??= script.length - 1; repeatAfterGap(l.start); }   // the repeated line is the last one
+        }} onTimeUpdate={(e) => !playing && setT(e.currentTarget.currentTime)} />
 
       <div className="controls">
         <button type="button" className="icon" onClick={() => step(-1)} title="Câu trước (←)" aria-label="Câu trước">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4v12M16 4l-9 6l9 6z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/></svg>
         </button>
-        <button type="button" className="play" onClick={toggle} aria-label={playing ? 'Tạm dừng' : 'Phát'} title="Phát / dừng (Space)">
-          {playing
+        <button type="button" className="play" onClick={toggle} aria-label={playing || gap ? 'Tạm dừng' : 'Phát'} title="Phát / dừng (Space)">
+          {playing || gap
             ? <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.4" height="12" rx="1" fill="currentColor"/><rect x="11.6" y="4" width="3.4" height="12" rx="1" fill="currentColor"/></svg>
             : <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.8v12.4L16 10z" fill="currentColor"/></svg>}
         </button>
@@ -174,13 +210,13 @@ export default function Player({ ref, src, script, words, where }) {
       </div>
 
       <div className="toolbar">
-        <label className="speed" title="Tốc độ (bấm đúp để về 1×)">
-          Tốc độ
-          <input type="range" min="0.5" max="1.5" step="0.05" value={pref.rate} aria-label="Tốc độ"
-            onChange={(e) => { const rate = Number(e.target.value); setPref((p) => ({ ...p, rate })); }}
-            onDoubleClick={() => setPref((p) => ({ ...p, rate: 1 }))} />
-          <output>{pref.rate.toFixed(2)}×</output>
-        </label>
+        <div className="rates" role="group" aria-label="Tốc độ">
+          <span className="rates-label">Tốc độ</span>
+          {RATES.map((r) => (
+            <button key={r} type="button" aria-pressed={Math.abs(pref.rate - r) < 0.001}
+              onClick={() => setPref((p) => ({ ...p, rate: r }))}>{r}×</button>
+          ))}
+        </div>
         <div className="speed vol">
           <button type="button" className="vol-btn" aria-pressed={pref.muted || pref.volume === 0}
             title={pref.muted ? 'Bật tiếng' : 'Tắt tiếng'} aria-label={pref.muted ? 'Bật tiếng' : 'Tắt tiếng'}
