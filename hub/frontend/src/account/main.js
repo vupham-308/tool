@@ -69,7 +69,7 @@ async function loadProfile() {
   const me = await api(ME);
   $('#facts').innerHTML = `
     <div><dt>Email</dt><dd>${esc(me.email)}</dd></div>
-    <div><dt>Vai trò</dt><dd><span class="adm-role r-${esc(me.role)}">${esc(ROLES[me.role] || me.role)}</span></dd></div>
+    ${me.role === 'ADMIN' ? `<div><dt>Vai trò</dt><dd><span class="adm-role r-ADMIN">${esc(ROLES.ADMIN)}</span></dd></div>` : ''}
     <div><dt>Tạo tài khoản</dt><dd>${esc(fullDate(me.createdAt))}</dd></div>
     <div><dt>Đăng nhập gần nhất</dt><dd>${esc(fullDate(me.lastLoginAt))}</dd></div>`;
   $('#profile').displayName.value = me.displayName;

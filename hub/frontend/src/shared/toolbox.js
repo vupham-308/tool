@@ -257,11 +257,13 @@ class TbTopbar extends HTMLElement {
     if (this.hasAttribute('auth-url')) {
       if (user) {
         const name = user.displayName || user.email;
-        const ok = user.role === 'VERIFIED_USER' || user.role === 'ADMIN';
+        // Verified or not is not shown to the user: only "Quản trị" for admins, otherwise the email under the name
+        const admin = user.role === 'ADMIN';
+        const sub = admin ? CHECK + esc(ROLE.ADMIN) : user.displayName && user.email !== user.displayName ? esc(user.email) : '';
         account = `
           <button class="tb-acct-btn" type="button" data-act="toggle" aria-haspopup="true" aria-expanded="${this.open === 'menu'}">
             <span class="tb-avatar" aria-hidden="true">${esc(name.trim().charAt(0).toUpperCase())}</span>
-            <span class="tb-acct-name"><b>${esc(name)}</b><small class="${ok ? 'ok' : ''}">${ok ? CHECK : ''}${esc(ROLE[user.role] || user.role)}</small></span>
+            <span class="tb-acct-name"><b>${esc(name)}</b>${sub ? `<small class="${admin ? 'ok' : ''}">${sub}</small>` : ''}</span>
             ${CHEV}
           </button>
           <div class="tb-pop tb-menu" ${this.open === 'menu' ? '' : 'hidden'}>

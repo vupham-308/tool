@@ -17,7 +17,7 @@ export default function AccountBar({ auth }) {
     return (
       <div className="account">
         <span className="acc-name" title={user.email}>{user.displayName || user.email}</span>
-        <span className={'badge ' + (auth.verified ? 'ok' : '')}>{ROLE[user.role] || user.role}</span>
+        {user.role === 'ADMIN' && <span className="badge ok">{ROLE.ADMIN}</span>}
         <button type="button" className="link-btn" onClick={() => auth.logout()}>Đăng xuất</button>
       </div>
     );

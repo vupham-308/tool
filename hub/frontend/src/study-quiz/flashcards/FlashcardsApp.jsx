@@ -43,6 +43,7 @@ const TABS = {
   ],
 };
 const KIND_KEY = 'study-quiz.kind';
+const FROM_KEY = 'study-quiz.openedFrom';   // folder the open set was opened from (this tab only)
 /**
  * Where we are, from the #hash: lib (library, the default) | import | group #col/<id> | gstudy #col/<id>/study |
  * set (study tabs of the current set: #flashcard #quiz #test #cards #subs #history) |
@@ -198,6 +199,7 @@ export default function FlashcardsApp({ tab, onTab }) {
   const [histDetail, setHistDetail] = useState(false);   // "Lịch sử" shows one test / round: back button = "← Lịch sử"
   // "+ Thêm bộ mới" from a group: the new set is added to this group (id), then we go back to it
   const [importGroup, setImportGroup] = useState(null);
+  const [openedFrom, setOpenedFrom] = useState(() => { try { return sessionStorage.getItem(FROM_KEY); } catch { return null; } });
 
   // ---------- toast ----------
   const [toastState, setToastState] = useState(null);
@@ -285,8 +287,18 @@ export default function FlashcardsApp({ tab, onTab }) {
   const editable = canEdit(cur);
 
   const selectSet = async (id) => { setFlashPreset(null); resetModes(); await ctrl.select(id); };
-  const openSet = (id) => { selectSet(id); onTab(firstTab); };
+  // The folder a set was opened from: its "back" button returns there instead of the library
+  const fromGroup = (() => {
+    const g = openedFrom && ctrl.store.collections.find((x) => x.id === openedFrom && x.kind === kind);
+    return g && cur && g.setIds.includes(cur.id) ? g : null;
+  })();
+  const rememberFrom = (id) => {
+    setOpenedFrom(id);
+    try { if (id) sessionStorage.setItem(FROM_KEY, id); else sessionStorage.removeItem(FROM_KEY); } catch { /* private mode */ }
+  };
+  const openSet = (id, groupId = null) => { rememberFrom(groupId); selectSet(id); onTab(firstTab); };
   const toLibrary = () => onTab('lib');
+  const backFromSet = () => (fromGroup ? onTab('col/' + fromGroup.id) : toLibrary());
   const targetGroup = page === 'import' && importGroup
     ? ctrl.store.collections.find((x) => x.id === importGroup && x.kind === kind && x.role === 'OWNER') : null;
   /** After creating a set from a group's "+ Thêm bộ mới": put it in that group. Returns the group (or null). */
@@ -396,10 +408,10 @@ export default function FlashcardsApp({ tab, onTab }) {
 
   let main;
   if (page === 'lib') {
-    main = <LibraryView ctrl={ctrl} kind={kind} K={K} onOpenSet={openSet} onOpenGroup={(id) => onTab('col/' + id)}
+    main = <LibraryView ctrl={ctrl} kind={kind} K={K} onOpenSet={(id) => openSet(id)} onOpenGroup={(id) => onTab('col/' + id)}
       onNew={() => onTab('import')} toast={toast} confirm={confirm} />;
   } else if (page === 'group') {
-    main = <CollectionView key={group.id} ctrl={ctrl} group={group} K={K} onOpenSet={openSet} onBack={toLibrary}
+    main = <CollectionView key={group.id} ctrl={ctrl} group={group} K={K} onOpenSet={(id) => openSet(id, group.id)} onBack={toLibrary}
       onStudy={() => onTab('col/' + group.id + '/study')} onNewSet={() => { setImportGroup(group.id); onTab('import'); }}
       toast={toast} confirm={confirm} />;
   } else if (page === 'gstudy') {
@@ -444,7 +456,7 @@ export default function FlashcardsApp({ tab, onTab }) {
                 ctrl={ctrl}
                 confirm={confirm}
                 resetModes={resetModes}
-                onSetDeleted={() => { setFlashPreset(null); resetModes(); toLibrary(); }}
+                onSetDeleted={() => { setFlashPreset(null); resetModes(); backFromSet(); }}
               />
             </section>}
             {view === 'subs' && <section>
@@ -514,7 +526,9 @@ export default function FlashcardsApp({ tab, onTab }) {
         <div className="set-tabs">
           {view === 'history' && histDetail
             ? <button className="btn sm back" type="button" onClick={() => setTabAgain((n) => n + 1)} title="Về danh sách lịch sử">← Lịch sử</button>
-            : <button className="btn sm back" type="button" onClick={toLibrary} title="Về thư viện">← Thư viện</button>}
+            : fromGroup
+              ? <button className="btn sm back" type="button" onClick={backFromSet} title={'Về folder “' + fromGroup.name + '”'}>← {fromGroup.name}</button>
+              : <button className="btn sm back" type="button" onClick={toLibrary} title="Về thư viện">← Thư viện</button>}
           <nav className="tabs" role="tablist" aria-label="Chế độ học">
             {tabs.map((t) => (
               <button key={t.id} className="tab" role="tab" type="button" aria-selected={view === t.id}
