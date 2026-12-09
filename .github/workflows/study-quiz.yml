@@ -12,6 +12,9 @@ name: Deploy Study Quiz to Oracle VPS
 #   Variables (optional): STUDY_QUIZ_APP_DIR, DB_HOST (default postgres), DB_PORT (default 5432), AUTH_JWKS_URL, AUTH_ISSUER, AUTH_PUBLIC_URL,
 #                         MAX_SETS_PER_USER, MAX_QUESTIONS_PER_SET, MAX_OPTIONS, MAX_PROGRESS_BATCH,
 #                         MAX_ROUNDS_PER_SET, MAX_TESTS_PER_SET, MAX_SHARES_PER_SET, STUDY_QUIZ_JAVA_OPTS
+#   Question images (optional; empty = uploads off, https image links still work), the same Cloudflare R2 secrets as
+#   file-transfer: R2_ACCOUNT_ID (or variable R2_ENDPOINT), R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY; bucket: variable
+#   STUDY_QUIZ_R2_BUCKET, else R2_BUCKET (keys go under "study-quiz/"); variables IMAGES_PUBLIC_URL, IMAGES_MAX_PER_USER.
 # Values are sent to the VPS base64-encoded (masked in logs), decoded only inside the deploy session, never written to the VPS disk.
 # One-time VPS setup: see study-quiz/backend/README.md, section "Tự deploy bằng GitHub Actions" (auto deploy with GitHub Actions).
 
@@ -97,12 +100,19 @@ jobs:
           MAX_TESTS_PER_SET: ${{ vars.MAX_TESTS_PER_SET }}
           MAX_SHARES_PER_SET: ${{ vars.MAX_SHARES_PER_SET }}
           JAVA_OPTS: ${{ vars.STUDY_QUIZ_JAVA_OPTS }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID || vars.R2_ACCOUNT_ID }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT || secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ vars.STUDY_QUIZ_R2_BUCKET || vars.R2_BUCKET || secrets.R2_BUCKET }}
+          IMAGES_PUBLIC_URL: ${{ vars.IMAGES_PUBLIC_URL }}
+          IMAGES_MAX_PER_USER: ${{ vars.IMAGES_MAX_PER_USER }}
         run: |
           set -eu
           umask 077
           : > runtime.env
           for k in DB_PASSWORD DB_HOST DB_PORT AUTH_JWKS_URL AUTH_ISSUER AUTH_PUBLIC_URL MAX_SETS_PER_USER MAX_QUESTIONS_PER_SET \
-                   MAX_OPTIONS MAX_PROGRESS_BATCH MAX_ROUNDS_PER_SET MAX_TESTS_PER_SET MAX_SHARES_PER_SET JAVA_OPTS; do
+                   MAX_OPTIONS MAX_PROGRESS_BATCH MAX_ROUNDS_PER_SET MAX_TESTS_PER_SET MAX_SHARES_PER_SET JAVA_OPTS                    R2_ACCOUNT_ID R2_ENDPOINT R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET IMAGES_PUBLIC_URL IMAGES_MAX_PER_USER; do
             v="${!k:-}"
             if [ -n "$v" ]; then printf '%s=%q\n' "$k" "$v" >> runtime.env; fi
           done

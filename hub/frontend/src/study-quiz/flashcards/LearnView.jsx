@@ -3,6 +3,7 @@ import { Switch } from './Settings.jsx';
 import EditCardDialog from './EditCardDialog.jsx';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
+import { QImage } from './QImage.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
 import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, readAutoNext, readShuffle, readWrongMode, shuffle, writeAutoNext, writeShuffle, writeWrongMode, AUTONEXT_CHOICES } from './utils.js';
 
@@ -506,7 +507,8 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
             {L.order.includes(c.key) && <span className="mono">Câu {L.order.indexOf(c.key) + 1}</span>}
           </span>
         </div>
-        <div className="prompt">{prompt}</div>
+        {(choice || L.dir === 'k2a') && <QImage value={c.img} />}
+        {prompt && <div className="prompt">{prompt}</div>}
         <p className="eyebrow">
           {choice && c.multi
             ? <><b className="pick-n">Chọn {c.correct.length} đáp án</b>{!L.answered && L.picks.length > 0 ? ' · đã chọn ' + L.picks.length + '/' + c.correct.length : ''}</>

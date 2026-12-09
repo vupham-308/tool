@@ -38,6 +38,14 @@ services:
       MAX_ROUNDS_PER_SET: ${MAX_ROUNDS_PER_SET:-50}
       MAX_TESTS_PER_SET: ${MAX_TESTS_PER_SET:-50}
       MAX_SHARES_PER_SET: ${MAX_SHARES_PER_SET:-100}
+      # Question images in Cloudflare R2 (empty = uploads off; https image links still work)
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      IMAGES_PUBLIC_URL: ${IMAGES_PUBLIC_URL:-}
+      IMAGES_MAX_PER_USER: ${IMAGES_MAX_PER_USER:-2000}
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp}
     mem_limit: 512m
 

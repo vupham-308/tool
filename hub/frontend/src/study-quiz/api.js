@@ -119,6 +119,15 @@ export function createSubsetApi(auth) {
   };
 }
 
+/** Uploads a question picture (already shrunk); resolves to its stored value "img:<uuid>". Sign-in required. */
+export async function uploadImage(auth, blob) {
+  const form = new FormData();
+  const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+  form.append('file', blob, 'image.' + ext);
+  const r = await send((u, i) => auth.fetch(u, i), 'api/images', { method: 'POST', body: form });
+  return r.ref;
+}
+
 /** API for groups of sets (/api/collections): library, sets of a group, sharing a group. */
 export function createCollectionApi(auth) {
   const call = (method, path, body) => send((u, i) => auth.fetch(u, i), 'api/collections' + path, json(method, body));

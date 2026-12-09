@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseCardsText } from '../api.js';
 import { mkCards } from './store.js';
-import { answerText, isChoice, norm } from './utils.js';
+import { answerText, cardProblem, isChoice, norm } from './utils.js';
 import { looksLikeJson, parseQuestionsJson } from './jsonImport.js';
+import { findImageFile, isDataUrl, needsUpload, normPath, resolveCardImages, sniffImage } from './images.js';
+import { QImage } from './QImage.jsx';
+import { readSetZip } from './zipExport.js';
 
 const QZ_HEAD = /^\s*(?:Terms in this set|Thuật ngữ trong học phần này|Thuật ngữ trong bộ này)\s*\(\d+\)\s*$/im;
 
@@ -113,6 +116,12 @@ const JSON_SAMPLE = `{
       "question": "Which hooks can hold state?",
       "choices": ["useState", "useReducer", "useEffect", "useMemo"],
       "answer": ["A", "B"]
+    },
+    {
+      "question": "Đây là logo của thư viện nào?",
+      "image": "https://upload.wikimedia.org/wikipedia/commons/a/a7/React-icon.svg",
+      "choices": ["Vue", "React", "Angular"],
+      "answer": "React"
     }
   ]
 }`;
@@ -165,6 +174,11 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   // Flashcard sets: get from Quizlet or paste by hand (only the chosen one is shown)
   const [src, setSrc] = useState('quizlet');
   const [promptCopied, setPromptCopied] = useState(false);
+  // Pictures chosen next to the JSON (files or the content of a .zip): normalized path -> Blob
+  const [imgFiles, setImgFiles] = useState(() => new Map());
+  const [fileMsg, setFileMsg] = useState('');
+  const [dropOver, setDropOver] = useState(false);
+  const fileRef = useRef(null);
   const copyPrompt = async () => {
     try {
       await navigator.clipboard.writeText(AI_PROMPT);
@@ -276,6 +290,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   const reset = () => {
     reqId.current++;
     setParsed(null); setSource(null); setPaste(''); say(''); setQzMsg({ msg: '', err: false });
+    setImgFiles(new Map()); setFileMsg('');
   };
 
   /** Switches between "Từ Quizlet" and "Dán thủ công" (clears what the other one had read). */
@@ -287,12 +302,36 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   };
 
   const [creating, setCreating] = useState(false);
+
+  /**
+   * Uploads the pictures named in the JSON (chosen files / zip) or written as data: URLs, before the set is saved.
+   * Returns the cards still valid (a picture-only question whose picture is missing is dropped) and the problems.
+   */
+  const withImages = async () => {
+    const cards = parsed.cards;
+    let problems = [];
+    if (cards.some(needsUpload)) {
+      problems = await resolveCardImages(cards, imgFiles, undefined, (done, total) => {
+        if (total) say('Đang tải ảnh lên… ' + done + '/' + total);
+      });
+    }
+    const ok = cards.filter((c, i) => {
+      const p = cardProblem(c, i);
+      if (p) problems.push(p + ' (bỏ qua câu này)');
+      return !p;
+    });
+    return { cards: ok, problems };
+  };
+  const imageNote = (problems) => (problems.length ? ' Lưu ý: ' + problems.length + ' ảnh/câu lỗi: ' + problems.slice(0, 3).join(' ') + (problems.length > 3 ? '…' : '') : '');
+
   const createSet = async () => {
     setCreating(true);
     try {
-      const s = await ctrl.createSet(newName.trim() || (quiz ? 'Bộ câu hỏi mới' : 'Bộ thẻ mới'), parsed.cards, { kind });
+      const { cards, problems } = await withImages();
+      if (!cards.length) { say('Không còn câu hợp lệ nào. ' + (problems[0] || ''), true); return; }
+      const s = await ctrl.createSet(newName.trim() || (quiz ? 'Bộ câu hỏi mới' : 'Bộ thẻ mới'), cards, { kind });
       reset();
-      afterImport('Đã tạo bộ “' + s.name + '” với ' + s.cards.length + (quiz ? ' câu' : ' thẻ'));
+      afterImport('Đã tạo bộ “' + s.name + '” với ' + s.cards.length + (quiz ? ' câu' : ' thẻ') + '.' + imageNote(problems));
     } catch (e) {
       say(e.message, true);
     } finally {
@@ -300,15 +339,60 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     }
   };
 
-  const appendToCurrent = () => {
-    const sig = (x) => norm(x.k) + '\u0000' + norm(answerText(x));
-    const have = new Set(set.cards.map(sig));
-    const add = parsed.cards.filter((x) => !have.has(sig(x)));
-    set.cards.push(...add);
-    commit();
-    reset();
-    afterImport('Đã thêm ' + add.length + (quiz ? ' câu' : ' thẻ') + ' vào “' + set.name + '”');
+  const appendToCurrent = async () => {
+    setCreating(true);
+    try {
+      const { cards, problems } = await withImages();
+      const sig = (x) => norm(x.k) + '\u0000' + (x.img || '') + '\u0000' + norm(answerText(x));
+      const have = new Set(set.cards.map(sig));
+      const add = cards.filter((x) => !have.has(sig(x)));
+      set.cards.push(...add);
+      commit();
+      reset();
+      afterImport('Đã thêm ' + add.length + (quiz ? ' câu' : ' thẻ') + ' vào “' + set.name + '”.' + imageNote(problems));
+    } catch (e) {
+      say(e.message, true);
+    } finally {
+      setCreating(false);
+    }
   };
+
+  /**
+   * Files chosen / dropped next to the JSON box: a .zip (questions.json + pictures), a .json (put in the box) and/or
+   * pictures (matched by file name with "image" in the JSON).
+   */
+  const addFiles = async (list) => {
+    const files = [...(list || [])];
+    if (!files.length) return;
+    const next = new Map(imgFiles);
+    let jsonText = null;
+    let pics = 0;
+    try {
+      for (const f of files) {
+        if (/\.zip$/i.test(f.name) || f.type === 'application/zip' || f.type === 'application/x-zip-compressed') {
+          const z = await readSetZip(f);
+          jsonText = z.json;
+          for (const [k, b] of z.files) { next.set(k, b); pics++; }
+        } else if (/\.json$/i.test(f.name) || f.type === 'application/json') {
+          jsonText = (await f.text()).replace(/^\uFEFF/, '');
+        } else if (sniffImage(new Uint8Array(await f.slice(0, 16).arrayBuffer()))) {
+          next.set(normPath(f.webkitRelativePath || f.name), f);
+          pics++;
+        }
+      }
+    } catch (e) {
+      setFileMsg(e.message);
+      return;
+    }
+    setImgFiles(next);
+    setFileMsg(next.size ? 'Đã chọn ' + next.size + ' ảnh' + (pics < next.size ? ' (thêm ' + pics + ')' : '') + '.' : '');
+    if (jsonText !== null) { setPaste(jsonText); run(jsonText, sep); }
+    else if (!pics) setFileMsg('Không có file .zip, .json hay ảnh (PNG, JPEG, WebP, GIF) nào trong các file đã chọn.');
+  };
+
+  /** Pictures named in the JSON but not among the chosen files (data: URLs need no file). */
+  const missing = parsed ? parsed.cards.filter((c) => needsUpload(c) && !isDataUrl(c.img) && findImageFile(c.img, imgFiles).error) : [];
+  const toUpload = parsed ? parsed.cards.filter(needsUpload).length : 0;
 
   const shortName = set ? (set.name.length > 28 ? set.name.slice(0, 28) + '…' : set.name) : '';
 
@@ -419,7 +503,25 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             )}
             </>)}
             <button className="btn" type="button" onClick={() => parsePaste(paste)}>{quiz ? 'Đọc JSON' : 'Nhận diện nội dung dán'}</button>
+            {quiz && (<>
+              <button className="btn" type="button" onClick={() => fileRef.current?.click()}
+                title="File .zip (questions.json + ảnh), file .json, hoặc các ảnh mà JSON ghi tên">
+                Chọn file .zip / .json / ảnh
+              </button>
+              <input ref={fileRef} type="file" multiple hidden accept=".zip,.json,application/zip,application/json,image/png,image/jpeg,image/webp,image/gif"
+                onChange={(e) => { const fl = [...e.target.files]; e.target.value = ''; addFiles(fl); }} />
+            </>)}
           </div>
+          {quiz && (
+            <div className={'file-drop' + (dropOver ? ' over' : '')}
+              onDragOver={(e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); setDropOver(true); } }}
+              onDragLeave={() => setDropOver(false)}
+              onDrop={(e) => { e.preventDefault(); setDropOver(false); addFiles(e.dataTransfer.files); }}>
+              Kéo thả file <b>.zip</b>, <b>.json</b> hoặc <b>ảnh</b> vào đây.
+              {fileMsg && <span> {fileMsg}</span>}
+              {imgFiles.size > 0 && <button type="button" className="linkish" onClick={() => { setImgFiles(new Map()); setFileMsg(''); }}>Bỏ các ảnh đã chọn</button>}
+            </div>
+          )}
           {quiz && (<details className="json-help">
             <summary>Tạo câu hỏi bằng AI (ChatGPT, Gemini, Claude…)</summary>
             <ol className="muted">
@@ -442,6 +544,12 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
               <li>Không có <code>choices</code> thì thành thẻ Key – Đáp án: <code>{'{ "question": "Deadline", "answer": "Hạn chót" }'}</code>.</li>
               <li><code>explain</code> (giải thích vì sao đúng) và <code>theory</code> (lý thuyết liên quan) không bắt buộc, hiện sau khi trả lời.</li>
               <li>
+                <code>image</code> (không bắt buộc): ảnh kèm câu hỏi. Có ảnh thì <code>question</code> được để trống. Nhận:
+                link <code>https://…</code>; tên file như <code>"cau1.png"</code> hoặc <code>"images/cau1.png"</code> (chọn kèm các ảnh,
+                hoặc nén JSON + ảnh thành một file <b>.zip</b>, rồi bấm “Chọn file”); hoặc ảnh dạng <code>data:image/png;base64,…</code>.
+                Ảnh được tải lên khi bấm Tạo bộ.
+              </li>
+              <li>
                 Tên bộ không bắt buộc: có thể chỉ dán mảng câu <code>{'[ { "question": … }, … ]'}</code>, rồi tự gõ tên ở ô “Tên bộ” sau khi đọc.
                 Thay cho <code>name</code> cũng nhận <code>title</code>; thay cho <code>questions</code> cũng nhận <code>cards</code>, <code>items</code>.
               </li>
@@ -463,11 +571,21 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             </div>
             <div className="actions">
               <button className="btn primary" type="button" disabled={creating} onClick={createSet}>
-                {creating ? 'Đang tạo…' : 'Tạo bộ ' + parsed.cards.length + ' thẻ'}
+                {creating ? 'Đang tạo…' : 'Tạo bộ ' + parsed.cards.length + (quiz ? ' câu' : ' thẻ')}
               </button>
-              {set && editable && !forGroup && <button className="btn" type="button" onClick={appendToCurrent}>Thêm vào bộ “{shortName}”</button>}
+              {set && editable && !forGroup && <button className="btn" type="button" disabled={creating} onClick={appendToCurrent}>Thêm vào bộ “{shortName}”</button>}
             </div>
           </div>
+          {missing.length > 0 && (
+            <p className="notice" style={{ margin: 0 }}>
+              Thiếu {missing.length} ảnh JSON có ghi tên ({[...new Set(missing.map((c) => c.img))].slice(0, 4).join(', ')}
+              {missing.length > 4 ? '…' : ''}). Bấm “Chọn file” để chọn các ảnh đó (hoặc file .zip chứa chúng); nếu không, các câu này
+              được tạo không có ảnh.
+            </p>
+          )}
+          {toUpload > 0 && !missing.length && (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>{toUpload} câu có ảnh sẽ được tải lên khi tạo bộ.</p>
+          )}
           {(() => {
             // Key - Answer cards borrow wrong options from each other; multiple-choice questions have their own
             const n = parsed.cards.filter((c) => !isChoice(c)).length;
@@ -481,7 +599,14 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             {parsed.cards.map((c, i) => (
               <li key={c.key}>
                 <span className="i mono">{i + 1}</span>
-                <span className="kk">{c.k}</span>
+                <span className="kk">
+                  {c.img && (needsUpload(c)
+                    ? <small className={'img-name' + (!isDataUrl(c.img) && findImageFile(c.img, imgFiles).error ? ' bad' : '')}>
+                        Ảnh: {isDataUrl(c.img) ? 'ảnh data:' : c.img}
+                      </small>
+                    : <QImage value={c.img} className="thumb" />)}
+                  {c.k}
+                </span>
                 {isChoice(c) ? (
                   <span className="aa">
                     <ul className="plist-opts">

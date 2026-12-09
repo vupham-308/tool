@@ -84,4 +84,33 @@ class QuestionRulesTest {
         assertThat(QuestionRules.answerKeyChanged(QuestionType.FLASHCARD, new QuestionContent("a", null, null, null, null),
                 QuestionType.FLASHCARD, new QuestionContent("b", null, null, null, null))).isFalse();
     }
+
+    private static QuestionRequest flash(String prompt, String image) {
+        return new QuestionRequest(null, QuestionType.FLASHCARD, prompt, "Mèo", null, null, null, null, null, image);
+    }
+
+    @Test
+    void acceptsHttpsLinksAndUploadedImages() {
+        assertThat(QuestionRules.normalize(flash("Con gì?", " https://example.com/a b".replace(" b", "?x=1")), 0, 20)
+                .content().image()).isEqualTo("https://example.com/a?x=1");
+        String id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+        assertThat(QuestionRules.normalize(flash("Con gì?", "IMG:" + id.toUpperCase()), 0, 20).content().image())
+                .isEqualTo("img:" + id);
+        assertThat(QuestionRules.normalize(flash("Con gì?", "  "), 0, 20).content().image()).isNull();
+    }
+
+    @Test
+    void refusesOtherImageValues() {
+        for (String bad : List.of("http://example.com/a.png", "javascript:alert(1)", "data:image/png;base64,AAAA",
+                "img:not-a-uuid", "https://example.com/a b.png", "https://x.com/\"onerror=\"x")) {
+            assertThatThrownBy(() -> QuestionRules.normalize(flash("Q", bad), 0, 20)).isInstanceOf(ApiException.class);
+        }
+    }
+
+    @Test
+    void promptMayBeEmptyWhenThereIsAnImage() {
+        QuestionRules.Normalized n = QuestionRules.normalize(flash("  ", "https://example.com/cat.png"), 0, 20);
+        assertThat(n.prompt()).isEmpty();
+        assertThatThrownBy(() -> QuestionRules.normalize(flash("  ", null), 0, 20)).isInstanceOf(ApiException.class);
+    }
 }

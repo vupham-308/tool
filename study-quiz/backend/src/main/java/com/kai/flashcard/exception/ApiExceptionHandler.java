@@ -16,6 +16,11 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+
+import com.kai.flashcard.client.R2Client;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -61,6 +66,22 @@ public class ApiExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<Map<String, String>> mediaType(HttpMediaTypeNotSupportedException e) {
         return body(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type.");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, String>> tooLarge(MaxUploadSizeExceededException e) {
+        return body(HttpStatus.PAYLOAD_TOO_LARGE, "The file is too large.");
+    }
+
+    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+    public ResponseEntity<Map<String, String>> badUpload(Exception e) {
+        return body(HttpStatus.BAD_REQUEST, "No file was sent.");
+    }
+
+    @ExceptionHandler(R2Client.R2Exception.class)
+    public ResponseEntity<Map<String, String>> storage(R2Client.R2Exception e) {
+        log.warn("Image storage failed: {}", e.getMessage());
+        return body(HttpStatus.BAD_GATEWAY, "Could not reach the image storage. Please try again later.");
     }
 
     @ExceptionHandler(Exception.class)

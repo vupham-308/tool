@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Auth } from '../auth.js';
-import { fetchConfig } from '../api.js';
+import { fetchConfig, uploadImage } from '../api.js';
+import { setImageUploader } from './images.js';
 import { canEdit, useFlashStore } from './store.js';
 import { useConfirm } from './Confirm.jsx';
 import FlashView from './FlashView.jsx';
@@ -156,6 +157,8 @@ export default function FlashcardsApp({ tab, onTab }) {
   }, [auth]);
 
   const ctrl = useFlashStore(auth);
+  // Question pictures are uploaded with this account's token (images.js uploadImage)
+  useEffect(() => { setImageUploader((blob) => uploadImage(auth, blob)); return () => setImageUploader(null); }, [auth]);
   const [quizlet, quizletHandedOff, clearQuizlet] = useQuizlet(!!auth.user);
   // Cards from Quizlet (also when handed over by another tab): show the import tab
   const onTabRef = useRef(onTab);

@@ -8,6 +8,11 @@
 //   answer: the option text, its letter ("B"), its 0-based index (1), or an array of these for several correct answers.
 //   choices may also be objects { "text": "...", "correct": true }, or an object { "A": "...", "B": "..." }.
 // Key - Answer card (no choices): { "question": "Deadline", "answer": "Hạn chót" } (also "term" / "definition").
+// Picture with the question (optional, any type; with a picture "question" may be empty):
+//   "image": "https://..." link | "img:<uuid>" already uploaded | "data:image/png;base64,..." |
+//            a file name ("cau1.png", "images/cau1.png") matched with the pictures chosen next to the JSON / in a zip.
+//   Also "img", "picture", "imageUrl", "questionImage".
+import { isDataUrl, storedImage } from './images.js';
 import { cardProblem, newChoice, newFlashcard, norm } from './utils.js';
 
 const MAX_OPTIONS = 20;
@@ -20,6 +25,8 @@ const first = (o, keys) => {
   return undefined;
 };
 const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '');
+/** Looks like a file name / path of a picture (to be matched with the chosen files). */
+const IMAGE_FILE = /^[^:<>"|?*]+\.(?:png|jpe?g|webp|gif)$/i;
 
 /** True when the pasted text looks like JSON (then it is parsed here, not sent to the server). */
 export const looksLikeJson = (s) => /^\s*(?:[[{]|```)/.test(s);
@@ -65,7 +72,7 @@ export function parseQuestionsJson(src) {
   list.slice(0, MAX_ITEMS).forEach((item, i) => {
     const r = toCard(item, i);
     if (typeof r === 'string') { skipped.push(r); return; }
-    const sig = norm(r.k) + '\u0000' + (r.type === 'CHOICE' ? r.options.map((o) => norm(o.text)).join('|') : norm(r.a));
+    const sig = norm(r.k) + '\u0000' + (r.img || '') + '\u0000' + (r.type === 'CHOICE' ? r.options.map((o) => norm(o.text)).join('|') : norm(r.a));
     if (seen.has(sig)) { skipped.push('Câu ' + (i + 1) + ': trùng với một câu phía trên.'); return; }
     seen.add(sig);
     cards.push(r);
@@ -83,11 +90,14 @@ function toCard(item, i) {
   const answer = first(item, ['answer', 'correct', 'correctAnswer', 'correct_answer', 'correctAnswers', 'answerIndex', 'definition', 'a']);
   const explain = text(first(item, ['explain', 'explanation', 'reason', 'note']));
   const theory = text(first(item, ['theory', 'lyThuyet', 'background', 'lesson', 'reference']));
+  const img = imageValue(first(item, ['image', 'img', 'picture', 'imageUrl', 'image_url', 'questionImage']));
+  if (img.error) return at + img.error;
 
   if (rawChoices === undefined) {
     // Key - Answer card
     const a = Array.isArray(answer) ? answer.map(text).filter(Boolean).join(', ') : text(answer);
     const c = newFlashcard(q, a);
+    c.img = img.value;
     c.explain = explain;
     c.theory = theory;
     return cardProblem(c, i) || c;
@@ -120,6 +130,7 @@ function toCard(item, i) {
     correct.add(hit.id);
   }
   c.k = q;
+  c.img = img.value;
   c.correct = c.options.filter((o) => correct.has(o.id)).map((o) => o.id);   // keep option order
   c.multi = c.correct.length > 1 || item.multi === true;
   c.explain = explain;
@@ -127,6 +138,24 @@ function toCard(item, i) {
   c.options = c.options.map(({ id, text: t }) => ({ id, text: t }));
   return cardProblem(c, i) || c;
 }
+
+/**
+ * The picture of a JSON question: { value } ('' none, a stored value, a data: URL or a file name still to be
+ * matched / uploaded) or { error }.
+ */
+function imageValue(raw) {
+  const s = text(raw);
+  if (!s) return { value: '' };
+  const stored = storedImage(s);
+  if (stored !== null) return { value: stored };
+  if (isDataUrl(s)) return { value: s };
+  if (/^http:\/\//i.test(s)) return { error: 'ảnh cần link https:// (link http:// không hiện được trên trang https).' };
+  if (IMAGE_FILE.test(s) && !/^[a-z][a-z0-9+.-]*:/i.test(s)) return { value: s };
+  return { error: 'ảnh "' + s.slice(0, 80) + '" không phải link https://, ảnh data: hay tên file .png/.jpg/.webp/.gif.' };
+}
+
+/** Image names / data: URLs in the cards that still need the pictures (parseQuestionsJson result). */
+export const pendingImages = (cards) => cards.filter((c) => c.img && storedImage(c.img) === null).map((c) => c.img);
 
 function findOption(options, w) {
   if (typeof w === 'number') return Number.isInteger(w) ? options[w] : null;
@@ -140,11 +169,14 @@ function findOption(options, w) {
 
 /**
  * The whole set as JSON in the format parseQuestionsJson reads back (re-import it, or hand it to an AI to edit):
- * { "name": "...", "questions": [{ "question", "choices", "answer" (letter; array of letters when several), "multi"?, "explain"?, "theory"? }] }
+ * { "name": "...", "questions": [{ "question", "image"?, "choices", "answer" (letter; array of letters when several), "multi"?, "explain"?, "theory"? }] }
+ * image(c): what to write for a card's picture (default: as stored; the export writes absolute addresses or zip paths).
  */
-export function setToJson(set) {
-  const questions = set.cards.filter((c) => c.k).map((c) => {
+export function setToJson(set, image = (c) => c.img) {
+  const questions = set.cards.filter((c) => c.k || c.img).map((c) => {
     const q = { question: c.k };
+    const img = c.img ? image(c) : '';
+    if (img) q.image = img;
     if (c.type === 'CHOICE') {
       q.choices = c.options.map((o) => o.text);
       const letters = c.options.map((o, j) => (c.correct.includes(o.id) ? String.fromCharCode(65 + j) : null)).filter(Boolean);

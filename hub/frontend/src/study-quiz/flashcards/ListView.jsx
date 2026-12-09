@@ -1,5 +1,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { absoluteImage } from './images.js';
+import { ImageField } from './QImage.jsx';
 import { setToJson } from './jsonImport.js';
+import { setToZip } from './zipExport.js';
 import { ShareButton } from './SharePanel.jsx';
 import { isOwner } from './store.js';
 import { answerText, cardProblem, isChoice, newChoice, newFlashcard, nextOptionId, noMarks } from './utils.js';
@@ -86,13 +89,36 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
 
   const copy = () => {
     // Quiz: the whole set as JSON (same format "Nhập JSON" reads back); flashcards: "Key - Answer" lines
-    const txt = kind === 'QUIZ' ? setToJson(set)
+    const txt = kind === 'QUIZ' ? setToJson(set, (c) => absoluteImage(c.img))
       : set.cards.filter((c) => c.k).map((c) => c.k + ' - ' + answerText(c)).join('\n');
     const fallback = () => { setCopyText(txt); toast('Đã chọn sẵn nội dung, nhấn Ctrl+C để sao chép'); };
     try {
       navigator.clipboard.writeText(txt).then(() => toast('Đã sao chép ' + (kind === 'QUIZ' ? 'JSON ' : '') + set.cards.length + ' câu'), fallback);
     } catch { fallback(); }
   };
+
+  // The set + its uploaded pictures as one .zip ("Nhập JSON" reads it back, also into another account)
+  const [zipping, setZipping] = useState(false);
+  const downloadZip = async () => {
+    setZipping(true);
+    try {
+      const r = await setToZip(set);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(r.blob);
+      a.download = (set.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'bo-cau-hoi') + '.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      toast('Đã tạo file zip: ' + set.cards.length + ' câu, ' + r.images + ' ảnh'
+        + (r.missed ? ' (' + r.missed + ' ảnh không tải được, giữ dạng link)' : ''));
+    } catch (e) {
+      toast('Không tạo được file zip: ' + e.message);
+    } finally {
+      setZipping(false);
+    }
+  };
+  const hasImages = set.cards.some((c) => c.img);
 
   const deleteSet = async () => {
     setConfirmDel(false);
@@ -138,6 +164,11 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
         </div>
         <div className="actions">
           <button className="btn" type="button" onClick={copy}>{kind === 'QUIZ' ? 'Sao chép JSON cả bộ' : 'Sao chép dạng Key - Đáp án'}</button>
+          {(kind === 'QUIZ' || hasImages) && (
+            <button className="btn" type="button" disabled={zipping} onClick={downloadZip} title="questions.json và thư mục images/, nhập lại được ở “Nhập từ JSON”">
+              {zipping ? 'Đang tạo zip…' : 'Tải .zip (JSON + ảnh)'}
+            </button>
+          )}
           {server && owner && <ShareButton set={set} api={ctrl.api} toast={toast} confirm={confirm} />}
           {owner && (confirmDel ? (
             <span className="inline-confirm">
@@ -245,8 +276,10 @@ export const FlashRow = memo(function FlashRow({ c, i, editable, focus, api, noD
   return (
     <div className="row-card">
       <span className="n mono">{i + 1}</span>
-      <AutoText aria-label={'Key thẻ ' + (i + 1)} placeholder="Key" value={c.k} readOnly={!editable}
-        focus={focus} onFocused={api.focused} onText={set('k')} />
+      <ImageField card={c} editable={editable} label={'thẻ ' + (i + 1)} onChange={() => { redraw(); api.changed(); }}>
+        <AutoText aria-label={'Key thẻ ' + (i + 1)} placeholder="Key" value={c.k} readOnly={!editable}
+          focus={focus} onFocused={api.focused} onText={set('k')} />
+      </ImageField>
       <AutoText aria-label={'Đáp án thẻ ' + (i + 1)} placeholder="Đáp án" value={c.a} readOnly={!editable} onText={set('a')} />
       {editable && !noDel ? <button className="del" type="button" aria-label={'Xóa thẻ ' + (i + 1)} onClick={() => api.remove(c)}>×</button> : <span />}
     </div>
@@ -279,8 +312,10 @@ export const ChoiceRow = memo(function ChoiceRow({ c, i, editable, focus, api, n
       <span className="n mono">{i + 1}</span>
       <div className="choice-edit">
         <span className="chip" style={{ alignSelf: 'flex-start' }}>Câu trắc nghiệm{c.multi ? ' · chọn nhiều' : ''}</span>
-        <AutoText aria-label={'Câu hỏi ' + (i + 1)} placeholder="Câu hỏi" value={c.k} readOnly={!editable}
-          focus={focus} onFocused={api.focused} onText={(v) => { c.k = v; onChange(); }} />
+        <ImageField card={c} editable={editable} label={'câu ' + (i + 1)} onChange={onChange}>
+          <AutoText aria-label={'Câu hỏi ' + (i + 1)} placeholder="Câu hỏi" value={c.k} readOnly={!editable}
+            focus={focus} onFocused={api.focused} onText={(v) => { c.k = v; onChange(); }} />
+        </ImageField>
         <div className="choice-opts">
           {c.options.map((o, j) => (
             <div className="choice-opt" key={o.id}>

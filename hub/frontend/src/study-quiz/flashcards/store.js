@@ -44,7 +44,7 @@ export const isOwner = (set) => !!set && set.role === 'OWNER';
 
 function fromServer(q, p, flagged = false) {
   const c = {
-    key: q.id, id: q.id, type: q.type, k: q.prompt, a: q.answer || '', explain: q.explain || '', theory: q.theory || '',
+    key: q.id, id: q.id, type: q.type, k: q.prompt || '', a: q.answer || '', img: q.image || '', explain: q.explain || '', theory: q.theory || '',
     options: q.options || [], correct: q.correct || [], multi: !!q.multi, known: !!p?.isCorrect, selected: p?.selected || null,
     flagged, answered: !!p, answeredAt: p?.answeredAt || null,
   };
@@ -54,7 +54,7 @@ function fromServer(q, p, flagged = false) {
 
 function toServer(c) {
   const base = { id: UUID.test(c.id) ? c.id : null, prompt: String(c.k).trim(), explain: String(c.explain || '').trim() || null,
-    theory: String(c.theory || '').trim() || null };
+    theory: String(c.theory || '').trim() || null, image: String(c.img || '').trim() || null };
   return isChoice(c)
     ? { ...base, type: 'CHOICE', options: c.options.map((o) => ({ id: o.id, text: String(o.text).trim() })), correct: c.correct, multi: !!c.multi }
     : { ...base, type: 'FLASHCARD', answer: String(c.a).trim() };
@@ -62,8 +62,8 @@ function toServer(c) {
 
 /** What is saved of one card (not its id or progress). */
 export const cardKey = (c) => JSON.stringify(isChoice(c)
-  ? ['C', c.k, c.options, c.correct, !!c.multi, c.explain || '', c.theory || '']
-  : ['F', c.k, c.a, c.explain || '', c.theory || '']);
+  ? ['C', c.k, c.options, c.correct, !!c.multi, c.explain || '', c.theory || '', c.img || '']
+  : ['F', c.k, c.a, c.explain || '', c.theory || '', c.img || '']);
 const contentKey = (name, cards) => JSON.stringify([name, cards.map((c) => [c.id, cardKey(c)])]);
 
 /** The set as last saved, to send only what changed: { name, ids (in order), keys: id -> cardKey }. */

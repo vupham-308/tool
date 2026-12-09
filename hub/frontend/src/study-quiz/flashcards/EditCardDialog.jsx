@@ -3,7 +3,7 @@ import { ChoiceRow, FlashRow } from './ListView.jsx';
 import { cardProblem, isChoice } from './utils.js';
 
 /** The fields of a card that are its content (what "Lưu" sends); progress (known, flagged...) is not touched. */
-const CONTENT = ['k', 'a', 'options', 'correct', 'multi', 'explain', 'theory'];
+const CONTENT = ['k', 'a', 'img', 'options', 'correct', 'multi', 'explain', 'theory'];
 const copyOf = (c) => ({
   ...c,
   options: c.options ? c.options.map((o) => ({ ...o })) : c.options,

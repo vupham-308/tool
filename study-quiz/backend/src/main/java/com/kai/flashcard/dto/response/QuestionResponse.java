@@ -13,16 +13,16 @@ import com.kai.flashcard.model.QuestionType;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record QuestionResponse(UUID id, QuestionType type, String prompt, String answer,
                                List<QuestionContent.Option> options, List<String> correct, Boolean multi,
-                               String explain, String theory) {
+                               String explain, String theory, String image) {
 
     public static QuestionResponse from(Question q) {
         QuestionContent c = q.getContent();
         return new QuestionResponse(q.getId(), q.getType(), q.getPrompt(), c.answer(), c.options(), c.correct(),
-                c.multi(), c.explain(), c.theory());
+                c.multi(), c.explain(), c.theory(), c.image());
     }
 
     /** The same question under another id (a subset shows the parent's questions under its own item ids). */
     public QuestionResponse withId(UUID newId) {
-        return new QuestionResponse(newId, type, prompt, answer, options, correct, multi, explain, theory);
+        return new QuestionResponse(newId, type, prompt, answer, options, correct, multi, explain, theory, image);
     }
 }

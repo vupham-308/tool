@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
+import { QImage } from './QImage.jsx';
 import { answerText, isChoice, isTyping, shuffle, sizeClass } from './utils.js';
 import {
   LANG_NAMES, loadPrefs, rankVoices, savePrefs, sideLang, speak, speechSupported, speechText, stopSpeaking, watchVoices,
@@ -273,11 +274,17 @@ export default function FlashView({ set, commit, active, preset, onTab, toast, o
         <span className="flash-inner">
           <span className="face front">
             <span className="face-top"><span className="eyebrow">{fl}</span>{frontTag}</span>
-            <span className="face-body"><span className={'face-text ' + sizeClass(front)}>{front}</span></span>
+            <span className={'face-body' + (!reverse && c.img ? ' with-img' : '')}>
+              {!reverse && <QImage value={c.img} zoom={false} />}
+              {front && <span className={'face-text ' + sizeClass(front)}>{front}</span>}
+            </span>
           </span>
           <span className="face back">
             <span className="face-top"><span className="eyebrow">{bl}</span>{backTag}</span>
-            <span className="face-body"><span className={'face-text ' + sizeClass(back)}>{back}</span></span>
+            <span className={'face-body' + (reverse && c.img ? ' with-img' : '')}>
+              {reverse && <QImage value={c.img} zoom={false} />}
+              {back && <span className={'face-text ' + sizeClass(back)}>{back}</span>}
+            </span>
           </span>
         </span>
       </button>

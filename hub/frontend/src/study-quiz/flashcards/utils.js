@@ -51,7 +51,8 @@ export const fmtAgo = (iso) => {
 };
 
 /* ---------------- question types ----------------
- * Each card: { key, id, type: 'FLASHCARD' | 'CHOICE', k, a, options, correct, multi, explain, theory, known, selected }
+ * Each card: { key, id, type: 'FLASHCARD' | 'CHOICE', k, a, img, options, correct, multi, explain, theory, known, selected }
+ *   img: picture shown with the question / Key side (images.js): '' none, https link or "img:<uuid>" uploaded.
  *   key: stable id in the browser (React key, study order); id: server id (new cards have a temporary id until saved).
  *   FLASHCARD: k = Key, a = answer. CHOICE: k = question, options [{id,text}], correct [id...], multi.
  *   known: currently right / learned; selected: the latest choice (CHOICE). */
@@ -78,13 +79,13 @@ export const nextOptionId = (c) => {
 
 export const newFlashcard = (k = '', a = '') => {
   const id = uid();
-  return { key: id, id, type: 'FLASHCARD', k, a, known: false, selected: null };
+  return { key: id, id, type: 'FLASHCARD', k, a, img: '', known: false, selected: null };
 };
 
 export const newChoice = () => {
   const id = uid();
   return {
-    key: id, id, type: 'CHOICE', k: '', a: '', options: [{ id: 'o1', text: '' }, { id: 'o2', text: '' }],
+    key: id, id, type: 'CHOICE', k: '', a: '', img: '', options: [{ id: 'o1', text: '' }, { id: 'o2', text: '' }],
     correct: [], multi: false, explain: '', theory: '', known: false, selected: null,
   };
 };
@@ -92,7 +93,8 @@ export const newChoice = () => {
 /** Input error of one question (same rules as the server), null if valid. i: position (0..). */
 export function cardProblem(c, i) {
   const at = 'Câu ' + (i + 1) + ': ';
-  if (!String(c.k || '').trim()) return at + (isChoice(c) ? 'chưa nhập câu hỏi.' : 'chưa nhập Key.');
+  // A picture can stand for the question text ("Đây là con gì?" + picture, or the picture alone)
+  if (!String(c.k || '').trim() && !String(c.img || '').trim()) return at + (isChoice(c) ? 'chưa nhập câu hỏi.' : 'chưa nhập Key.');
   if (!isChoice(c)) return String(c.a || '').trim() ? null : at + 'chưa nhập đáp án.';
   if (c.options.length < 2) return at + 'cần ít nhất 2 đáp án.';
   if (c.options.some((o) => !String(o.text || '').trim())) return at + 'có đáp án đang để trống.';

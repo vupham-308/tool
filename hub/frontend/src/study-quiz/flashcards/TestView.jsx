@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
+import { QImage } from './QImage.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
 import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, isTyping, norm, readShuffle, shuffle, writeShuffle } from './utils.js';
 
@@ -758,7 +759,11 @@ function Question({ q, i, N, submitted, onAnswer, onEnter, onOverride, onFlag, c
   return (
     <article className={(card ? 'q qcard' : 'q') + st} id={'fcq' + i}>
       <div className="q-head"><span className="mono">Câu {i + 1}/{N}</span><span className="q-head-r"><FlagBtn card={q.card} onFlag={onFlag} />{verdict}</span></div>
-      <div><p className="eyebrow">{fieldLbl}</p><div className="prompt" style={{ marginTop: 4 }}>{q.prompt}</div></div>
+      <div>
+        <p className="eyebrow">{fieldLbl}</p>
+        {q.dir !== 'a2k' && <QImage value={q.card.img} className="in-q" />}
+        {q.prompt && <div className="prompt" style={{ marginTop: 4 }}>{q.prompt}</div>}
+      </div>
       {body}
       {reveal}
       {explain}

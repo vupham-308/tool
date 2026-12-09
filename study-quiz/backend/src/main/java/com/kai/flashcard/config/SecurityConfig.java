@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -26,6 +27,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * Import / card parsing (/api/flashcards/**) and the UI: public, guests keep using localStorage as before.
  * Sets + progress (/api/sets/**): require a user-service access token (any role).
  * Admin API (/api/admin/**): ADMIN role only.
+ * Question images: uploading (POST /api/images) needs sign-in, viewing (GET /api/images/{id}) is public.
  * Tokens are verified with public keys from user-service's JWKS (cached, not fetched on every request).
  */
 @Configuration
@@ -58,6 +60,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/images").authenticated()
                         .requestMatchers("/api/sets", "/api/sets/**", "/api/collections", "/api/collections/**",
                                 "/api/subsets", "/api/subsets/**").authenticated()
                         .anyRequest().permitAll())
