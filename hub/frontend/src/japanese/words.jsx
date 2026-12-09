@@ -69,9 +69,50 @@ let current = null;   // the utterance being read: Chrome drops one that is garb
 let watchdog = 0;
 const MAX_QUEUE = 20;
 
+// Keeping the sound output awake. Before the lesson audio has played, the speakers / headset are asleep and a short
+// word is over before they wake up (heard nothing; after play + pause it works). A near-silent tone from the page
+// keeps the output open while words are read, and a little after.
+let ctx = null;
+let hum = null;
+let sleepTimer = 0;
+const WAKE_MS = 350;   // the first word waits this long for the output to wake
+function wake() {
+  clearTimeout(sleepTimer);
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return 0;
+  if (!ctx) ctx = new AC();
+  let wait = ctx.state === 'running' && hum ? 0 : WAKE_MS;
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  if (!hum) {
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0005;   // far below hearing, but not digital silence (some devices sleep on silence)
+    hum = ctx.createOscillator();
+    hum.frequency.value = 30;
+    hum.connect(gain).connect(ctx.destination);
+    hum.start();
+  }
+  return wait;
+}
+function sleepSoon() {
+  clearTimeout(sleepTimer);
+  sleepTimer = setTimeout(() => {
+    if (current || queue.length) return;
+    hum?.stop(); hum = null;
+    ctx?.suspend().catch(() => {});
+  }, 8000);
+}
+
+let waking = false;
 function next() {
-  if (current || !queue.length) return;
-  read(queue.shift(), 0);
+  if (current || waking) return;
+  if (!queue.length) { sleepSoon(); return; }
+  const wait = wake();
+  // Chrome fills the voice list a moment after the page opens: give it a little time on the first word
+  const noVoices = !window.speechSynthesis.getVoices().length;
+  const delay = Math.max(wait, noVoices ? 500 : 0);
+  if (!delay) { read(queue.shift(), 0); return; }
+  waking = true;
+  setTimeout(() => { waking = false; if (!current && queue.length) read(queue.shift(), 0); }, delay);
 }
 
 function read(text, n) {
