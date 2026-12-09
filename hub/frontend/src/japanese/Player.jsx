@@ -119,6 +119,7 @@ export default function Player({ ref, src, script, words, where }) {
       key: `${i}-${mark[0]}`,
       word: { lemma: mark[2], ...w },
       top: r.bottom - b.top + box.current.scrollTop + 6,
+      above: r.top - b.top + box.current.scrollTop - 6,   // its bottom edge when it opens above the word
       left: Math.max(8, Math.min(r.left - b.left, box.current.clientWidth - width - 8)),
       sentence: plain(script[i].t),
     });
@@ -224,7 +225,7 @@ export default function Player({ ref, src, script, words, where }) {
           </div>
         ))}
         {card && pref.mode !== 'hide' && (
-          <WordCard key={card.key} word={card.word} top={card.top} left={card.left} sentence={card.sentence} where={where}
+          <WordCard key={card.key} word={card.word} top={card.top} above={card.above} left={card.left} sentence={card.sentence} where={where}
             onClose={() => setCard(null)} />
         )}
       </div>

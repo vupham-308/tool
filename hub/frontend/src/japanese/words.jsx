@@ -157,11 +157,26 @@ export function speak(text) {
 /* ---------------- word card ---------------- */
 
 /**
- * The meaning of a clicked word, placed under it inside the script box.
+ * The meaning of a clicked word, placed under it inside the script box; above it when there is no room below
+ * (last lines), and the box scrolls if it fits neither way.
  * word: { lemma, r, pos, vi }; sentence / where: shown on the flashcard.
  */
-export function WordCard({ word, top, left, sentence, where, onClose }) {
+export function WordCard({ word, top, above, left, sentence, where, onClose }) {
   const ref = useRef(null);
+  const [y, setY] = useState(top);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.offsetParent;
+    if (!box) return;
+    const h = el.offsetHeight;
+    const viewTop = box.scrollTop;
+    const viewBottom = viewTop + box.clientHeight;
+    if (top + h <= viewBottom) { setY(top); return; }                       // fits under the word
+    if (above != null && above - h >= viewTop) { setY(above - h); return; }  // fits above it
+    setY(top);                                                               // neither: bring it into view
+    box.scrollTo({ top: top + h - box.clientHeight + 8, behavior: 'smooth' });
+  }, [top, above]);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -174,7 +189,7 @@ export function WordCard({ word, top, left, sentence, where, onClose }) {
 
   return (
     <>
-      <div ref={ref} className="wcard" style={{ top, left }} role="dialog" aria-label={`Nghĩa của ${word.lemma}`}>
+      <div ref={ref} className="wcard" style={{ top: y, left }} role="dialog" aria-label={`Nghĩa của ${word.lemma}`}>
         <div className="wcard-head">
           <span className="wlemma" lang="ja">{word.lemma}</span>
           {word.r && word.r !== word.lemma && <span className="wread" lang="ja">{word.r}</span>}
