@@ -31,7 +31,9 @@ services:
       AUTH_ISSUER: ${AUTH_ISSUER:-user-service}
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-/user-service}
       # Sending limits (GitHub Variables, empty = these defaults)
-      MAX_TRANSFER: ${MAX_TRANSFER:-100MB}      # guests / plain USER: one direct (P2P) send
+      MAX_TRANSFER: ${MAX_TRANSFER:-100MB}      # plain USER: one send (signed out: no transfer)
+      VERIFIED_MAX_TRANSFER: ${VERIFIED_MAX_TRANSFER:-2GB}   # VERIFIED_USER / ADMIN: one send
+      BASIC_QUOTA: ${BASIC_QUOTA:-100MB}        # plain USER: "My file" storage in all
       MAX_FILES: ${MAX_FILES:-200}
       RELAY_QUOTA: ${RELAY_QUOTA:-50MB}         # per room through the server when P2P fails: text + small files only
       MAX_ROOMS: ${MAX_ROOMS:-1000}
@@ -49,7 +51,7 @@ services:
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
       TEMP_TTL: ${TEMP_TTL:-5m}
       MAX_RETENTION: ${MAX_RETENTION:-90d}
-      USER_QUOTA: ${USER_QUOTA:-20GB}
+      USER_QUOTA: ${USER_QUOTA:-2GB}
       # Background jobs of Edit file (verified accounts): the tool runs on Stirling-PDF (stirling-pdf container on the
       # shared network), the result goes to My file. Empty STIRLING_URL = off.
       STIRLING_URL: ${STIRLING_URL:-http://stirling-pdf:8080}

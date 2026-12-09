@@ -64,7 +64,16 @@ public class FileService {
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy/MM").withZone(ZoneOffset.UTC);
 
     /** The caller (from the user-service JWT). */
-    public record Caller(UUID id, String email, boolean admin) {
+    /** verified: VERIFIED_USER or ADMIN (larger quota, sends between two devices through R2). */
+    public record Caller(UUID id, String email, boolean admin, boolean verified) {
+        public Caller(UUID id, String email, boolean admin) {
+            this(id, email, admin, true);
+        }
+
+        public static Caller of(UUID id, String email, String role) {
+            boolean admin = "ADMIN".equals(role);
+            return new Caller(id, email, admin, admin || "VERIFIED_USER".equals(role));
+        }
     }
 
     public record Started(StoredFile file, Map<Integer, String> firstUrls) {
@@ -75,6 +84,8 @@ public class FileService {
 
     private final StoredFileRepository repo;
     private final AppProperties.Storage cfg;
+    /** Largest file sent between two devices through R2 (temporary file): the verified per-send limit. */
+    private final long transferMax;
     private final R2Client r2;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
@@ -90,6 +101,7 @@ public class FileService {
     FileService(StoredFileRepository repo, AppProperties props, R2Client r2, Clock clock) {
         this.repo = repo;
         this.cfg = props.storage();
+        this.transferMax = props.verifiedMaxTransfer() == null ? Long.MAX_VALUE : props.verifiedMaxTransfer().toBytes();
         this.r2 = r2;
         this.clock = clock;
     }
@@ -143,6 +155,12 @@ public class FileService {
                          UUID batch) {
         requireEnabled();
         if (size < 0) throw bad("Invalid file size.");
+        if (kind == StoredFile.Kind.TEMP && !c.verified()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Sending between two devices through storage needs a verified account.");
+        }
+        if (kind == StoredFile.Kind.TEMP && size > transferMax) {
+            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "A send between two devices is limited to " + human(transferMax) + ".");
+        }
         String fileName = cleanName(name);
         if (kind == StoredFile.Kind.KEEP) checkRetention(retentionMinutes);
         checkQuota(c, size);
@@ -265,7 +283,7 @@ public class FileService {
 
     @Transactional(readOnly = true)
     public Usage usage(Caller c) {
-        return new Usage(repo.usedBytes(c.id(), StoredFile.Status.DELETED), cfg.userQuota().toBytes());
+        return new Usage(repo.usedBytes(c.id(), StoredFile.Status.DELETED), cfg.quotaFor(c.verified()));
     }
 
     /** Extend / turn a temporary file into a kept one: keep for retentionMinutes from now. */
@@ -412,7 +430,7 @@ public class FileService {
     public void checkQuota(Caller c, long size) {
         if (c.admin()) return;
         long used = repo.usedBytes(c.id(), StoredFile.Status.DELETED);
-        long quota = cfg.userQuota().toBytes();
+        long quota = cfg.quotaFor(c.verified());
         if (used + size > quota) {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "Storage quota exceeded: using "
                     + human(used) + " / " + human(quota) + ". Delete some files or wait for them to expire.");

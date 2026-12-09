@@ -142,6 +142,19 @@ function Verify({ session, state }) {
 }
 
 export default function PairView({ session, state, config }) {
+  if (!session.signedIn && ['idle', 'closed'].includes(state.phase)) {
+    return (
+      <section className="myfiles-msg">
+        <h2>Gửi giữa hai máy</h2>
+        <p className="muted">
+          Đăng nhập để chuyển file giữa hai máy. Tài khoản thường gửi tối đa {fmtMB(config.maxTransfer)} mỗi lượt,
+          tài khoản đã xác minh tối đa {fmtMB(config.verifiedMaxTransfer)}.
+        </p>
+        {state.error && <p className="err">{state.error}</p>}
+        <button type="button" className="btn" onClick={() => document.querySelector('tb-topbar .tb-signin')?.click()}>Đăng nhập</button>
+      </section>
+    );
+  }
   if (state.phase === 'waiting') return <Waiting session={session} state={state} ttl={config.roomTtlSeconds} />;
   if (state.phase === 'handshake' || state.phase === 'verify') {
     return (
@@ -152,4 +165,9 @@ export default function PairView({ session, state, config }) {
     );
   }
   return <Start session={session} state={state} />;
+}
+
+function fmtMB(bytes) {
+  const n = Number(bytes) || 0;
+  return n >= 1024 ** 3 ? (Math.round((n / 1024 ** 3) * 10) / 10) + ' GB' : Math.round(n / 1048576) + ' MB';
 }

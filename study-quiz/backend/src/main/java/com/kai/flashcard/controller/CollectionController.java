@@ -110,7 +110,7 @@ public class CollectionController {
 
     private static Caller caller(Jwt jwt) {
         try {
-            return Caller.of(UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("email"));
+            return Caller.of(UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("email"), jwt.getClaimAsString("role"));
         } catch (RuntimeException e) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid session, please sign in again.");
         }

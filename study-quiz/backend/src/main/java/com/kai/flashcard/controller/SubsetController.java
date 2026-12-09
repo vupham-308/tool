@@ -144,6 +144,6 @@ public class SubsetController {
     }
 
     private static Caller caller(Jwt jwt) {
-        return Caller.of(UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("email"));
+        return Caller.of(UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("email"), jwt.getClaimAsString("role"));
     }
 }

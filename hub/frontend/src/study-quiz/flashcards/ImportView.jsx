@@ -3,7 +3,7 @@ import { parseCardsText } from '../api.js';
 import { mkCards } from './store.js';
 import { answerText, cardProblem, isChoice, norm } from './utils.js';
 import { looksLikeJson, parseQuestionsJson } from './jsonImport.js';
-import { findImageFile, isDataUrl, needsUpload, normPath, resolveCardImages, sniffImage } from './images.js';
+import { canAddImages, findImageFile, isDataUrl, needsUpload, normPath, resolveCardImages, sniffImage } from './images.js';
 import { QImage } from './QImage.jsx';
 import { readSetZip } from './zipExport.js';
 
@@ -136,7 +136,8 @@ const AI_PROMPT = `Trả lời CHỈ bằng một đối tượng JSON hợp l�
       "choices": ["Lựa chọn 1", "Lựa chọn 2", "Lựa chọn 3", "Lựa chọn 4"],
       "answer": "Chép y nguyên lựa chọn đúng trong choices",
       "explain": "Giải thích ngắn vì sao đáp án đúng",
-      "theory": "Lý thuyết liên quan để ôn lại"
+      "theory": "Lý thuyết liên quan để ôn lại",
+      "image": "images/q12.png"
     }
   ]
 }
@@ -144,7 +145,12 @@ Quy tắc:
 - "choices" có 2 đến 6 lựa chọn, không trùng nhau, không ghi "A.", "B." ở đầu.
 - Có nhiều đáp án đúng thì "answer" là mảng, ví dụ ["Lựa chọn 1", "Lựa chọn 3"].
 - "explain" và "theory" có thể bỏ trống hoặc bỏ hẳn nếu không cần.
-- Dùng dấu nháy kép ", không để dấu phẩy thừa ở cuối, giữ nguyên ngôn ngữ của câu hỏi.`;
+- Dùng dấu nháy kép ", không để dấu phẩy thừa ở cuối, giữ nguyên ngôn ngữ của câu hỏi.
+- Ảnh: chỉ câu hỏi có ảnh trong tài liệu gốc (sơ đồ, biểu đồ, bảng, hình, ảnh chụp code…) mới có "image"; câu không có ảnh thì bỏ hẳn "image".
+  Câu có ảnh thì CROP lại đúng phần ảnh của câu đó: chỉ lấy hình, không lấy chữ câu hỏi, các lựa chọn, đáp án, logo hay watermark xung quanh;
+  lưu thành file PNG/JPG/WebP, đặt tên theo số câu (ví dụ images/q12.png) và ghi đúng đường dẫn đó vào "image".
+  Nếu ảnh đã có link https công khai thì ghi link vào "image" thay cho file. Không đưa ảnh vào "choices", "answer".
+  Cuối cùng nén file JSON cùng thư mục images thành một file .zip (JSON ở gốc zip) để tải lên một lần.`;
 
 const SEPARATORS = [
   ['auto', 'Tự động (gạch ngang, Tab, =)'],
@@ -222,7 +228,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     }
     say('Đang nhận diện nội dung…');
     try {
-      const r = await parseCardsText(text, separator, separator === 'custom' ? customSep.trim() : undefined);
+      const r = await parseCardsText(ctrl.auth, text, separator, separator === 'custom' ? customSep.trim() : undefined);
       if (id !== reqId.current) return;
       const cards = mkCards((r.cards || []).map((c) => [c.k, c.a]));
       const fromQuizlet = r.source === 'quizlet';
@@ -310,7 +316,10 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   const withImages = async () => {
     const cards = parsed.cards;
     let problems = [];
-    if (cards.some(needsUpload)) {
+    if (!canAddImages()) {
+      // Plain USER: sets without pictures (a picture-only question is then dropped below)
+      cards.forEach((c, i) => { if (c.img) { c.img = ''; problems.push('Câu ' + (i + 1) + ': bỏ ảnh (tài khoản chưa xác minh).'); } });
+    } else if (cards.some(needsUpload)) {
       problems = await resolveCardImages(cards, imgFiles, undefined, (done, total) => {
         if (total) say('Đang tải ảnh lên… ' + done + '/' + total);
       });
@@ -391,8 +400,9 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   };
 
   /** Pictures named in the JSON but not among the chosen files (data: URLs need no file). */
-  const missing = parsed ? parsed.cards.filter((c) => needsUpload(c) && !isDataUrl(c.img) && findImageFile(c.img, imgFiles).error) : [];
-  const toUpload = parsed ? parsed.cards.filter(needsUpload).length : 0;
+  const withPictures = parsed ? parsed.cards.filter((c) => c.img).length : 0;
+  const missing = parsed && canAddImages() ? parsed.cards.filter((c) => needsUpload(c) && !isDataUrl(c.img) && findImageFile(c.img, imgFiles).error) : [];
+  const toUpload = parsed && canAddImages() ? parsed.cards.filter(needsUpload).length : 0;
 
   const shortName = set ? (set.name.length > 28 ? set.name.slice(0, 28) + '…' : set.name) : '';
 
@@ -528,6 +538,8 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
               <li>Viết yêu cầu của bạn, ví dụ: <i>“Tạo 20 câu trắc nghiệm về React hooks từ tài liệu sau: …”</i></li>
               <li>Chép đoạn prompt bên dưới và dán vào <b>cuối</b> yêu cầu đó, rồi gửi.</li>
               <li>Chép câu trả lời của AI, dán vào ô trên rồi bấm <b>Đọc JSON</b>.</li>
+              <li>Đề có ảnh: AI sẽ crop ảnh của từng câu và trả về file <b>.zip</b> (JSON + thư mục <code>images</code>); bấm
+                “Chọn file” để tải zip đó lên. Chỉ tài khoản đã xác minh mới dùng được ảnh.</li>
             </ol>
             <pre className="json-sample">{AI_PROMPT}</pre>
             <button className="btn sm" type="button" onClick={copyPrompt}>{promptCopied ? 'Đã chép ✓' : 'Chép prompt'}</button>
@@ -547,7 +559,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
                 <code>image</code> (không bắt buộc): ảnh kèm câu hỏi. Có ảnh thì <code>question</code> được để trống. Nhận:
                 link <code>https://…</code>; tên file như <code>"cau1.png"</code> hoặc <code>"images/cau1.png"</code> (chọn kèm các ảnh,
                 hoặc nén JSON + ảnh thành một file <b>.zip</b>, rồi bấm “Chọn file”); hoặc ảnh dạng <code>data:image/png;base64,…</code>.
-                Ảnh được tải lên khi bấm Tạo bộ.
+                Ảnh được tải lên khi bấm Tạo bộ. Chỉ tài khoản đã xác minh mới dùng được ảnh.
               </li>
               <li>
                 Tên bộ không bắt buộc: có thể chỉ dán mảng câu <code>{'[ { "question": … }, … ]'}</code>, rồi tự gõ tên ở ô “Tên bộ” sau khi đọc.
@@ -576,6 +588,12 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
               {set && editable && !forGroup && <button className="btn" type="button" disabled={creating} onClick={appendToCurrent}>Thêm vào bộ “{shortName}”</button>}
             </div>
           </div>
+          {withPictures > 0 && !canAddImages() && (
+            <p className="notice" style={{ margin: 0 }}>
+              {withPictures} câu có ảnh. Tài khoản chưa xác minh chỉ tạo được bộ không có ảnh: ảnh sẽ được bỏ, câu chỉ có ảnh
+              (không có chữ) sẽ bị bỏ qua. Nhờ quản trị viên xác minh tài khoản để dùng ảnh.
+            </p>
+          )}
           {missing.length > 0 && (
             <p className="notice" style={{ margin: 0 }}>
               Thiếu {missing.length} ảnh JSON có ghi tên ({[...new Set(missing.map((c) => c.img))].slice(0, 4).join(', ')}

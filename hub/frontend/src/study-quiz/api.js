@@ -38,10 +38,10 @@ const json = (method, body, extra) => ({
 
 /**
  * Sends text the user pasted (including Quizlet page text, tables copied from Word / Excel) for the server to split into cards.
- * Returns { name, cards: [{k,a}], skipped, warn, source }. No sign-in needed.
+ * Returns { name, cards: [{k,a}], skipped, warn, source }. Sign-in required (every API but the config needs it).
  */
-export function parseCardsText(text, sep, custom) {
-  return send(fetch, 'api/flashcards/parse', json('POST', { text, sep, custom }));
+export function parseCardsText(auth, text, sep, custom) {
+  return send((u, i) => auth.fetch(u, i), 'api/flashcards/parse', json('POST', { text, sep, custom }));
 }
 
 /** Public settings: { authUrl } (user-service address used to sign in). */
@@ -126,6 +126,11 @@ export async function uploadImage(auth, blob) {
   form.append('file', blob, 'image.' + ext);
   const r = await send((u, i) => auth.fetch(u, i), 'api/images', { method: 'POST', body: form });
   return r.ref;
+}
+
+/** GET with the account's token (e.g. the address of an uploaded picture: api/images/<id>/url). */
+export function authGet(auth, path) {
+  return send((u, i) => auth.fetch(u, i), path, { method: 'GET' });
 }
 
 /** API for groups of sets (/api/collections): library, sets of a group, sharing a group. */

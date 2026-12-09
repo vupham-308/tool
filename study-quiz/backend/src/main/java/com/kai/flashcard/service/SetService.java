@@ -77,12 +77,15 @@ public class SetService {
     private final Clock clock;
     private final TestAttemptRepository tests;
     private final TestAnswerRepository testAnswers;
+    private final ImageService images;
 
     public SetService(QuestionSetRepository sets, QuestionRepository questions, QuestionProgressRepository progress,
                       ProgressRoundRepository rounds, ProgressHistoryRepository history, SetShareRepository shares,
                       CollectionRepository groups, CollectionSetRepository groupSets, CollectionShareRepository groupShares,
                       SetAccessService access, AppProperties props, Clock clock, QuestionFlagRepository flags,
-                      SubsetService subsets, TestAttemptRepository tests, TestAnswerRepository testAnswers) {
+                      SubsetService subsets, TestAttemptRepository tests, TestAnswerRepository testAnswers,
+                      ImageService images) {
+        this.images = images;
         this.tests = tests;
         this.testAnswers = testAnswers;
         this.flags = flags;
@@ -164,6 +167,7 @@ public class SetService {
         if (req == null) throw new ApiException(HttpStatus.BAD_REQUEST, "The request body is empty.");
         String name = QuestionRules.setName(req.name());
         List<QuestionRules.Normalized> items = normalizeAll(req.questions());
+        for (int i = 0; i < items.size(); i++) images.checkQuestionImage(caller, items.get(i).content().image(), null, i);
         if (sets.countByOwnerId(caller.userId()) >= limits.maxSetsPerUser()) {
             throw new ApiException(HttpStatus.CONFLICT, "You have reached the limit of " + limits.maxSetsPerUser() + " sets. Delete some old sets and try again.");
         }
@@ -220,6 +224,7 @@ public class SetService {
             }
             QuestionRules.Normalized n = items.get(i);
             Question q = id == null ? null : existing.remove(id);
+            images.checkQuestionImage(caller, n.content().image(), q == null ? null : q.getContent().image(), i);
             if (q == null) {
                 // New question (or an id of a deleted question): assign a new id
                 q = new Question(UuidV8.next(), setId, now);
@@ -289,6 +294,7 @@ public class SetService {
             if (id != null) {
                 Question q = existing.get(id);
                 if (q == null || deleted.contains(id)) throw conflict();   // removed meanwhile: the client is out of date
+                images.checkQuestionImage(caller, n.content().image(), q.getContent().image(), pos);
                 boolean changed = q.getType() != n.type() || !Objects.equals(q.getPrompt(), n.prompt())
                         || !Objects.equals(q.getContent(), n.content());
                 if (QuestionRules.answerKeyChanged(q.getType(), q.getContent(), n.type(), n.content())) resetProgress.add(id);
@@ -299,6 +305,7 @@ public class SetService {
                 if (ref == null || ref.isBlank() || added.containsKey(ref)) {
                     throw new ApiException(HttpStatus.BAD_REQUEST, "Question " + (pos + 1) + ": a new question needs its own ref.");
                 }
+                images.checkQuestionImage(caller, n.content().image(), null, pos);
                 Question q = new Question(UuidV8.next(), setId, now);
                 apply(q, n, pos);
                 added.put(ref, q);

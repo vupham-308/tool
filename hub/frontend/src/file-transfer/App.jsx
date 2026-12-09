@@ -50,6 +50,12 @@ function useSession() {
     return () => window.removeEventListener('hashchange', onHash);
   }, [session]);
 
+  // Opened from a link while signed out: join once signed in
+  useEffect(() => {
+    if (!session?.auth) return undefined;
+    return session.auth.subscribe(() => { if (session.signedIn) joinFromHash(session); });
+  }, [session]);
+
   // Redraw at most once per frame (progress updates very often)
   useEffect(() => {
     if (!session) return undefined;
@@ -187,8 +193,8 @@ export default function App() {
       )}
 
       {!fileToken && <footer>
-        Gửi trực tiếp tối đa {Math.round(session ? session.limits.maxSend / 1048576 : 100)} MB mỗi lượt
-        {session?.canUseCloud ? ' (lớn hơn thì tự chuyển qua kho tạm)' : ''}.
+        Cần đăng nhập. Tối đa {Math.round(session ? session.limits.maxSend / 1048576 : 100)} MB mỗi lượt
+        (tài khoản đã xác minh: {Math.round((config?.verifiedMaxTransfer || 2 * 1024 ** 3) / 1048576)} MB).
         Giữ trang này mở trên cả hai máy cho đến khi chuyển xong.
       </footer>}
     </main>

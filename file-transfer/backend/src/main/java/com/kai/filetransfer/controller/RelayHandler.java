@@ -86,7 +86,9 @@ public class RelayHandler extends AbstractWebSocketHandler {
             case "ping" -> send(id, Map.of("t", "pong"));
             case "create" -> {
                 leaveAndNotify(id);
-                RoomRegistry.Result r = rooms.create(id, ip(session), msg.path("name").asText(""), identity(msg));
+                RoomRegistry.Identity who = identity(msg);
+                if (who == null) { error(id, "auth_required"); return; }
+                RoomRegistry.Result r = rooms.create(id, ip(session), msg.path("name").asText(""), who);
                 if (r.ok()) {
                     send(id, Map.of("t", "created", "code", r.code(), "token", r.token()));
                     sendPeers(id);
@@ -96,11 +98,13 @@ public class RelayHandler extends AbstractWebSocketHandler {
             }
             case "join" -> {
                 leaveAndNotify(id);
+                RoomRegistry.Identity who = identity(msg);
+                if (who == null) { error(id, "auth_required"); return; }
                 String name = msg.path("name").asText("");
                 // Links / QR carry a token; typing carries the 6-digit code
                 RoomRegistry.Result r = msg.hasNonNull("token")
-                        ? rooms.joinToken(id, ip(session), msg.path("token").asText(null), name, identity(msg))
-                        : rooms.join(id, ip(session), msg.path("code").asText(null), name, identity(msg));
+                        ? rooms.joinToken(id, ip(session), msg.path("token").asText(null), name, who)
+                        : rooms.join(id, ip(session), msg.path("code").asText(null), name, who);
                 if (r.ok()) {
                     String via = r.via().name().toLowerCase(Locale.ROOT);
                     send(id, Map.of("t", "joined", "code", r.code(), "via", via));
@@ -119,8 +123,15 @@ public class RelayHandler extends AbstractWebSocketHandler {
             }
             case "leave" -> leaveAndNotify(id);
             case "auth" -> {
-                // Sign-in / sign-out after joining the room: update the device list for both devices
-                if (rooms.setIdentity(id, identity(msg))) {
+                // New token / role after joining the room: update the device list for both devices.
+                // Signed out (or the token no longer valid): this device leaves the room.
+                RoomRegistry.Identity who = identity(msg);
+                if (who == null) {
+                    leaveAndNotify(id);
+                    error(id, "auth_required");
+                    return;
+                }
+                if (rooms.setIdentity(id, who)) {
                     sendPeers(id);
                     String peer = rooms.peerOf(id);
                     if (peer != null) sendPeers(peer);
@@ -234,12 +245,14 @@ public class RelayHandler extends AbstractWebSocketHandler {
     }
 
     /**
-     * Optional "auth" field = user-service access token. Valid with role VERIFIED_USER / ADMIN marks the device
-     * as verified, so the other side accepts larger sends. Invalid / expired token: treated as a guest.
+     * The "auth" field = user-service access token, required: signed out, nothing that goes through the server works
+     * (a browser cannot put the token on the WebSocket upgrade, so it comes with create / join / auth).
+     * Role VERIFIED_USER / ADMIN marks the device as verified (sends up to 2 GB instead of 100 MB).
+     * Returns null when the token is missing, invalid or expired.
      */
     private RoomRegistry.Identity identity(JsonNode msg) {
         String token = msg.path("auth").asText("");
-        if (token.isBlank()) return RoomRegistry.Identity.GUEST;
+        if (token.isBlank()) return null;
         try {
             Jwt jwt = jwtDecoder.decode(token);
             String role = jwt.getClaimAsString("role");
@@ -249,7 +262,7 @@ public class RelayHandler extends AbstractWebSocketHandler {
             return new RoomRegistry.Identity(account, verified);
         } catch (RuntimeException e) {
             log.debug("Invalid token on WebSocket: {}", e.getMessage());
-            return RoomRegistry.Identity.GUEST;
+            return null;
         }
     }
 

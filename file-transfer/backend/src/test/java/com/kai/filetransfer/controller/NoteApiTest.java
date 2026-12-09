@@ -56,8 +56,11 @@ class NoteApiTest {
         RequestPostProcessor other = as(UUID.randomUUID().toString(), "ADMIN");
 
         call(get("/api/notes"), null, null, 401);
-        call(get("/api/notes"), as(me, "USER"), null, 403);                                  // plain account: not allowed
-        call(post("/api/notes"), as(me, "USER"), "{\"text\":\"hi\",\"retentionMinutes\":5}", 403);
+        // Plain USER: "My file" notes too (only its own)
+        RequestPostProcessor plain = as(UUID.randomUUID().toString(), "USER");
+        call(post("/api/notes"), plain, "{\"text\":\"hi\",\"retentionMinutes\":5}", 201);
+        assertThat(call(get("/api/notes"), plain, null, 200).size()).isEqualTo(1);
+        call(get("/api/jobs"), plain, null, 403);                                             // background jobs: verified only
         call(post("/api/notes"), laptop, "{\"text\":\"  \",\"retentionMinutes\":60}", 400);
         call(post("/api/notes"), laptop, "{\"text\":\"hi\"}", 400);                          // no retention
         call(post("/api/notes"), laptop, "{\"text\":\"hi\",\"retentionMinutes\":999999999}", 400);

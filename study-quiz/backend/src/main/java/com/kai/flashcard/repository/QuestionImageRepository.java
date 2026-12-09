@@ -14,6 +14,9 @@ public interface QuestionImageRepository extends JpaRepository<QuestionImage, UU
 
     long countByOwnerId(UUID ownerId);
 
+    @Query("select coalesce(sum(i.bytes), 0) from QuestionImage i where i.ownerId = :ownerId")
+    long sumBytesByOwnerId(UUID ownerId);
+
     /** Oldest first: candidates for the cleanup (uploaded before the cut-off). */
     List<QuestionImage> findByCreatedAtBeforeOrderByCreatedAtAsc(Instant before, Pageable page);
 

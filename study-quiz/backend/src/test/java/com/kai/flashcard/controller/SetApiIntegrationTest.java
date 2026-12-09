@@ -151,10 +151,11 @@ class SetApiIntegrationTest {
 
     @Test
     void fullFlow() throws Exception {
-        // ---- signed out: sets are blocked, card parsing is still public ----
+        // ---- signed out: only the sign-in address; every other API (card parsing included) is blocked ----
         call(get("/api/sets"), null, null, 401);
-        call(post("/api/flashcards/parse"), null, Map.of("text", "Deadline - Hạn chót\nBudget - Ngân sách"), 200);
-        call(post("/api/flashcards/import"), null, null, 404); // file uploads are no longer accepted
+        call(post("/api/flashcards/parse"), null, Map.of("text", "Deadline - Hạn chót\nBudget - Ngân sách"), 401);
+        call(post("/api/flashcards/parse"), ALICE, Map.of("text", "Deadline - Hạn chót\nBudget - Ngân sách"), 200);
+        call(post("/api/flashcards/import"), ALICE, null, 404); // file uploads are no longer accepted
         assertThat(call(get("/api/config"), null, null, 200).get("authUrl").asText()).isEqualTo("/user-service");
 
         // ---- create a set: 1 flashcard + 1 multi-answer choice question ----

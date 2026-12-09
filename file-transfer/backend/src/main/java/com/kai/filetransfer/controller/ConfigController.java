@@ -40,8 +40,9 @@ public class ConfigController {
             ice.add(turn);
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        // Direct send limit for guests / plain USER
+        // Limit per send: plain USER / verified accounts (signed out: no transfer)
         out.put("maxTransfer", props.maxTransfer().toBytes());
+        out.put("verifiedMaxTransfer", props.verifiedMaxTransfer().toBytes());
         out.put("maxFiles", props.maxFiles());
         // Data one room may send through the server when P2P cannot connect (text + small files)
         out.put("relayQuota", props.relayQuota().toBytes());
@@ -55,7 +56,8 @@ public class ConfigController {
         storage.put("verifiedDirectMax", s.verifiedDirectMax().toBytes());
         storage.put("tempTtlSeconds", s.tempTtl().toSeconds());
         storage.put("maxRetentionMinutes", s.maxRetention().toMinutes());
-        storage.put("quotaBytes", s.userQuota().toBytes());
+        storage.put("quotaBytes", s.userQuota().toBytes());          // verified accounts
+        storage.put("basicQuotaBytes", s.quotaFor(false));            // plain USER
         out.put("storage", storage);
         // Background jobs of Edit file (results saved to "My file")
         Map<String, Object> bg = new LinkedHashMap<>();

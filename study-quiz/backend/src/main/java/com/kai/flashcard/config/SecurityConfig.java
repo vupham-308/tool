@@ -24,10 +24,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Import / card parsing (/api/flashcards/**) and the UI: public, guests keep using localStorage as before.
- * Sets + progress (/api/sets/**): require a user-service access token (any role).
+ * Signed out: only GET /api/config (the sign-in address); every other API requires a user-service access token.
  * Admin API (/api/admin/**): ADMIN role only.
- * Question images: uploading (POST /api/images) needs sign-in, viewing (GET /api/images/{id}) is public.
+ * Question images: uploading (POST /api/images) is for verified accounts (VERIFIED_USER / ADMIN); plain USER makes
+ * sets without pictures. Reading an image's address (GET /api/images/{id}/url) needs sign-in.
  * Tokens are verified with public keys from user-service's JWKS (cached, not fetched on every request).
  */
 @Configuration
@@ -50,7 +50,7 @@ public class SecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(roles);
 
         AuthenticationEntryPoint unauthorized = (req, res, ex) ->
-                write(res, json, 401, "Please sign in to save card sets (your session may have expired).");
+                write(res, json, 401, "Please sign in (your session may have expired).");
         AccessDeniedHandler forbidden = (req, res, ex) ->
                 write(res, json, 403, "You do not have permission to perform this action.");
 
@@ -60,10 +60,11 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/images").authenticated()
-                        .requestMatchers("/api/sets", "/api/sets/**", "/api/collections", "/api/collections/**",
-                                "/api/subsets", "/api/subsets/**").authenticated()
-                        .anyRequest().permitAll())
+                        .requestMatchers(HttpMethod.POST, "/api/images").hasAnyRole("VERIFIED_USER", "ADMIN")
+                        // Signed out: only the sign-in address (the UI needs it to sign in); every other API needs sign-in
+                        .requestMatchers(HttpMethod.GET, "/api/config").permitAll()
+                        .requestMatchers("/error").permitAll()
+                        .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(converter))
                         .authenticationEntryPoint(unauthorized)

@@ -9,8 +9,10 @@ import org.springframework.util.unit.DataSize;
 /** Settings read from application.properties (prefix "app"), overridable with environment variables. */
 @ConfigurationProperties("app")
 public record AppProperties(
-        /* Limit per direct send for guests / plain USER */
+        /* Limit per send (all files added up) for a plain USER (signed out: nothing goes through the server) */
         DataSize maxTransfer,
+        /* Limit per send for verified accounts (VERIFIED_USER / ADMIN), direct or through R2 temporary files */
+        DataSize verifiedMaxTransfer,
         int maxFiles,
         Duration roomTtl,
         Duration roomMaxAge,
@@ -41,11 +43,17 @@ public record AppProperties(
      * Cloudflare R2. Leaving accountId/endpoint or the keys empty disables storage.
      * verifiedDirectMax: VERIFIED_USER sends directly up to this size, larger goes through R2 (temporary file);
      * tempTtl: temporary files are deleted after this long unless extended; maxRetention: maximum retention;
-     * userQuota: total stored size per user; partSize: size of each upload part.
+     * userQuota: total stored size per verified account (VERIFIED_USER); basicQuota: the same for a plain USER;
+     * partSize: size of each upload part.
      */
     public record Storage(String accountId, String endpoint, String bucket, String accessKeyId, String secretAccessKey,
                           DataSize verifiedDirectMax, Duration tempTtl, Duration maxRetention, DataSize userQuota,
-                          DataSize partSize) {
+                          DataSize partSize, DataSize basicQuota) {
+
+        /** Storage quota of an account: verified (or ADMIN, not limited by checkQuota) / plain USER. */
+        public long quotaFor(boolean verified) {
+            return verified || basicQuota == null ? userQuota.toBytes() : basicQuota.toBytes();
+        }
 
         public boolean enabled() {
             return notBlank(bucket) && notBlank(accessKeyId) && notBlank(secretAccessKey)

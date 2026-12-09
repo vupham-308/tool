@@ -23,8 +23,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * P2P transfer needs no sign-in. Only R2 storage (/api/files/**, /api/notes/**, /api/jobs/**) requires a user-service access token
- * with role VERIFIED_USER or ADMIN. Share download links (/api/files/s/**) are public.
+ * Every API needs a user-service access token (P2P rooms: the token comes in the WebSocket messages, see RelayHandler).
+ * "My file" (/api/files/**, /api/notes/**): any signed-in account, plain USER with a smaller quota (FileService).
+ * Background jobs of Edit file (/api/jobs/**): VERIFIED_USER / ADMIN. Share download links (/api/files/s/**) are public.
  * Tokens are verified with public keys from user-service's JWKS (cached, not fetched on every request).
  */
 @Configuration
@@ -47,9 +48,9 @@ public class SecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(roles);
 
         AuthenticationEntryPoint unauthorized = (req, res, ex) ->
-                write(res, json, 401, "Please sign in with a verified account (your session may have expired).");
+                write(res, json, 401, "Please sign in (your session may have expired).");
         AccessDeniedHandler forbidden = (req, res, ex) ->
-                write(res, json, 403, "Only verified accounts (VERIFIED_USER) can use storage.");
+                write(res, json, 403, "Only verified accounts (VERIFIED_USER) can do this.");
 
         http.csrf(c -> c.disable())
                 .httpBasic(b -> b.disable())
@@ -58,9 +59,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/files/s/**").permitAll()
-                        .requestMatchers("/api/files", "/api/files/**").hasAnyRole("VERIFIED_USER", "ADMIN")
-                        // "My file" text notes: verified accounts only, like the R2 files
-                        .requestMatchers("/api/notes", "/api/notes/**").hasAnyRole("VERIFIED_USER", "ADMIN")
+                        // "My file": files and text notes, every signed-in account (plain USER: 100 MB quota)
+                        .requestMatchers("/api/files", "/api/files/**").authenticated()
+                        .requestMatchers("/api/notes", "/api/notes/**").authenticated()
                         // Background jobs of Edit file, results saved to "My file"
                         .requestMatchers("/api/jobs", "/api/jobs/**").hasAnyRole("VERIFIED_USER", "ADMIN")
                         .anyRequest().permitAll())

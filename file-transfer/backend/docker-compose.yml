@@ -17,7 +17,8 @@ services:
     environment:
       PORT: 8080
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (password of this service's role in the shared PostgreSQL)}
-      MAX_TRANSFER: 100MB    # guests / plain USER: maximum direct transfer per send
+      MAX_TRANSFER: 100MB    # plain USER: maximum per send (signed out: no transfer)
+      VERIFIED_MAX_TRANSFER: 2GB    # VERIFIED_USER / ADMIN: maximum per send
       MAX_FILES: 200
       RELAY_QUOTA: 50MB      # how much each room may relay through the server (when P2P fails): text + small files
       # Sign-in: verify tokens with user-service's key (same shared Docker network)
@@ -31,7 +32,7 @@ services:
       VERIFIED_DIRECT_MAX: ${VERIFIED_DIRECT_MAX:-500MB}
       TEMP_TTL: ${TEMP_TTL:-5m}
       MAX_RETENTION: ${MAX_RETENTION:-90d}
-      USER_QUOTA: ${USER_QUOTA:-20GB}
+      USER_QUOTA: ${USER_QUOTA:-2GB}
       # ALLOWED_ORIGINS: https://your-domain.example   # only needed if opening the WebSocket fails with 403
       # TURN_URL: turn:turn.your-domain.example:3478   # optional, see README
       JAVA_OPTS: "-XX:MaxRAMPercentage=75"

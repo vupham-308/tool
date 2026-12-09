@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseQuestionsJson, pendingImages, setToJson } from '../src/study-quiz/flashcards/jsonImport.js';
-import { findImageFile, imageSrc, normPath, resolveCardImages, storedImage } from '../src/study-quiz/flashcards/images.js';
+import { findImageFile, imagePath, imageSrc, isMediaRole, normPath, resolveCardImages, resolveImage, setImageUrlFetcher, storedImage } from '../src/study-quiz/flashcards/images.js';
 import { cardProblem } from '../src/study-quiz/flashcards/utils.js';
 import { readSetZip, setToZip } from '../src/study-quiz/flashcards/zipExport.js';
 import { crc32, readZip, writeZip } from '../src/study-quiz/flashcards/zip.js';
@@ -16,7 +16,8 @@ test('stored image values and their addresses', () => {
   assert.equal(storedImage('IMG:' + ID.toUpperCase()), 'img:' + ID);
   assert.equal(storedImage(''), '');
   for (const bad of ['http://ex.com/a.png', 'javascript:alert(1)', 'cau1.png', 'https://ex.com/a b.png']) assert.equal(storedImage(bad), null);
-  assert.equal(imageSrc('img:' + ID), 'api/images/' + ID);
+  assert.equal(imageSrc('img:' + ID), '');   // uploaded: its address is asked from the API (resolveImage)
+  assert.equal(imagePath('img:' + ID), 'api/images/' + ID);
   assert.equal(imageSrc('https://ex.com/a.png'), 'https://ex.com/a.png');
   assert.equal(imageSrc('javascript:alert(1)'), '');
 });
@@ -109,8 +110,9 @@ test('set -> zip -> import: pictures are put in the zip and matched back by path
     { type: 'FLASHCARD', k: 'Q2', a: 'Chó', img: 'https://ex.com/dog.png' },
     { type: 'FLASHCARD', k: 'Q3', a: 'Gà', img: 'img:' + ID.replace('0f8', '1f8') },
   ] };
+  const resolve = async (ref) => (ref === 'img:' + ID ? 'https://r2.test/' + ID : 'https://r2.test/missing');
   const load = async (url) => (url.endsWith(ID) ? new Response(PNG) : new Response('nope', { status: 404 }));
-  const r = await setToZip(set, load);
+  const r = await setToZip(set, load, resolve);
   assert.equal(r.images, 1);
   assert.equal(r.missed, 1);
   const z = await readSetZip(r.blob);
@@ -123,4 +125,18 @@ test('set -> zip -> import: pictures are put in the zip and matched back by path
 test('setToJson writes "image" and keeps picture-only questions', () => {
   const json = JSON.parse(setToJson({ name: 'S', cards: [{ type: 'FLASHCARD', k: '', a: 'x', img: 'img:' + ID }] }, (c) => 'P:' + c.img));
   assert.deepEqual(json.questions, [{ question: '', image: 'P:img:' + ID, answer: 'x' }]);
+});
+
+test('uploaded picture addresses are asked once and cached; roles that may add pictures', async () => {
+  let calls = 0;
+  setImageUrlFetcher(async (path) => { calls++; return { url: 'https://r2.test/' + path, expiresIn: 1800 }; });
+  assert.equal(await resolveImage('img:' + ID), 'https://r2.test/api/images/' + ID + '/url');
+  assert.equal(await resolveImage('IMG:' + ID.toUpperCase()), 'https://r2.test/api/images/' + ID + '/url');
+  assert.equal(calls, 1);
+  assert.equal(await resolveImage('https://ex.com/a.png'), 'https://ex.com/a.png');
+  setImageUrlFetcher(async () => { throw new Error('404'); });
+  assert.equal(await resolveImage('img:' + ID), '');
+  setImageUrlFetcher(null);
+  assert.ok(isMediaRole('VERIFIED_USER') && isMediaRole('ADMIN'));
+  assert.ok(!isMediaRole('USER') && !isMediaRole(undefined));
 });

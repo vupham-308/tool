@@ -1,5 +1,8 @@
 // Pictures attached to a question (card field "img"): an https link, or "img:<uuid>" uploaded to the server
-// (POST api/images, shown through GET api/images/<uuid>). Only the question has a picture, never the options.
+// (POST api/images). Only the question has a picture, never the options.
+// Uploaded pictures are shown from R2: the page first asks GET api/images/<uuid>/url (signed in), then loads that.
+// Only verified accounts (VERIFIED_USER / ADMIN) may add pictures; a plain USER makes sets without pictures
+// (it may still see / keep / remove the pictures of a set shared with it).
 
 const UUID_RE = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const UPLOADED = new RegExp('^img:(' + UUID_RE + ')$', 'i');
@@ -32,19 +35,53 @@ export function storedImage(raw) {
   return LINK.test(s) ? s : null;
 }
 
-/** Address for an img tag ('' = nothing to show). */
+/** Address of an https link picture for an img tag; '' for uploaded pictures (see resolveImage) or nothing. */
 export function imageSrc(ref) {
   const s = String(ref || '').trim();
-  const up = UPLOADED.exec(s);
-  if (up) return 'api/images/' + up[1].toLowerCase();
   return LINK.test(s) ? s : '';
 }
 
-/** Absolute address of a stored image (JSON export: usable outside this page). */
+/** Our API path of an uploaded picture (also what the JSON export writes, as an absolute address). */
+export const imagePath = (ref) => {
+  const up = UPLOADED.exec(String(ref || '').trim());
+  return up ? 'api/images/' + up[1].toLowerCase() : '';
+};
+
+/** Absolute address of a stored image (JSON export: read back as the same uploaded image by this site). */
 export function absoluteImage(ref) {
-  const src = imageSrc(ref);
   if (!isUploaded(ref) || typeof location === 'undefined') return String(ref || '').trim();
-  return new URL(src, location.href).href;
+  return new URL(imagePath(ref), location.href).href;
+}
+
+/* ---------------- who may add pictures / where uploaded ones are ---------------- */
+
+let mediaAllowed = false;
+let urlFetcher = null;
+const urlCache = new Map();   // "img:<uuid>" -> { promise, until }
+
+/** Set by the app from the signed-in account: verified accounts (VERIFIED_USER / ADMIN) may add pictures. */
+export function setMediaAllowed(on) { mediaAllowed = !!on; }
+export const canAddImages = () => mediaAllowed;
+export const isMediaRole = (role) => role === 'VERIFIED_USER' || role === 'ADMIN';
+
+/** Set by the app once signed in: (path) => Promise<{ url, expiresIn }> (GET with the account's token). */
+export function setImageUrlFetcher(fn) { urlFetcher = fn; urlCache.clear(); }
+
+/**
+ * Address an img tag can load for a picture: https links as they are; uploaded pictures through the API (cached
+ * until shortly before the address expires). Resolves to '' when it cannot be shown.
+ */
+export function resolveImage(ref) {
+  const link = imageSrc(ref);
+  if (link) return Promise.resolve(link);
+  const path = imagePath(ref);
+  if (!path || !urlFetcher) return Promise.resolve('');
+  const key = ref.trim().toLowerCase();
+  const hit = urlCache.get(key);
+  if (hit && hit.until > Date.now()) return hit.promise;
+  const promise = urlFetcher(path + '/url').then((r) => r?.url || '', () => { urlCache.delete(key); return ''; });
+  urlCache.set(key, { promise, until: Date.now() + 10 * 60_000 });
+  return promise;
 }
 
 /** "data:image/png;base64,..." -> Blob (null when not a supported picture). */
@@ -104,6 +141,7 @@ export function setImageUploader(fn) { uploader = fn; }
 /** Shrinks then uploads a picture; resolves to its stored value "img:<uuid>". */
 export async function uploadImage(blob) {
   if (!uploader) throw new Error('Đăng nhập để tải ảnh lên.');
+  if (!mediaAllowed) throw new Error('Chỉ tài khoản đã xác minh mới thêm được ảnh.');
   const small = await shrinkImage(blob);
   if (small.size > MAX_UPLOAD) throw new Error('Ảnh quá lớn (tối đa 3 MB sau khi nén).');
   return uploader(small);

@@ -56,8 +56,9 @@ public class ImageService {
         this.clock = clock;
     }
 
-    /** Saves an uploaded picture; returns its reference "img:&lt;uuid&gt;" to put in a question. */
+    /** Saves an uploaded picture (verified accounts only); returns its reference "img:&lt;uuid&gt;" to put in a question. */
     public String upload(Caller caller, MultipartFile file) {
+        if (!caller.canUseMedia()) throw noMedia();
         ImageStorage store = store();
         if (file == null || file.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "No image was sent.");
         long max = cfg.maxBytes().toBytes();
@@ -75,6 +76,11 @@ public class ImageService {
         if (images.countByOwnerId(caller.userId()) >= cfg.maxPerUser()) {
             throw new ApiException(HttpStatus.CONFLICT, "You have reached the limit of " + cfg.maxPerUser() + " uploaded images.");
         }
+        long quota = cfg.maxBytesPerUser().toBytes();
+        if (images.sumBytesByOwnerId(caller.userId()) + body.length > quota) {
+            throw new ApiException(HttpStatus.CONFLICT, "Your uploaded images would exceed " + cfg.maxBytesPerUser().toMegabytes()
+                    + " MB. Remove pictures from old questions (unused ones are deleted after a day) and try again.");
+        }
 
         UUID id = UUID.randomUUID();   // random (not time based): the id alone lets anyone view the image
         String key = prefix() + id + f.ext();
@@ -83,11 +89,33 @@ public class ImageService {
         return QuestionRules.IMAGE_PREFIX + id;
     }
 
-    /** Where to send the browser to show the image; empty when it does not exist (or storage is off). */
+    /** Address the browser loads the image from (short-lived unless a public URL is set); empty when it does not exist. */
     public Optional<String> viewUrl(UUID id) {
         ImageStorage store = storage.getIfAvailable();
         if (store == null) return Optional.empty();
         return images.findById(id).map(i -> store.viewUrl(i.getStorageKey(), i.getContentType()));
+    }
+
+    /**
+     * A question's picture when a set is saved. Keeping the picture it already had is always fine (a plain USER may
+     * edit a shared set that has pictures). Adding or changing one: verified accounts only, and an uploaded image
+     * ("img:&lt;uuid&gt;") must exist. index: position in the set, for the message.
+     */
+    public void checkQuestionImage(Caller caller, String image, String before, int index) {
+        if (image == null || image.equals(before)) return;
+        String at = "Question " + (index + 1) + ": ";
+        if (!caller.canUseMedia()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, at + "only verified accounts can add pictures to questions.");
+        }
+        if (image.startsWith(QuestionRules.IMAGE_PREFIX)
+                && !images.existsById(UUID.fromString(image.substring(QuestionRules.IMAGE_PREFIX.length())))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, at + "the uploaded picture no longer exists, add it again.");
+        }
+    }
+
+    private static ApiException noMedia() {
+        return new ApiException(HttpStatus.FORBIDDEN,
+                "Only verified accounts can upload pictures. Ask an administrator to verify your account.");
     }
 
     public boolean publicUrls() {

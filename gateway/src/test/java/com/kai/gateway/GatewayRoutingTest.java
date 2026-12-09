@@ -57,7 +57,7 @@ class GatewayRoutingTest {
 
     @Test
     void routesAndStripsPrefix() {
-        get("/study-quiz/api/flashcards/parse?x=1", null).expectStatus().isOk().expectBody()
+        get("/study-quiz/api/flashcards/parse?x=1", TestTokens.token("user-1", "USER")).expectStatus().isOk().expectBody()
                 .jsonPath("$.server").isEqualTo("quiz-api")
                 .jsonPath("$.path").isEqualTo("/api/flashcards/parse")
                 .jsonPath("$.query").isEqualTo("x=1");
@@ -99,6 +99,15 @@ class GatewayRoutingTest {
         get("/file-transfer/api/files", null).expectStatus().isUnauthorized();
         get("/file-transfer/api/jobs", null).expectStatus().isUnauthorized();
         get("/user-service/api/me", null).expectStatus().isUnauthorized();
+        // Signed out = only what runs in the browser: every other API needs sign-in too
+        get("/study-quiz/api/flashcards/parse", null).expectStatus().isUnauthorized();
+        get("/study-quiz/api/collections", null).expectStatus().isUnauthorized();
+        get("/study-quiz/api/subsets/x", null).expectStatus().isUnauthorized();
+        get("/study-quiz/api/images/x", null).expectStatus().isUnauthorized();
+        post("/study-quiz/api/images", null).expectStatus().isUnauthorized();
+        get("/japanese/api/words", null).expectStatus().isUnauthorized();
+        get("/file-transfer/api/notes", null).expectStatus().isUnauthorized();
+        post("/file-transfer/api/files/s/share-token-123", null).expectStatus().isUnauthorized();
 
         // Valid token: forwarded untouched to the service (which re-verifies it + authorizes)
         String token = TestTokens.token("user-1", "USER");
@@ -120,6 +129,12 @@ class GatewayRoutingTest {
         get("/file-transfer/api/files/s/share-token-123", null).expectStatus().isOk().expectBody()
                 .jsonPath("$.path").isEqualTo("/api/files/s/share-token-123");
         get("/user-service/api/health", null).expectStatus().isOk();
+        // Sign-in address of each tool, needed before signing in
+        for (String p : new String[] {"/study-quiz/api/config", "/file-transfer/api/config", "/japanese/api/config"}) {
+            get(p, null).expectStatus().isOk();
+        }
+        get("/file-transfer/ws", null).expectStatus().isOk();
+        post("/user-service/api/auth/login", null).expectStatus().isOk();
     }
 
     @Test
@@ -162,7 +177,7 @@ class GatewayRoutingTest {
         // No token: 401 at the door
         post("/pdf-tools/api/v1/misc/compress-pdf", null).expectStatus().isUnauthorized();
 
-        // Signed in: forwarded to Stirling without the prefix, without the toolbox token
+        // Signed in (any role): forwarded to Stirling without the prefix, without the toolbox token
         String token = TestTokens.token("user-1", "USER");
         post("/pdf-tools/api/v1/misc/compress-pdf", token).expectStatus().isOk().expectBody()
                 .jsonPath("$.server").isEqualTo("pdf")

@@ -12,7 +12,7 @@ Sau đó gửi/nhận file và **text** (ghi chú, link, mã…; mã hoá, đi t
 | Ai | Gửi file | Kho lưu trữ R2 |
 |---|---|---|
 | Khách / `USER` | trực tiếp P2P (mã hoá đầu-cuối), tối đa `MAX_TRANSFER` (100 MB) mỗi lượt. Không nối thẳng được thì đi qua máy chủ (relay), **tối đa `RELAY_QUOTA` (50 MB) mỗi phiên** | — |
-| `VERIFIED_USER` / `ADMIN` (đăng nhập bằng [user-service](../../user-service/README.md)) | **mọi file tải lên kho tạm R2 rồi gửi link** qua kênh mã hoá; máy kia tải từ Cloudflare. Tự xoá sau 5 phút nếu không gia hạn | tải lên với thời gian lưu tuỳ chọn (≤ 90 ngày), chia sẻ link, hạn mức tổng `USER_QUOTA` (20 GB) |
+| `VERIFIED_USER` / `ADMIN` (đăng nhập bằng [user-service](../../user-service/README.md)) | **mọi file tải lên kho tạm R2 rồi gửi link** qua kênh mã hoá; máy kia tải từ Cloudflare. Tự xoá sau 5 phút nếu không gia hạn | tải lên với thời gian lưu tuỳ chọn (≤ 90 ngày), chia sẻ link, hạn mức tổng `USER_QUOTA` (2 GB; USER thường: `BASIC_QUOTA` 100 MB) |
 
 Text luôn đi qua kênh mã hoá giữa hai máy (P2P khi được, relay khi không), tối đa 20.000 ký tự mỗi lần.
 Relay bị giới hạn nhỏ để không dùng hết băng thông VPS: dữ liệu relay chỉ đi qua bộ nhớ, không ghi xuống đĩa.
@@ -274,7 +274,8 @@ nginx trên VPS phục vụ giao diện (file tĩnh của `hub/frontend`) và ch
 | `VERIFIED_DIRECT_MAX` | 500MB | Mức nhận trực tiếp tối đa từ tài khoản đã xác minh (bản cũ của giao diện). Giao diện hiện tại gửi mọi file của tài khoản đã xác minh qua kho R2 |
 | `TEMP_TTL` | 5m | File tạm tự xoá sau khoảng này nếu không gia hạn |
 | `MAX_RETENTION` | 90d | Thời gian lưu tối đa người dùng chọn được |
-| `USER_QUOTA` | 20GB | Tổng dung lượng mỗi user đang lưu (ADMIN không giới hạn) |
+| `USER_QUOTA` | 2GB | Tổng dung lượng mỗi tài khoản đã xác minh đang lưu (ADMIN không giới hạn) |
+| `BASIC_QUOTA` | 100MB | Tổng dung lượng mỗi USER thường đang lưu (My file) |
 | `PART_SIZE` | 16MB | Kích thước mỗi phần khi tải lên (≥ 5MB) |
 | `STIRLING_URL` | `http://stirling-pdf:8080` | Stirling-PDF cho việc chạy nền của Edit file (Stirling phải vào mạng Docker dùng chung); trống = tắt chạy nền |
 | `JOB_WORKERS`, `JOB_PER_USER`, `JOB_MAX_QUEUE` | 1, 3, 20 | Việc gửi sang Stirling cùng lúc / tối đa việc chờ + chạy mỗi người / cả máy chủ |

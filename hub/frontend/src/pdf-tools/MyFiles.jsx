@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ftConfig, openMyFiles, saveToMyFiles } from './api.js';
 import Icon from './Icon.jsx';
 
-// "File của tôi" from Edit file (verified accounts): run a server tool in the background with the result saved there,
+// "File của tôi" from Edit file (every signed-in account; background runs: verified accounts): run a server tool in the background with the result saved there,
 // or save a result made here. Both keep the file for a time the user picks (at most the server's maxRetention).
 
 const VERIFIED = ['VERIFIED_USER', 'ADMIN'];
@@ -24,17 +24,19 @@ let config = null;
  */
 export function useMyFiles(user) {
   const [cfg, setCfg] = useState(null);
-  const allowed = VERIFIED.includes(user?.role);
+  // "File của tôi": every signed-in account; background jobs: verified accounts only
+  const allowed = !!user;
+  const verified = VERIFIED.includes(user?.role);
   useEffect(() => {
     if (!allowed) { setCfg(null); return undefined; }
     let gone = false;
     config ||= ftConfig().catch(() => { config = null; return null; });
     config.then((c) => {
       if (gone || !c?.storage?.enabled) return;
-      setCfg({ jobs: !!c.jobs?.enabled, save: true, max: c.storage.maxRetentionMinutes || 90 * 1440, maxInput: c.jobs?.maxInputBytes || 0 });
+      setCfg({ jobs: verified && !!c.jobs?.enabled, save: true, max: c.storage.maxRetentionMinutes || 90 * 1440, maxInput: c.jobs?.maxInputBytes || 0 });
     });
     return () => { gone = true; };
-  }, [allowed]);
+  }, [allowed, verified]);
   return cfg;
 }
 

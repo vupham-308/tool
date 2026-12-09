@@ -1,6 +1,5 @@
 package com.kai.flashcard.controller;
 
-import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
@@ -26,8 +25,9 @@ import com.kai.flashcard.service.ImageService;
 /**
  * Pictures attached to questions.
  * <pre>
- * POST /api/images        multipart "file" (signed in) -> { "ref": "img:&lt;uuid&gt;" } to put in a question's "image"
- * GET  /api/images/{id}   public (an img tag sends no token; the id is random): 302 to the stored file
+ * POST /api/images            multipart "file" (VERIFIED_USER / ADMIN) -> { "ref": "img:&lt;uuid&gt;" } for a question's "image"
+ * GET  /api/images/{id}/url   signed in -> { "url", "expiresIn" }: the address an img tag loads (an img tag sends no
+ *                             token, so the page asks for the address first, then shows the picture from R2)
  * </pre>
  */
 @RestController
@@ -46,19 +46,18 @@ public class ImageController {
         return Map.of("ref", images.upload(caller(jwt), file));
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Void> view(@PathVariable UUID id) {
+    @GetMapping("/{id}/url")
+    public ResponseEntity<Map<String, Object>> url(@PathVariable UUID id) {
         String url = images.viewUrl(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Image not found."));
-        // Public URL: stable, cache for a day. Presigned URL: valid at least an hour, cache half of that.
-        CacheControl cache = images.publicUrls()
-                ? CacheControl.maxAge(Duration.ofDays(1)).cachePublic()
-                : CacheControl.maxAge(Duration.ofMinutes(30)).cachePrivate();
-        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(url)).cacheControl(cache).build();
+        // Public URL: stable. Presigned URL: valid at least an hour (signed at the start of the hour for 2 hours)
+        long ttl = images.publicUrls() ? 86400 : 1800;
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofSeconds(ttl)).cachePrivate())
+                .body(Map.of("url", url, "expiresIn", ttl));
     }
 
     private static Caller caller(Jwt jwt) {
         try {
-            return Caller.of(UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("email"));
+            return Caller.of(UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("email"), jwt.getClaimAsString("role"));
         } catch (RuntimeException e) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid session, please sign in again.");
         }

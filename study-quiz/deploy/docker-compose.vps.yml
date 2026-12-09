@@ -46,6 +46,7 @@ services:
       R2_BUCKET: ${R2_BUCKET:-}
       IMAGES_PUBLIC_URL: ${IMAGES_PUBLIC_URL:-}
       IMAGES_MAX_PER_USER: ${IMAGES_MAX_PER_USER:-2000}
+      IMAGES_MAX_BYTES_PER_USER: ${IMAGES_MAX_BYTES_PER_USER:-200MB}
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp}
     mem_limit: 512m
 

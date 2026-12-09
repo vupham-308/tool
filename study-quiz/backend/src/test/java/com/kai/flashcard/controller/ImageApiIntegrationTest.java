@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
@@ -24,9 +26,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -39,13 +44,15 @@ import com.kai.flashcard.service.UserDirectory;
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:fc-img;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "app.images.max-per-user=3",
+        "app.images.max-per-user=4",
+        "app.images.max-bytes-per-user=40B",
 })
 @AutoConfigureMockMvc
 @DirtiesContext
 class ImageApiIntegrationTest {
 
-    private static final String ALICE = UUID.randomUUID().toString();
+    private static final String ALICE = UUID.randomUUID().toString();   // VERIFIED_USER
+    private static final String BOB = UUID.randomUUID().toString();     // plain USER
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
 
     /** In-memory storage instead of R2. */
@@ -79,45 +86,63 @@ class ImageApiIntegrationTest {
     @Autowired
     ImageService service;
 
-    private String upload(byte[] body, int expect) throws Exception {
-        String out = mvc.perform(multipart("/api/images").file(new MockMultipartFile("file", "a.png", "image/png", body))
-                        .with(jwt().jwt(j -> j.subject(ALICE).claim("role", "USER").claim("email", "alice@test.vn"))))
+    /** Token of a test account: claim "role" (read by the services) + the matching authority (read by SecurityConfig). */
+    private static RequestPostProcessor as(String user) {
+        String role = user.equals(ALICE) ? "VERIFIED_USER" : "USER";
+        return jwt().jwt(j -> j.subject(user).claim("role", role).claim("email", user + "@test.vn"))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role));
+    }
+
+    private String upload(String user, byte[] body, int expect) throws Exception {
+        String out = mvc.perform(multipart("/api/images").file(new MockMultipartFile("file", "a.png", "image/png", body)).with(as(user)))
                 .andExpect(status().is(expect)).andReturn().getResponse().getContentAsString();
         return expect == 201 ? json.readTree(out).get("ref").asText() : out;
     }
 
+    private JsonNode send(MockHttpServletRequestBuilder req, String user, Object body, int expect) throws Exception {
+        String out = mvc.perform(req.with(as(user)).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().is(expect)).andReturn().getResponse().getContentAsString();
+        return out.isEmpty() ? null : json.readTree(out);
+    }
+
+    private static Map<String, Object> flash(String id, String prompt, String image) {
+        Map<String, Object> q = new java.util.HashMap<>(Map.of("type", "FLASHCARD", "prompt", prompt, "answer", "Mèo"));
+        if (id != null) q.put("id", id);
+        if (image != null) q.put("image", image);
+        return q;
+    }
+
     @Test
     void uploadViewUseAndCleanup() throws Exception {
-        // Sign-in required to upload
+        // Sign-in required to upload, and a verified account
         mvc.perform(multipart("/api/images").file(new MockMultipartFile("file", "a.png", "image/png", PNG)))
                 .andExpect(status().isUnauthorized());
+        upload(BOB, PNG, 403);
         // Checked by content, not by the claimed type
-        assertThat(upload("<svg onload=alert(1)>".getBytes(), 415)).contains("PNG");
+        assertThat(upload(ALICE, "<svg onload=alert(1)>".getBytes(), 415)).contains("PNG");
 
-        String used = upload(PNG, 201);
-        String unused = upload(PNG, 201);
+        String used = upload(ALICE, PNG, 201);
+        String unused = upload(ALICE, PNG, 201);
         assertThat(used).matches("img:[0-9a-f-]{36}");
         UUID usedId = UUID.fromString(used.substring(4));
         assertThat(STORED).containsKey("study-quiz/" + usedId + ".png");
 
-        // Viewing is public: redirect to the stored file
-        mvc.perform(get("/api/images/" + usedId)).andExpect(status().isFound())
-                .andExpect(header().string("Location", "https://files.test/study-quiz/" + usedId + ".png"));
-        mvc.perform(get("/api/images/" + UUID.randomUUID())).andExpect(status().isNotFound());
+        // The address to show it: signed in only
+        mvc.perform(get("/api/images/" + usedId + "/url")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/images/" + usedId + "/url").with(as(BOB))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").value("https://files.test/study-quiz/" + usedId + ".png"));
+        mvc.perform(get("/api/images/" + UUID.randomUUID() + "/url").with(as(BOB))).andExpect(status().isNotFound());
 
         // A picture-only question (empty prompt) referring to the uploaded image
-        Map<String, Object> q = Map.of("type", "FLASHCARD", "prompt", "", "answer", "Mèo", "image", used);
-        String set = mvc.perform(post("/api/sets").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("name", "Ảnh", "questions", List.of(q))))
-                        .with(jwt().jwt(j -> j.subject(ALICE).claim("role", "USER").claim("email", "alice@test.vn"))))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        JsonNode saved = json.readTree(set).at("/questions/0");
-        assertThat(saved.get("image").asText()).isEqualTo(used);
-        assertThat(saved.get("prompt").asText()).isEmpty();
+        JsonNode saved = send(post("/api/sets"), ALICE, Map.of("name", "Ảnh", "questions", List.of(flash(null, "", used))), 201);
+        assertThat(saved.at("/questions/0/image").asText()).isEqualTo(used);
+        assertThat(saved.at("/questions/0/prompt").asText()).isEmpty();
+        // An uploaded image that does not exist is refused
+        send(post("/api/sets"), ALICE, Map.of("name", "X", "questions", List.of(flash(null, "Q", "img:" + UUID.randomUUID()))), 400);
 
-        // Limit per account (3): one more fits, the next is refused
-        upload(PNG, 201);
-        upload(PNG, 409);
+        // Limits per account: 4 images, 40 bytes in all (each PNG here is 12 bytes)
+        upload(ALICE, PNG, 201);
+        assertThat(upload(ALICE, PNG, 409)).contains("MB");
 
         // Fresh images are kept even when unused
         assertThat(service.cleanup()).isZero();
@@ -132,5 +157,33 @@ class ImageApiIntegrationTest {
         assertThat(images.findAll()).extracting(QuestionImage::getId).containsExactly(usedId);
         assertThat(STORED).containsOnlyKeys("study-quiz/" + usedId + ".png");
         assertThat(UUID.fromString(unused.substring(4))).isNotEqualTo(usedId);
+    }
+
+    @Test
+    void plainUserMakesSetsWithoutPictures() throws Exception {
+        // No picture, not even a link
+        send(post("/api/sets"), BOB, Map.of("name", "B", "questions", List.of(flash(null, "Q", "https://ex.com/a.png"))), 403);
+        JsonNode set = send(post("/api/sets"), BOB, Map.of("name", "B", "questions", List.of(flash(null, "Q", null))), 201);
+        String id = set.get("id").asText();
+        String q = set.at("/questions/0/id").asText();
+        send(put("/api/sets/" + id), BOB, Map.of("name", "B", "version", set.get("version").asLong(),
+                "questions", List.of(flash(q, "Q", "https://ex.com/a.png"))), 403);
+        send(patch("/api/sets/" + id), BOB, Map.of("version", set.get("version").asLong(), "changed",
+                List.of(Map.of("ref", "n1", "position", 1, "question", flash(null, "Q2", "https://ex.com/b.png")))), 403);
+
+        // A set with a picture made by a verified account: a plain USER editor keeps it, may remove it, may not change it
+        JsonNode pic = send(post("/api/sets"), ALICE, Map.of("name", "P", "questions", List.of(flash(null, "Q", "https://ex.com/a.png"))), 201);
+        String pid = pic.get("id").asText();
+        String pq = pic.at("/questions/0/id").asText();
+        send(post("/api/sets/" + pid + "/shares"), ALICE, Map.of("email", BOB + "@test.vn", "permission", "EDIT"), 200);
+        long v = pic.get("version").asLong();
+        JsonNode kept = send(put("/api/sets/" + pid), BOB, Map.of("name", "P2", "version", v,
+                "questions", List.of(flash(pq, "Q đã sửa", "https://ex.com/a.png"))), 200);
+        assertThat(kept.at("/questions/0/image").asText()).isEqualTo("https://ex.com/a.png");
+        send(put("/api/sets/" + pid), BOB, Map.of("name", "P2", "version", kept.get("version").asLong(),
+                "questions", List.of(flash(pq, "Q", "https://ex.com/other.png"))), 403);
+        JsonNode removed = send(put("/api/sets/" + pid), BOB, Map.of("name", "P2", "version", kept.get("version").asLong(),
+                "questions", List.of(flash(pq, "Q", null))), 200);
+        assertThat(removed.at("/questions/0/image").isMissingNode()).isTrue();
     }
 }

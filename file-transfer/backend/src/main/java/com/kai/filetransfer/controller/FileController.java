@@ -82,7 +82,7 @@ public class FileController {
     }
 
     static FileService.Caller caller(Jwt jwt) {
-        return new FileService.Caller(UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("email"),
-                "ADMIN".equals(jwt.getClaimAsString("role")));
+        return FileService.Caller.of(UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("email"),
+                jwt.getClaimAsString("role"));
     }
 }

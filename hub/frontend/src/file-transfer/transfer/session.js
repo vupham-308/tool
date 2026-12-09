@@ -26,6 +26,7 @@ const SERVER_ERRORS = {
   ip_limit: 'Mạng của bạn đang mở quá nhiều phiên. Đóng bớt các tab rồi thử lại.',
   relay_quota: 'Phiên này đã chuyển quá nhiều dữ liệu qua máy chủ. Tạo phiên mới để tiếp tục.',
   bad_request: 'Yêu cầu không hợp lệ.',
+  auth_required: 'Đăng nhập để chuyển file (phiên đăng nhập có thể đã hết hạn).',
 };
 
 const fmtMB = (b) => (b >= 1024 * 1024 * 1024 ? (b / 1024 ** 3).toFixed(1) + ' GB' : Math.round(b / 1024 ** 2) + ' MB');
@@ -127,7 +128,17 @@ export class Session {
 
   // ---------- actions from the UI ----------
 
+  /** Signed in: needed for anything that goes through the server (the relay refuses devices without a token). */
+  get signedIn() { return !!this.auth?.user; }
+
+  #needSignIn() {
+    if (this.signedIn) return false;
+    this.#set({ error: SERVER_ERRORS.auth_required });
+    return true;
+  }
+
   async host() {
+    if (this.#needSignIn()) return;
     this.#reset();
     this.#set({ phase: 'creating', role: 'host', joinMode: null, error: null, reason: null, notice: null });
     if (await this.#connect()) this.#toServer({ t: 'create', name: deviceName(), auth: await this.#authToken() });
@@ -139,6 +150,7 @@ export class Session {
       this.#set({ error: CLOSE_TEXT['bad-link'] });
       return;
     }
+    if (this.#needSignIn()) return;
     this.#reset();
     this.#set({
       phase: 'joining', role: 'guest', joinMode: 'token', token, secret, code: null,
@@ -166,6 +178,7 @@ export class Session {
       this.#set({ error: SERVER_ERRORS.bad_code });
       return;
     }
+    if (this.#needSignIn()) return;
     this.#reset();
     this.#set({
       phase: 'joining', role: 'guest', joinMode: 'code', code: clean, token: null, secret: null,
@@ -311,15 +324,21 @@ export class Session {
     }
   }
 
-  /** Direct send / receive limits based on both devices' accounts (confirmed by the server via the device list). */
+  /**
+   * Send / receive limits per send from both devices' accounts (confirmed by the server via the device list):
+   * plain USER maxTransfer (100 MB); verified accounts verifiedMaxTransfer (2 GB) through R2 temporary files, or up to
+   * verifiedDirectMax (500 MB) when sending directly (R2 off: the receiving browser holds the files in memory).
+   */
   #refreshLimits() {
-    const big = this.config.storage?.verifiedDirectMax || this.config.maxTransfer;
+    const big = Math.max(this.config.verifiedMaxTransfer || 0, this.config.maxTransfer);
+    const direct = Math.min(big, Math.max(this.config.storage?.verifiedDirectMax || 0, this.config.maxTransfer));
     const peers = this.state.peers || [];
     // Use the server's confirmation (the other device sees the same), do not trust the local sign-in state
     const meVerified = !!peers.find((p) => p.self)?.verified;
     const peer = peers.find((p) => !p.self);
-    this.limits.maxSend = meVerified ? Math.max(big, this.config.maxTransfer) : this.config.maxTransfer;
-    this.limits.maxReceive = peer?.verified ? Math.max(big, this.config.maxTransfer) : this.config.maxTransfer;
+    this.limits.maxSend = meVerified ? (this.canUseCloud ? big : direct) : this.config.maxTransfer;
+    // Direct offers only (files sent through R2 arrive as links)
+    this.limits.maxReceive = peer?.verified ? direct : this.config.maxTransfer;
   }
 
   #connect() {
@@ -414,6 +433,10 @@ export class Session {
         if (m.code === 'relay_quota') {
           this.transfers?.channelLost(this.relayCh, text);
           this.#set({ notice: text });
+        } else if (m.code === 'auth_required' && !['joining', 'creating'].includes(this.state.phase)) {
+          // Signed out (or the token expired) while in a room: the server took this device out
+          this.close();
+          this.#set({ error: text });
         } else if (m.code === 'no_peer') {
           // late signal after the other device left: ignore
         } else if (this.state.phase === 'joining' || this.state.phase === 'creating') {

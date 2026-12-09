@@ -8,7 +8,8 @@ import RetentionPicker from './RetentionPicker.jsx';
 
 /**
  * "My file": text and files kept on the account for a chosen time (default 5 minutes). Every device signed in to the
- * same account sees them (plain HTTPS requests: no session, code or WebSocket). Verified accounts only.
+ * same account sees them (plain HTTPS requests: no session, code or WebSocket). Every signed-in account: plain USER
+ * with a small quota (100 MB), verified accounts with the large one; the quota comes with the file list.
  * Left: save new text / files. Right: everything saved, newest first, in one list.
  */
 export default function MyFiles({ session, config }) {
@@ -22,28 +23,18 @@ export default function MyFiles({ session, config }) {
       <section className="myfiles-msg">
         <h2>My file</h2>
         <p className="muted">
-          Đăng nhập tài khoản đã xác minh để lưu text và file lên tài khoản: mọi máy đăng nhập cùng tài khoản đều thấy,
+          Đăng nhập để lưu text và file lên tài khoản: mọi máy đăng nhập cùng tài khoản đều thấy,
           không cần quét mã hay tạo phiên.
         </p>
         <button type="button" className="btn" onClick={() => document.querySelector('tb-topbar .tb-signin')?.click()}>Đăng nhập</button>
       </section>
     );
   }
-  if (!auth.verified) {
-    return (
-      <section className="myfiles-msg">
-        <h2>My file</h2>
-        <p className="muted">
-          My file chỉ dành cho tài khoản đã xác minh. Nhờ quản trị viên xác minh tài khoản để lưu text và file lên tài khoản.
-          Bạn vẫn gửi được text và file giữa hai máy ở tab “Gửi giữa hai máy”.
-        </p>
-      </section>
-    );
-  }
-  return <MyFilesBody key={auth.user.id} auth={auth} cloud={session.canUseCloud ? session.cloud : null} config={config} />;
+  const cloud = session.cloud && config.storage?.enabled ? session.cloud : null;
+  return <MyFilesBody key={auth.user.id} auth={auth} cloud={cloud} verified={auth.verified} config={config} />;
 }
 
-function MyFilesBody({ auth, cloud, config }) {
+function MyFilesBody({ auth, cloud, verified, config }) {
   const notesApi = useMemo(() => new Notes(auth), [auth]);
   const max = config.storage?.maxRetentionMinutes || 90 * 1440;
   const DEFAULT = Math.min(5, max);   // default 5 minutes; a longer time has to be picked each time
@@ -66,7 +57,7 @@ function MyFilesBody({ auth, cloud, config }) {
   const refresh = useCallback(async () => {
     try {
       const [n, f, j] = await Promise.all([notesApi.list(), cloud ? cloud.list() : Promise.resolve(null),
-        cloud ? cloud.jobs().catch(() => []) : Promise.resolve([])]);
+        cloud && verified ? cloud.jobs().catch(() => []) : Promise.resolve([])]);
       setNotes(n);
       setJobs((j || []).filter((x) => x.status !== 'DONE'));
       if (f) { setFiles(f.items); setUsage({ used: f.usedBytes, quota: f.quotaBytes }); }

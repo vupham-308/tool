@@ -187,6 +187,14 @@ export default function App() {
     return () => { gone = true; clearInterval(t); };
   }, [waitingJobs]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Running on the server without a background job: the result only reaches this tab, so warn before closing it
+  useEffect(() => {
+    if (!busy || inBg) return undefined;
+    const onLeave = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', onLeave);
+    return () => window.removeEventListener('beforeunload', onLeave);
+  }, [busy, inBg]);
+
   const addLocal = ({ name, blob, pages, meta }) => {
     setResults((prev) => [{ id: nextId++, name, status: 'done', blob, meta: meta || `${EDIT_TOOL.name} · ${pages} trang · ${kb(blob.size)}` }, ...prev]);
   };
@@ -356,6 +364,12 @@ export default function App() {
             )}
 
             {my?.jobs && !tool.run && <BackgroundBox bg={bg} cfg={my} tooBig={tooBig} />}
+            {user && !my?.jobs && !tool.run && (
+              <p className="muted small">
+                Công cụ này chạy trên máy chủ: giữ tab mở đến khi xong, rồi tải kết quả về hoặc bấm “Lưu vào File của tôi”.
+                Chạy ngầm (đóng tab vẫn chạy) chỉ dành cho tài khoản đã xác minh.
+              </p>
+            )}
 
             <div className="go">
               <button className="btn" type="submit" disabled={!ready}>

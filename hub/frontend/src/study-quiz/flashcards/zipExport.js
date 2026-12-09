@@ -1,6 +1,6 @@
 // A set with its pictures as one .zip: questions.json (the "Sao chép JSON" format) + images/<id>.<ext>.
 // "Nhập JSON" reads such a zip back (ImportView), uploading the pictures again under the new account.
-import { absoluteImage, imageSrc, isUploaded, normPath, sniffImage } from './images.js';
+import { absoluteImage, isUploaded, normPath, resolveImage, sniffImage } from './images.js';
 import { setToJson } from './jsonImport.js';
 import { readZip, writeZip } from './zip.js';
 
@@ -11,14 +11,16 @@ const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'im
  * A picture that cannot be downloaded keeps its address in the JSON (counted in "missed").
  * Returns { blob, images, missed }.
  */
-export async function setToZip(set, load = (url) => fetch(url)) {
+export async function setToZip(set, load = (url) => fetch(url), resolve = resolveImage) {
   const names = new Map();   // "img:<uuid>" -> path in the zip
   const files = [];
   let missed = 0;
   for (const c of set.cards) {
     if (!isUploaded(c.img) || names.has(c.img)) continue;
     try {
-      const r = await load(imageSrc(c.img));
+      const url = await resolve(c.img);
+      if (!url) throw new Error('no address');
+      const r = await load(url);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const data = new Uint8Array(await r.arrayBuffer());
       const ext = EXT[sniffImage(data)];

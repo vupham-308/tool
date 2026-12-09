@@ -1,6 +1,7 @@
-// Reads settings from the backend; falls back to defaults on error (100 MB, Google's public STUN, storage off).
+// Reads settings from the backend; falls back to defaults on error (100 MB / 2 GB, Google's public STUN, storage off).
 const DEFAULTS = {
-  maxTransfer: 100 * 1024 * 1024,
+  maxTransfer: 100 * 1024 * 1024,              // plain USER: per send
+  verifiedMaxTransfer: 2 * 1024 * 1024 * 1024, // VERIFIED_USER / ADMIN: per send
   maxFiles: 200,
   relayQuota: 50 * 1024 * 1024,
   roomTtlSeconds: 600,
@@ -16,6 +17,7 @@ export async function loadConfig() {
     const c = await resp.json();
     return {
       maxTransfer: Number(c.maxTransfer) || DEFAULTS.maxTransfer,
+      verifiedMaxTransfer: Number(c.verifiedMaxTransfer) || DEFAULTS.verifiedMaxTransfer,
       maxFiles: Number(c.maxFiles) || DEFAULTS.maxFiles,
       relayQuota: Number(c.relayQuota) || DEFAULTS.relayQuota,
       roomTtlSeconds: Number(c.roomTtlSeconds) || DEFAULTS.roomTtlSeconds,

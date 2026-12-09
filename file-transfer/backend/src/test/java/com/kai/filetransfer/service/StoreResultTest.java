@@ -42,9 +42,23 @@ class StoreResultTest {
     StoreResultTest() {
         AppProperties props = mock(AppProperties.class);
         when(props.storage()).thenReturn(new AppProperties.Storage("acc", null, "b", "k", "s", DataSize.ofMegabytes(500),
-                Duration.ofMinutes(5), Duration.ofDays(90), DataSize.ofMegabytes(20), DataSize.ofMegabytes(5)));
+                Duration.ofMinutes(5), Duration.ofDays(90), DataSize.ofMegabytes(20), DataSize.ofMegabytes(5),
+                DataSize.ofMegabytes(100)));
         files = new FileService(repo, props, r2, Clock.fixed(NOW, ZoneOffset.UTC));
         when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void plainUserHasSmallQuotaAndNoCloudSends() {
+        FileService.Caller plain = FileService.Caller.of(UUID.randomUUID(), "p@test.vn", "USER");
+        assertThat(plain.verified()).isFalse();
+        assertThat(FileService.Caller.of(UUID.randomUUID(), "v@test.vn", "VERIFIED_USER").verified()).isTrue();
+        // 100 MB in all for a plain USER (verified: 20 MB in this test's settings, so the default 100 MB is larger)
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> files.checkQuota(plain, DataSize.ofMegabytes(101).toBytes()))
+                .hasMessageContaining("quota");
+        files.checkQuota(plain, DataSize.ofMegabytes(99).toBytes());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> files.start(plain, "a.bin", 10, "application/octet-stream",
+                StoredFile.Kind.TEMP, null)).hasMessageContaining("verified");
     }
 
     @Test

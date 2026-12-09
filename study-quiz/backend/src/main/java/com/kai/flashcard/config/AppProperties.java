@@ -25,10 +25,12 @@ public record AppProperties(Auth auth, Limits limits, Images images) {
      * are disabled (links to https images still work).
      * publicUrl: R2 custom domain / r2.dev address serving the bucket publicly (stable, cacheable URLs); empty = the
      * server hands out short-lived presigned URLs instead.
-     * maxBytes: largest accepted file; maxPerUser: uploaded images one account may keep.
+     * maxBytes: largest accepted file; maxPerUser / maxBytesPerUser: uploaded images (count / total size) one account may keep.
+     * Uploading is for verified accounts (VERIFIED_USER / ADMIN) only.
      */
     public record Images(String accountId, String endpoint, String bucket, String accessKeyId, String secretAccessKey,
-                         String publicUrl, String prefix, DataSize maxBytes, int maxPerUser) {
+                         String publicUrl, String prefix, DataSize maxBytes, int maxPerUser,
+                         DataSize maxBytesPerUser) {
 
         public boolean enabled() {
             return (notBlank(accountId) || notBlank(endpoint)) && notBlank(bucket) && notBlank(accessKeyId)
