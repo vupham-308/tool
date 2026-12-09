@@ -19,7 +19,7 @@ export default function Player({ ref, src, script, words, where }) {
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [pref, setPref] = useState(() => ({ rate: 1, mode: 'hide', loop: false, ...loadPref() }));
+  const [pref, setPref] = useState(() => ({ rate: 1, volume: 1, muted: false, mode: 'hide', loop: false, ...loadPref() }));
   const [card, setCard] = useState(null);   // the word whose meaning is shown
   const stopAt = useRef(null); // "Nghe đoạn này": pause at the end of that part
   const loopLine = useRef(null); // index of the line "Lặp câu" repeats
@@ -27,6 +27,7 @@ export default function Player({ ref, src, script, words, where }) {
 
   useEffect(() => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* ignore */ } }, [pref]);
   useEffect(() => { if (audio.current) audio.current.playbackRate = pref.rate; }, [pref.rate]);
+  useEffect(() => { if (audio.current) { audio.current.volume = pref.volume; audio.current.muted = pref.muted; } }, [pref.volume, pref.muted]);
 
   let active = -1;
   if (timed) for (let i = 0; i < script.length; i++) if (script[i].start <= t + 0.05) active = i;
@@ -150,7 +151,7 @@ export default function Player({ ref, src, script, words, where }) {
   return (
     <div className="player">
       <audio ref={audio} src={src} preload="metadata"
-        onLoadedMetadata={(e) => { setDur(e.currentTarget.duration); e.currentTarget.playbackRate = pref.rate; }}
+        onLoadedMetadata={(e) => { setDur(e.currentTarget.duration); e.currentTarget.playbackRate = pref.rate; e.currentTarget.volume = pref.volume; e.currentTarget.muted = pref.muted; }}
         onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); setT(audio.current?.currentTime || 0); }}
         onEnded={() => setPlaying(false)} onTimeUpdate={(e) => !playing && setT(e.currentTarget.currentTime)} />
 
@@ -179,6 +180,16 @@ export default function Player({ ref, src, script, words, where }) {
             onDoubleClick={() => setPref((p) => ({ ...p, rate: 1 }))} />
           <output>{pref.rate.toFixed(2)}×</output>
         </label>
+        <div className="speed vol">
+          <button type="button" className="vol-btn" aria-pressed={pref.muted || pref.volume === 0}
+            title={pref.muted ? 'Bật tiếng' : 'Tắt tiếng'} aria-label={pref.muted ? 'Bật tiếng' : 'Tắt tiếng'}
+            onClick={() => setPref((p) => (p.volume === 0 ? { ...p, volume: 1, muted: false } : { ...p, muted: !p.muted }))}>
+            <VolumeIcon level={pref.muted ? 0 : pref.volume} />
+          </button>
+          <input type="range" min="0" max="1" step="0.05" value={pref.muted ? 0 : pref.volume} aria-label="Âm lượng"
+            onChange={(e) => { const volume = Number(e.target.value); setPref((p) => ({ ...p, volume, muted: false })); }} />
+          <output>{Math.round((pref.muted ? 0 : pref.volume) * 100)}%</output>
+        </div>
         <label className="check" title="Lặp lại câu đang nghe (R)">
           <input type="checkbox" checked={pref.loop} onChange={(e) => { loopLine.current = active >= 0 ? active : null; setPref((p) => ({ ...p, loop: e.target.checked })); }} />
           Lặp câu
@@ -219,5 +230,19 @@ export default function Player({ ref, src, script, words, where }) {
       </div>
       {!timed && <p className="note small">Bài này chưa có thời điểm từng câu, bấm câu sẽ không nhảy được.</p>}
     </div>
+  );
+}
+
+/** Speaker with 0–2 waves for the volume (0 = crossed out). */
+function VolumeIcon({ level }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" />
+      {level === 0 ? <path d="m16 9 6 6m0-6-6 6" /> : <>
+        <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+        {level > 0.5 && <path d="M18.5 5.5a9 9 0 0 1 0 13" />}
+      </>}
+    </svg>
   );
 }
