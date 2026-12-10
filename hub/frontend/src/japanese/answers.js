@@ -1,4 +1,5 @@
-// Grading for lesson.json items.
+// Grading rules for lesson.json items. On the built site the server grades (japanese/backend GradeService, same rules:
+// keep the two in step) because lesson.json on R2 has no answers; npm run dev grades here from the full local file.
 // An answer per field is:
 //   null                       not graded (the book leaves it blank, e.g. "—")
 //   "b", "③", "○"              option fields: the option to pick
@@ -30,19 +31,25 @@ export function isRight(field, answer, value) {
 /** The answer as the book prints it. */
 export const shown = (answer) => (answer == null ? '—' : typeof answer === 'object' ? answer.show : answer);
 
-export function score(sec, picks) {
+/** Same shape as the server's grade: { ok, all, items: [null (example) | [{ right, answer } | null per field]] }. */
+export function gradeLocal(sec, picks) {
   let ok = 0, all = 0;
-  sec.items.forEach((it, i) => {
-    if (it.example) return;
-    it.answer.forEach((a, f) => {
-      if (a == null) return;
+  const items = sec.items.map((it, i) => {
+    if (it.example) return null;
+    return it.answer.map((a, f) => {
+      if (a == null) return null;
+      const right = isRight((it.fields ?? sec.fields)[f], a, picks?.[i]?.[f]);
       all++;
-      if (isRight((it.fields ?? sec.fields)[f], a, picks?.[i]?.[f])) ok++;
+      if (right) ok++;
+      return { right, answer: shown(a) };
     });
   });
-  return { ok, all };
+  return { ok, all, items };
 }
+
+/** Which fields of an item are graded (lesson.json on R2: "graded"; the full local file: answers that are not null). */
+export const graded = (it) => it.graded ?? it.answer.map((a) => a != null);
 
 /** Every graded field has something picked or typed. */
 export const filled = (sec, picks) => sec.items.every((it, i) => it.example
-  || it.answer.every((a, f) => a == null || String(picks?.[i]?.[f] ?? '').trim() !== ''));
+  || graded(it).every((g, f) => !g || String(picks?.[i]?.[f] ?? '').trim() !== ''));

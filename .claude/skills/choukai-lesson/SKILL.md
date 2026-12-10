@@ -69,7 +69,10 @@ Mục có nhiều đoạn không ghi số (một bài nói liền) thì để `p
 5. **Nghĩa từ**: bước `words` ghi những từ chưa có nghĩa vào `tools/choukai/vocab-todo.json`. Thêm nghĩa tiếng Việt ngắn gọn cho các từ đó vào `vocab-vi.json`. Dùng `"26:từ"` nếu một bài cần nghĩa riêng, dùng `"-"` để không gạch chân (tên riêng, kính ngữ như ござる). Chạy lại `--steps words` cho tới khi không còn từ nào trong todo.
 6. **Kiểm tra căn thời gian**: xem `start`/`end` của các câu trong script. Câu đầu (đọc đề) bắt đầu ở 0, các câu nối tiếp nhau, không có câu nào dài bất thường. Nếu lệch thì chạy lại `--steps align --force --model medium`.
 7. **Xem trên trang**: dùng `npm run dev` rồi mở `http://localhost:5170/japanese/#<bài>-1`. Bấm phát từng mục, làm thử bài tập, chấm điểm, xem đáp án hiển thị có giống sách không.
-8. **Đẩy lên R2**: `python -I tools/choukai/prepare.py <bài> --steps upload`. Bước này cần `R2_*`, lấy từ biến môi trường hoặc `file-transfer/backend/.env`; khóa do người dùng tự cung cấp, Claude không tự nhập. Nếu trang Admin đã có mục upload bài nghe thì dùng cách đó.
+8. **Đẩy lên R2 và nạp database**: `python -I tools/choukai/prepare.py <bài> --steps upload`. Bước này cần `R2_*`, lấy từ biến môi trường hoặc `file-transfer/backend/.env`; khóa do người dùng tự cung cấp, Claude không tự nhập.
+   - `lesson.json` đưa lên R2 tự bỏ đáp án (trừ câu ví dụ) và thời điểm câu; mỗi câu chấm điểm có thêm `"graded"`. File `lesson.json` trên máy vẫn giữ đủ, đó là bản gốc để sửa.
+   - Bước upload cũng ghi `japanese/data/choukai.sql` (hoặc chạy riêng `--steps db`): đáp án vào bảng `jp_key`, thời điểm câu vào `jp_timing`. Người dùng chạy file này trên VPS: `docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < choukai.sql`. Chưa chạy thì bài trên trang thật không chấm được và không nhảy câu được.
+   - Thời điểm câu chỉ thêm cho mục chưa có trong database (giữ phần admin đã chỉnh bằng nút "Chỉnh thời gian" trên trang). Căn lại bằng Whisper và muốn ghi đè thì dùng `--steps db --force`.
 
 ## Định dạng lesson.json
 
@@ -108,3 +111,4 @@ Mục có nhiều đoạn không ghi số (một bài nói liền) thì để `p
 - `example: true` dùng cho câu ví dụ (例): câu này hiện sẵn đáp án và không tính điểm.
 - `part` của script phải trùng với `part` của item, vì nút "Nghe đoạn này" dựa vào đó để nhảy tới đoạn nghe. Nếu item cần phát một đoạn có `part` khác thì thêm `"listen": "<part của đoạn đó>"` vào item.
 - `start`/`end` (bước align) và `w`, `words` (bước words) là do script tự ghi, **không viết tay**.
+- Đáp án và `start`/`end` chỉ nằm trong `lesson.json` trên máy; trang thật lấy chúng từ database (xem bước 8).

@@ -127,7 +127,11 @@ const JSON_SAMPLE = `{
 }`;
 
 /** Added at the end of a request to ChatGPT / Gemini / Claude... so the answer can be pasted here as is. */
-const AI_PROMPT = `Trả lời CHỈ bằng một đối tượng JSON hợp lệ (không lời dẫn, không markdown, không \`\`\`), đúng định dạng sau:
+const AI_PROMPT = `Trả kết quả là MỘT file để tải về (không cần giải thích):
+- Không câu nào có ảnh: một file .json (ví dụ questions.json), KHÔNG nén zip.
+- Có ít nhất một câu có ảnh: một file .zip chứa file .json ở gốc và thư mục images (xem phần Ảnh bên dưới).
+- Không tạo được file thì trả lời CHỈ bằng nội dung JSON (không lời dẫn, không markdown, không \`\`\`).
+Nội dung file .json là một đối tượng JSON hợp lệ, đúng định dạng sau:
 {
   "name": "Tên ngắn gọn cho bộ câu hỏi (theo chủ đề)",
   "questions": [
@@ -150,7 +154,7 @@ Quy tắc:
   Câu có ảnh thì CROP lại đúng phần ảnh của câu đó: chỉ lấy hình, không lấy chữ câu hỏi, các lựa chọn, đáp án, logo hay watermark xung quanh;
   lưu thành file PNG/JPG/WebP, đặt tên theo số câu (ví dụ images/q12.png) và ghi đúng đường dẫn đó vào "image".
   Nếu ảnh đã có link https công khai thì ghi link vào "image" thay cho file. Không đưa ảnh vào "choices", "answer".
-  Cuối cùng nén file JSON cùng thư mục images thành một file .zip (JSON ở gốc zip) để tải lên một lần.`;
+  Chỉ khi có ảnh mới nén file JSON cùng thư mục images thành một file .zip (JSON ở gốc zip) để tải lên một lần.`;
 
 const SEPARATORS = [
   ['auto', 'Tự động (gạch ngang, Tab, =)'],
@@ -537,7 +541,8 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             <ol className="muted">
               <li>Viết yêu cầu của bạn, ví dụ: <i>“Tạo 20 câu trắc nghiệm về React hooks từ tài liệu sau: …”</i></li>
               <li>Chép đoạn prompt bên dưới và dán vào <b>cuối</b> yêu cầu đó, rồi gửi.</li>
-              <li>Chép câu trả lời của AI, dán vào ô trên rồi bấm <b>Đọc JSON</b>.</li>
+              <li>Đề không có ảnh: AI trả về file <b>.json</b>, bấm “Chọn file” để tải lên (hoặc chép nội dung JSON, dán vào ô
+                trên rồi bấm <b>Đọc JSON</b>).</li>
               <li>Đề có ảnh: AI sẽ crop ảnh của từng câu và trả về file <b>.zip</b> (JSON + thư mục <code>images</code>); bấm
                 “Chọn file” để tải zip đó lên. Chỉ tài khoản đã xác minh mới dùng được ảnh.</li>
             </ol>

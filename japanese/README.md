@@ -10,12 +10,18 @@ Luyện nghe hiểu N4 (Minna no Nihongo II, Choukai Tasuku 25): audio + script 
 - **Giao diện**: `hub/frontend/src/japanese/` (trang `/japanese/`), nginx phục vụ file tĩnh.
 - **Bài học** (JSON, mp3, ảnh): Cloudflare R2, bucket của file-transfer, thư mục `library/japanese/choukai/`. Tạo bằng
   `hub/frontend/tools/choukai/prepare.py`, đẩy lên bằng `--steps upload`. Bucket vẫn private: service ký link GET cho
-  người đã đăng nhập.
+  người đã đăng nhập. `lesson.json` trên R2 **không có đáp án** (trừ câu ví dụ) và **không có thời điểm từng câu**.
+- **Đáp án và thời điểm câu**: chỉ nằm trong PostgreSQL (`jp_key`, `jp_timing`), nạp bằng file SQL mà `prepare.py`
+  ghi ra (`--steps upload` hoặc `--steps db` → `hub/frontend/japanese/data/choukai.sql`). Chạy trên VPS:
+  `docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < choukai.sql`. Đáp án luôn được ghi đè;
+  thời điểm câu chỉ thêm mục chưa có (giữ phần admin đã chỉnh), `--steps db --force` thì ghi đè.
 
 ```
 Trình duyệt ──► /japanese/api/library/sign   ─► japanese ─► { path: link R2 ký sẵn (≥ 1 giờ) }
            ──► link R2 (fetch JSON, <audio>, <img>) thẳng tới R2, không qua VPS
            ──► /japanese/api/progress/**     ─► japanese ─► PostgreSQL
+           ──► /japanese/api/grade/**        ─► japanese ─► chấm với jp_key, lưu lịch sử
+           ──► /japanese/api/timing/**       ─► japanese ─► jp_timing (ghi: chỉ ADMIN)
 ```
 
 ## API
@@ -27,11 +33,14 @@ Mọi đường dẫn trừ `/api/config` cần token của user-service (`Autho
 | `GET` | `/api/config` | `{ authUrl, media }` (công khai; dùng làm health check) |
 | `POST` | `/api/library/sign` | `{ "paths": ["choukai/index.json", "choukai/26/A-01.mp3"] }` → `{ "urls": { path: link } }`. Tối đa 100 file; đường dẫn chỉ gồm chữ, số, `_ - .` (không `..`) |
 | `GET` | `/api/progress/{course}` | Mọi bài tập đã lưu của khoá (`choukai`): `[{ lesson, section, picks, checked, ok, all, at }]` |
-| `PUT` | `/api/progress/{course}/{lesson}/{section}` | Lưu đáp án `{ picks, checked, ok, all, at }`. `at` (ms) = lúc người dùng sửa: bản cũ hơn bản đang lưu bị bỏ qua (gửi trễ từ máy khác / hàng đợi offline) |
-| `POST` | `/api/progress/{course}/{lesson}/{section}/attempts` | Một lần bấm **Kiểm tra** `{ picks, ok, all }` → lịch sử |
+| `PUT` | `/api/progress/{course}/{lesson}/{section}` | Lưu đáp án `{ picks, checked, ok, all, at }`. `at` (ms) = lúc người dùng sửa: bản cũ hơn bản đang lưu bị bỏ qua (gửi trễ từ máy khác / hàng đợi offline). Đã kiểm tra thì server tự chấm lại, `ok`/`all` gửi lên chỉ dùng khi bài chưa có đáp án trên server |
+| `POST` | `/api/grade/{course}/{lesson}/{section}` | Chấm `{ picks, record }` → `{ ok, all, items }`; `items[i]` = `null` (câu ví dụ) hoặc mỗi ô một `{ right, answer }` (`null` = không chấm). `record: true` = một lần bấm **Kiểm tra**, thêm vào lịch sử. 404 nếu bài chưa có đáp án |
 | `GET` | `/api/progress/{course}/{lesson}/{section}/attempts` | Lịch sử, mới nhất trước (giữ tối đa `MAX_ATTEMPTS_PER_SECTION` lần) |
+| `GET` | `/api/timing/{course}/{lesson}` | Thời điểm từng câu script: `[{ section, lines: { "3": [12.3, 15.8] }, at }]` |
+| `PUT` | `/api/timing/{course}/{lesson}/{section}` | **Chỉ ADMIN** (claim `role` của token): `{ "lines": { "0": [0, 4.2], … } }` thay toàn bộ thời điểm câu của mục |
 
-Chấm điểm làm trên trình duyệt (`hub/frontend/src/japanese/answers.js`); server lưu điểm được gửi lên.
+Chấm điểm làm trên server (`GradeService`), cùng luật với `hub/frontend/src/japanese/answers.js` (bản `npm run dev`
+chấm tại chỗ bằng file này vì không có service): sửa luật thì sửa cả hai.
 
 ## Dữ liệu
 
@@ -39,6 +48,8 @@ Chấm điểm làm trên trình duyệt (`hub/frontend/src/japanese/answers.js`
 |---|---|---|
 | `jp_answer` | user_id, course, lesson, section | `picks` (JSON đúng như giao diện giữ), `checked`, `score_ok`, `score_all`, `updated_at` |
 | `jp_attempt` | id (UUID v8) | user_id, course, lesson, section, `picks`, `score_ok`, `score_all`, `created_at` |
+| `jp_key` | course, lesson, section | `items`: đáp án từng câu (JSON, nạp từ `choukai.sql`) |
+| `jp_timing` | course, lesson, section | `lines`: `{ "<câu>": [start, end] }`, `updated_by` (admin; toàn số 0 = nạp từ SQL), `updated_at` |
 
 Bảng do Hibernate tạo (`ddl-auto=update`).
 

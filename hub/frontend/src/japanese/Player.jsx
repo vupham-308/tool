@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { plain } from './furigana.jsx';
 import { ScriptText, WordCard, speak } from './words.jsx';
 
@@ -12,10 +12,25 @@ const loadPref = () => { try { return JSON.parse(localStorage.getItem(PREF)) || 
 
 const fmt = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
-/** Audio of one track + its script; the line being spoken is highlighted and kept in view. */
 const RATES = [0.25, 0.5, 0.75, 0.9, 1];   // the speed buttons
+const NUDGE = 0.1;                          // seconds per −/+ press in the time editor
+const sec2 = (x) => x.toFixed(2);
 
-export default function Player({ ref, src, script, words, where }) {
+/**
+ * Audio of one track + its script; the line being spoken is highlighted and kept in view.
+ * script: lines with their times (from the japanese service's database; lesson.json on R2 has none).
+ * onSaveTiming(lines): admins only (null for everyone else): saves { <line index>: [start, end] } for every line.
+ */
+export default function Player({ ref, src, script: given, onSaveTiming, words, where }) {
+  // Time editor (admins): changes wait in draft until "Lưu"; playing and highlighting use them right away
+  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState(null);   // { <line index>: [start, end] } changed and not saved yet
+  const [saving, setSaving] = useState(false);
+  const [editMsg, setEditMsg] = useState('');
+  const script = useMemo(() => (draft
+    ? given.map((l, i) => (draft[i] ? { ...l, start: draft[i][0], end: draft[i][1] } : l))
+    : given), [given, draft]);
+
   const audio = useRef(null);
   const box = useRef(null);
   const [t, setT] = useState(0);
@@ -119,6 +134,75 @@ export default function Player({ ref, src, script, words, where }) {
     if (gapTimer.current) { cancelGap(); return; }   // pausing during the pause between repeats
     if (a.paused) { stopAt.current = null; a.play().catch(() => {}); } else a.pause();
   };
+  // Copying: the whole script as plain text ("A: …" per line, parts as headings), or the selection without furigana
+  const [copied, setCopied] = useState(false);
+  const copyAll = async () => {
+    const out = [];
+    let part = null;
+    for (const l of script) {
+      if (l.part && l.part !== part) out.push('', l.part);
+      part = l.part;
+      out.push((l.sp ? l.sp + ': ' : '') + plain(l.t));
+    }
+    try {
+      await navigator.clipboard.writeText(out.join('\n').trim());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch { /* clipboard blocked: the text can still be selected by hand */ }
+  };
+  const copySelection = (e) => {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || sel.isCollapsed) return;
+    const div = document.createElement('div');
+    div.appendChild(sel.getRangeAt(0).cloneContents());
+    div.querySelectorAll('rt, .hint, .wcard').forEach((n) => n.remove());
+    const lines = [...div.querySelectorAll('.line')];
+    const text = lines.length
+      ? lines.map((n) => { const sp = n.querySelector('.sp')?.textContent; const t = n.querySelector('.jt')?.textContent ?? n.textContent; return sp ? `${sp}: ${t}` : t; }).join('\n')
+      : (div.querySelectorAll('.sp').forEach((n) => n.remove()), div.textContent);   // part of one line: its text only
+    e.clipboardData.setData('text/plain', text.trim());
+    e.preventDefault();
+  };
+
+  /* ---- time editor ---- */
+  // Moving a boundary moves the neighbour too when the two lines touched (end of one = start of the next)
+  const setTime = (i, which, value) => {
+    const v = Math.max(0, Math.round(value * 1000) / 1000);
+    setDraft((d) => {
+      const next = { ...d };
+      const get = (k) => next[k] || [script[k].start, script[k].end];
+      const [s0, e0] = get(i);
+      if (which === 0) {
+        if (v >= e0) return d;
+        next[i] = [v, e0];
+        if (i > 0 && Math.abs(get(i - 1)[1] - s0) < 0.05 && v > get(i - 1)[0]) next[i - 1] = [get(i - 1)[0], v];
+      } else {
+        if (v <= s0) return d;
+        next[i] = [s0, v];
+        if (i + 1 < script.length && Math.abs(get(i + 1)[0] - e0) < 0.05 && v < get(i + 1)[1]) next[i + 1] = [v, get(i + 1)[1]];
+      }
+      return next;
+    });
+    setEditMsg('');
+  };
+  const hearLine = (i) => { playLine(i); stopAt.current = script[i].end; };
+  const changed = draft ? Object.keys(draft).length : 0;
+  const saveTimes = async () => {
+    const lines = {};
+    script.forEach((l, i) => { if (typeof l.start === 'number') lines[i] = [l.start, l.end]; });
+    setSaving(true);
+    setEditMsg('');
+    try {
+      await onSaveTiming(lines);
+      setDraft(null);
+      setEditMsg(`Đã lưu thời gian ${changed} câu.`);
+    } catch (e) {
+      setEditMsg(e.message || 'Không lưu được.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const step = (d) => playLine(Math.min(script.length - 1, Math.max(0, (active < 0 ? 0 : active) + d)));
 
   // Keep the spoken line in view inside the script box (not the whole page)
@@ -164,7 +248,7 @@ export default function Player({ ref, src, script, words, where }) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target.tagName;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || e.target.isContentEditable) return;
-      if (e.key === ' ' && tag !== 'BUTTON') { e.preventDefault(); toggle(); }
+      if (e.key === ' ' && tag !== 'BUTTON' && e.target.getAttribute?.('role') !== 'button') { e.preventDefault(); toggle(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
       else if (e.key === 'r' || e.key === 'R') { loopLine.current = active >= 0 ? active : null; setPref((p) => ({ ...p, loop: !p.loop })); }
@@ -236,9 +320,32 @@ export default function Player({ ref, src, script, words, where }) {
             <button key={m.id} type="button" aria-pressed={pref.mode === m.id} onClick={() => setPref((p) => ({ ...p, mode: m.id }))}>{m.name}</button>
           ))}
         </div>
+        {onSaveTiming && timed && (
+          <button type="button" className="btn small ghost" aria-pressed={edit} onClick={() => setEdit((x) => !x)}
+            title="Admin: sửa thời điểm bắt đầu / kết thúc của từng câu">
+            {edit ? 'Xong chỉnh thời gian' : 'Chỉnh thời gian'}
+          </button>
+        )}
+        {pref.mode !== 'hide' && script.length > 0 && (
+          <button type="button" className="btn small ghost copy-btn" onClick={copyAll} title="Sao chép cả script (không kèm furigana)">
+            {copied ? 'Đã sao chép ✓' : 'Sao chép script'}
+          </button>
+        )}
       </div>
 
-      <div ref={box} className={'script mode-' + pref.mode} aria-live="off">
+      {edit && (
+        <div className="tbar" role="region" aria-label="Chỉnh thời gian">
+          <span className="small">
+            {changed ? `Đang sửa ${changed} câu, chưa lưu.` : 'Phát tới chỗ cần rồi bấm ⇤ / ⇥ để đặt đầu / cuối câu, hoặc −/+ để xê dịch 0,1 s.'}
+          </span>
+          <span className="tbar-actions">
+            {editMsg && <span className="small muted" role="status">{editMsg}</span>}
+            <button type="button" className="btn small ghost" disabled={!changed || saving} onClick={() => { setDraft(null); setEditMsg(''); }}>Hủy</button>
+            <button type="button" className="btn small" disabled={!changed || saving} onClick={() => saveTimes()}>{saving ? 'Đang lưu…' : 'Lưu'}</button>
+          </span>
+        </div>
+      )}
+      <div ref={box} className={'script mode-' + (edit && pref.mode === 'hide' ? 'plain' : pref.mode) + (edit ? ' editing' : '')} aria-live="off" onCopy={copySelection}>
         {pref.mode === 'hide' && <p className="hint">Script đang ẩn để luyện nghe. Câu đang đọc vẫn sáng lên; bấm <b>Chữ</b> hoặc <b>Furigana</b> để xem.</p>}
         {groups.map((g, gi) => (
           <div key={gi} className="group">
@@ -247,14 +354,26 @@ export default function Player({ ref, src, script, words, where }) {
               {g.lines.map((i) => {
                 const l = script[i];
                 return (
-                  <button key={i} type="button" data-i={i} onClick={() => playLine(i)}
+                  <Fragment key={i}>
+                  {/* A div, not a <button>: text in a button cannot be selected / copied */}
+                  <div role="button" tabIndex={0} data-i={i}
+                    onClick={() => { if (!window.getSelection()?.toString()) playLine(i); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); playLine(i); } }}
                     className={'line' + (i === active ? ' active' : '') + (l.sp ? '' : ' title') + (l.guess ? ' guess' : '')}>
                     {l.sp && <span className={'sp sp-' + l.sp}>{l.sp}</span>}
                     <span className="jt">
                       <ScriptText text={l.t} ruby={pref.mode === 'furi'} marks={pref.mode === 'hide' ? null : l.w}
                         onWord={(mark, el) => openWord(i, mark, el)} />
                     </span>
-                  </button>
+                  </div>
+                  {edit && (
+                    <div className={'tedit' + (draft?.[i] ? ' dirty' : '')}>
+                      <TimeBox label="Đầu" value={l.start} now={t} onSet={(v) => setTime(i, 0, v)} />
+                      <TimeBox label="Cuối" value={l.end} now={t} onSet={(v) => setTime(i, 1, v)} end />
+                      <button type="button" className="tbtn" onClick={() => hearLine(i)} title="Nghe đúng câu này">▶ Nghe</button>
+                    </div>
+                  )}
+                  </Fragment>
                 );
               })}
             </div>
@@ -281,5 +400,22 @@ function VolumeIcon({ level }) {
         {level > 0.5 && <path d="M18.5 5.5a9 9 0 0 1 0 13" />}
       </>}
     </svg>
+  );
+}
+
+/** One boundary of a line in the time editor: ⇤/⇥ = the audio's current position, −/+ = 0.1 s, or type seconds. */
+function TimeBox({ label, value, now, onSet, end = false }) {
+  return (
+    <span className="tbox">
+      <button type="button" className="tbtn" onClick={() => onSet(now)} title={`${label} câu = vị trí đang phát (${sec2(now)} s)`}>
+        {end ? `${label} ⇥` : `⇤ ${label}`}
+      </button>
+      <button type="button" className="tbtn" onClick={() => onSet(value - NUDGE)} aria-label={`${label} sớm hơn 0,1 s`}>−</button>
+      {/* Typed seconds apply on Enter / leaving the box (applying each keystroke would fight the typing) */}
+      <input key={value} type="number" step="0.01" min="0" defaultValue={sec2(value)} aria-label={`${label} (giây)`}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+        onBlur={(e) => { const v = Number(e.target.value); if (e.target.value !== '' && Number.isFinite(v) && v !== value) onSet(v); else e.target.value = sec2(value); }} />
+      <button type="button" className="tbtn" onClick={() => onSet(value + NUDGE)} aria-label={`${label} muộn hơn 0,1 s`}>+</button>
+    </span>
   );
 }

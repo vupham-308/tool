@@ -10,6 +10,11 @@ lesson.json (script có furigana, bài tập, đáp án) chép tay từ sách. B
   4. upload : đẩy cả data/choukai lên R2 (bucket của file-transfer, thư mục library/japanese/choukai/);
               trang web bản build đọc ở đó qua link ký sẵn của service japanese (/japanese/api/library/sign). Khoá R2_* lấy từ biến môi trường
               hoặc file-transfer/backend/.env. Token cần quyền Object Read & Write cho bucket.
+              lesson.json đưa lên R2 KHÔNG có đáp án (trừ câu ví dụ) và KHÔNG có thời điểm từng câu: hai thứ đó chỉ nằm trong
+              database của service japanese (bảng jp_key, jp_timing), server chấm bài. Bước upload tự chạy bước db.
+  6. db     : ghi japanese/data/choukai.sql (mọi bài trong data/choukai): đáp án -> jp_key (luôn ghi đè), thời điểm câu
+              -> jp_timing (chỉ thêm bài/mục chưa có, để giữ phần admin đã chỉnh trên trang; --force thì ghi đè). Chạy trên VPS:
+                docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < choukai.sql
 
   5. words  : tách từ từng câu script (fugashi + UniDic), ghép nghĩa tiếng Việt từ vocab-vi.json (cạnh file này) rồi
               ghi vào lesson.json: "words" {từ: {r, pos, vi}} và mỗi câu "w" [[đầu, cuối, từ, cách đọc], ...] (vị trí
@@ -18,7 +23,8 @@ lesson.json (script có furigana, bài tập, đáp án) chép tay từ sách. B
 
   python -I tools/choukai/prepare.py 26 --book "C:/.../N4"
   python -I tools/choukai/prepare.py 26 --steps words
-  python -I tools/choukai/prepare.py 26 --steps upload
+  python -I tools/choukai/prepare.py 26 --steps upload      (cũng ghi choukai.sql)
+  python -I tools/choukai/prepare.py 26 --steps db          (chỉ ghi choukai.sql)
 Cần: pip install pymupdf faster-whisper imageio-ffmpeg pykakasi boto3 fugashi unidic-lite
 """
 import argparse
@@ -474,6 +480,79 @@ def r2_settings():
     return cfg
 
 
+def public_lesson(lesson) -> dict:
+    """lesson.json as the page gets it from R2: no answers (examples keep theirs: they are shown), no line times.
+    Each graded item gets "graded": [true|false per field] so the page knows which fields must be filled in."""
+    out = json.loads(json.dumps(lesson))
+    for sec in out['sections']:
+        for it in sec['items']:
+            if not it.get('example'):
+                it['graded'] = [a is not None for a in it.pop('answer', [])]
+        for line in sec.get('script', []):
+            line.pop('start', None)
+            line.pop('end', None)
+    return out
+
+
+def db_rows(lesson):
+    """(section, key items, timing lines or None) for each section: what goes to jp_key / jp_timing."""
+    for sec in lesson['sections']:
+        items = []
+        for it in sec['items']:
+            if it.get('example'):
+                items.append(None)
+                continue
+            fields = it.get('fields') or sec['fields']
+            items.append({'text': [f.get('type') == 'text' for f in fields], 'answer': it['answer']})
+        lines = {str(i): [round(l['start'], 3), round(l['end'], 3)] for i, l in enumerate(sec.get('script', []))
+                 if isinstance(l.get('start'), (int, float)) and isinstance(l.get('end'), (int, float))}
+        yield sec['no'], items, (lines if lines and not sec.get('noAudio') else None)
+
+
+SQL_HEAD = """-- Made by hub/frontend/tools/choukai/prepare.py --steps db. Answers and line times of every lesson.
+-- docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < choukai.sql
+-- Same columns Hibernate creates (the service may not have started yet on a new database).
+CREATE TABLE IF NOT EXISTS jp_key (
+  course varchar(40) NOT NULL, lesson varchar(40) NOT NULL, section integer NOT NULL, items text NOT NULL,
+  PRIMARY KEY (course, lesson, section));
+CREATE TABLE IF NOT EXISTS jp_timing (
+  course varchar(40) NOT NULL, lesson varchar(40) NOT NULL, section integer NOT NULL, lines text NOT NULL,
+  updated_by uuid NOT NULL, updated_at timestamp(6) with time zone NOT NULL,
+  PRIMARY KEY (course, lesson, section));
+BEGIN;
+"""
+
+
+def step_db(force: bool):
+    """Writes japanese/data/choukai.sql for every lesson in data/choukai."""
+    q = lambda v: '$j$' + v + '$j$'   # dollar quoting: JSON never contains $j$
+    on_timing = ('DO UPDATE SET lines = EXCLUDED.lines, updated_by = EXCLUDED.updated_by, updated_at = now()'
+                 if force else 'DO NOTHING')
+    sql = [SQL_HEAD]
+    keys = times = 0
+    for d in sorted(DATA.iterdir()):
+        f = d / 'lesson.json'
+        if not f.exists():
+            continue
+        lesson = json.loads(f.read_text('utf-8'))
+        for no, items, lines in db_rows(lesson):
+            sql.append(f"INSERT INTO jp_key (course, lesson, section, items) VALUES ('choukai', {q(lesson['id'])}, {no}, "
+                       f"{q(json.dumps(items, ensure_ascii=False))}) "
+                       "ON CONFLICT (course, lesson, section) DO UPDATE SET items = EXCLUDED.items;\n")
+            keys += 1
+            if lines:
+                sql.append(f"INSERT INTO jp_timing (course, lesson, section, lines, updated_by, updated_at) VALUES ('choukai', {q(lesson['id'])}, {no}, "
+                           f"{q(json.dumps(lines))}, '00000000-0000-0000-0000-000000000000', now()) "
+                           f"ON CONFLICT (course, lesson, section) {on_timing};\n")
+                times += 1
+    sql.append('COMMIT;\n')
+    out = DATA.parent / 'choukai.sql'
+    out.write_text(''.join(sql), 'utf-8')
+    print(f'db: {out} ({keys} mục có đáp án, {times} mục có thời điểm câu'
+          f'{", ghi đè thời điểm" if force else ", giữ thời điểm đã có trong database"})')
+    print('   chạy trên VPS: docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < choukai.sql')
+
+
 def step_upload(force: bool):
     """Đẩy cả thư mục data/choukai (mọi bài + index.json) lên R2: <bucket>/library/japanese/choukai/. Bỏ qua file không đổi."""
     import hashlib
@@ -488,7 +567,10 @@ def step_upload(force: bool):
         if not f.is_file() or f.name.endswith('.words.json') or f.name.startswith('.'):
             continue  # .words.json: kết quả Whisper để align lại, trang web không dùng
         key = R2_PREFIX + f.relative_to(DATA).as_posix()
-        body = f.read_bytes()
+        if f.name == 'lesson.json':   # answers and line times stay in the database
+            body = json.dumps(public_lesson(json.loads(f.read_text('utf-8'))), ensure_ascii=False).encode('utf-8')
+        else:
+            body = f.read_bytes()
         md5 = hashlib.md5(body).hexdigest()
         if not force:
             try:
@@ -510,7 +592,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('lesson')
     p.add_argument('--book', help='thư mục có Nghe hiểu.pdf và thư mục file nghe (cần cho audio, images)')
-    p.add_argument('--steps', default='audio,images,align', help='audio,images,align,words,upload')
+    p.add_argument('--steps', default='audio,images,align', help='audio,images,align,words,upload,db')
     p.add_argument('--model', default='small', help='model Whisper: small / medium / large-v3')
     p.add_argument('--force', action='store_true')
     ARGS = p.parse_args()
@@ -541,6 +623,8 @@ def main():
     (DATA / 'index.json').write_text(json.dumps(idx, ensure_ascii=False, indent=1), 'utf-8')
     if 'upload' in steps:
         step_upload(ARGS.force)
+    if 'upload' in steps or 'db' in steps:
+        step_db(ARGS.force and 'db' in steps)   # --force with upload alone re-sends files, it does not overwrite admin times
     print('xong')
 
 

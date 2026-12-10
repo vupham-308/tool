@@ -11,6 +11,7 @@
 // Changes are sent ~1.5 s after the last one and when leaving the tab. On sign-in the account's progress is merged in:
 // for each exercise the newer side (at) wins.
 import { authFetch, readAuth } from '../shared/auth.js';
+import { gradeLocal } from './answers.js';
 
 export const COURSE = 'choukai';
 const DEV = import.meta.env.DEV;
@@ -177,14 +178,22 @@ export async function syncProgress() {
   await flush();
 }
 
-/** One press of "Kiểm tra" into the account's history (signed in only; best effort). */
-export async function addAttempt(lesson, section, picks, ok, all) {
-  if (!readAuth()) return;
-  try {
-    await authFetch(`api/progress/${COURSE}/${lesson}/${section}/attempts`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks, ok, all }),
-    });
-  } catch { /* offline: only the history misses this one */ }
+/**
+ * Grades an exercise on the server (lesson.json on R2 has no answers): { ok, all, items } where items[i] is null for an
+ * example, else one { right, answer } per field (null = not graded; answer = the option, or the book's text).
+ * record: a press of "Kiểm tra" (added to the history); false to get the marks again (e.g. synced from another device).
+ * npm run dev has no service: graded here from the full local lesson.json (answers.js, same rules as the server).
+ */
+export async function grade(lesson, sec, picks, record) {
+  if (DEV) return gradeLocal(sec, picks);
+  const resp = await authFetch(`api/grade/${COURSE}/${lesson}/${sec.no}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks, record }),
+  });
+  if (!resp.ok) {
+    const msg = await resp.json().then((j) => j.message).catch(() => '');
+    throw new Error(resp.status === 404 ? 'Bài này chưa có đáp án trên máy chủ.' : msg || `Không chấm được (lỗi ${resp.status}).`);
+  }
+  return resp.json();
 }
 
 /** History of one exercise, newest first: [{ id, ok, all, createdAt }]. */
@@ -197,4 +206,42 @@ export async function attempts(lesson, section) {
 if (typeof window !== 'undefined') {
   // Leaving the tab: send what is left right away
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(true); });
+}
+
+/* ---------------- line times fixed by admins ---------------- */
+// GET/PUT api/timing/<course>/<lesson>[/<section>] (japanese service; saving is ADMIN only): the only copy of the line
+// times (lesson.json on R2 has none). npm run dev has no service: the local lesson.json still has its times, and edits
+// are kept in this browser's localStorage, to try the editor.
+
+const DEV_TIMING = (lesson) => `jp-timing-dev-${lesson}`;
+
+/** { <section>: { <line index>: [start, end] } } of one lesson; {} when there is none or it cannot be read. */
+export async function loadTiming(lesson) {
+  if (DEV) return read(DEV_TIMING(lesson), {});
+  try {
+    const resp = await authFetch(`api/timing/${COURSE}/${lesson}`);
+    if (!resp.ok) return {};
+    return Object.fromEntries((await resp.json()).map((t) => [t.section, t.lines]));
+  } catch {
+    return {};
+  }
+}
+
+/** Replaces every line time of one exercise. Throws with the service's message. */
+export async function saveTiming(lesson, section, lines) {
+  if (DEV) {
+    const all = read(DEV_TIMING(lesson), {});
+    if (Object.keys(lines).length) all[section] = lines; else delete all[section];
+    write(DEV_TIMING(lesson), all);
+    return;
+  }
+  const resp = await authFetch(`api/timing/${COURSE}/${lesson}/${section}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lines }),
+  });
+  if (!resp.ok) {
+    const msg = await resp.json().then((j) => j.message).catch(() => '');
+    throw new Error(resp.status === 403 ? 'Chỉ admin mới lưu được.' : msg || `Lỗi ${resp.status}`);
+  }
 }

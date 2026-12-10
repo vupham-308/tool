@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { readAuth } from '../shared/auth.js';
 import { Furi, kana, plain } from './furigana.jsx';
 import { cardOf } from './deck.js';
 import { DeckDialog, canSpeak, speak } from './words.jsx';
 import Player from './Player.jsx';
-import { filled as isFilled, isRight, isText, score, shown } from './answers.js';
-import { addAttempt, attempts as loadAttempts, loadLesson, media, mediaJson, onProgress, saveSection, syncProgress } from './api.js';
+import { filled as isFilled, graded, isText, shown } from './answers.js';
+import { attempts as loadAttempts, grade, loadLesson, loadTiming, media, mediaJson, onProgress, saveSection, saveTiming, syncProgress } from './api.js';
 
 // Lesson files: choukai/index.json + choukai/<id>/lesson.json, <track>.mp3, images (made by tools/choukai/prepare.py into
 // japanese/data/choukai/). npm run dev: read straight from japanese/data/. Built site: R2 (library/japanese/, uploaded with
 // prepare.py --steps upload) through presigned links from the japanese service: signing in is required.
-// Answers / scores: api.js (this browser first, then the account).
+// Answers / scores: api.js (this browser first, then the account). Grading: the server (lesson.json on R2 has no answers
+// and no line times: those are in the japanese service's database).
 const EMPTY = { picks: {}, checked: false };
 
 // #26-3 = lesson 26, section 3
@@ -61,11 +62,11 @@ export default function Choukai() {
     let live = true;
     setLesson(null);
     (async () => {
-      const data = await mediaJson(`choukai/${lessonId}/lesson.json`);
+      const [data, fixes] = await Promise.all([mediaJson(`choukai/${lessonId}/lesson.json`), loadTiming(lessonId)]);
       const names = [...new Set(data.sections.flatMap((s) => [!s.noAudio && `${s.track}.mp3`, s.image].filter(Boolean)))];
       const urls = await media(names.map((n) => `choukai/${lessonId}/${n}`));
       const files = Object.fromEntries(names.map((n) => [n, urls[`choukai/${lessonId}/${n}`]]));
-      if (live) setLesson({ ...data, files });
+      if (live) setLesson({ ...data, files, fixes });
     })().catch(() => live && setError(`Không mở được bài ${lessonId}.`));
     return () => { live = false; };
   }, [lessonId, needSignIn, index]);
@@ -93,26 +94,20 @@ export default function Choukai() {
         </div>
         <span className="muted small">{user ? 'Tiến độ được lưu vào tài khoản.' : 'Chưa đăng nhập: tiến độ chỉ lưu trên trình duyệt này.'}</span>
       </nav>
-      {lesson ? <Lesson key={lesson.id} lesson={lesson} signedIn={!!user} section={pick.section} onSection={(s) => go(lesson.id, s)} />
+      {lesson ? <Lesson key={lesson.id} lesson={lesson} signedIn={!!user}
+          admin={import.meta.env.DEV || user?.role === 'ADMIN'}
+          onFixes={(no, lines) => setLesson((l) => ({ ...l, fixes: { ...l.fixes, [no]: lines } }))} section={pick.section} onSection={(s) => go(lesson.id, s)} />
         : <p className="muted">Đang tải bài…</p>}
     </div>
   );
 }
 
-function Lesson({ lesson, signedIn, section, onSection }) {
+function Lesson({ lesson, signedIn, admin, onFixes, section, onSection }) {
   const sec = lesson.sections.find((s) => s.no === section) || lesson.sections[0];
+  const fix = lesson.fixes?.[sec.no];
+  const script = useMemo(() => withFixes(sec.script, fix), [sec, fix]);
   const [saved, setSaved] = useState(() => loadLesson(lesson.id));
   useEffect(() => onProgress(() => setSaved(loadLesson(lesson.id))), [lesson.id]);
-
-  // Checks saved before scores were kept: add the score (same time, so it does not count as a new change)
-  useEffect(() => {
-    const all = loadLesson(lesson.id);
-    lesson.sections.forEach((s) => {
-      const st = all[s.no];
-      if (st?.checked && st.ok == null) saveSection(lesson.id, s.no, { ...st, ...score(s, st.picks) }, { at: st.at || 1, quiet: true });
-    });
-    setSaved(loadLesson(lesson.id));
-  }, [lesson]);
 
   const state = saved[sec.no] || EMPTY;
   const update = (fn) => {
@@ -121,11 +116,34 @@ function Lesson({ lesson, signedIn, section, onSection }) {
   };
 
   const [historyVersion, setHistoryVersion] = useState(0);
-  const check = () => {
-    const sc = score(sec, state.picks);
-    update((st) => ({ ...st, checked: true, ok: sc.ok, all: sc.all }));
-    addAttempt(lesson.id, sec.no, state.picks, sc.ok, sc.all).then(() => setHistoryVersion((v) => v + 1));
+  const [grading, setGrading] = useState(false);
+  const [gradeError, setGradeError] = useState('');
+  // "Kiểm tra": graded by the server, which also adds it to the history. result = the marks of every field.
+  const check = async () => {
+    setGrading(true);
+    setGradeError('');
+    try {
+      const r = await grade(lesson.id, sec, state.picks, true);
+      update((st) => ({ ...st, checked: true, ok: r.ok, all: r.all, result: r.items }));
+      setHistoryVersion((v) => v + 1);
+    } catch (e) {
+      setGradeError(e.message || 'Không chấm được, thử lại.');
+    } finally {
+      setGrading(false);
+    }
   };
+  // Checked on another device (the account keeps answers and score, not the marks): ask for the marks again
+  useEffect(() => {
+    if (!state.checked || state.result) return;
+    let live = true;
+    grade(lesson.id, sec, state.picks, false).then((r) => {
+      if (!live) return;
+      const st = loadLesson(lesson.id)[sec.no];
+      if (st?.checked) saveSection(lesson.id, sec.no, { ...st, result: r.items }, { at: st.at, quiet: true });
+      setSaved(loadLesson(lesson.id));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [lesson.id, sec, state.checked, state.result]);
 
   const playerRef = useRef(null);
   const playPart = (part) => playerRef.current?.playPart(part);
@@ -135,7 +153,7 @@ function Lesson({ lesson, signedIn, section, onSection }) {
       <div className="sections" role="tablist" aria-label="Bài tập">
         {lesson.sections.map((s) => {
           const st = saved[s.no];
-          const sc = st?.checked ? score(s, st.picks) : null;
+          const sc = st?.checked && st.all != null ? st : null;
           return (
             <button key={s.no} type="button" role="tab" className="tab" aria-selected={s.no === sec.no} onClick={() => onSection(s.no)}>
               <b>Bài {s.no} <span className="cd">{s.cd}</span></b>
@@ -148,16 +166,24 @@ function Lesson({ lesson, signedIn, section, onSection }) {
       <div className="layout">
         <Exercise sec={sec} where={`${lesson.title} · bài ${sec.no} (Choukai Tasuku)`}
           image={sec.image && lesson.files[sec.image]} state={state} setState={update} onCheck={check}
-          score={score(sec, state.picks)} playPart={playPart}
+          grading={grading} gradeError={gradeError} playPart={playPart}
           history={signedIn && <History lessonId={lesson.id} no={sec.no} version={historyVersion} />} />
         <section className="panel listen" aria-label="Nghe và script">
           {sec.noAudio && <p className="muted">Bộ file nghe đang có thiếu track {sec.cd}, bài này chỉ xem được script.</p>}
-          <Player ref={playerRef} key={sec.track} src={sec.noAudio ? undefined : lesson.files[`${sec.track}.mp3`]} script={sec.script}
+          <Player ref={playerRef} key={sec.track} src={sec.noAudio ? undefined : lesson.files[`${sec.track}.mp3`]}
+            script={script}
+            onSaveTiming={admin && !sec.noAudio ? async (lines) => { await saveTiming(lesson.id, sec.no, lines); onFixes(sec.no, lines); } : null}
             words={lesson.words} where={`${lesson.title} · bài ${sec.no} (Choukai Tasuku)`} />
         </section>
       </div>
     </>
   );
+}
+
+/** The script with its line times (fix: { <line index>: [start, end] } from the service; lesson.json on R2 has none). */
+function withFixes(script, fix) {
+  if (!fix || !Object.keys(fix).length) return script;
+  return script.map((l, i) => (fix[i] ? { ...l, start: fix[i][0], end: fix[i][1] } : l));
 }
 
 const when = (iso) => new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -185,8 +211,8 @@ function History({ lessonId, no, version }) {
   );
 }
 
-function Exercise({ sec, where, image, state, setState, onCheck, score, playPart, history }) {
-  const { picks, checked } = state;
+function Exercise({ sec, where, image, state, setState, onCheck, grading, gradeError, playPart, history }) {
+  const { picks, checked, result } = state;
   const [adding, setAdding] = useState(null);   // flashcards about to be saved (the "Thêm vào flashcard" dialog)
   // The same button again closes the popup
   const open = (e, cards) => { const el = e.currentTarget; setAdding((a) => (a?.el === el ? null : { el, cards })); };
@@ -249,20 +275,22 @@ function Exercise({ sec, where, image, state, setState, onCheck, score, playPart
       <ol className="items">
         {sec.items.map((it, i) => (
           <Item key={i} it={it} fields={it.fields ?? sec.fields} pick={it.example ? it.answer : (picks[i] || {})}
-            checked={checked || it.example} onPick={(f, v) => choose(i, f, v)} onListen={() => playPart(it.listen ?? it.part)} />
+            marks={it.example ? null : result?.[i]} checked={checked || it.example}
+            onPick={(f, v) => choose(i, f, v)} onListen={() => playPart(it.listen ?? it.part)} />
         ))}
       </ol>
 
       <div className="actions">
         {!checked ? (
           <>
-            <button type="button" className="btn" disabled={!filled} onClick={onCheck}>Kiểm tra</button>
-            {started && <button type="button" className="btn ghost" onClick={redo}>Làm lại bài</button>}
+            <button type="button" className="btn" disabled={!filled || grading} onClick={onCheck}>{grading ? 'Đang chấm…' : 'Kiểm tra'}</button>
+            {started && <button type="button" className="btn ghost" disabled={grading} onClick={redo}>Làm lại bài</button>}
             {!filled && <span className="muted small">Trả lời đủ các câu để kiểm tra.</span>}
+            {gradeError && <span className="small bad-text" role="alert">{gradeError}</span>}
           </>
         ) : (
           <>
-            <span className={'score ' + (score.ok === score.all ? 'good' : '')}>Đúng {score.ok}/{score.all}</span>
+            {state.all != null && <span className={'score ' + (state.ok === state.all ? 'good' : '')}>Đúng {state.ok}/{state.all}</span>}
             <button type="button" className="btn ghost" onClick={redo}>Làm lại bài</button>
           </>
         )}
@@ -273,24 +301,29 @@ function Exercise({ sec, where, image, state, setState, onCheck, score, playPart
   );
 }
 
-function Item({ it, fields, pick, checked, onPick, onListen }) {
+/**
+ * One item. Examples show their answer (in lesson.json). Graded items, once checked, use marks from the grading:
+ * one { right, answer } per field (null = not graded; missing while the marks are being fetched).
+ */
+function Item({ it, fields, pick, marks, checked, onPick, onListen }) {
   // A field whose options are the item's own a/b choices shows the choice text on the buttons
   const itemChoices = (f) => !isText(f) && !f.choices && it.choices && f.options.length === it.choices.length
     && f.options.every((o, k) => it.choices[k].startsWith(o + '.'));
   const choiceText = (f) => f.choices || (itemChoices(f) && it.choices);
+  const key = (f) => (it.example ? it.answer[f] : marks?.[f]?.answer);   // the right option / the book's text
   const status = (f, v) => {
-    if (!checked) return pick[f] === v ? 'on' : '';
-    if (v === it.answer[f]) return pick[f] === v ? 'on right' : 'right';
+    if (!checked || (!it.example && !marks)) return pick[f] === v ? 'on' : '';
+    if (v === key(f)) return pick[f] === v ? 'on right' : 'right';
     return pick[f] === v ? 'on wrong' : '';
   };
-  const allRight = !it.example && checked && it.answer.every((a, f) => isRight(fields[f], a, pick[f]));
+  const allRight = !it.example && checked && marks && marks.every((m) => m == null || m.right);
 
   return (
     <li className={'item' + (it.example ? ' example' : '')}>
       <div className="item-head">
         <span className="part">{it.part}</span>
         {it.prompt && <span className="prompt"><Furi text={it.prompt} /></span>}
-        {checked && !it.example && <span className={'mark ' + (allRight ? 'right' : 'wrong')}>{allRight ? 'Đúng' : 'Sai'}</span>}
+        {checked && !it.example && marks && <span className={'mark ' + (allRight ? 'right' : 'wrong')}>{allRight ? 'Đúng' : 'Sai'}</span>}
         <button type="button" className="listen-btn" onClick={onListen} title="Nghe đoạn này" aria-label={`Nghe đoạn ${it.part}`}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11 5.5q1.5 2.5 0 5M12.8 3.8q3 4.2 0 8.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>
         </button>
@@ -298,16 +331,16 @@ function Item({ it, fields, pick, checked, onPick, onListen }) {
       {fields.map((f, fi) => {
         const label = (fields.length > 1 || it.fields) && f.label && <span className="flabel"><Furi text={f.label} /></span>;
         if (isText(f)) {
-          const a = it.answer[fi];
-          if (it.example) return <div key={fi} className="field">{label}<span className="typed"><Furi text={shown(a)} /></span></div>;
-          const right = checked && isRight(f, a, pick[fi]);
+          if (it.example) return <div key={fi} className="field">{label}<span className="typed"><Furi text={shown(it.answer[fi])} /></span></div>;
+          const m = marks?.[fi];
+          const isGraded = graded(it)[fi];
           return (
             <div key={fi} className="field">
               {label}
-              <input type="text" lang="ja" className={'answer' + (checked && a != null ? (right ? ' right' : ' wrong') : '')}
-                value={pick[fi] ?? ''} disabled={checked} placeholder={a == null ? '(không cần)' : 'Gõ câu trả lời'}
+              <input type="text" lang="ja" className={'answer' + (checked && m ? (m.right ? ' right' : ' wrong') : '')}
+                value={pick[fi] ?? ''} disabled={checked} placeholder={isGraded ? 'Gõ câu trả lời' : '(không cần)'}
                 onChange={(e) => onPick(fi, e.target.value)} />
-              {checked && a != null && !right && <span className="key">Đáp án: <Furi text={shown(a)} /></span>}
+              {checked && m && !m.right && <span className="key">Đáp án: <Furi text={m.answer} /></span>}
             </div>
           );
         }

@@ -24,7 +24,8 @@ import com.kai.japanese.util.UuidV8;
 
 /**
  * Each user's own progress: the answers of every exercise (one row each, newest save wins) and the history of checks.
- * Grading happens in the browser (hub/frontend/src/japanese/answers.js); the server keeps the score it is sent.
+ * Grading happens here (GradeService): a checked save gets the server's score, not the one the browser sends
+ * (the browser's is kept only for an exercise with no answers on the server yet).
  */
 @Service
 public class ProgressService {
@@ -45,21 +46,20 @@ public class ProgressService {
     public record SaveRequest(JsonNode picks, boolean checked, Integer ok, Integer all, Long at) {
     }
 
-    public record AttemptRequest(JsonNode picks, Integer ok, Integer all) {
-    }
-
     private final AnswerRepository answers;
     private final AttemptRepository attempts;
     private final ObjectMapper json;
+    private final GradeService grades;
     private final Clock clock;
     private final int maxPicksChars;
     private final int maxAttempts;
 
-    public ProgressService(AnswerRepository answers, AttemptRepository attempts, ObjectMapper json, Clock clock,
-                           AppProperties props) {
+    public ProgressService(AnswerRepository answers, AttemptRepository attempts, ObjectMapper json, GradeService grades,
+                           Clock clock, AppProperties props) {
         this.answers = answers;
         this.attempts = attempts;
         this.json = json;
+        this.grades = grades;
         this.clock = clock;
         this.maxPicksChars = props.limits().maxPicksChars();
         this.maxAttempts = props.limits().maxAttemptsPerSection();
@@ -80,7 +80,17 @@ public class ProgressService {
         checkExercise(course, lesson, section);
         if (req == null) throw bad("The request body is malformed.");
         String picks = picks(req.picks());
-        if (req.checked()) checkScore(req.ok(), req.all());
+        Integer ok = req.ok();
+        Integer all = req.all();
+        if (req.checked()) {
+            GradeService.Result r = grades.grade(course, lesson, section, req.picks()).orElse(null);
+            if (r != null) {
+                ok = r.ok();
+                all = r.all();
+            } else {
+                checkScore(ok, all);
+            }
+        }
         Instant now = clock.instant();
         Instant at = req.at() == null ? now : Instant.ofEpochMilli(req.at());
         if (at.isAfter(now)) at = now;   // a fast clock on the device must not block later saves
@@ -89,22 +99,28 @@ public class ProgressService {
         Answer a = answers.findById(key).orElse(null);
         if (a != null && a.getUpdatedAt().isAfter(at)) return view(a);
         if (a == null) a = new Answer(user, course, lesson, section);
-        a.update(picks, req.checked(), req.ok(), req.all(), at);
+        a.update(picks, req.checked(), ok, all, at);
         return view(answers.save(a));
     }
 
-    /** One press of "Kiểm tra": kept in the history (the oldest beyond the limit are deleted). */
-    @Transactional
-    public AttemptView addAttempt(UUID user, String course, String lesson, int section, AttemptRequest req) {
+    /** The answers sent for grading, checked like a save's (exercise ids, a JSON object, not too long). */
+    public JsonNode checkedPicks(String course, String lesson, int section, JsonNode picks) {
         checkExercise(course, lesson, section);
-        if (req == null) throw bad("The request body is malformed.");
-        String picks = picks(req.picks());
-        checkScore(req.ok(), req.all());
+        picks(picks);
+        return picks == null || picks.isNull() ? json.createObjectNode() : picks;
+    }
+
+    /** One press of "Kiểm tra", graded by the server: kept in the history (the oldest beyond the limit are deleted). */
+    @Transactional
+    public AttemptView addAttempt(UUID user, String course, String lesson, int section, JsonNode picksNode, int ok, int all) {
+        checkExercise(course, lesson, section);
+        String picks = picks(picksNode);
+        checkScore(ok, all);
         Attempt saved = attempts.save(new Attempt(UuidV8.next(), user, course, lesson, section, picks,
-                req.ok(), req.all(), clock.instant()));
-        List<Attempt> all = attempts.findByUserIdAndCourseAndLessonAndSectionOrderByIdDesc(user, course, lesson, section,
+                ok, all, clock.instant()));
+        List<Attempt> kept = attempts.findByUserIdAndCourseAndLessonAndSectionOrderByIdDesc(user, course, lesson, section,
                 PageRequest.of(0, maxAttempts + 50));
-        if (all.size() > maxAttempts) attempts.deleteAllInBatch(all.subList(maxAttempts, all.size()));
+        if (kept.size() > maxAttempts) attempts.deleteAllInBatch(kept.subList(maxAttempts, kept.size()));
         return view(saved);
     }
 

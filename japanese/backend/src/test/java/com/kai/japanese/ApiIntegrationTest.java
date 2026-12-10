@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,6 +23,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kai.japanese.model.AnswerKey;
+import com.kai.japanese.repository.AnswerKeyRepository;
 
 /** Media links and progress through the HTTP API (H2 in memory, tokens mocked). */
 @SpringBootTest(properties = {
@@ -39,12 +42,16 @@ class ApiIntegrationTest {
 
     private static final String YOU = UUID.randomUUID().toString();
     private static final String AN = UUID.randomUUID().toString();
+    private static final String THIRD = UUID.randomUUID().toString();
 
     @Autowired
     MockMvc mvc;
 
     @Autowired
     ObjectMapper json;
+
+    @Autowired
+    AnswerKeyRepository keys;
 
     private JsonNode call(MockHttpServletRequestBuilder req, String user, Object body, int expect) throws Exception {
         if (user != null) req.with(jwt().jwt(j -> j.subject(user).claim("role", "USER")));
@@ -113,16 +120,45 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void keepsLatestAttempts() throws Exception {
-        for (int i = 1; i <= 5; i++) {
-            call(post("/api/progress/choukai/28/2/attempts"), YOU,
-                    Map.of("picks", Map.of("0", Map.of("0", "a")), "ok", i, "all", 5), 201);
+    void gradesOnTheServerAndKeepsLatestAttempts() throws Exception {
+        // 28/2: item 0 is an example; item 1 = option "b" + a text field (kanji or reading); item 2 = keywords
+        keys.save(new AnswerKey("choukai", "28", 2, json.writeValueAsString(List.of(
+                Map.of("example", true),
+                Map.of("text", List.of(false, true), "answer", List.of("b", "{悪|わる}い／よくない")),
+                Map.of("text", List.of(true, false), "answer", Arrays.asList(Map.of("any", List.of("{食堂|しょくどう}"), "show", "{大学|だいがく}の{食堂|しょくどう}"), null))))
+                .replace("{\"example\":true}", "null")));
+        String url = "/api/grade/choukai/28/2";
+        call(post(url), null, Map.of("picks", Map.of()), 401);
+        call(post("/api/grade/choukai/99/1"), YOU, Map.of("picks", Map.of()), 404);
+
+        JsonNode r = call(post(url), YOU, Map.of("picks",
+                Map.of("1", Map.of("0", "b", "1", "ワルイ"), "2", Map.of("0", "大学の食堂です。")), "record", true), 200);
+        assertThat(r.get("ok").asInt()).isEqualTo(3);
+        assertThat(r.get("all").asInt()).isEqualTo(3);
+        assertThat(r.get("items").get(0).isNull()).isTrue();
+        assertThat(r.get("items").get(2).get(0).get("answer").asText()).isEqualTo("{大学|だいがく}の{食堂|しょくどう}");
+        assertThat(r.get("items").get(2).get(1).isNull()).isTrue();
+
+        r = call(post(url), YOU, Map.of("picks", Map.of("1", Map.of("0", "a", "1", "良くない"))), 200);
+        assertThat(r.get("ok").asInt()).isZero();
+        assertThat(r.get("items").get(1).get(0).get("answer").asText()).isEqualTo("b");
+        assertThat(r.get("items").get(1).get(1).get("right").asBoolean()).isFalse();
+
+        // a checked save gets the server's score, whatever the browser says ("よくない" is the second alternative)
+        JsonNode saved = call(put("/api/progress/choukai/28/2"), THIRD,
+                Map.of("picks", Map.of("1", Map.of("0", "b", "1", "よくない")), "checked", true, "ok", 3, "all", 3), 200);
+        assertThat(saved.get("ok").asInt()).isEqualTo(2);
+        assertThat(saved.get("all").asInt()).isEqualTo(3);
+
+        // history: only record = true, at most 3 (test limit), newest first
+        for (int i = 0; i < 4; i++) {
+            call(post(url), YOU, Map.of("picks", Map.of("1", Map.of("0", i % 2 == 0 ? "a" : "b")), "record", true), 200);
         }
         JsonNode list = call(get("/api/progress/choukai/28/2/attempts"), YOU, null, 200);
         assertThat(list).hasSize(3);
-        assertThat(list.get(0).get("ok").asInt()).isEqualTo(5);
-        assertThat(list.get(2).get("ok").asInt()).isEqualTo(3);
+        assertThat(list.get(0).get("ok").asInt()).isEqualTo(1);
+        assertThat(list.get(1).get("ok").asInt()).isZero();
         assertThat(call(get("/api/progress/choukai/28/2/attempts"), AN, null, 200)).isEmpty();
-        call(post("/api/progress/choukai/28/2/attempts"), YOU, Map.of("picks", Map.of(), "ok", 1), 400);
+        call(post("/api/progress/choukai/28/2/attempts"), YOU, Map.of("picks", Map.of(), "ok", 1, "all", 1), 405);
     }
 }
