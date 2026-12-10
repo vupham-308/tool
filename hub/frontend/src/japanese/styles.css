@@ -199,7 +199,6 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .line { user-select: text; }
 .line:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .line rt { user-select: none; }   /* selecting a line copies the kanji, not the furigana */
-.copy-btn { margin-left: auto; }
 .line.title { font-weight: 700; color: var(--muted); font-size: 15px; }
 .line.active { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .line.active .jt { color: var(--text); }

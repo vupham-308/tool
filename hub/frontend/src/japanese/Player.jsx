@@ -134,22 +134,7 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
     if (gapTimer.current) { cancelGap(); return; }   // pausing during the pause between repeats
     if (a.paused) { stopAt.current = null; a.play().catch(() => {}); } else a.pause();
   };
-  // Copying: the whole script as plain text ("A: …" per line, parts as headings), or the selection without furigana
-  const [copied, setCopied] = useState(false);
-  const copyAll = async () => {
-    const out = [];
-    let part = null;
-    for (const l of script) {
-      if (l.part && l.part !== part) out.push('', l.part);
-      part = l.part;
-      out.push((l.sp ? l.sp + ': ' : '') + plain(l.t));
-    }
-    try {
-      await navigator.clipboard.writeText(out.join('\n').trim());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch { /* clipboard blocked: the text can still be selected by hand */ }
-  };
+  // Copying a selection of the script: the text without furigana, "A: …" per line
   const copySelection = (e) => {
     const sel = window.getSelection();
     if (!sel?.rangeCount || sel.isCollapsed) return;
@@ -324,11 +309,6 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
           <button type="button" className="btn small ghost" aria-pressed={edit} onClick={() => setEdit((x) => !x)}
             title="Admin: sửa thời điểm bắt đầu / kết thúc của từng câu">
             {edit ? 'Xong chỉnh thời gian' : 'Chỉnh thời gian'}
-          </button>
-        )}
-        {pref.mode !== 'hide' && script.length > 0 && (
-          <button type="button" className="btn small ghost copy-btn" onClick={copyAll} title="Sao chép cả script (không kèm furigana)">
-            {copied ? 'Đã sao chép ✓' : 'Sao chép script'}
           </button>
         )}
       </div>
