@@ -503,6 +503,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
                 <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg>
               </button>
             )}
+            <CopyQuestionBtn prompt={prompt} opts={L.opts} index={set.cards.indexOf(c) + 1} toast={toast} />
             <FlagBtn card={c} onFlag={onFlag} />
             {L.order.includes(c.key) && <span className="mono">Câu {L.order.indexOf(c.key) + 1}</span>}
           </span>
@@ -591,5 +592,35 @@ function RestartDialog({ done, wrong, total, server, onClose, onChoose }) {
         )}
       </div>
     </dialog>
+  );
+}
+
+/**
+ * Copies the question and its options as shown (A. … B. …), e.g. to ask someone or an AI about it.
+ * Never the answer, the explanation or the theory.
+ */
+function CopyQuestionBtn({ prompt, opts, index, toast }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { setDone(false); }, [prompt]);
+  const copy = async () => {
+    const lines = opts.map((o, i) => (i < 26 ? String.fromCharCode(65 + i) : i + 1) + '. ' + o.text);
+    const text = [String(prompt || '').trim(), '', ...lines].join('\n').trim();
+    try {
+      await navigator.clipboard.writeText(text);
+      setDone(true);
+      toast?.('Đã sao chép câu ' + index + ' (không kèm đáp án)');
+    } catch {
+      toast?.('Trình duyệt không cho sao chép. Hãy bôi đen rồi nhấn Ctrl+C.');
+    }
+  };
+  return (
+    <button className="icon-btn" type="button" onClick={copy} aria-label={'Sao chép câu ' + index + ' và các lựa chọn'}
+      title="Sao chép câu hỏi và các lựa chọn (không kèm đáp án)">
+      {done ? (
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.2" /><path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3" /></svg>
+      )}
+    </button>
   );
 }
