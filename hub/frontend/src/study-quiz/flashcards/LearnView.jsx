@@ -267,8 +267,16 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     if (entry.ans) return { ...s, hist, fwd, queue: [entry.key, ...rest], answered: true, review: true, picks: [], ...entry.ans };
     return withOpts({ ...s, hist, fwd, queue: [entry.key, ...rest.filter((k) => k !== entry.key)] });
   });
-  // Shuffle on / off mid-round: only the questions still to do change order; the one on screen and the answers given stay
+  // Shuffle on / off mid-round: only the questions still to do change order; the answers given stay.
+  // Turning shuffle on while the question on screen is not answered (nothing ticked yet) moves on to a random
+  // question right away (never the same one); an answered question, or one with options ticked, stays on screen.
   const reorder = (state, shuffled) => {
+    const untouched = state.queue.length > 1 && !state.answered && !state.review && !(state.picks?.length);
+    if (shuffled && untouched) {
+      const q = shuffle(state.queue);
+      if (q[0] === state.queue[0]) { const j = 1 + Math.floor(Math.random() * (q.length - 1)); [q[0], q[j]] = [q[j], q[0]]; }
+      return withOpts({ ...state, queue: q });
+    }
     const keep = state.queue.length ? 1 : 0;   // the question on screen (answered or not)
     const head = state.queue.slice(0, keep);
     const rest = state.queue.slice(keep);
@@ -374,7 +382,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
                     </span>
                   </div>
                 )}
-                <Switch label="Xáo câu hỏi" hint="Chỉ đổi thứ tự các câu chưa làm" on={mix.q}
+                <Switch label="Xáo câu hỏi" hint="Đổi thứ tự các câu chưa làm, chuyển ngay sang một câu ngẫu nhiên" on={mix.q}
                   onChange={() => { const m = { ...mix, q: !mix.q }; setMix(m); writeShuffle(kind, m, 'learn'); setL((x) => reorder(x, m.q)); }} />
                 <Switch label="Xáo đáp án" on={mix.opts}
                   onChange={() => { const m = { ...mix, opts: !mix.opts }; setMix(m); writeShuffle(kind, m, 'learn'); setL((x) => (x.answered ? x : withOpts(x, m))); }} />

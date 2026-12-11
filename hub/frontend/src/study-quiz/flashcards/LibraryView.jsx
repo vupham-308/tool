@@ -35,16 +35,25 @@ export function pctText(n, total) {
   return (v < 10 ? (Math.floor(v * 10) / 10).toString().replace('.', ',') : Math.round(v)) + '%';
 }
 
-function Bar({ n, total }) {
-  return <div className="bar"><i style={{ width: (total ? Math.min(100, (n / total) * 100) : 0) + '%' }} /></div>;
-}
-
-/** "x/y · pct" with a thin bar: how many questions were answered at least once. */
-function Progress({ n, total, title }) {
+/**
+ * Right / wrong of a set or group: "✓ right · ✗ wrong · not done", with a bar split in green (right) and red (wrong).
+ * right = questions whose last answer was correct ("đã thuộc"), wrong = answered with the last answer wrong.
+ */
+export function Progress({ st }) {
+  const { total, known: right, answered } = st;
+  const wrong = Math.max(0, answered - right);
+  const left = Math.max(0, total - answered);
+  const pc = (n) => (total ? Math.min(100, (n / total) * 100) : 0) + '%';
   return (
-    <span className="lib-mastery" title={title}>
-      <span className="lib-pct"><span className="mono">{n}/{total}</span><span className="mono">{pctText(n, total)}</span></span>
-      <Bar n={n} total={total} />
+    <span className="lib-mastery" title={`Đúng ${right} · sai ${wrong} · chưa làm ${left} / ${total} câu`}>
+      <span className="lib-pct">
+        <span className="mono">
+          <b className="score-right">✓ {right}</b>{' · '}<b className="score-wrong">✗ {wrong}</b>
+          <span className="score-total"> / {total}</span>
+        </span>
+        <span className="mono">{pctText(right, total)}</span>
+      </span>
+      <div className="bar score-bar"><i style={{ width: pc(right) }} /><i className="wrong" style={{ width: pc(wrong) }} /></div>
     </span>
   );
 }
@@ -136,7 +145,7 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
             {st.total} {K.unit}{s.role !== 'OWNER' ? ' · ' + (s.ownerEmail ? 'của ' + s.ownerEmail : 'được chia sẻ') + (s.role === 'EDITOR' ? ' · được sửa' : ' · chỉ xem') : ''}
             {s.updatedAt ? ' · cập nhật ' + fmtAgo(s.updatedAt) : ''}
           </span>
-          <Progress n={st.answered} total={st.total} title={`Đã làm ${st.answered}/${st.total} · đã thuộc ${st.known}/${st.total}`} />
+          <Progress st={st} />
         </button>
         <div className="lib-more">
           <button type="button" className="icon-btn ghost" aria-expanded={addFor === s.id} aria-label={'Tuỳ chọn cho “' + s.name + '”'}
@@ -220,7 +229,7 @@ export default function LibraryView({ ctrl, kind, K, onOpenSet, onOpenGroup, onN
                           </span>
                         </span>
                       </span>
-                      <Progress n={st.answered} total={st.total} title={`Đã làm ${st.answered}/${st.total} · đã thuộc ${st.known}/${st.total}`} />
+                      <Progress st={st} />
                     </button>
                   );
                 })}

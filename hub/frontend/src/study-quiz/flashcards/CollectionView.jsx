@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { setToJson } from './jsonImport.js';
 import { ShareButton } from './SharePanel.jsx';
-import { groupStats, pctText, setStats } from './LibraryView.jsx';
+import { groupStats, pctText, Progress, setStats } from './LibraryView.jsx';
 import { fmtAgo, fmtDateTime } from './utils.js';
 
 // Bar width, not rounded (3 of 656 still shows a sliver)
@@ -316,9 +316,7 @@ export default function CollectionView({ ctrl, group: g, K, onOpenSet, onBack, o
                         {ss.total} {K.unit}{s.role !== 'OWNER' ? ' · được chia sẻ' : ''}
                         {s.updatedAt && <span title={'Cập nhật lúc ' + fmtDateTime(s.updatedAt)}> · cập nhật {fmtAgo(s.updatedAt)}</span>}
                       </span>
-                      <span className="lib-mastery" title={`Đã làm ${ss.answered}/${ss.total} · đã thuộc ${ss.known}/${ss.total}`}>
-                        <span className="mono">{ss.answered}/{ss.total} · {pctText(ss.answered, ss.total)}</span>
-                        <div className="bar"><i style={{ width: width(ss.answered, ss.total) }} /></div></span>
+                      <Progress st={ss} />
                     </button>
                     {order}
                   </li>
