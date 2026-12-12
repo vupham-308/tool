@@ -317,11 +317,12 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .dk-tabs .tab b { font-family: var(--jp), var(--font); }
 /* the reading (sticky, its own scrollbar) | the questions */
 .dk-layout { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-/* column flex: the reading takes the room left and scrolls; the open word list keeps its height (its list scrolls) */
+/* column flex: the reading is as tall as its text (up to the screen); an open word list takes the room left below it
+   (at most 40% of the screen, the reading keeps the rest) and scrolls inside */
 .dk-read { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 92px); }
 .dk-read > * { flex: none; }
-.dk-read > .dk-text { flex: 1 1 0; min-height: 160px; }
-.dk-read > .dk-words { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.dk-read > .dk-text { flex: 0 1 auto; min-height: 200px; }
+.dk-read > .dk-words[open] { max-height: 40vh; overflow-y: auto; scrollbar-width: thin; }
 .dk-questions { display: grid; gap: 16px; min-width: 0; }
 @media (max-width: 960px) {
   .dk-layout { grid-template-columns: minmax(0, 1fr); }
@@ -358,7 +359,7 @@ html[data-theme="dark"] .dk-img { filter: brightness(.92); }
 .w.sel { background: color-mix(in srgb, var(--accent) 28%, transparent); text-decoration-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .dk-words summary { display: flex; }
 .dk-words-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 14px 8px; flex-wrap: wrap; }
-.dk-words ul { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 2px; max-height: 36vh; overflow-y: auto; scrollbar-width: thin; }
+.dk-words ul { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 2px; }
 .dk-words li { display: flex; align-items: center; gap: 6px; }
 .dk-words label { flex: 1; display: flex; align-items: baseline; gap: 8px; cursor: pointer; padding: 3px 0; min-width: 0; }
 .dk-words input { accent-color: var(--accent); align-self: center; }
