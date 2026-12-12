@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import Choukai from './Choukai.jsx';
+import Choukai, { BOOKS } from './Choukai.jsx';
 import Dokkai from './Dokkai.jsx';
 
-// One big tab "Tiếng Nhật"; inside it, one part per book: Nghe hiểu (#26-1) and Đọc hiểu (#doc-26-1).
+// One big tab "Tiếng Nhật"; inside it, one part per book: Nghe hiểu (#26-1), Đọc hiểu (#doc-26-1) and the listening
+// exercises of the main textbook, 問題 (#mon-26-1).
 const PARTS = [
   { id: 'choukai', name: 'Nghe hiểu', hash: '', about: 'Choukai Tasuku 25: nghe audio, script chạy theo từng câu, làm bài tập rồi chấm theo đáp án cuối sách.' },
   { id: 'dokkai', name: 'Đọc hiểu', hash: '#doc', about: '初級で読めるトピック25: đọc bài có furigana, bấm từ để xem nghĩa và lưu vào flashcard, làm câu hỏi rồi chấm.' },
+  { id: 'mondai', name: 'Nghe giáo trình', hash: '#mon', about: 'Honsatsu, phần 問題: nghe câu hỏi và hội thoại của từng bài, script chạy theo từng câu, trả lời rồi chấm theo đáp án cuối sách.' },
 ];
-const partOf = () => (location.hash.startsWith('#doc') ? 'dokkai' : 'choukai');
+const partOf = () => (location.hash.startsWith('#doc') ? 'dokkai' : location.hash.startsWith('#mon') ? 'mondai' : 'choukai');
 
 export default function App() {
   const [part, setPart] = useState(partOf);
@@ -39,7 +41,9 @@ export default function App() {
             <button key={p.id} type="button" role="tab" className="part-tab" aria-selected={p.id === part} onClick={() => go(p)}>{p.name}</button>
           ))}
         </div>
-        {part === 'dokkai' ? <Dokkai key="dokkai" /> : <Choukai key="choukai" />}
+        {part === 'dokkai' ? <Dokkai key="dokkai" />
+          : part === 'mondai' ? <Choukai key="mondai" book={BOOKS.mondai} />
+          : <Choukai key="choukai" />}
       </main>
     </>
   );

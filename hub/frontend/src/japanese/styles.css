@@ -377,3 +377,9 @@ html[data-theme="dark"] .dk-img { filter: brightness(.92); }
 .dk-box { position: relative; margin: 10px 0 14px; padding: 8px 16px; border: 1.5px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); }
 .dk-box p { margin: 0; white-space: pre-line; }
 .dk-label { position: absolute; top: -12px; left: 10px; padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--surface); line-height: 1.6; }
+
+/* sample answer of an open question (Honsatsu 問題 1: "例：…") */
+.sample { margin-top: 6px; font-size: 14px; }
+.sample summary { cursor: pointer; color: var(--muted); width: fit-content; }
+.sample summary:hover { color: var(--text); }
+.sample span { display: block; margin-top: 4px; padding: 6px 10px; border-left: 3px solid var(--ok); font-family: var(--jp), var(--font); line-height: 2; }

@@ -5,16 +5,23 @@ import { cardOf } from './deck.js';
 import { DeckDialog, canSpeak, speak } from './words.jsx';
 import Player from './Player.jsx';
 import { Answers, EMPTY, History } from './exercise.jsx';
-import { attempts as loadAttempts, grade, loadLesson, loadTiming, media, mediaJson, onProgress, saveSection, saveTiming, syncProgress } from './api.js';
+import { course, media, mediaJson } from './api.js';
 
 // Lesson files: choukai/index.json + choukai/<id>/lesson.json, <track>.mp3, images (made by tools/choukai/prepare.py into
 // japanese/data/choukai/). npm run dev: read straight from japanese/data/. Built site: R2 (library/japanese/, uploaded with
 // prepare.py --steps upload) through presigned links from the japanese service: signing in is required.
 // Answers / scores: api.js (this browser first, then the account). Grading: the server (lesson.json on R2 has no answers
 // and no line times: those are in the japanese service's database).
-// #26-3 = lesson 26, section 3
-const fromHash = () => {
-  const [l, s] = location.hash.slice(1).split('-');
+// #26-3 = lesson 26, section 3. The same page also plays the listening exercises of the main textbook (問題 of
+// Minna no Nihongo II Honsatsu): course "mondai", files under mondai/, hash #mon-26-1 (tools/mondai/prepare.py).
+export const BOOKS = {
+  choukai: { course: 'choukai', hash: '', source: 'Choukai Tasuku', tool: 'tools/choukai/prepare.py' },
+  mondai: { course: 'mondai', hash: 'mon', source: 'Honsatsu 問題', tool: 'tools/mondai/prepare.py' },
+};
+const fromHash = (book) => {
+  let h = location.hash.slice(1);
+  if (book.hash) h = h.startsWith(book.hash + '-') ? h.slice(book.hash.length + 1) : '';
+  const [l, s] = h.split('-');
   return { lesson: l || null, section: Number(s) || 1 };
 };
 
@@ -28,29 +35,31 @@ export function useUser() {
   return user;
 }
 
-export default function Choukai() {
+export default function Choukai({ book = BOOKS.choukai }) {
+  const api = course(book.course);
+  const dir = book.course;
   const user = useUser();
   const needSignIn = !import.meta.env.DEV && !user;
   const [index, setIndex] = useState(null);
   const [error, setError] = useState('');
-  const [pick, setPick] = useState(fromHash);
+  const [pick, setPick] = useState(() => fromHash(book));
   const [lesson, setLesson] = useState(null);
 
   useEffect(() => {
-    const on = () => setPick(fromHash());
+    const on = () => setPick(fromHash(book));
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
 
   // Signed in: bring this browser and the account up to date with each other
-  useEffect(() => { if (user) syncProgress().catch(() => {}); }, [user?.id]);
+  useEffect(() => { if (user) api.syncProgress().catch(() => {}); }, [user?.id]);
 
   useEffect(() => {
     if (needSignIn) return;
     setError('');
-    mediaJson('choukai/index.json').then(setIndex)
+    mediaJson(`${dir}/index.json`).then(setIndex)
       .catch(() => setError(import.meta.env.DEV
-        ? 'Chưa có dữ liệu bài nghe. Chạy tools/choukai/prepare.py để tạo.'
+        ? `Chưa có dữ liệu bài nghe. Chạy ${book.tool} để tạo.`
         : 'Chưa tải được danh sách bài nghe. Thử tải lại trang.'));
   }, [needSignIn]);
 
@@ -60,16 +69,16 @@ export default function Choukai() {
     let live = true;
     setLesson(null);
     (async () => {
-      const [data, fixes] = await Promise.all([mediaJson(`choukai/${lessonId}/lesson.json`), loadTiming(lessonId)]);
+      const [data, fixes] = await Promise.all([mediaJson(`${dir}/${lessonId}/lesson.json`), api.loadTiming(lessonId)]);
       const names = [...new Set(data.sections.flatMap((s) => [!s.noAudio && `${s.track}.mp3`, s.image].filter(Boolean)))];
-      const urls = await media(names.map((n) => `choukai/${lessonId}/${n}`));
-      const files = Object.fromEntries(names.map((n) => [n, urls[`choukai/${lessonId}/${n}`]]));
+      const urls = await media(names.map((n) => `${dir}/${lessonId}/${n}`));
+      const files = Object.fromEntries(names.map((n) => [n, urls[`${dir}/${lessonId}/${n}`]]));
       if (live) setLesson({ ...data, files, fixes });
     })().catch(() => live && setError(`Không mở được bài ${lessonId}.`));
     return () => { live = false; };
   }, [lessonId, needSignIn, index]);
 
-  const go = (l, s) => history.replaceState(null, '', `#${l}-${s}`) || setPick({ lesson: l, section: s });
+  const go = (l, s) => history.replaceState(null, '', `#${book.hash ? book.hash + '-' : ''}${l}-${s}`) || setPick({ lesson: l, section: s });
 
   if (needSignIn) {
     return <p className="note">Đăng nhập (nút ở góc trên bên phải) để nghe bài và lưu tiến độ học vào tài khoản.</p>;
@@ -92,7 +101,7 @@ export default function Choukai() {
         </div>
         <span className="muted small">{user ? 'Tiến độ được lưu vào tài khoản.' : 'Chưa đăng nhập: tiến độ chỉ lưu trên trình duyệt này.'}</span>
       </nav>
-      {lesson ? <Lesson key={lesson.id} lesson={lesson} signedIn={!!user}
+      {lesson ? <Lesson key={lesson.id} lesson={lesson} signedIn={!!user} api={api} source={book.source}
           admin={import.meta.env.DEV || user?.role === 'ADMIN'}
           onFixes={(no, lines) => setLesson((l) => ({ ...l, fixes: { ...l.fixes, [no]: lines } }))} section={pick.section} onSection={(s) => go(lesson.id, s)} />
         : <p className="muted">Đang tải bài…</p>}
@@ -100,7 +109,8 @@ export default function Choukai() {
   );
 }
 
-function Lesson({ lesson, signedIn, admin, onFixes, section, onSection }) {
+function Lesson({ lesson, signedIn, api, source, admin, onFixes, section, onSection }) {
+  const { attempts: loadAttempts, grade, loadLesson, onProgress, saveSection, saveTiming } = api;
   const sec = lesson.sections.find((s) => s.no === section) || lesson.sections[0];
   const fix = lesson.fixes?.[sec.no];
   const script = useMemo(() => withFixes(sec.script, fix), [sec, fix]);
@@ -162,7 +172,7 @@ function Lesson({ lesson, signedIn, admin, onFixes, section, onSection }) {
       </div>
 
       <div className="layout">
-        <Exercise sec={sec} where={`${lesson.title} · bài ${sec.no} (Choukai Tasuku)`}
+        <Exercise sec={sec} where={`${lesson.title} · bài ${sec.no} (${source})`}
           image={sec.image && lesson.files[sec.image]} state={state} setState={update} onCheck={check}
           grading={grading} gradeError={gradeError} playPart={playPart}
           history={signedIn && <History load={loadAttempts} lessonId={lesson.id} no={sec.no} version={historyVersion} />} />
@@ -171,7 +181,7 @@ function Lesson({ lesson, signedIn, admin, onFixes, section, onSection }) {
           <Player ref={playerRef} key={sec.track} src={sec.noAudio ? undefined : lesson.files[`${sec.track}.mp3`]}
             script={script}
             onSaveTiming={admin && !sec.noAudio ? async (lines) => { await saveTiming(lesson.id, sec.no, lines); onFixes(sec.no, lines); } : null}
-            words={lesson.words} where={`${lesson.title} · bài ${sec.no} (Choukai Tasuku)`} />
+            words={lesson.words} where={`${lesson.title} · bài ${sec.no} (${source})`} />
         </section>
       </div>
     </>

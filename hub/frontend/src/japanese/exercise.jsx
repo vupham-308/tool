@@ -145,6 +145,12 @@ function Item({ it, fields, pick, marks, checked, open, onPick, onListen, onWord
           </div>
         );
       })}
+      {it.sample && (
+        <details className="sample">
+          <summary>Câu trả lời mẫu</summary>
+          <span lang="ja"><Furi text={it.sample} /></span>
+        </details>
+      )}
     </li>
   );
 }
