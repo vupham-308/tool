@@ -320,7 +320,10 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 /* left column: the reading box (sticky, as tall as the screen, its own scrollbar); the word list, when open, goes below
    it (the page grows) and the box stops following the page so the two never overlap */
 .dk-left { display: grid; gap: 12px; align-content: start; align-self: stretch; min-width: 0; }
-.dk-read { position: sticky; top: 76px; display: grid; gap: 10px; max-height: calc(100vh - 92px); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+/* column flex: only the reading text shrinks to fit (the hint row is not always there, so no fixed grid rows) */
+.dk-read { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 92px); }
+.dk-read > * { flex: none; }
+.dk-read > .dk-text { flex: 1 1 auto; min-height: 200px; }
 .dk-left.words-open .dk-read { position: static; }
 .dk-words-toggle {
   font: inherit; font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; padding: 8px 14px; color: var(--text);
@@ -332,7 +335,7 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .dk-questions { display: grid; gap: 16px; min-width: 0; }
 @media (max-width: 960px) {
   .dk-layout { grid-template-columns: minmax(0, 1fr); }
-  .dk-read { position: static; max-height: none; grid-template-rows: none; }
+  .dk-read { position: static; max-height: none; }
 }
 .dk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dk-bar .check { margin-right: auto; }
