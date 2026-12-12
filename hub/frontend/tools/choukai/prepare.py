@@ -397,70 +397,76 @@ def lemma_of(nodes) -> tuple:
 
 
 def step_words(lesson):
+    lines = [line for sec in lesson['sections'] for line in sec['script']]
+    lesson['words'] = mark_words(lines, lesson['id'], [f"{lesson['id']}:"], HERE / 'vocab-todo.json')
+
+
+def mark_words(lines, lid, scopes, todo_file):
+    """Underlines the words of each line ({"t": text with furigana}): line "w" = [[start, end, lemma, said], ...].
+    Meanings come from vocab-vi.json (beside this file): the first of "<scope>lemma" for each scope, then "lemma".
+    Returns { lemma: { r, pos, vi } }; words with no meaning go to todo_file (tagged with lid), not underlined.
+    Also used by tools/dokkai/prepare.py."""
     import fugashi
     tagger = fugashi.Tagger()
     vocab_file = HERE / 'vocab-vi.json'
     vocab = json.loads(vocab_file.read_text('utf-8')) if vocab_file.exists() else {}
-    lid = lesson['id']
     words, todo = {}, {}
-    for sec in lesson['sections']:
-        for line in sec['script']:
-            plain = FURI.sub(r'\1', line['t'])
-            toks = tokens(plain, tagger)
-            # A furigana group split into several tokens (郵便|局) becomes one word
-            spans = ruby_spans(line['t'])
-            for rs, re_, _ in spans:
-                i = 0
-                while i < len(toks) - 1:
-                    a, b = toks[i], toks[i + 1]
-                    if rs <= a[0] < re_ and a[1] < re_ and b[0] < re_:
-                        toks[i] = [a[0], b[1], a[2] + b[2]]
-                        del toks[i + 1]
-                    else:
-                        i += 1
-            # Katakana nouns written together are one word (ボール|ペン, アイス|クリーム)
-            KATA = re.compile('^[ァ-ヶー]+$')
+    for line in lines:
+        plain = FURI.sub(r'\1', line['t'])
+        toks = tokens(plain, tagger)
+        # A furigana group split into several tokens (郵便|局) becomes one word
+        spans = ruby_spans(line['t'])
+        for rs, re_, _ in spans:
             i = 0
             while i < len(toks) - 1:
                 a, b = toks[i], toks[i + 1]
-                if a[1] == b[0] and all(KATA.match(n.surface) and n.feature.pos1 == '名詞' for n in a[2] + b[2]):
+                if rs <= a[0] < re_ and a[1] < re_ and b[0] < re_:
                     toks[i] = [a[0], b[1], a[2] + b[2]]
                     del toks[i + 1]
                 else:
                     i += 1
-            marks = []
-            for s0, e0, nodes in toks:
-                if not content(nodes):
-                    continue
-                lemma, reading, pos = lemma_of(nodes)
-                said = to_hira(''.join(n.feature.kana or n.surface for n in nodes))
-                # A word that is exactly one furigana group: the book's reading wins (土曜日 = どようび, not どようひ)
-                book = next((k for a, b, k in spans if a == s0 and b == e0), None)
-                if book:
-                    said = book
-                    if lemma == plain[s0:e0]:
-                        reading = book
-                if lemma in STOP or not lemma.strip():
-                    continue
-                vi = vocab.get(f'{lid}:{lemma}') or vocab.get(lemma)
-                if vi == '-':   # names, pieces of greetings: not underlined
-                    continue
-                if not vi:
-                    todo.setdefault(lemma, {'r': reading, 'pos': pos, 'lesson': lid, 'ex': plain})
-                    continue
-                words[lemma] = {'r': reading, 'pos': pos, 'vi': vi}
-                marks.append([s0, e0, lemma, said])
-            if marks:
-                line['w'] = marks
+        # Katakana nouns written together are one word (ボール|ペン, アイス|クリーム)
+        KATA = re.compile('^[ァ-ヶー]+$')
+        i = 0
+        while i < len(toks) - 1:
+            a, b = toks[i], toks[i + 1]
+            if a[1] == b[0] and all(KATA.match(n.surface) and n.feature.pos1 == '名詞' for n in a[2] + b[2]):
+                toks[i] = [a[0], b[1], a[2] + b[2]]
+                del toks[i + 1]
             else:
-                line.pop('w', None)
-    lesson['words'] = words
-    todo_file = HERE / 'vocab-todo.json'
+                i += 1
+        marks = []
+        for s0, e0, nodes in toks:
+            if not content(nodes):
+                continue
+            lemma, reading, pos = lemma_of(nodes)
+            said = to_hira(''.join(n.feature.kana or n.surface for n in nodes))
+            # A word that is exactly one furigana group: the book's reading wins (土曜日 = どようび, not どようひ)
+            book = next((k for a, b, k in spans if a == s0 and b == e0), None)
+            if book:
+                said = book
+                if lemma == plain[s0:e0]:
+                    reading = book
+            if lemma in STOP or not lemma.strip():
+                continue
+            vi = next((vocab[k + lemma] for k in scopes if vocab.get(k + lemma)), None) or vocab.get(lemma)
+            if vi == '-':   # names, pieces of greetings: not underlined
+                continue
+            if not vi:
+                todo.setdefault(lemma, {'r': reading, 'pos': pos, 'lesson': lid, 'ex': plain})
+                continue
+            words[lemma] = {'r': reading, 'pos': pos, 'vi': vi}
+            marks.append([s0, e0, lemma, said])
+        if marks:
+            line['w'] = marks
+        else:
+            line.pop('w', None)
     old = json.loads(todo_file.read_text('utf-8')) if todo_file.exists() else {}
     old = {k: v for k, v in old.items() if v.get('lesson') != lid and k not in vocab}
     old.update(todo)
     todo_file.write_text(json.dumps(old, ensure_ascii=False, indent=1), 'utf-8')
-    print(f'words: {len(words)} từ có nghĩa, {len(todo)} từ chưa có nghĩa (vocab-todo.json)')
+    print(f'words: {len(words)} từ có nghĩa, {len(todo)} từ chưa có nghĩa ({todo_file.name})')
+    return words
 
 
 def r2_settings():
@@ -523,38 +529,38 @@ BEGIN;
 """
 
 
-def step_db(force: bool):
-    """Writes japanese/data/choukai.sql for every lesson in data/choukai."""
+def step_db(force: bool, data: Path = DATA, course: str = 'choukai'):
+    """Writes japanese/data/<course>.sql for every lesson in data/<course> (also used by tools/dokkai/prepare.py)."""
     q = lambda v: '$j$' + v + '$j$'   # dollar quoting: JSON never contains $j$
     on_timing = ('DO UPDATE SET lines = EXCLUDED.lines, updated_by = EXCLUDED.updated_by, updated_at = now()'
                  if force else 'DO NOTHING')
     sql = [SQL_HEAD]
     keys = times = 0
-    for d in sorted(DATA.iterdir()):
+    for d in sorted(data.iterdir()):
         f = d / 'lesson.json'
         if not f.exists():
             continue
         lesson = json.loads(f.read_text('utf-8'))
         for no, items, lines in db_rows(lesson):
-            sql.append(f"INSERT INTO jp_key (course, lesson, section, items) VALUES ('choukai', {q(lesson['id'])}, {no}, "
+            sql.append(f"INSERT INTO jp_key (course, lesson, section, items) VALUES ('{course}', {q(lesson['id'])}, {no}, "
                        f"{q(json.dumps(items, ensure_ascii=False))}) "
                        "ON CONFLICT (course, lesson, section) DO UPDATE SET items = EXCLUDED.items;\n")
             keys += 1
             if lines:
-                sql.append(f"INSERT INTO jp_timing (course, lesson, section, lines, updated_by, updated_at) VALUES ('choukai', {q(lesson['id'])}, {no}, "
+                sql.append(f"INSERT INTO jp_timing (course, lesson, section, lines, updated_by, updated_at) VALUES ('{course}', {q(lesson['id'])}, {no}, "
                            f"{q(json.dumps(lines))}, '00000000-0000-0000-0000-000000000000', now()) "
                            f"ON CONFLICT (course, lesson, section) {on_timing};\n")
                 times += 1
     sql.append('COMMIT;\n')
-    out = DATA.parent / 'choukai.sql'
-    out.write_text(''.join(sql), 'utf-8')
+    out = data.parent / f'{course}.sql'
+    out.write_text(''.join(sql).replace('choukai.sql', out.name), 'utf-8')
     print(f'db: {out} ({keys} mục có đáp án, {times} mục có thời điểm câu'
           f'{", ghi đè thời điểm" if force else ", giữ thời điểm đã có trong database"})')
-    print('   chạy trên VPS: docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < choukai.sql')
+    print(f'   chạy trên VPS: docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < {out.name}')
 
 
-def step_upload(force: bool):
-    """Đẩy cả thư mục data/choukai (mọi bài + index.json) lên R2: <bucket>/library/japanese/choukai/. Bỏ qua file không đổi."""
+def step_upload(force: bool, data: Path = DATA, prefix: str = R2_PREFIX):
+    """Đẩy cả thư mục data/<khóa> (mọi bài + index.json) lên R2: <bucket>/library/japanese/<khóa>/. Bỏ qua file không đổi."""
     import hashlib
     import boto3
     from botocore.exceptions import ClientError
@@ -563,10 +569,10 @@ def step_upload(force: bool):
                       aws_access_key_id=cfg['R2_ACCESS_KEY_ID'], aws_secret_access_key=cfg['R2_SECRET_ACCESS_KEY'],
                       region_name='auto')
     sent = kept = 0
-    for f in sorted(DATA.rglob('*')):
+    for f in sorted(data.rglob('*')):
         if not f.is_file() or f.name.endswith('.words.json') or f.name.startswith('.'):
             continue  # .words.json: kết quả Whisper để align lại, trang web không dùng
-        key = R2_PREFIX + f.relative_to(DATA).as_posix()
+        key = prefix + f.relative_to(data).as_posix()
         if f.name == 'lesson.json':   # answers and line times stay in the database
             body = json.dumps(public_lesson(json.loads(f.read_text('utf-8'))), ensure_ascii=False).encode('utf-8')
         else:

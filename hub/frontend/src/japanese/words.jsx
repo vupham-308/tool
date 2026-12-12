@@ -37,7 +37,7 @@ export function ScriptText({ text, ruby, marks, onWord }) {
     while (i < ps.length && ps[i].s < e) inner.push(render(ps[i], i++));
     if (!inner.length) continue;
     out.push(
-      <span key={'w' + s} className="w" role="button" tabIndex={-1}
+      <span key={'w' + s} className="w" role="button" tabIndex={-1} data-lemma={m[2]}
         onClick={(ev) => { ev.stopPropagation(); onWord(m, ev.currentTarget); }}>
         {inner}
       </span>,

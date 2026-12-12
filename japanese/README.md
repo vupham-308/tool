@@ -11,6 +11,8 @@ Luyện nghe hiểu N4 (Minna no Nihongo II, Choukai Tasuku 25): audio + script 
 - **Bài học** (JSON, mp3, ảnh): Cloudflare R2, bucket của file-transfer, thư mục `library/japanese/choukai/`. Tạo bằng
   `hub/frontend/tools/choukai/prepare.py`, đẩy lên bằng `--steps upload`. Bucket vẫn private: service ký link GET cho
   người đã đăng nhập. `lesson.json` trên R2 **không có đáp án** (trừ câu ví dụ) và **không có thời điểm từng câu**.
+- **Khóa học** (`{course}` trong API, cột `course`): `choukai` = Nghe hiểu, `dokkai` = Đọc hiểu (`library/japanese/dokkai/`,
+  tạo bằng `hub/frontend/tools/dokkai/prepare.py`, đáp án nạp bằng `dokkai.sql`; không có thời điểm câu).
 - **Đáp án và thời điểm câu**: chỉ nằm trong PostgreSQL (`jp_key`, `jp_timing`), nạp bằng file SQL mà `prepare.py`
   ghi ra (`--steps upload` hoặc `--steps db` → `hub/frontend/japanese/data/choukai.sql`). Chạy trên VPS:
   `docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < choukai.sql`. Đáp án luôn được ghi đè;

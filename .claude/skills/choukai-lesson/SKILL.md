@@ -10,7 +10,7 @@ Mọi thứ nằm trong `hub/frontend/`:
 | Đường dẫn | Là gì |
 |---|---|
 | `tools/choukai/prepare.py` | Script chuẩn bị dữ liệu. **Docstring đầu file là nguồn chính xác nhất** về các bước và cờ: đọc lại trước khi chạy. |
-| `tools/choukai/vocab-vi.json` | Nghĩa tiếng Việt của từ (bước `words`) |
+| `tools/choukai/vocab-vi.json` | Nghĩa tiếng Việt của từ (bước `words`), dùng chung với Đọc hiểu (skill dokkai-lesson): sửa nghĩa một từ là đổi ở cả hai |
 | `japanese/data/choukai/<bài>/` | `lesson.json`, `<track>.mp3`, `exN.jpg`, `<track>.words.json` (kết quả Whisper) |
 | `japanese/data/choukai/index.json` | Danh sách bài, `prepare.py` tự viết lại |
 | `src/japanese/Choukai.jsx`, `answers.js` | Trang web và cách chấm đáp án |
