@@ -3,7 +3,7 @@ import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
 import { QImage } from './QImage.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
-import { answerText, buildOptions, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, isTyping, norm, readShuffle, shuffle, writeShuffle } from './utils.js';
+import { answerText, buildOptions, fmtDuration, fmtTime, gradeChoice, gradeWritten, isChoice, isFlash, isTyping, norm, readShuffle, shuffle, writeShuffle } from './utils.js';
 
 const TYPE_LABEL = { mc: 'Trắc nghiệm', tf: 'Đúng / Sai', written: 'Tự luận', choice: 'Câu trắc nghiệm', flash: 'Thẻ ghi nhớ' };
 
@@ -505,7 +505,7 @@ export function TestResult({ T, navTitle, navHead, onOverride, onFlag, resultRef
                 const qs = T.qs.filter((q) => q.type === t);
                 return qs.length ? <span key={t}>{TYPE_LABEL[t]}: <b className="mono">{qs.filter((q) => q.ok).length}/{qs.length}</b></span> : null;
               })}
-              {T.durationMs != null && <span>Thời gian: <b className="mono">{fmtTime(T.durationMs)}</b></span>}
+              {T.durationMs != null && <span>Thời gian: <b>{fmtDuration(T.durationMs)}</b></span>}
             </div>
             {children && <div className="actions">{children}</div>}
           </div>

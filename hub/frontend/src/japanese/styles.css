@@ -128,6 +128,11 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .opt.right { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
 .opt.on.right { background: var(--ok); border-color: var(--ok); color: var(--ink); }
 .opt.on.wrong { background: var(--bad); border-color: var(--bad); color: var(--ink); text-decoration: line-through; }
+/* ○ / × marks: green / red; on a filled (picked or graded) button they take the button's text color */
+.ox { font-weight: 700; }
+.ox.o { color: var(--ok); }
+.ox.x { color: var(--bad); }
+.opt.on .ox { color: inherit; }
 .example .opt.on { background: var(--line-strong); color: var(--text); border-color: transparent; }
 
 .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -383,3 +388,8 @@ html[data-theme="dark"] .dk-img { filter: brightness(.92); }
 .sample summary { cursor: pointer; color: var(--muted); width: fit-content; }
 .sample summary:hover { color: var(--text); }
 .sample span { display: block; margin-top: 4px; padding: 6px 10px; border-left: 3px solid var(--ok); font-family: var(--jp), var(--font); line-height: 2; }
+
+/* speakers of the textbook dialogues (Nghe giáo trình): 女 / 男, ★ = the statement to judge */
+.sp-女, .sp-女1, .sp-女2 { background: var(--rose); color: var(--ink); }
+.sp-男, .sp-男1, .sp-男2, .sp-男の子 { background: var(--sky); color: var(--ink); }
+.sp-★ { background: var(--amber); color: var(--ink); }

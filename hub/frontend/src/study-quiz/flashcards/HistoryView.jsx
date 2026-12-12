@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmTwiceBtn, PickActions, TestResult, makeQ, testFromServer } from './TestView.jsx';
-import { fmtDateTime, fmtTime, isChoice } from './utils.js';
+import { fmtDateTime, fmtDuration, isChoice } from './utils.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const level = (p) => (p >= 80 ? 'good' : p >= 50 ? 'warn' : 'bad');
@@ -287,7 +287,7 @@ export default function HistoryView({ set, api, active, onReset, toast, studyCar
         title="Bài kiểm tra đã nộp" items={tests} onDelete={(ids) => deleteMany(api.testDeleteMany, ids, 'bài kiểm tra')}
         empty="Chưa nộp bài kiểm tra nào. Bài nộp ở tab Kiểm tra sẽ hiện ở đây."
         row={(t, i, checked, pick) => (
-          <HistRow title={'Bài ' + (tests.length - i)} when={fmtDateTime(t.submittedAt) + ' · ' + fmtTime(t.durationMs)} label="Xem lại bài này"
+          <HistRow title={'Bài ' + (tests.length - i)} when={fmtDateTime(t.submittedAt) + ' · ' + fmtDuration(t.durationMs)} label="Xem lại bài này"
             total={t.totalQuestions} answered={t.answeredCount} correct={t.correctCount} score={pct(t.correctCount, t.totalQuestions)}
             checked={checked} onClick={pick || (() => showTest(t, tests.length - i))} />
         )}

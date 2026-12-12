@@ -5,6 +5,7 @@ import { DeckDialog, ScriptText, WordCard, canSpeak, speak } from './words.jsx';
 import { Answers, EMPTY, History } from './exercise.jsx';
 import { useUser } from './Choukai.jsx';
 import { course, media, mediaJson } from './api.js';
+import { saveSpot } from './spot.js';
 
 // Đọc hiểu (Minna no Nihongo II, 初級で読めるトピック25). Files: dokkai/index.json + dokkai/<id>/lesson.json and the
 // pictures cut from the book (made by tools/dokkai/prepare.py into japanese/data/dokkai/). Same service as Nghe hiểu:
@@ -50,6 +51,7 @@ export default function Dokkai() {
   }, [needSignIn]);
 
   const lessonId = pick.lesson || index?.[0]?.id;
+  useEffect(() => { if (lessonId) saveSpot('dokkai', `#doc-${lessonId}-${pick.reading}`); }, [lessonId, pick.reading]);
   useEffect(() => {
     if (!lessonId || needSignIn || !index) return;
     let live = true;

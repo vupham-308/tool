@@ -4,8 +4,9 @@ import { Furi, kana, plain } from './furigana.jsx';
 import { cardOf } from './deck.js';
 import { DeckDialog, canSpeak, speak } from './words.jsx';
 import Player from './Player.jsx';
-import { Answers, EMPTY, History } from './exercise.jsx';
+import { Answers, EMPTY, History, OxMark } from './exercise.jsx';
 import { course, media, mediaJson } from './api.js';
+import { saveSpot } from './spot.js';
 
 // Lesson files: choukai/index.json + choukai/<id>/lesson.json, <track>.mp3, images (made by tools/choukai/prepare.py into
 // japanese/data/choukai/). npm run dev: read straight from japanese/data/. Built site: R2 (library/japanese/, uploaded with
@@ -64,6 +65,7 @@ export default function Choukai({ book = BOOKS.choukai }) {
   }, [needSignIn]);
 
   const lessonId = pick.lesson || index?.[0]?.id;
+  useEffect(() => { if (lessonId) saveSpot(book.course, `#${book.hash ? book.hash + '-' : ''}${lessonId}-${pick.section}`); }, [lessonId, pick.section]);
   useEffect(() => {
     if (!lessonId || needSignIn || !index) return;
     let live = true;
@@ -211,7 +213,7 @@ function Exercise({ sec, where, image, state, setState, onCheck, grading, gradeE
 
       {[...sec.fields.filter((f) => f.legend), ...(sec.legends || [])].map((f, fi) => (
         <ol key={fi} className="legend">
-          {f.legend.map((t, k) => <li key={k}><b>{f.options[k]}</b> <Furi text={t} /></li>)}
+          {f.legend.map((t, k) => <li key={k}><b><OxMark o={f.options[k]} /></b> <Furi text={t} /></li>)}
         </ol>
       ))}
 

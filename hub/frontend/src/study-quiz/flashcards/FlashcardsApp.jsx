@@ -443,7 +443,7 @@ export default function FlashcardsApp({ tab, onTab }) {
               <FlashView key={cur.id + ':' + keys.flash} {...common} active={view === 'flashcard'} preset={flashPreset} onReset={resetProgress} />
             </section>
             <section hidden={view !== 'quiz'}>
-              <LearnView key={cur.id + ':' + keys.lt} {...common} active={view === 'quiz'} onReset={resetProgress} />
+              <LearnView key={cur.id + ':' + keys.lt} {...common} active={view === 'quiz'} onReset={resetProgress} studyCards={server ? studyCards : undefined} />
             </section>
             <section hidden={view !== 'test'}>
               <TestView key={cur.id + ':' + keys.lt} {...common} navTitle={navTitle} api={ctrl.api} active={view === 'test'} studyCards={studyCards} request={testReq} />

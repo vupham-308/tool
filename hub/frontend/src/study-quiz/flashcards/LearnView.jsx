@@ -5,7 +5,7 @@ import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
 import { QImage } from './QImage.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
-import { answerText, buildOptions, retryIndex, fmtTime, gradeChoice, isChoice, isTyping, readAutoNext, readShuffle, readWrongMode, shuffle, writeAutoNext, writeShuffle, writeWrongMode, AUTONEXT_CHOICES } from './utils.js';
+import { answerText, buildOptions, retryIndex, fmtDuration, gradeChoice, isChoice, isTyping, readAutoNext, readShuffle, readWrongMode, shuffle, writeAutoNext, writeShuffle, writeWrongMode, AUTONEXT_CHOICES } from './utils.js';
 
 /**
  * Quiz: Key - Answer cards get 4 generated options from other cards; CHOICE questions use their own options
@@ -45,9 +45,10 @@ function saveRound(id, L) {
   } catch { /* full or blocked: the round just is not kept */ }
 }
 
-export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead, onReset, toast, editable, onSaveSet }) {
+export default function LearnView({ set, commit, active, onTab, kind, onFlag, navHead, onReset, toast, editable, onSaveSet, studyCards }) {
   const [L, setL] = useState(null);
   const [editing, setEditing] = useState(false);   // the pencil: the question on screen is being edited in a dialog
+  const [subBusy, setSubBusy] = useState(false);
   const [mix, setMix] = useState(() => readShuffle(kind, 'learn'));   // { q: shuffle question order, opts: shuffle answers }
   const [autoNext, setAutoNext] = useState(readAutoNext);   // ms after a right answer, 0 = off
   const [wrongMode, setWrongMode] = useState(readWrongMode); // 'retry' | 'skip'
@@ -449,6 +450,12 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     const firstTry = L.total - Object.keys(L.missed).length;
     const wrong = wrongKeys(L);
     const allRight = L.mastered.length >= L.total && !wrong.length;
+    // Every question answered wrong at least once this round (most missed first): for "Tạo bộ con"
+    const missedKeys = Object.entries(L.missed).sort((a, b) => b[1] - a[1]).map(([k]) => k).filter((k) => byKey(k));
+    const makeSubset = async () => {
+      setSubBusy(true);
+      try { await studyCards(missedKeys, 'Câu hay sai · Làm bài'); } catch (e) { toast?.(e.message); } finally { setSubBusy(false); }
+    };
     return (
       <div className="study-split">
       {nav}
@@ -460,7 +467,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
             {allRight ? `Bạn đã trả lời đúng cả ${L.total} câu` : `Đúng ${L.total - wrong.length}/${L.total} câu · sai ${wrong.length} câu`}
           </h2>
           <p style={{ margin: 0 }}>
-            Đúng ngay lần đầu: <b className="mono">{firstTry}/{L.total}</b> · Thời gian: <span className="mono">{fmtTime(Date.now() - L.started)}</span>
+            Đúng ngay lần đầu: <b className="mono">{firstTry}/{L.total}</b> · Thời gian: <b>{fmtDuration(Date.now() - L.started)}</b>
           </p>
           {!allRight && (
             <p className="muted" style={{ margin: 0 }}>Bấm vào câu trong danh sách bên trái để xem lại đáp án đã chọn.</p>
@@ -482,6 +489,13 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
             )}
             <button className={'btn' + (wrong.length ? '' : ' primary')} type="button" onClick={() => start()}>Học lại</button>
             <button className="btn" type="button" onClick={() => onTab('test')}>Làm bài kiểm tra</button>
+            {studyCards && missedKeys.length > 0 && (
+              <button className="btn" type="button" disabled={subBusy}
+                title="Tạo bộ con gồm mọi câu đã trả lời sai ít nhất một lần trong lượt này, rồi mở bộ con đó"
+                onClick={makeSubset}>
+                {subBusy ? 'Đang tạo…' : `Tạo bộ con ${missedKeys.length} câu hay sai`}
+              </button>
+            )}
           </div>
         </div>
       </div>

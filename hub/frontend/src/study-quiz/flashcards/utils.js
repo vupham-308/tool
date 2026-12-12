@@ -42,9 +42,26 @@ export const sizeClass = (t) => {
   return n <= 24 ? 'sz-xl' : n <= 80 ? 'sz-lg' : n <= 220 ? 'sz-md' : 'sz-sm';
 };
 
+/** Clock for a running timer: "4:05", "1:02:09" from one hour. */
 export const fmtTime = (ms) => {
-  const s = Math.round(ms / 1000);
-  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const s = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? h + ':' + String(mm).padStart(2, '0') + ':' + ss : mm + ':' + ss;
+};
+
+/**
+ * A duration in words: "25 giây", "4 phút 5 giây", "1 giờ 2 phút 9 giây", "1 ngày 3 giờ 55 phút".
+ * From one day on the seconds are left out. Zero parts are left out ("2 giờ 5 giây").
+ */
+export const fmtDuration = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const d = Math.floor(s / 86400);
+  const parts = [[d, 'ngày'], [Math.floor((s % 86400) / 3600), 'giờ'], [Math.floor((s % 3600) / 60), 'phút']];
+  if (!d) parts.push([s % 60, 'giây']);
+  const out = parts.filter(([n]) => n > 0).map(([n, u]) => n + ' ' + u).join(' ');
+  return out || '0 giây';
 };
 
 export const fmtDateTime = (iso) => {

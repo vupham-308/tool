@@ -24,3 +24,16 @@ test('retries already waiting are not counted in the half', () => {
   const queue = ['cur', 'r1', 'q1', 'r2', 'q2', 'q3', 'q4'];
   assert.equal(retryIndex(queue, (k) => k.startsWith('r'), true, () => 0), 5);
 });
+
+import { fmtDuration, fmtTime } from '../src/study-quiz/flashcards/utils.js';
+
+test('durations in words and timer clock', () => {
+  assert.equal(fmtDuration(25_000), '25 giây');
+  assert.equal(fmtDuration(245_000), '4 phút 5 giây');
+  assert.equal(fmtDuration(3_729_000), '1 giờ 2 phút 9 giây');
+  assert.equal(fmtDuration(7_205_000), '2 giờ 5 giây');
+  assert.equal(fmtDuration(1675 * 60_000 + 25_000), '1 ngày 3 giờ 55 phút');
+  assert.equal(fmtDuration(0), '0 giây');
+  assert.equal(fmtTime(245_000), '4:05');
+  assert.equal(fmtTime(3_729_000), '1:02:09');
+});

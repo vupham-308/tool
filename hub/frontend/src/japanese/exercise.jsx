@@ -77,6 +77,9 @@ export function Answers({ sec, state, setState, onCheck, grading, gradeError, pl
   );
 }
 
+/** ○ green, × red (same colors as right / wrong) wherever the book's ○× marks are shown. */
+export const OxMark = ({ o }) => (o === '○' ? <span className="ox o">○</span> : o === '×' ? <span className="ox x">×</span> : o);
+
 // Option labels that the item's choices start with: "a. …" (Nghe hiểu), "①…" (Đọc hiểu)
 const CIRCLED = /^[①-⑳]$/;
 const startsWithOption = (choice, o) => choice.startsWith(o + '.') || (CIRCLED.test(o) && choice.startsWith(o));
@@ -138,7 +141,7 @@ function Item({ it, fields, pick, marks, checked, open, onPick, onListen, onWord
               {f.options.map((o, k) => (
                 <button key={o} type="button" className={'opt ' + status(fi, o)} disabled={checked}
                   aria-pressed={pick[fi] === o} onClick={() => onPick(fi, o)}>
-                  {choiceText(f) ? <Furi text={choiceText(f)[k]} /> : o}
+                  {choiceText(f) ? <Furi text={choiceText(f)[k]} /> : <OxMark o={o} />}
                 </button>
               ))}
             </div>
