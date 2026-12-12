@@ -9,6 +9,25 @@ export const shuffle = (arr) => {
   return a;
 };
 
+/**
+ * Where a question answered wrong goes back in the queue (queue[0] = the question on screen).
+ * It is asked again only after at least half of the questions still not answered (rounded up): with 100 left, at
+ * least 50 come first. Shuffled: a random place from there to the end; in order: at the end.
+ * isAnswered(key): whether a queued question was already answered (a retry waiting), not counted in the half.
+ */
+export function retryIndex(queue, isAnswered = () => false, shuffled = true, rand = Math.random) {
+  const rest = queue.slice(1);
+  const fresh = rest.filter((k) => !isAnswered(k)).length;
+  const need = Math.ceil(fresh / 2);
+  let min = queue.length;            // nothing left to wait for: at the end
+  let seen = 0;
+  for (let i = 0; need && i < rest.length; i++) {
+    if (!isAnswered(rest[i]) && ++seen === need) { min = i + 2; break; }   // queue index right after that question
+  }
+  if (!shuffled) return queue.length;
+  return min + Math.floor(rand() * (queue.length - min + 1));
+}
+
 export const norm = (s) =>
   String(s).normalize('NFC').toLowerCase()
     .replace(/[“”"'‘’`]/g, '')

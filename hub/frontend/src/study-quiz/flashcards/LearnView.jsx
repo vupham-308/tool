@@ -5,13 +5,14 @@ import EmptyState from './EmptyState.jsx';
 import Extras from './Extras.jsx';
 import { QImage } from './QImage.jsx';
 import QuestionNav, { FlagBtn } from './QuestionNav.jsx';
-import { answerText, buildOptions, fmtTime, gradeChoice, isChoice, isTyping, readAutoNext, readShuffle, readWrongMode, shuffle, writeAutoNext, writeShuffle, writeWrongMode, AUTONEXT_CHOICES } from './utils.js';
+import { answerText, buildOptions, retryIndex, fmtTime, gradeChoice, isChoice, isTyping, readAutoNext, readShuffle, readWrongMode, shuffle, writeAutoNext, writeShuffle, writeWrongMode, AUTONEXT_CHOICES } from './utils.js';
 
 /**
  * Quiz: Key - Answer cards get 4 generated options from other cards; CHOICE questions use their own options
  * (multi-select: tick then press Check).
  * A wrong answer, setting "Câu trả lời sai":
- *   retry: asked again later: at a random place among the questions left (shuffle on) or after them (shuffle off);
+ *   retry: asked again later, after at least half of the questions not answered yet: at a random place from there
+ *          (shuffle on) or after them all (shuffle off);
  *   skip:  not asked again; the round ends when every question has been shown once.
  * Going back (← / sidebar) to a question already answered shows the answer given there, without grading it again.
  */
@@ -80,10 +81,13 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
       mastered: [], missed: {}, answers: {}, started: Date.now() }, m));
   };
 
-  /** Put a wrong question back in the queue (after the one on screen): random place when shuffling, else at the end. */
-  const queueRetry = (queue, key, shuffled = mix.q) => {
+  /**
+   * Put a wrong question back in the queue, after at least half of the questions not answered yet (see retryIndex):
+   * random place from there when shuffling, else at the end.
+   */
+  const queueRetry = (queue, key, shuffled = mix.q, answers = L?.answers) => {
     if (queue.slice(1).includes(key)) return queue;
-    const at = shuffled ? 1 + Math.floor(Math.random() * queue.length) : queue.length;
+    const at = retryIndex(queue, (k) => !!answers?.[k], shuffled);
     return [...queue.slice(0, at), key, ...queue.slice(at)];
   };
   /** Questions whose latest answer is wrong (the ones a retry is for). */
@@ -95,7 +99,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
     const rest = s.queue.slice(1);
     if (mode === 'skip') return { ...s, queue: [head, ...rest.filter((k) => !s.answers?.[k])] };
     let queue = s.queue;
-    for (const k of wrongKeys(s)) if (!(k === head && !s.answered)) queue = queueRetry(queue, k);
+    for (const k of wrongKeys(s)) if (!(k === head && !s.answered)) queue = queueRetry(queue, k, mix.q, s.answers);
     return { ...s, queue };
   };
 
@@ -133,7 +137,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
       if (a.lastOk) { if (!r.mastered.includes(c.key)) r.mastered.push(c.key); }
       else r.missed[c.key] = (r.missed[c.key] || 0) + 1;
       r.queue = r.queue.filter((k, i) => k !== c.key || (i === 0 && keepHead));
-      if (!a.lastOk && wrongMode === 'retry') r.queue = queueRetry(r.queue, c.key);
+      if (!a.lastOk && wrongMode === 'retry') r.queue = queueRetry(r.queue, c.key, mix.q, r.answers);
     }
     if (!keepHead && r.queue[0] !== s.queue[0]) r = withOpts(r);
     return r;
@@ -169,7 +173,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
       if (!next.mastered.includes(c.key)) next.mastered = [...next.mastered, c.key];
     } else {
       next.missed[c.key] = (next.missed[c.key] || 0) + 1;
-      if (wrongMode === 'retry') next.queue = queueRetry(next.queue, c.key);
+      if (wrongMode === 'retry') next.queue = queueRetry(next.queue, c.key, mix.q, next.answers);
     }
     if (isChoice(c)) {
       c.selected = picked;
