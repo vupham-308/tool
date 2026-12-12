@@ -317,17 +317,22 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .dk-tabs .tab b { font-family: var(--jp), var(--font); }
 /* the reading (sticky, its own scrollbar) | the questions */
 .dk-layout { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-/* column flex: the reading is as tall as its text (up to the screen); an open word list takes the room left below it
-   (at most 40% of the screen, the reading keeps the rest) and scrolls inside */
-.dk-read { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 92px); }
-.dk-read > * { flex: none; }
-.dk-read > .dk-text { flex: 0 1 auto; min-height: 200px; }
-.dk-read > .dk-words[open] { max-height: 40vh; overflow-y: auto; scrollbar-width: thin; }
+/* left column: the reading box (sticky, as tall as the screen, its own scrollbar); the word list, when open, goes below
+   it (the page grows) and the box stops following the page so the two never overlap */
+.dk-left { display: grid; gap: 12px; align-content: start; align-self: stretch; min-width: 0; }
+.dk-read { position: sticky; top: 76px; display: grid; gap: 10px; max-height: calc(100vh - 92px); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.dk-left.words-open .dk-read { position: static; }
+.dk-words-toggle {
+  font: inherit; font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; padding: 8px 14px; color: var(--text);
+  background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-sm);
+}
+.dk-words-toggle::before { content: "▸ "; color: var(--muted); }
+.dk-words-toggle[aria-expanded="true"]::before { content: "▾ "; }
+.dk-words-toggle:hover { border-color: var(--accent); }
 .dk-questions { display: grid; gap: 16px; min-width: 0; }
 @media (max-width: 960px) {
   .dk-layout { grid-template-columns: minmax(0, 1fr); }
-  .dk-read { position: static; max-height: none; display: grid; }
-  .dk-read > .dk-text { flex: none; }
+  .dk-read { position: static; max-height: none; grid-template-rows: none; }
 }
 .dk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dk-bar .check { margin-right: auto; }
@@ -357,7 +362,7 @@ html[data-theme="dark"] .dk-img { filter: brightness(.92); }
 /* picking words to save */
 .selecting .w { cursor: copy; }
 .w.sel { background: color-mix(in srgb, var(--accent) 28%, transparent); text-decoration-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.dk-words summary { display: flex; }
+.dk-words { padding-top: 10px; }
 .dk-words-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 14px 8px; flex-wrap: wrap; }
 .dk-words ul { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 2px; }
 .dk-words li { display: flex; align-items: center; gap: 6px; }

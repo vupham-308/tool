@@ -207,8 +207,11 @@ function Reading({ reading, files, words, ruby, setRuby, where, selecting, setSe
   useChosenStyle(box, chosen);
   useEffect(closeCard, [reading.no, ruby, selecting]);   // the words moved / the mode changed
   const onWord = (k) => (mark, el) => (selecting ? toggle(mark[2]) : openWord(`${k}-${mark[0]}`, mark, el, reading.passage[k].t));
+  // The word list opens below the reading box (the page grows); the box keeps its size and stops following the page
+  const [wordsOpen, setWordsOpen] = useState(false);
 
   return (
+    <div className={'dk-left' + (wordsOpen ? ' words-open' : '')}>
     <section className="panel dk-read" aria-label="Bài đọc">
       <div className="dk-bar">
         <label className="check"><input type="checkbox" checked={ruby} onChange={(e) => setRuby(e.target.checked)} /> Furigana</label>
@@ -254,8 +257,14 @@ function Reading({ reading, files, words, ruby, setRuby, where, selecting, setSe
         {card}
       </div>
 
-      <WordList vocab={vocab} chosen={chosen} toggle={toggle} setChosen={setChosen} onAdd={onAdd} />
+      {vocab.length > 0 && (
+        <button type="button" className="dk-words-toggle" aria-expanded={wordsOpen} onClick={() => setWordsOpen(!wordsOpen)}>
+          Từ vựng trong bài ({vocab.length})
+        </button>
+      )}
     </section>
+    {wordsOpen && <WordList vocab={vocab} chosen={chosen} toggle={toggle} setChosen={setChosen} onAdd={onAdd} />}
+    </div>
   );
 }
 
@@ -264,8 +273,7 @@ function WordList({ vocab, chosen, toggle, setChosen, onAdd }) {
   if (!vocab.length) return null;
   const all = vocab.every((v) => chosen.has(v.lemma));
   return (
-    <details className="vocab dk-words">
-      <summary>Từ vựng trong bài ({vocab.length})</summary>
+    <section className="panel vocab dk-words" aria-label="Từ vựng trong bài">
       <div className="dk-words-bar">
         <label className="check">
           <input type="checkbox" checked={all} onChange={() => setChosen(all ? new Set() : new Set(vocab.map((v) => v.lemma)))} /> Chọn tất cả
@@ -294,7 +302,7 @@ function WordList({ vocab, chosen, toggle, setChosen, onAdd }) {
           </li>
         ))}
       </ul>
-    </details>
+    </section>
   );
 }
 
