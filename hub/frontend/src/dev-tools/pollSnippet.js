@@ -9,7 +9,7 @@ import { mediaBlock, panelBlock, zipBlock } from './pollRuntime.js';
 
 export { parseCurl, parseFetch, parseRequest, shellWords, splitHeaders } from './pollRequest.js';
 export {
-  canQuant, compileConditions, conditionLabel, evaluate, fieldSample, listFields, OPS, suggestCondition, suggestRecord, parseLiteral, parsePath, parseRegex, PICKS, QUANTS, quantOf,
+  canQuant, compileConditions, conditionLabel, evaluate, fieldLines, fieldSample, listFields, OPS, suggestCondition, suggestRecord, parseLiteral, parsePath, parseRegex, PICKS, QUANTS, quantOf,
   readLabel, responseOf, SOURCES,
 } from './pollConditions.js';
 export { parsePicks, pickerScript } from './pollRuntime.js';
@@ -48,7 +48,7 @@ export const MEDIA_DEFAULTS = {
 };
 export const GUARD_DEFAULTS = { auth: true, errors: 5, missing: 5 };
 
-export const MIN_INTERVAL = 2;
+export const MIN_INTERVAL = 0.1; // seconds (100 ms)
 export const MAX_HISTORY = 10000;
 
 /** ASCII name (it also goes into an ntfy header and file names): accents removed, anything else becomes "-". */
@@ -107,7 +107,8 @@ function requestSource(request, env, warnings, label) {
  *   request: { method, url, headers, body }  (api)
  *   steps: [{ name, request, each, extracts: [{ name, source, path, pick, attr, expr }] }]  requests run first, giving {{vars}}
  *   name, every (s), jitter (%), timeout (s), maxRuns, mode: 'all'|'any', onMatch: 'stop'|'continue',
- *   streak (matches in a row), cooldown (s between alerts), hours: { from: 'HH:MM', to: 'HH:MM' }, startAt ('YYYY-MM-DDTHH:MM')
+ *   streak (matches in a row), cooldown (s between alerts), hours: { from: 'HH:MM', to: 'HH:MM' }, startAt ('YYYY-MM-DDTHH:MM[:SS]' or 'HH:MM[:SS]' = next time the clock shows it),
+ *   countdown: { far, near } (s between countdown lines while waiting for startAt; near = last minute)
  *   watchDom, background, panel, persist
  *   guard: { auth, errors, missing }
  *   conditions, records
@@ -131,7 +132,8 @@ export function buildSnippet(opts) {
   const cm = (s) => (minify ? '' : ' // ' + s);
 
   let every = Number(opts.every) || 10;
-  if (every < MIN_INTERVAL) { warnings.push(`Khoảng cách tối thiểu là ${MIN_INTERVAL} giây, đã dùng ${MIN_INTERVAL} giây.`); every = MIN_INTERVAL; }
+  if (every < MIN_INTERVAL) { warnings.push(`Khoảng cách tối thiểu là ${MIN_INTERVAL * 1000} ms, đã dùng ${MIN_INTERVAL * 1000} ms.`); every = MIN_INTERVAL; }
+  if (every < 1 && !page) warnings.push('Gọi dưới 1 giây một lần dễ bị máy chủ chặn (429) hoặc khoá tài khoản: chỉ nên dùng trong thời gian ngắn, vd. lúc mở bán.');
   const jitter = Math.min(50, Math.max(0, Number(opts.jitter) || 0)) / 100;
   const timeout = page ? 0 : Math.max(0, Number(opts.timeout) || 0);
   const maxRuns = Math.max(0, Math.floor(Number(opts.maxRuns) || 0));
@@ -147,7 +149,11 @@ export function buildSnippet(opts) {
   const hours = from !== null && to !== null && from !== to ? [from, to] : null;
   if ((opts.hours?.from || opts.hours?.to) && !hours) warnings.push('Khung giờ chưa đúng dạng HH:MM, đã bỏ qua.');
   const startAt = (opts.startAt || '').trim();
-  if (startAt && Number.isNaN(new Date(startAt).getTime())) throw new Error('Thời điểm bắt đầu không hợp lệ');
+  const startClock = /^\d{1,2}:\d{2}(:\d{2})?$/.test(startAt);
+  if (startAt && !startClock && Number.isNaN(new Date(startAt).getTime())) throw new Error('Thời điểm bắt đầu không hợp lệ');
+  const cd = opts.countdown || {};
+  const cdFar = Math.max(1, Math.round(Number(cd.far) || 30));
+  const cdNear = Math.max(1, Math.round(Number(cd.near) || 10));
 
   // ---- requests ----
   let origin = '', reqSrc = '', stepsSrc = '', fill = false;
@@ -265,7 +271,8 @@ export function buildSnippet(opts) {
   const NAME = ${js(name)};`);
   add(reqSrc);
   add(stepsSrc);
-  add(`  let EVERY = ${every * 1000};${cm('ms giữa hai lần ' + (page ? 'kiểm tra' : 'gọi (lỗi 429 / 5xx / mạng: tự giãn, tối đa 5 phút)'))}`);
+  add(`  let EVERY = ${Math.round(every * 1000)};${cm('ms giữa hai lần ' + (page ? 'kiểm tra' : 'gọi (lỗi 429 / 5xx / mạng: tự giãn, tối đa 5 phút)'))}`);
+  add(`  const dur = (ms) => (ms < 1000 ? ms + ' ms' : ms % 60000 ? ms / 1000 + ' giây' : ms / 60000 + ' phút');`);
   if (jitter) add(`  const JITTER = ${jitter};${cm('lệch ngẫu nhiên ±' + Math.round(jitter * 100) + '% để nhịp không đều')}`);
   if (timeout) add(`  const TIMEOUT = ${timeout * 1000};${cm('ms, quá thì huỷ request')}`);
   add(`  const MAX_RUNS = ${maxRuns};${cm('0 = không giới hạn')}`);
@@ -274,7 +281,10 @@ export function buildSnippet(opts) {
   add(`  const ON_MATCH = ${js(opts.onMatch === 'continue' ? 'continue' : 'stop')};${cm("'stop': dừng khi đạt · 'continue': chạy tiếp, báo lại khi đạt lần sau")}`);
   if (cooldown) add(`  const COOLDOWN = ${cooldown * 1000};${cm('ms tối thiểu giữa hai lần báo')}`);
   if (hours) add(`  const HOURS = [${hours[0]}, ${hours[1]}];${cm(`chỉ chạy từ ${opts.hours.from} tới ${opts.hours.to} (phút trong ngày)`)}`);
-  if (startAt) add(`  const START_AT = ${js(startAt)};${cm('giờ máy chạy script')}`);
+  if (startAt) {
+    add(`  const START_AT = ${js(startAt)};${cm(startClock ? 'giờ máy chạy script; chỉ có giờ = lần tới đồng hồ chỉ giờ này (hôm nay, hoặc mai nếu đã qua)' : 'giờ máy chạy script')}`);
+    add(`  const COUNTDOWN = [${cdFar * 1000}, ${cdNear * 1000}];${cm('ms giữa hai dòng đếm ngược khi chờ: bình thường / trong 1 phút cuối')}`);
+  }
   add(`  const GUARD = { auth: ${guard.auth}, errors: ${guard.errors}, missing: ${guard.missing} };${cm('báo khi: hết phiên đăng nhập · lỗi N lần liền · không thấy element N lần liền (0 = tắt)')}`);
   if (wh) add(`  const WEBHOOK = ${js(wh.url)};`);
   if (message) add(`  const MESSAGE = ${js(message)};${cm('{all} {name} {n} {time} {url} {status} {tên giá trị}')}`);
@@ -602,14 +612,32 @@ export function buildSnippet(opts) {
     pause: () => { state.paused = true; log('Tạm dừng. Tiếp tục: poll[' + JSON.stringify(NAME) + '].resume()');${panel ? ' panel.update();' : ''} },
     resume: () => { state.paused = false; log('Tiếp tục.'); force = true; wake?.(); },
     runNow: () => { force = true; wake?.(); },
-    setEvery: (s) => { EVERY = Math.max(${MIN_INTERVAL * 1000}, s * 1000); log('Nhịp mới: ' + EVERY / 1000 + ' giây.'); wake?.(); },${persist ? `
+    setEvery: (s) => { EVERY = Math.max(${MIN_INTERVAL * 1000}, Math.round(s * 1000)); log('Nhịp mới: ' + dur(EVERY) + '.'); wake?.(); },${persist ? `
     reset: () => { forget(); wasMatch = false; run = 0; lastNotify = 0; last = last.map(() => NONE); first = first.map(() => NONE);${keepLog ? ' state.history = [];' : ''}${media ? ' seen.clear();' : ''} log('Đã xoá trạng thái đã lưu.'); },` : ''}
   });${browser ? '\n  reg[NAME] = state;' : `\n  process.on('SIGINT', () => { stop('Ctrl+C'); setTimeout(() => process.exit(0), 300); });`}`);
 
   const due = `force || (!state.paused${hours ? ' && inHours()' : ''})`;
+  // Waiting for START_AT: one line every COUNTDOWN[0] ms, every COUNTDOWN[1] ms in the last minute (lines land on the minute mark)
   const startWait = startAt ? `
-    const startIn = new Date(START_AT) - Date.now();
-    if (startIn > 0) { log('Chờ tới ' + new Date(START_AT).toLocaleString() + ' mới bắt đầu (runNow() để chạy ngay).'); state.nextAt = Date.now() + startIn; await wait(startIn); }` : '';
+    const startTime = ${startClock ? `(() => {
+      const [h, m, s = 0] = START_AT.split(':').map(Number), d = new Date();
+      d.setHours(h, m, s, 0);
+      if (d <= Date.now()) d.setDate(d.getDate() + 1);
+      return d.getTime();
+    })()` : 'new Date(START_AT).getTime()'};
+    if (startTime > Date.now()) {
+      const two = (x) => String(x).padStart(2, '0');
+      const clock = (t) => { const d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); };
+      const span = (ms) => { const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+        return (h ? h + ' giờ ' : '') + (h || m ? m + ' phút ' : '') + s + ' giây'; };
+      log('Chờ tới ' + new Date(startTime).toLocaleString() + ' mới bắt đầu (runNow() để chạy ngay).');
+      state.nextAt = startTime;${panel ? '\n      panel.update();' : ''}
+      for (let left; !stopped && !force && (left = startTime - Date.now()) > 0;) {
+        log('⏳ ' + clock(Date.now()) + ' · còn ' + span(left) + ' tới ' + clock(startTime));
+        await wait(left > 60000 ? Math.min(COUNTDOWN[0], left - 60000) || COUNTDOWN[0] : Math.min(COUNTDOWN[1], left));
+      }
+      if (!stopped) log('🚀 ' + clock(Date.now()) + ' · bắt đầu chạy.');
+    }` : '';
   const idle = hours ? `
         if (!state.paused && !outLogged) { outLogged = true; log('Ngoài khung giờ chạy, tạm nghỉ.'); }` : '';
   const sched = (d) => `
@@ -618,7 +646,7 @@ export function buildSnippet(opts) {
   if (!page) {
     add(`
   (async () => {
-    log('Bắt đầu: ' + REQUEST.method + ' ' + REQUEST.url + ' mỗi ' + EVERY / 1000 + ' giây' + (MAX_RUNS ? ', tối đa ' + MAX_RUNS + ' lần' : '') + '.');${startWait}
+    log('Bắt đầu: ' + REQUEST.method + ' ' + REQUEST.url + ' mỗi ' + dur(EVERY) + (MAX_RUNS ? ', tối đa ' + MAX_RUNS + ' lần' : '') + '.');${startWait}
     let delay = EVERY${hours ? ', outLogged = false' : ''};
     while (!stopped) {
       if (${due}) {
@@ -649,7 +677,7 @@ export function buildSnippet(opts) {
   } else {
     add(`
   (async () => {
-    log('Bắt đầu theo dõi ' + location.href + ' mỗi ' + EVERY / 1000 + ' giây'${watchDom ? " + ' và mỗi khi trang thay đổi'" : ''} + '.');${startWait}${watchDom ? `
+    log('Bắt đầu theo dõi ' + location.href + ' mỗi ' + dur(EVERY)${watchDom ? " + ' và mỗi khi trang thay đổi'" : ''} + '.');${startWait}${watchDom ? `
     let t = 0;
     mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => (!state.paused${hours ? ' && inHours()' : ''}) && check(snapshot()), 300); });
     mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });` : ''}${hours ? '\n    let outLogged = false;' : ''}

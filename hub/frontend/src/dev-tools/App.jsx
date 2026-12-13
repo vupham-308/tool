@@ -4,6 +4,7 @@ import HtmlTool from './HtmlTool.jsx';
 import JsonTool from './JsonTool.jsx';
 import JwtTool from './JwtTool.jsx';
 import KeyTool from './KeyTool.jsx';
+import MyConsole from './MyConsole.jsx';
 import PollTool from './PollTool.jsx';
 
 const TABS = [
@@ -13,6 +14,7 @@ const TABS = [
   { id: 'html', name: 'HTML Render', desc: 'Soạn, kiểm tra, xem trước HTML có biến {userName}', Comp: HtmlTool },
   { id: 'case', name: 'Chữ hoa / thường', desc: 'VIẾT HOA, viết thường, hoa đầu câu, camelCase…', Comp: CaseTool },
   { id: 'poll', name: 'Gọi API lặp', desc: 'Sinh script theo dõi API / element: báo, bấm, lưu file', Comp: PollTool },
+  { id: 'console', name: 'My console', desc: 'Lưu lệnh console vào tài khoản (đã xác minh)', Comp: MyConsole },
 ];
 // "#poll=…" (a shared config) still opens the poll tab
 const fromHash = () => TABS.find((t) => t.id === location.hash.slice(1).split(/[=&]/)[0]) || TABS[0];
@@ -48,7 +50,7 @@ export default function App() {
           <div className="tb-tile"><tb-art name="code" /></div>
           <div>
             <h1>Dev tool</h1>
-            <p>Công cụ nhỏ cho lập trình viên. Mọi thứ chạy ngay trên trình duyệt, không gửi gì lên máy chủ.</p>
+            <p>Công cụ nhỏ cho lập trình viên. Mọi thứ chạy ngay trên trình duyệt, không gửi gì lên máy chủ (trừ My console: lưu vào File của tôi).</p>
           </div>
         </header>
 

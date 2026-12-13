@@ -4,8 +4,8 @@
 import { GUARD_DEFAULTS, MEDIA_DEFAULTS, parseRequest } from './pollSnippet.js';
 
 export const CONFIG_DEFAULTS = {
-  target: 'api', name: 'api', every: 10, jitter: 0, timeout: 0, maxRuns: 0, mode: 'all', onMatch: 'stop',
-  streak: 1, cooldown: 0, hoursFrom: '', hoursTo: '', startAt: '',
+  target: 'api', name: 'api', every: 10, everyUnit: 's', jitter: 0, timeout: 0, maxRuns: 0, mode: 'all', onMatch: 'stop',
+  streak: 1, cooldown: 0, hoursFrom: '', hoursTo: '', startAt: '', countFar: 30, countNear: 10,
   watchDom: true, background: true, panel: true, persist: false, output: 'console', match: '', minify: false,
   guardAuth: GUARD_DEFAULTS.auth, guardErrors: GUARD_DEFAULTS.errors, guardMissing: GUARD_DEFAULTS.missing,
   desktop: true, sound: true, title: true, webhookKind: '', message: '', click: '', save: '',
@@ -64,7 +64,7 @@ export function optsFromConfig(c, reqText, webhookUrl, override) {
     request,
     steps: activeSteps(c).map((s) => ({ name: s.name, each: s.each, request: parse(s.reqText, `Bước ${c.steps.indexOf(s) + 1}`), extracts: s.extracts })),
     name: c.name, every: c.every, jitter: c.jitter, timeout: c.timeout, maxRuns: c.maxRuns, mode: c.mode, onMatch: c.onMatch,
-    streak: c.streak, cooldown: c.cooldown, hours: { from: c.hoursFrom, to: c.hoursTo }, startAt: c.startAt,
+    streak: c.streak, cooldown: c.cooldown, hours: { from: c.hoursFrom, to: c.hoursTo }, startAt: c.startAt, countdown: { far: c.countFar, near: c.countNear },
     watchDom: c.watchDom, background: c.background, panel: c.panel, persist: c.persist,
     guard: { auth: c.guardAuth, errors: c.guardErrors, missing: c.guardMissing },
     conditions: c.conds, records: c.records,

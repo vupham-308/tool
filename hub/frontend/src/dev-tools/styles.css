@@ -12,8 +12,8 @@ h2 { margin: 0; font-size: 14px; font-weight: 600; }
 [hidden] { display: none !important; }
 
 /* ---------- tabs ---------- */
-.tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 1100px) and (min-width: 701px) { .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1100px) and (min-width: 701px) { .tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tab {
   display: grid; gap: 2px; text-align: left; font: inherit; color: var(--muted); cursor: pointer;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 16px;
@@ -384,3 +384,76 @@ pre.code.out.poll-code { border-radius: var(--r-md); }
   padding: 6px 8px; border-radius: var(--r-sm); cursor: pointer;
 }
 .path-menu li[aria-selected="true"] { background: var(--accent-soft); }
+
+/* sample response: coloured editor */
+.sample-ed { display: grid; gap: 6px; min-width: 0; }
+.sample-ed .ed { height: 420px; min-height: 160px; }
+.sample-ed .toolbar { gap: 6px 14px; }
+
+/* script pane folded into a rail on the right */
+.poll-split.code-closed { grid-template-columns: minmax(0, 1fr) 52px; }
+.poll-rail {
+  position: sticky; top: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  height: min(70vh, 460px); padding: 14px 0; font: inherit; color: var(--muted); cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg);
+  transition: border-color .15s, background .15s, color .15s;
+}
+.poll-rail:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-soft); }
+.poll-rail b, .poll-rail .rail-meta { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.poll-rail b { font-size: 14px; font-weight: 650; color: var(--text); }
+.poll-rail .rail-meta { font-size: 12.5px; }
+.rail-arrow { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 99px; background: var(--accent-soft); color: var(--text); font-size: 18px; line-height: 1; }
+.poll-rail::after { content: ''; width: 8px; height: 8px; border-radius: 99px; margin-top: auto; background: var(--ok, var(--mint)); }
+.poll-rail.is-warn::after { background: var(--warn); }
+.poll-rail.is-bad::after { background: var(--bad); }
+.poll-gen { display: flex; justify-content: flex-end; }
+@media (max-width: 1000px) {
+  .poll-split.code-closed { grid-template-columns: minmax(0, 1fr); }
+  .poll-rail { position: static; flex-direction: row; height: auto; padding: 10px 16px; }
+  .poll-rail b, .poll-rail .rail-meta { writing-mode: horizontal-tb; transform: none; }
+  .poll-rail::after { margin: 0 0 0 auto; }
+}
+
+/* Script folded: sample JSON | its fields side by side, the list follows the JSON */
+.sample-pair { display: grid; gap: 10px; min-width: 0; }
+.sample-pair.side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.sample-pair.side .fields { position: sticky; top: 12px; }
+.sample-pair.side .field-list { max-height: 420px; }
+.sample-pair.side .field { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.sample-pair.side .f-val { display: none; }
+@media (max-width: 1100px) { .sample-pair.side { grid-template-columns: minmax(0, 1fr); } .sample-pair.side .f-val { display: block; } }
+.field-list { position: relative; }
+.field.in-view { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+.field.in-view:not(.used) { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.f-go { font: inherit; font: 12.5px ui-monospace, Consolas, monospace; color: var(--text); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.f-go:hover { color: var(--accent-text, var(--accent)); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- My console ---------- */
+.mycon { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .mycon { grid-template-columns: minmax(0, 1fr); } }
+.mycon-list { display: grid; gap: 12px; min-width: 0; position: sticky; top: 16px; }
+.mycon-list .toolbar { gap: 8px; flex-wrap: nowrap; }
+.mycon-list input.wide { flex: 1; width: auto; min-width: 0; }
+.mycon-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 60vh; overflow: auto; }
+.mycon-item {
+  display: grid; gap: 2px; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+  padding: 9px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md);
+}
+.mycon-item b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.mycon-item:hover { border-color: var(--line-strong); }
+.mycon-item.on { border-color: var(--accent); background: var(--accent-soft); }
+.k-poll { color: var(--sky); } .k-code { color: var(--mint); }
+.mycon-kind { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 13%, transparent); }
+.mycon-edit { display: grid; gap: 12px; min-width: 0; padding: 16px 18px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.mycon-edit .pane-head { flex-wrap: wrap; row-gap: 6px; }
+.mycon-fields { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.mycon-fields .opt input[type=text] { width: 220px; }
+.mycon-fields .opt:has(input.wide) { flex: 1 1 320px; }
+.mycon-fields input.wide { flex: 1; width: auto; }
+.mycon-desc { flex: 1 1 260px; } .mycon-desc input[type=text] { flex: 1; width: auto; }
+textarea.code.mycon-code { min-height: 420px; font-variant-ligatures: none; }
+.btn.danger:hover { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
+.mycon-gate { display: grid; gap: 10px; max-width: 720px; }
+.keep-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.keep-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.keep-form p { flex-basis: 100%; margin: 0; }

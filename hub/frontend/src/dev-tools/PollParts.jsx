@@ -1,6 +1,7 @@
 // Pieces of the "Gọi API lặp" form: condition / value rows, pre-request steps, media options,
 // the element picker, and the profiles / presets / share bar.
-import { createContext, useContext, useId, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { highlightJson } from './jsonHighlight.js';
 import Copy from './Copy.jsx';
 import { decodeShare, encodeShare, normalizeConfig, PRESETS, stripSecrets } from './pollConfig.js';
 import {
@@ -18,6 +19,71 @@ export const listOps = (setCfg, key) => ({
   remove: (id) => setCfg((c) => ({ ...c, [key]: c[key].filter((r) => r.id !== id) })),
   add: (row = {}) => setCfg((c) => ({ ...c, [key]: [...c[key], withId({ source: 'json', path: '', pick: 'text', op: 'eq', value: '', ...row })] })),
 });
+
+/**
+ * Sample response box: JSON coloured like the JSON tab, with line numbers (a transparent textarea over a coloured copy).
+ * Pasted JSON is laid out on several lines so the fields are easy to read.
+ */
+export function SampleEditor({ value, onChange, label, placeholder, onView, apiRef }) {
+  const ta = useRef(null);
+  const pre = useRef(null);
+  const gutter = useRef(null);
+  const shown = useDeferredValue(value);
+  const html = useMemo(() => highlightJson(shown) + '\n', [shown]);
+  const lines = useMemo(() => value.split('\n').length, [value]);
+  const seen = useRef('');
+  const lineHeight = () => parseFloat(getComputedStyle(ta.current).lineHeight) || 20.8;
+  const sync = () => {
+    const t = ta.current;
+    if (!t) return;
+    pre.current.style.transform = `translate(${-t.scrollLeft}px, ${-t.scrollTop}px)`;
+    gutter.current.style.transform = `translateY(${-t.scrollTop}px)`;
+    // Lines in sight (0-based), told to the field list beside it; only when they change
+    if (onView) {
+      const lh = lineHeight();
+      const top = Math.max(0, Math.floor((t.scrollTop - 12) / lh + 0.3));
+      const bottom = Math.max(top, Math.floor((t.scrollTop + t.clientHeight - 12) / lh) - 1);
+      const key = top + ':' + bottom;
+      if (key !== seen.current) { seen.current = key; onView({ top, bottom }); }
+    }
+  };
+  useLayoutEffect(sync);
+  if (apiRef) apiRef.current = { gotoLine: (n) => { const t = ta.current; if (t) t.scrollTop = Math.max(0, n * lineHeight() - 4); } };
+  const onPaste = (e) => {
+    const text = e.clipboardData.getData('text');
+    const t = ta.current;
+    // Only when the paste replaces everything (empty box or all selected): never reflow part of what is there
+    const whole = !t.value.trim() || (t.selectionStart === 0 && t.selectionEnd === t.value.length);
+    if (!whole || !/^\s*[{[]/.test(text)) return;
+    try { const pretty = JSON.stringify(JSON.parse(text), null, 2); e.preventDefault(); onChange(pretty); } catch { /* not JSON: paste as is */ }
+  };
+  const format = () => { try { onChange(JSON.stringify(JSON.parse(value), null, 2)); } catch { /* keep */ } };
+  let valid = null;
+  if (value.trim()) { try { JSON.parse(value); valid = true; } catch { valid = false; } }
+  return (
+    <div className="sample-ed">
+      <div className="ed">
+        <div className="ed-gutter" aria-hidden="true">
+          <div ref={gutter}>{Array.from({ length: Math.min(lines, 20000) }, (_, i) => <span key={i}>{i + 1}</span>)}</div>
+        </div>
+        <div className="ed-main">
+          <pre ref={pre} className="ed-hl" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />
+          <textarea ref={ta} className="ed-in" spellCheck={false} autoCapitalize="off" autoComplete="off" wrap="off"
+            value={value} aria-label={label} placeholder={placeholder}
+            onChange={(e) => onChange(e.target.value)} onScroll={sync} onPaste={onPaste} />
+        </div>
+      </div>
+      {value.trim() && (
+        <div className="toolbar small">
+          {valid ? <span className="muted">JSON hợp lệ · {lines} dòng</span> : <span className="muted">Không phải JSON (HTML hoặc văn bản)</span>}
+          <span className="grow" />
+          {valid && <button type="button" className="linkish" onClick={format}>Định dạng lại</button>}
+          <button type="button" className="linkish" onClick={() => onChange('')}>Xoá</button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Fields of the sample response (listFields), offered by the JSON path inputs of conditions / recorded values. */
 export const FieldsContext = createContext([]);
@@ -181,9 +247,10 @@ export function StepsEditor({ steps, setCfg }) {
 }
 
 /** Every field of the sample response, with buttons that turn it into a condition or a log column. */
-export function FieldPicker({ sample, conds, records, onAddCond, onAddRecord }) {
+export function FieldPicker({ sample, conds, records, onAddCond, onAddRecord, side, view, lines, onGoto }) {
   const [q, setQ] = useState('');
   const [all, setAll] = useState(false);
+  const listRef = useRef(null);
   const parsed = useMemo(() => {
     const t = (sample || '').trim();
     if (!t) return null;
@@ -196,27 +263,43 @@ export function FieldPicker({ sample, conds, records, onAddCond, onAddRecord }) 
   const used = new Set([...conds, ...records].filter((c) => c.source === 'json').map((c) => (c.path || '').trim().replace(/\.length$/, '')));
   const needle = q.trim().toLowerCase();
   const list = parsed.fields.filter((f) => !needle || f.path.toLowerCase().includes(needle) || fieldSample(f).toLowerCase().includes(needle));
-  const shown = all ? list : list.slice(0, 60);
+  // Beside the JSON: every field, the list follows the lines in sight
+  const shown = all || side ? list : list.slice(0, 60);
+  const lineOf = (f) => lines?.get(f.path);
+  const inView = (f) => side && view && lineOf(f) !== undefined && lineOf(f) >= view.top && lineOf(f) <= view.bottom;
+  const anchor = side && view ? shown.findIndex((f) => (lineOf(f) ?? -1) >= view.top) : -1;
   return (
     <div className="fields">
       <div className="toolbar">
         <b className="small">{parsed.fields.length} field trong response</b>
         <input type="text" className="wide" value={q} placeholder="Tìm field hoặc giá trị…" aria-label="Tìm field" onChange={(e) => setQ(e.target.value)} />
       </div>
-      <div className="field-list" role="list" aria-label="Field trong response">
+      <FollowList listRef={listRef} anchor={anchor}>
         {shown.map((f) => (
-          <div key={f.path} role="listitem" className={'field' + (used.has(f.path) ? ' used' : '')}>
-            <code className="f-path" title={f.path}>{f.path}</code>
+          <div key={f.path} role="listitem" className={'field' + (used.has(f.path) ? ' used' : '') + (inView(f) ? ' in-view' : '')}>
+            {onGoto && lineOf(f) !== undefined
+              ? <button type="button" className="f-path f-go" title={f.path + ' · dòng ' + (lineOf(f) + 1) + ': bấm để xem trong JSON'} onClick={() => onGoto(lineOf(f))}>{f.path}</button>
+              : <code className="f-path" title={f.path}>{f.path}</code>}
             <span className={'f-type t-' + f.type}>{f.type}{f.many ? ' · nhiều' : ''}</span>
             <code className="f-val" title={fieldSample(f)}>{fieldSample(f)}</code>
             <button type="button" className="btn ghost small" title={'Thêm điều kiện cho ' + f.path} onClick={() => onAddCond(suggestCondition(f))}>+ Điều kiện</button>
             <button type="button" className="btn ghost small" title={'Ghi giá trị ' + f.path + ' mỗi lần kiểm tra'} onClick={() => onAddRecord(suggestRecord(f))}>+ Ghi lại</button>
           </div>
         ))}
-      </div>
+      </FollowList>
       {list.length > shown.length && <button type="button" className="linkish small" onClick={() => setAll(true)}>Hiện thêm {list.length - shown.length} field</button>}
     </div>
   );
+}
+
+/** The field list; when anchor changes, scrolls so that row is at the top (following the JSON beside it). */
+function FollowList({ listRef, anchor, children }) {
+  useLayoutEffect(() => {
+    const box = listRef.current;
+    const row = anchor >= 0 ? box?.children[anchor] : null;
+    if (row) box.scrollTop = row.offsetTop;
+  }, [anchor, listRef]);
+  return <div className="field-list" role="list" aria-label="Field trong response" ref={listRef}>{children}</div>;
 }
 
 /** Options for saving images / video / audio found on the page (or in the downloaded HTML). */
@@ -297,84 +380,6 @@ export function PickerPanel({ onPicks }) {
         </div>
       </div>
     </details>
-  );
-}
-
-const PROFILES = 'dev-tools.poll.profiles';
-const loadProfiles = () => { try { return JSON.parse(localStorage.getItem(PROFILES) || '{}') || {}; } catch { return {}; } };
-
-/** Presets, named profiles (this browser), JSON export / import, share link. */
-export function ProfileBar({ cfg, reqText, webhookUrl, onLoad }) {
-  const [profiles, setProfiles] = useState(loadProfiles);
-  const [sel, setSel] = useState('');
-  const [withSecrets, setWithSecrets] = useState(false);
-  const [msg, setMsg] = useState('');
-  const file = useRef(null);
-  const say = (t) => { setMsg(t); setTimeout(() => setMsg(''), 2500); };
-  const strip = (c) => JSON.parse(JSON.stringify(c, (k, v) => (k === 'id' ? undefined : v)));
-  const store = (p) => { setProfiles(p); try { localStorage.setItem(PROFILES, JSON.stringify(p)); } catch { say('Không lưu được (bộ nhớ đầy)'); } };
-  const snapshot = () => {
-    const c = strip(cfg);
-    return withSecrets ? { config: c, reqText, webhookUrl } : { config: stripSecrets(c) };
-  };
-  const save = () => {
-    const name = (prompt('Tên cấu hình', sel || cfg.name) || '').trim();
-    if (!name) return;
-    store({ ...profiles, [name]: { ...snapshot(), savedAt: new Date().toISOString() } });
-    setSel(name);
-    say('Đã lưu "' + name + '"' + (withSecrets ? ' (kèm request, webhook)' : ''));
-  };
-  const load = (name) => {
-    setSel(name);
-    const p = profiles[name];
-    if (p) { onLoad(normalizeConfig(p.config), p.reqText, p.webhookUrl); say('Đã mở "' + name + '"'); }
-  };
-  const remove = () => {
-    if (!sel || !confirm('Xoá cấu hình "' + sel + '"?')) return;
-    const { [sel]: _, ...rest } = profiles;
-    store(rest);
-    setSel('');
-  };
-  const exportFile = () => {
-    const blob = new Blob([JSON.stringify({ hdnPollConfig: 1, ...snapshot() }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'poll-' + (cfg.name || 'config') + '.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  };
-  const importFile = async (f) => {
-    try {
-      const data = JSON.parse(await f.text());
-      if (!data?.hdnPollConfig) throw new Error('Không phải file cấu hình của tool');
-      onLoad(normalizeConfig(data.config), data.reqText, data.webhookUrl);
-      say('Đã nhập ' + f.name);
-    } catch (e) { say(e.message); }
-  };
-  const shareLink = location.origin + location.pathname + '#poll=' + encodeShare(strip(cfg));
-  return (
-    <div className="profile-bar">
-      <label className="opt">Mẫu
-        <select value="" onChange={(e) => e.target.value && onLoad(null, undefined, undefined, e.target.value)}>
-          <option value="">Chọn mẫu dựng sẵn…</option>
-          {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.desc}</option>)}
-        </select>
-      </label>
-      <label className="opt">Đã lưu
-        <select value={sel} onChange={(e) => load(e.target.value)}>
-          <option value="">{Object.keys(profiles).length ? 'Mở cấu hình…' : '(chưa có)'}</option>
-          {Object.keys(profiles).sort().map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-      </label>
-      <button type="button" className="btn ghost small" onClick={save}>Lưu</button>
-      {sel && <button type="button" className="btn ghost small" onClick={remove}>Xoá</button>}
-      <button type="button" className="btn ghost small" onClick={exportFile}>Xuất file</button>
-      <button type="button" className="btn ghost small" onClick={() => file.current?.click()}>Nhập file</button>
-      <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { if (e.target.files[0]) importFile(e.target.files[0]); e.target.value = ''; }} />
-      <Copy text={shareLink} label="Chép link chia sẻ" />
-      <label className="check small"><input type="checkbox" checked={withSecrets} onChange={(e) => setWithSecrets(e.target.checked)} /> Lưu / xuất kèm request + webhook</label>
-      {msg && <span className="muted small">{msg}</span>}
-    </div>
   );
 }
 

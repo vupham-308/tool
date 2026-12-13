@@ -14,7 +14,7 @@ Các service chỉ còn là API; trình duyệt gọi API qua gateway trên cùn
 | `/file-transfer/` Chuyển file | `file-transfer/`, `src/file-transfer/` | `/file-transfer/api/**`, WebSocket `/file-transfer/ws` |
 | `/pdf-tools/` Edit file (đã đăng nhập) | `pdf-tools/`, `src/pdf-tools/` | `/pdf-tools/api/v1/**` (Stirling-PDF qua gateway) |
 | `/qr/` Tạo QR (mã tĩnh: link, VietQR, Wi-Fi, vCard…) | `qr/`, `src/qr/` | — (chạy hết trên trình duyệt) |
-| `/dev-tools/` Dev tool (JSON, JWT, sinh khoá, HTML Render, chữ hoa / thường, gọi API lặp) | `dev-tools/`, `src/dev-tools/` | — (chạy hết trên trình duyệt) |
+| `/dev-tools/` Dev tool (JSON, JWT, sinh khoá, HTML Render, chữ hoa / thường, gọi API lặp, My console) | `dev-tools/`, `src/dev-tools/` | My console: `/file-transfer/api/files` (mỗi lệnh một file `.txt` trong File của tôi, chỉ tài khoản đã xác minh); các tab khác chạy hết trên trình duyệt |
 | `/japanese/` Tiếng Nhật (Nghe hiểu Choukai Tasuku: audio + script chạy theo câu + bài tập) | `japanese/`, `src/japanese/` | `/japanese/api/**` ([japanese](../japanese/README.md): tiến độ, link bài học trên R2) |
 | (mọi trang) đăng nhập | `src/shared/` | `/user-service/**` |
 

@@ -9,7 +9,7 @@ import react from '@vitejs/plugin-react';
 //   /study-quiz/     Study quiz             study-quiz/index.html     src/study-quiz/     API: /study-quiz/api/**
 //   /file-transfer/  File transfer          file-transfer/index.html  src/file-transfer/  API: /file-transfer/api/**, /file-transfer/ws
 //   /pdf-tools/      PDF tools              pdf-tools/index.html      src/pdf-tools/      API: /pdf-tools/api/v1/** (Stirling-PDF)
-//   /dev-tools/      Dev tool               dev-tools/index.html      src/dev-tools/      (no API: all in the browser)
+//   /dev-tools/      Dev tool               dev-tools/index.html      src/dev-tools/      API: /file-transfer/api/files (My console: .txt in "File của tôi")
 //   /qr/             QR generator           qr/index.html             src/qr/             (no API: all in the browser)
 //   /japanese/       Tiếng Nhật (Nghe hiểu) japanese/index.html       src/japanese/       API: /japanese/api/** (progress, R2 links); dev lessons: japanese/data/
 // Shared: src/shared/ (top bar, colors, illustrations, sign-in).

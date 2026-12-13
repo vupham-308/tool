@@ -239,7 +239,7 @@ test('Node.js output runs for real against a local server: files, log, state', a
 
 // ---------- fields from a sample response, payload override, empty steps ----------
 import { activeSteps, mainRequest } from '../src/dev-tools/pollConfig.js';
-import { listFields, suggestCondition, suggestRecord } from '../src/dev-tools/pollSnippet.js';
+import { fieldLines, listFields, parseRequest, suggestCondition, suggestRecord } from '../src/dev-tools/pollSnippet.js';
 
 test('fields of a sample response: nested paths, arrays merged under [*], odd keys quoted', () => {
   const sample = { code: 0, data: { shipments: [{ id: 1, fee: 15000, ok: true }, { id: 2, fee: 22000, ok: false, note: null }], 'tổng tiền': 37000 }, tags: ['a', 'b'] };
@@ -274,4 +274,52 @@ test('payload / method typed in the form override a pasted URL; empty steps are 
   assert.equal(opts.steps.length, 1);
   assert.equal(opts.request.method, 'POST');
   assert.doesNotThrow(() => buildSnippet(opts));
+});
+
+test('start time: clock-only or full date-time, countdown pacing in the script', () => {
+  const base = { target: 'api', request: parseRequest('https://a.b/x'), conditions: [{ source: 'json', path: 'ok', op: 'truthy' }], actions: {} };
+  const clock = buildSnippet({ ...base, startAt: '08:30:15', countdown: { far: 45, near: 5 } }).code;
+  assert.match(clock, /const START_AT = "08:30:15";/);
+  assert.match(clock, /const COUNTDOWN = \[45000, 5000\];/);
+  assert.match(clock, /d\.setDate\(d\.getDate\(\) \+ 1\)/);
+  const full = buildSnippet({ ...base, startAt: '2027-01-02T08:30:15' }).code;
+  assert.match(full, /const COUNTDOWN = \[30000, 10000\];/);
+  assert.doesNotMatch(full, /setDate/);
+  assert.doesNotMatch(buildSnippet(base).code, /COUNTDOWN/);
+  assert.throws(() => buildSnippet({ ...base, startAt: 'mai 8h' }), /không hợp lệ/);
+  // the waits the script makes: lines every 30 s, landing on the 1-minute mark, then every 10 s
+  const step = (left, [far, near] = [30000, 10000]) => (left > 60000 ? Math.min(far, left - 60000) || far : Math.min(near, left));
+  const lines = [];
+  for (let left = 150000; left > 0; left -= step(left)) lines.push(left / 1000);
+  assert.deepEqual(lines, [150, 120, 90, 60, 50, 40, 30, 20, 10]);
+  const odd = [];
+  for (let left = 75500; left > 0; left -= step(left)) odd.push(left / 1000);
+  assert.deepEqual(odd, [75.5, 60, 50, 40, 30, 20, 10]);
+});
+
+test('interval in ms / s / min: exact EVERY, readable log, warning under 1 s', () => {
+  const base = { target: 'api', request: parseRequest('https://a.b/x'), conditions: [{ source: 'json', path: 'ok', op: 'truthy' }], actions: {} };
+  const fast = buildSnippet({ ...base, every: 0.25 });
+  assert.match(fast.code, /let EVERY = 250;/);
+  assert.ok(fast.warnings.some((w) => /dưới 1 giây/.test(w)));
+  assert.match(buildSnippet({ ...base, every: 300 }).code, /let EVERY = 300000;/);
+  assert.ok(!buildSnippet({ ...base, every: 2 }).warnings.some((w) => /dưới 1 giây|tối thiểu/.test(w)));
+  assert.ok(!buildSnippet({ ...base, target: 'page', conditions: [{ source: 'el', path: '#p', op: 'exists' }], every: 0.5 }).warnings.some((w) => /dưới 1 giây/.test(w)));
+  const dur = new Function(/const dur = [^\n]+/.exec(fast.code)[0] + '; return dur;')();
+  assert.deepEqual([250, 1500, 10000, 120000].map(dur), ['250 ms', '1.5 giây', '10 giây', '2 phút']);
+  assert.equal(optsFromConfig(normalizeConfig({ every: 0.5, everyUnit: 'ms' }), 'https://a.b/x', '').every, 0.5);
+});
+
+test('field lines: every listed field has the line it is written on (list beside the JSON)', () => {
+  const sample = { status: { error_code: 0 }, data: { list: [{ name: 'a', tags: ['x', 'y'] }, { name: 'b', tags: [] }], 'tổng tiền': 1 } };
+  const text = JSON.stringify(sample, null, 2);
+  const lines = fieldLines(text);
+  const rows = text.split('\n');
+  for (const f of listFields(sample)) {
+    assert.ok(lines.has(f.path), f.path);
+    const key = f.path.replace(/\[\*\]$/, '').split(/[.[\]"]+/).filter(Boolean).pop();
+    if (!/\[\*\]$/.test(f.path)) assert.ok(rows[lines.get(f.path)].includes('"' + key + '"'), f.path + ' → ' + rows[lines.get(f.path)]);
+  }
+  assert.equal(lines.get('data.list[*].tags[*]'), rows.findIndex((r) => r.includes('"x"')));
+  assert.doesNotThrow(() => fieldLines('{"a": [1, 2, {"b": "unterminated'));
 });

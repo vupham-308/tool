@@ -330,7 +330,7 @@ export function helpersFor(code) {
 
 // ---------- fields of a sample response ----------
 
-const keyPath = (base, k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? (base ? base + '.' + k : k) : base + '[' + JSON.stringify(k) + ']');
+export const keyPath = (base, k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? (base ? base + '.' + k : k) : base + '[' + JSON.stringify(k) + ']');
 const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
 
 /**
@@ -359,6 +359,43 @@ export function listFields(value, { max = 500, depth = 10, perArray = 100 } = {}
   };
   visit(value, '', false, 0);
   return [...out.values()].filter((f) => f.type !== 'object');
+}
+
+/**
+ * Where each field of a JSON text is written: Map path → first line (0-based), paths as listFields gives them
+ * (array items under "[*]"). Used to keep the field list in step with the JSON being scrolled. Tolerates bad JSON.
+ */
+export function fieldLines(text) {
+  const lines = new Map();
+  const stack = [];
+  const mark = (p) => { if (p && !lines.has(p)) lines.set(p, line); };
+  const here = () => { const top = stack[stack.length - 1]; return !top ? '' : top.arr ? top.path + '[*]' : keyPath(top.path, top.key ?? ''); };
+  let line = 0;
+  for (let i = 0, n = text.length; i < n; i++) {
+    const ch = text[i];
+    const top = stack[stack.length - 1];
+    if (ch === '\n') line++;
+    else if (ch === '"') {
+      let j = i + 1;
+      while (j < n && text[j] !== '"' && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
+      if (top && !top.arr && top.expectKey) {
+        try { top.key = JSON.parse(text.slice(i, j + 1)); } catch { top.key = text.slice(i + 1, j); }
+        top.expectKey = false;
+        mark(here());
+      } else mark(here());
+      i = j;
+    } else if (ch === '{' || ch === '[') {
+      const p = here();
+      mark(p);
+      stack.push({ arr: ch === '[', path: p, expectKey: ch === '{', key: null });
+    } else if (ch === '}' || ch === ']') stack.pop();
+    else if (ch === ',') { if (top && !top.arr) top.expectKey = true; }
+    else if (top?.arr && /[-\dtfn]/.test(ch)) {
+      mark(top.path + '[*]');
+      while (i + 1 < n && /[\w.+-]/.test(text[i + 1])) i++;
+    }
+  }
+  return lines;
 }
 
 const sampleText = (s) => (typeof s === 'string' ? s : JSON.stringify(s));

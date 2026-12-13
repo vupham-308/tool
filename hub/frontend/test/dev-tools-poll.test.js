@@ -124,12 +124,12 @@ test('names are ASCII', () => {
 const REQ = parseCurl(`curl 'https://shop.vn/api/order' -H 'authorization: Bearer t' -H 'cookie: a=1' -H 'sec-ch-ua: x' -H 'user-agent: y'`);
 
 test('snippet: valid JS, forbidden headers dropped, warnings, interval floor', () => {
-  const { code, warnings, origin } = buildSnippet({ request: REQ, name: 'đơn', every: 1, conditions: [{ source: 'json', path: 'status', op: 'eq', value: 'DONE' }], actions: { webhook: { kind: 'ntfy', url: 'https://ntfy.sh/k' } } });
+  const { code, warnings, origin } = buildSnippet({ request: REQ, name: 'đơn', every: 0.05, conditions: [{ source: 'json', path: 'status', op: 'eq', value: 'DONE' }], actions: { webhook: { kind: 'ntfy', url: 'https://ntfy.sh/k' } } });
   assert.doesNotThrow(() => new Function(code));
   assert.equal(origin, 'https://shop.vn');
   assert.match(code, /"authorization": "Bearer t"/);
   assert.doesNotMatch(code, /cookie|sec-ch-ua|user-agent/i);
-  assert.match(code, /let EVERY = 2000;/);
+  assert.match(code, /let EVERY = 100;/);
   assert.match(code, /ntfy\.sh\/k/);
   assert.match(code, /poll\["don"\]\.stop\(\)/);
   assert.ok(warnings.some((w) => /Cookie/.test(w)) && warnings.some((w) => /tối thiểu/.test(w)) && warnings.some((w) => /Authorization/.test(w)));
