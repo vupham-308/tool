@@ -1,9 +1,11 @@
 // Pieces of the "Gọi API lặp" form: condition / value rows, pre-request steps, media options,
 // the element picker, and the profiles / presets / share bar.
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Copy from './Copy.jsx';
 import { decodeShare, encodeShare, normalizeConfig, PRESETS, stripSecrets } from './pollConfig.js';
-import { canQuant, MEDIA_TYPES, OPS, parsePicks, PICKS, pickerScript, QUANTS, quantOf, SOURCES } from './pollSnippet.js';
+import {
+  canQuant, fieldSample, listFields, MEDIA_TYPES, OPS, parsePicks, PICKS, pickerScript, QUANTS, quantOf, SOURCES, suggestCondition, suggestRecord,
+} from './pollSnippet.js';
 
 const SRC = Object.fromEntries(SOURCES.map((s) => [s.id, s]));
 const OP_NEEDS_VALUE = Object.fromEntries(OPS.map((o) => [o.id, !!o.value]));
@@ -93,6 +95,7 @@ export function StepsEditor({ steps, setCfg }) {
               <span className="grow" />
               <button type="button" className="btn ghost small" onClick={() => setCfg((c) => ({ ...c, steps: c.steps.filter((x) => x.id !== s.id) }))}>Bỏ bước</button>
             </div>
+            {!s.reqText.trim() && <p className="status warn small">Chưa có request nên bước này đang bị bỏ qua (request không được lưu lại giữa các lần mở trang vì có thể chứa token). Dán lại, hoặc bấm "Bỏ bước".</p>}
             <textarea className="code token small-ta" spellCheck={false} value={s.reqText} aria-label={'Request bước ' + (i + 1)}
               placeholder="cURL / fetch / URL của request chạy trước (vd. lấy token)" onChange={(e) => setStep(s.id, { reqText: e.target.value })} />
             <div className="conds">
@@ -106,6 +109,45 @@ export function StepsEditor({ steps, setCfg }) {
         <button type="button" className="btn ghost small" onClick={() => setCfg((c) => ({ ...c, steps: [...c.steps, withId({ name: '', each: false, reqText: '', extracts: [withId({ name: 'token', source: 'json', path: 'token' })] })] }))}>+ Thêm bước chạy trước</button>
         <span className="muted small">Dùng biến trong URL, header, body: <code>{'{{token}}'}</code>. Request chính trả 401/403 thì tự chạy lại các bước.</span>
       </div>
+    </div>
+  );
+}
+
+/** Every field of the sample response, with buttons that turn it into a condition or a log column. */
+export function FieldPicker({ sample, conds, records, onAddCond, onAddRecord }) {
+  const [q, setQ] = useState('');
+  const [all, setAll] = useState(false);
+  const parsed = useMemo(() => {
+    const t = (sample || '').trim();
+    if (!t) return null;
+    try { return { fields: listFields(JSON.parse(t)) }; } catch (e) {
+      return { error: /^</.test(t) ? 'Response là HTML: dùng nguồn "Element (CSS selector)" hoặc script chọn element.' : 'Không đọc được JSON: ' + e.message };
+    }
+  }, [sample]);
+  if (!parsed) return null;
+  if (parsed.error) return <p className="muted small">{parsed.error}</p>;
+  const used = new Set([...conds, ...records].filter((c) => c.source === 'json').map((c) => (c.path || '').trim().replace(/\.length$/, '')));
+  const needle = q.trim().toLowerCase();
+  const list = parsed.fields.filter((f) => !needle || f.path.toLowerCase().includes(needle) || fieldSample(f).toLowerCase().includes(needle));
+  const shown = all ? list : list.slice(0, 60);
+  return (
+    <div className="fields">
+      <div className="toolbar">
+        <b className="small">{parsed.fields.length} field trong response</b>
+        <input type="text" className="wide" value={q} placeholder="Tìm field hoặc giá trị…" aria-label="Tìm field" onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <div className="field-list" role="list" aria-label="Field trong response">
+        {shown.map((f) => (
+          <div key={f.path} role="listitem" className={'field' + (used.has(f.path) ? ' used' : '')}>
+            <code className="f-path" title={f.path}>{f.path}</code>
+            <span className={'f-type t-' + f.type}>{f.type}{f.many ? ' · nhiều' : ''}</span>
+            <code className="f-val" title={fieldSample(f)}>{fieldSample(f)}</code>
+            <button type="button" className="btn ghost small" title={'Thêm điều kiện cho ' + f.path} onClick={() => onAddCond(suggestCondition(f))}>+ Điều kiện</button>
+            <button type="button" className="btn ghost small" title={'Ghi giá trị ' + f.path + ' mỗi lần kiểm tra'} onClick={() => onAddRecord(suggestRecord(f))}>+ Ghi lại</button>
+          </div>
+        ))}
+      </div>
+      {list.length > shown.length && <button type="button" className="linkish small" onClick={() => setAll(true)}>Hiện thêm {list.length - shown.length} field</button>}
     </div>
   );
 }

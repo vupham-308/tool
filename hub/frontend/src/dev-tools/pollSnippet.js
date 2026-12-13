@@ -9,7 +9,7 @@ import { mediaBlock, panelBlock, zipBlock } from './pollRuntime.js';
 
 export { parseCurl, parseFetch, parseRequest, shellWords, splitHeaders } from './pollRequest.js';
 export {
-  canQuant, compileConditions, conditionLabel, evaluate, OPS, parseLiteral, parsePath, parseRegex, PICKS, QUANTS, quantOf,
+  canQuant, compileConditions, conditionLabel, evaluate, fieldSample, listFields, OPS, suggestCondition, suggestRecord, parseLiteral, parsePath, parseRegex, PICKS, QUANTS, quantOf,
   readLabel, responseOf, SOURCES,
 } from './pollConditions.js';
 export { parsePicks, pickerScript } from './pollRuntime.js';

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import Copy from './Copy.jsx';
-import { CONFIG_DEFAULTS, normalizeConfig, optsFromConfig, presetConfig, stripSecrets } from './pollConfig.js';
-import { configFromHash, listOps, MediaEditor, PickerPanel, ProfileBar, Row, StepsEditor, withId } from './PollParts.jsx';
+import { activeSteps, CONFIG_DEFAULTS, mainRequest, normalizeConfig, optsFromConfig, presetConfig, stripSecrets } from './pollConfig.js';
+import { configFromHash, FieldPicker, listOps, MediaEditor, PickerPanel, ProfileBar, Row, StepsEditor, withId } from './PollParts.jsx';
 import {
-  buildSnippet, compileConditions, evaluate, matchPattern, MIN_INTERVAL, parseRequest, responseOf, safeName, SAVES, splitHeaders, WEBHOOKS,
+  buildSnippet, compileConditions, evaluate, matchPattern, MIN_INTERVAL, responseOf, safeName, SAVES, splitHeaders, WEBHOOKS,
 } from './pollSnippet.js';
+
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 // The form is saved between visits without secrets: request texts (tokens / cookies) and the webhook URL stay out.
 const STORE = 'dev-tools.poll';
@@ -33,6 +35,8 @@ export default function PollTool() {
   const [init] = useState(initial);
   const [cfg, setCfg] = useState(init.cfg);
   const [reqText, setReqText] = useState('');
+  // Method / payload typed over what was pasted (a bare URL has neither); reset when the request changes
+  const [ov, setOv] = useState({});
   const [webhookUrl, setWebhookUrl] = useState('');
   const [sample, setSample] = useState('');
   const [sampleStatus, setSampleStatus] = useState(200);
@@ -106,13 +110,13 @@ export default function PollTool() {
 
   const parsed = useMemo(() => {
     if (!api || !reqText.trim()) return null;
-    try { return { req: parseRequest(reqText) }; } catch (e) { return { error: e.message }; }
-  }, [api, reqText]);
+    try { return { req: mainRequest(reqText, ov), bare: /^(https?:\/\/|\/)\S*$/i.test(reqText.trim()) }; } catch (e) { return { error: e.message }; }
+  }, [api, reqText, ov]);
 
   const out = useMemo(() => {
     if (api && !parsed?.req) return null;
-    try { return buildSnippet(optsFromConfig(cfg, reqText, webhookUrl)); } catch (e) { return { error: e.message }; }
-  }, [api, parsed, cfg, reqText, webhookUrl]);
+    try { return buildSnippet(optsFromConfig(cfg, reqText, webhookUrl, ov)); } catch (e) { return { error: e.message }; }
+  }, [api, parsed, cfg, reqText, webhookUrl, ov]);
 
   const runTrial = () => {
     try {
@@ -161,18 +165,44 @@ export default function PollTool() {
                   <h2>1. Request</h2><span className="grow" />
                   {reqText && <button type="button" className="btn ghost small" onClick={() => setReqText('')}>Xoá</button>}
                 </div>
-                <textarea className="code token" spellCheck={false} value={reqText} onChange={(e) => setReqText(e.target.value)} aria-label="Request"
+                <textarea className="code token" spellCheck={false} value={reqText} onChange={(e) => { setReqText(e.target.value); setOv({}); }} aria-label="Request"
                   placeholder={'Trong tab Network (F12): chuột phải vào request → Copy → Copy as cURL (bash hoặc cmd) hoặc Copy as fetch, rồi dán vào đây.\nCũng có thể dán một URL (kể cả trang HTML để đọc element).'} />
                 {parsed?.error && <p className="status bad">{parsed.error}</p>}
                 {parsed?.req && (
-                  <p className="muted small poll-req">
-                    <b className={'meth m-' + parsed.req.method.toLowerCase()}>{parsed.req.method}</b> <code>{parsed.req.url}</code>
-                    {' · '}{headerInfo.kept.length} header{parsed.req.body ? ' · có body' : ''}
-                  </p>
+                  <>
+                    <p className="muted small poll-req">
+                      <b className={'meth m-' + parsed.req.method.toLowerCase()}>{parsed.req.method}</b> <code>{parsed.req.url}</code>
+                      {' · '}{headerInfo.kept.length} header{parsed.req.body ? ' · có payload' : ''}
+                    </p>
+                    {parsed.bare && !parsed.req.body && (
+                      <p className="status warn small">Chỉ có URL nên script sẽ gọi <b>GET không payload, không header</b>. Nếu request thật là POST có payload hoặc cần token,
+                        hãy dán <b>Copy as cURL</b> (đủ cả method, header, payload), hoặc điền method và payload ở dưới.</p>
+                    )}
+                    <div className="req-edit">
+                      <label className="opt">Method
+                        <select value={parsed.req.method} onChange={(e) => setOv((o) => ({ ...o, method: e.target.value }))}>
+                          {[...new Set([...METHODS, parsed.req.method])].map((m) => <option key={m} value={m}>{m}</option>)}
+                        </select>
+                      </label>
+                      <textarea className="code token small-ta" spellCheck={false} aria-label="Payload"
+                        value={ov.body ?? parsed.req.body ?? ''} onChange={(e) => setOv((o) => ({ ...o, body: e.target.value }))}
+                        placeholder={'Payload (body), vd. {"cartId": 123}. Lấy ở tab Network → chọn request → Payload → view source.'} />
+                    </div>
+                  </>
                 )}
+                <div className="pane-head">
+                  <h3>Response mẫu</h3>
+                  <span className="muted small">để tool liệt kê field và thử điều kiện</span>
+                  <span className="grow" />
+                  <label className="opt">HTTP <input type="number" min="100" max="599" value={sampleStatus} onChange={(e) => { setSampleStatus(e.target.value); setTrial(null); }} /></label>
+                </div>
+                <textarea className="code token small-ta" spellCheck={false} value={sample} onChange={(e) => { setSample(e.target.value); setTrial(null); }}
+                  aria-label="Response mẫu" placeholder="Tab Network → chọn request → Response (hoặc Preview → chuột phải → Copy object), dán vào đây" />
+                <FieldPicker sample={sample} conds={cfg.conds} records={cfg.records}
+                  onAddCond={(c) => { conds.add(c); setTrial(null); }} onAddRecord={(c) => { records.add(c); setTrial(null); }} />
                 <p className="muted small">Biến dùng trong URL / header / body: <code>{'{{n}}'}</code> lần thứ mấy, <code>{'{{ts}}'}</code>, <code>{'{{now}}'}</code>, <code>{'{{date}}'}</code>, <code>{'{{rand}}'}</code> và biến lấy từ các bước chạy trước.</p>
                 <details className="fixes" open={cfg.steps.length > 0}>
-                  <summary>Request chạy trước (đăng nhập, lấy token, lấy id…) {cfg.steps.length > 0 && `· ${cfg.steps.length} bước`}</summary>
+                  <summary>Request chạy trước (đăng nhập, lấy token, lấy id…) {cfg.steps.length > 0 && `· ${cfg.steps.length} bước`}{cfg.steps.length > activeSteps(cfg).length && ` (${cfg.steps.length - activeSteps(cfg).length} đang bỏ qua vì trống)`}</summary>
                   <StepsEditor steps={cfg.steps} setCfg={setCfg} />
                 </details>
               </>
@@ -210,11 +240,14 @@ export default function PollTool() {
             <details className="fixes trial">
               <summary>Thử với {api ? 'một response mẫu' : 'HTML mẫu của trang'}</summary>
               <div className="trial-body">
-                <textarea className="code token" spellCheck={false} value={sample} onChange={(e) => { setSample(e.target.value); setTrial(null); }}
-                  aria-label="Dữ liệu mẫu" placeholder={api ? 'Dán nội dung response (JSON hoặc HTML) từ tab Network → Response' : 'Dán HTML của phần trang (Inspect → chuột phải → Copy → Copy outerHTML)'} />
+                {api ? (
+                  <p className="muted small">{sample.trim() ? 'Dùng response mẫu ở bước 1.' : 'Dán response mẫu ở bước 1 trước.'}</p>
+                ) : (
+                  <textarea className="code token" spellCheck={false} value={sample} onChange={(e) => { setSample(e.target.value); setTrial(null); }}
+                    aria-label="Dữ liệu mẫu" placeholder="Dán HTML của phần trang (Inspect → chuột phải → Copy → Copy outerHTML)" />
+                )}
                 <div className="toolbar">
-                  {api && <label className="opt">HTTP status <input type="number" min="100" max="599" value={sampleStatus} onChange={(e) => { setSampleStatus(e.target.value); setTrial(null); }} /></label>}
-                  <button type="button" className="btn small" onClick={runTrial} disabled={!cfg.conds.length && !cfg.records.length}>Thử</button>
+                  <button type="button" className="btn small" onClick={runTrial} disabled={(!cfg.conds.length && !cfg.records.length) || !sample.trim()}>Thử</button>
                 </div>
                 {trial?.error && <p className="status bad">{trial.error}</p>}
                 {trial?.results && (

@@ -36,14 +36,33 @@ export function normalizeConfig(c = {}) {
 /** Config without anything secret (request texts may hold tokens / cookies, the webhook URL is a secret). */
 export const stripSecrets = (c) => ({ ...c, steps: (c.steps || []).map((s) => ({ ...s, reqText: '' })) });
 
+/** The main request: what was pasted, with the method / payload typed in the form on top (when given). */
+export function mainRequest(reqText, override = {}) {
+  const r = parseRequest(reqText);
+  const method = (override.method || '').trim().toUpperCase();
+  const out = { ...r, method: method || r.method };
+  if (override.body !== undefined && override.body !== null) out.body = override.body === '' ? null : override.body;
+  if (out.body && !method && !override.method && r.method === 'GET' && override.body) out.method = 'POST';
+  if (out.body && !out.headers.some(([n]) => n.toLowerCase() === 'content-type')) {
+    const t = out.body.trim();
+    out.headers = [...out.headers, ['Content-Type', /^[{[]/.test(t) ? 'application/json' : 'application/x-www-form-urlencoded']];
+  }
+  return out;
+}
+
+/** Steps whose request box is empty (request texts are not saved between visits) are skipped. */
+export const activeSteps = (c) => (c.target === 'page' ? [] : c.steps.filter((s) => (s.reqText || '').trim()));
+
 /** buildSnippet options from the form. Throws with a readable message when a request does not parse. */
-export function optsFromConfig(c, reqText, webhookUrl) {
+export function optsFromConfig(c, reqText, webhookUrl, override) {
   const page = c.target === 'page';
   const parse = (text, label) => { try { return parseRequest(text); } catch (e) { throw new Error(label + ': ' + e.message); } };
+  let request;
+  if (!page) { try { request = mainRequest(reqText, override); } catch (e) { throw new Error('Request chính: ' + e.message); } }
   return {
     target: c.target,
-    request: page ? undefined : parse(reqText, 'Request chính'),
-    steps: page ? [] : c.steps.map((s, i) => ({ name: s.name, each: s.each, request: parse(s.reqText, `Bước ${i + 1}`), extracts: s.extracts })),
+    request,
+    steps: activeSteps(c).map((s) => ({ name: s.name, each: s.each, request: parse(s.reqText, `Bước ${c.steps.indexOf(s) + 1}`), extracts: s.extracts })),
     name: c.name, every: c.every, jitter: c.jitter, timeout: c.timeout, maxRuns: c.maxRuns, mode: c.mode, onMatch: c.onMatch,
     streak: c.streak, cooldown: c.cooldown, hours: { from: c.hoursFrom, to: c.hoursTo }, startAt: c.startAt,
     watchDom: c.watchDom, background: c.background, panel: c.panel, persist: c.persist,

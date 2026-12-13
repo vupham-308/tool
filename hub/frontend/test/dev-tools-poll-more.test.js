@@ -236,3 +236,42 @@ test('Node.js output runs for real against a local server: files, log, state', a
   assert.throws(() => buildSnippet({ output: 'node', target: 'page' }), /Node/);
   assert.throws(() => buildSnippet({ output: 'node', request: API(), conditions: [{ source: 'el', path: '#a', op: 'exists' }] }), /trình duyệt/);
 });
+
+// ---------- fields from a sample response, payload override, empty steps ----------
+import { activeSteps, mainRequest } from '../src/dev-tools/pollConfig.js';
+import { listFields, suggestCondition, suggestRecord } from '../src/dev-tools/pollSnippet.js';
+
+test('fields of a sample response: nested paths, arrays merged under [*], odd keys quoted', () => {
+  const sample = { code: 0, data: { shipments: [{ id: 1, fee: 15000, ok: true }, { id: 2, fee: 22000, ok: false, note: null }], 'tổng tiền': 37000 }, tags: ['a', 'b'] };
+  const f = Object.fromEntries(listFields(sample).map((x) => [x.path, x]));
+  assert.deepEqual(Object.keys(f), ['code', 'data.shipments', 'data.shipments[*].id', 'data.shipments[*].fee', 'data.shipments[*].ok', 'data.shipments[*].note', 'data["tổng tiền"]', 'tags', 'tags[*]']);
+  assert.equal(f['data.shipments'].length, 2);
+  assert.deepEqual(f['data.shipments[*].fee'].samples, [15000, 22000]);
+  assert.equal(f['data.shipments[*].fee'].many, true);
+  assert.equal(f['data.shipments[*].ok'].type, 'boolean');
+  // every suggestion compiles and passes on the sample it came from
+  const r = json(sample);
+  for (const x of Object.values(f)) {
+    const c = suggestCondition(x);
+    const [res] = evaluate(compileConditions([c], [suggestRecord(x)]), [r]);
+    assert.equal(res.results[0].error, '', x.path);
+    // a field that is always null gets "exists": it alerts once it gets a value, so it fails on the sample
+    if (!['changed', 'lt', 'gt'].includes(c.op) && x.type !== 'null') assert.equal(res.results[0].pass, true, x.path + ' ' + JSON.stringify(c));
+  }
+  assert.deepEqual(suggestCondition(f['data.shipments']), { source: 'json', path: 'data.shipments.length', op: 'gt', value: '2' });
+  assert.equal(suggestRecord(f['data["tổng tiền"]']).label, 'tổng tiền');
+});
+
+test('payload / method typed in the form override a pasted URL; empty steps are skipped', () => {
+  const r = mainRequest('https://shop.vn/api/x', { body: '{"cartId":1}' });
+  assert.equal(r.method, 'POST');
+  assert.deepEqual(r.headers, [['Content-Type', 'application/json']]);
+  assert.equal(mainRequest('https://shop.vn/api/x', { method: 'put', body: 'a=1' }).method, 'PUT');
+  assert.equal(mainRequest(`curl https://a.b -d 'x=1'`, { body: '' }).body, null);
+  const c = normalizeConfig({ steps: [{ name: 'trống', reqText: '' }, { name: 'ok', reqText: 'https://a.b/t', extracts: [{ name: 't', source: 'json', path: 't' }] }] });
+  assert.deepEqual(activeSteps(c).map((s) => s.name), ['ok']);
+  const opts = optsFromConfig(c, 'https://a.b/x', '', { method: 'POST', body: '{}' });
+  assert.equal(opts.steps.length, 1);
+  assert.equal(opts.request.method, 'POST');
+  assert.doesNotThrow(() => buildSnippet(opts));
+});

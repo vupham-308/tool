@@ -328,6 +328,60 @@ export function helpersFor(code) {
   return Object.keys(HELPERS).filter((n) => need.has(n)).map((n) => HELPERS[n].src).join('\n  ');
 }
 
+// ---------- fields of a sample response ----------
+
+const keyPath = (base, k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? (base ? base + '.' + k : k) : base + '[' + JSON.stringify(k) + ']');
+const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+
+/**
+ * Every field of a JSON value, for building conditions by clicking: [{ path, type, samples, many, count, length }].
+ * Items of arrays are merged under "[*]" (many: true); objects themselves are not listed, only what they hold.
+ */
+export function listFields(value, { max = 500, depth = 10, perArray = 100 } = {}) {
+  const out = new Map();
+  const visit = (v, path, many, d) => {
+    const type = typeOf(v);
+    if (path) {
+      let f = out.get(path);
+      if (!f) {
+        if (out.size >= max) return;
+        f = { path, type, samples: [], many, count: 0 };
+        out.set(path, f);
+      }
+      f.count++;
+      if (f.type !== type && type !== 'null') f.type = f.type === 'null' ? type : 'mixed';
+      if (type !== 'object' && type !== 'array' && f.samples.length < 3 && !f.samples.some((s) => s === v)) f.samples.push(v);
+      if (type === 'array') f.length = Math.max(f.length || 0, v.length);
+    }
+    if (d >= depth) return;
+    if (Array.isArray(v)) v.slice(0, perArray).forEach((x) => visit(x, path + '[*]', true, d + 1));
+    else if (v && typeof v === 'object') for (const k of Object.keys(v)) visit(v[k], keyPath(path, k), many, d + 1);
+  };
+  visit(value, '', false, 0);
+  return [...out.values()].filter((f) => f.type !== 'object');
+}
+
+const sampleText = (s) => (typeof s === 'string' ? s : JSON.stringify(s));
+
+/** A sensible first condition for a field (the user then adjusts op / value). */
+export function suggestCondition(f) {
+  const s = f.samples[0];
+  const quant = f.many ? { quant: 'any' } : {};
+  if (f.type === 'array') return f.many ? { source: 'json', path: f.path, op: 'exists', ...quant } : { source: 'json', path: f.path + '.length', op: 'gt', value: String(f.length ?? 0) };
+  if (f.type === 'number') return { source: 'json', path: f.path, op: 'lt', value: String(s), ...quant };
+  if (f.type === 'boolean') return { source: 'json', path: f.path, op: 'eq', value: String(s), ...quant };
+  if (f.type === 'string') return s.length <= 120 ? { source: 'json', path: f.path, op: 'eq', value: s, ...quant } : { source: 'json', path: f.path, op: 'changed' };
+  return { source: 'json', path: f.path, op: 'exists', ...quant };
+}
+
+/** A recorded value (log column) for a field. */
+export function suggestRecord(f) {
+  const last = f.path.replace(/\[\*\]/g, '').split(/[.[\]"]+/).filter(Boolean).pop() || f.path;
+  if (f.type === 'array' && !f.many) return { label: last + ' (số mục)', source: 'json', path: f.path + '.length' };
+  return { label: last, source: 'json', path: f.path, ...(f.many ? { quant: 'any' } : {}) };
+}
+export const fieldSample = (f) => (f.type === 'array' ? `[${f.length ?? 0} mục]` : f.samples.map(sampleText).join(' · '));
+
 /** Compiles conditions (and recorded values) exactly as the script does, to try them on a sample response. */
 export function compileConditions(conds, records = [], env = 'api') {
   const list = conditionsSource(conds, env), recs = recordsSource(records, env);
