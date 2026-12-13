@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Copy from './Copy.jsx';
 import { activeSteps, CONFIG_DEFAULTS, mainRequest, normalizeConfig, optsFromConfig, presetConfig, stripSecrets } from './pollConfig.js';
-import { configFromHash, FieldPicker, listOps, MediaEditor, PickerPanel, ProfileBar, Row, StepsEditor, withId } from './PollParts.jsx';
+import { configFromHash, FieldPicker, FieldsContext, useSampleFields, listOps, MediaEditor, PickerPanel, ProfileBar, Row, StepsEditor, withId } from './PollParts.jsx';
 import {
   buildSnippet, compileConditions, evaluate, matchPattern, MIN_INTERVAL, responseOf, safeName, SAVES, splitHeaders, WEBHOOKS,
 } from './pollSnippet.js';
@@ -113,6 +113,9 @@ export default function PollTool() {
     try { return { req: mainRequest(reqText, ov), bare: /^(https?:\/\/|\/)\S*$/i.test(reqText.trim()) }; } catch (e) { return { error: e.message }; }
   }, [api, reqText, ov]);
 
+  // The JSON path boxes drop down these (API mode: the sample is a response, not page HTML)
+  const sampleFields = useSampleFields(api ? sample : '');
+
   const out = useMemo(() => {
     if (api && !parsed?.req) return null;
     try { return buildSnippet(optsFromConfig(cfg, reqText, webhookUrl, ov)); } catch (e) { return { error: e.message }; }
@@ -142,6 +145,7 @@ export default function PollTool() {
   const ctl = `poll["${cleanName}"]`;
 
   return (
+    <FieldsContext.Provider value={sampleFields}>
     <div className="poll">
       <ProfileBar cfg={cfg} reqText={reqText} webhookUrl={webhookUrl} onLoad={onLoad} />
       {note && <p className="status ok poll-note">{note} <button type="button" className="linkish" onClick={() => setNote('')}>Ẩn</button></p>}
@@ -434,5 +438,6 @@ export default function PollTool() {
         </div>
       </div>
     </div>
+    </FieldsContext.Provider>
   );
 }

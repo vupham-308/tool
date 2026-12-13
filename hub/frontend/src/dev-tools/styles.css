@@ -1,6 +1,7 @@
 /* Dev tool: shared colors come from ../shared/toolbox.css, the tool's own color = mint.
    Layout: tab bar (JSON / JWT / keys / HTML / case / poll), then the open tab's panel. */
-:root { --accent: var(--mint); }
+/* Same width as Tiếng Nhật (default --max is 1120px in toolbox.css): the poll tab has a form + script side by side */
+:root { --accent: var(--mint); --max: 1760px; }
 
 .wrap { display: grid; gap: 18px; align-content: start; }
 .wrap > .tb-head { margin-bottom: 4px; }
@@ -368,3 +369,18 @@ pre.code.out.poll-code { border-radius: var(--r-md); }
 /* tracks that never grow past the panel (a long <option> or URL would push it wider on phones) */
 .panel > div.poll, .poll-form, .poll-form > section.pane, .poll-out { grid-template-columns: minmax(0, 1fr); }
 
+
+/* JSON path box with the sample response's fields */
+.path-box { position: relative; display: flex; flex: 2 1 220px; min-width: 0; }
+.path-box input[type=text] { flex: 1; width: auto; min-width: 0; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.path-menu {
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: max(100%, min(560px, 86vw));
+  max-height: 300px; overflow: auto; margin: 0; padding: 4px; list-style: none;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md);
+  box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .45);
+}
+.path-menu li {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr); gap: 8px; align-items: center;
+  padding: 6px 8px; border-radius: var(--r-sm); cursor: pointer;
+}
+.path-menu li[aria-selected="true"] { background: var(--accent-soft); }

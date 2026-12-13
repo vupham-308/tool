@@ -1,6 +1,6 @@
 // Pieces of the "Gọi API lặp" form: condition / value rows, pre-request steps, media options,
 // the element picker, and the profiles / presets / share bar.
-import { useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useId, useMemo, useRef, useState } from 'react';
 import Copy from './Copy.jsx';
 import { decodeShare, encodeShare, normalizeConfig, PRESETS, stripSecrets } from './pollConfig.js';
 import {
@@ -19,6 +19,58 @@ export const listOps = (setCfg, key) => ({
   add: (row = {}) => setCfg((c) => ({ ...c, [key]: [...c[key], withId({ source: 'json', path: '', pick: 'text', op: 'eq', value: '', ...row })] })),
 });
 
+/** Fields of the sample response (listFields), offered by the JSON path inputs of conditions / recorded values. */
+export const FieldsContext = createContext([]);
+
+/** Parsed fields of a sample response; [] when it is empty or not JSON. */
+export function useSampleFields(sample) {
+  return useMemo(() => {
+    const t = (sample || '').trim();
+    if (!t || !/^[{[]/.test(t)) return [];
+    try { return listFields(JSON.parse(t)); } catch { return []; }
+  }, [sample]);
+}
+
+/** A path box that drops down the fields of the sample response: type to filter, arrows + Enter to choose. */
+function PathInput({ value, onChange, onPick, fields, ...rest }) {
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const listId = useId();
+  const needle = (value || '').trim().toLowerCase();
+  const exact = fields.some((f) => f.path.toLowerCase() === needle);
+  const list = (exact ? fields : fields.filter((f) => f.path.toLowerCase().includes(needle))).slice(0, 80);
+  const show = open && list.length > 0;
+  const choose = (f) => { onPick(f); setOpen(false); };
+  const onKey = (e) => {
+    if (!list.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi((h) => (open ? (h + 1) % list.length : 0)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setOpen(true); setHi((h) => (h - 1 + list.length) % list.length); }
+    else if (e.key === 'Enter' && show) { e.preventDefault(); choose(list[Math.min(hi, list.length - 1)]); }
+    else if (e.key === 'Escape' && show) { e.preventDefault(); setOpen(false); }
+  };
+  return (
+    <span className="path-box cond-path">
+      <input type="text" spellCheck={false} autoComplete="off" value={value} {...rest}
+        role="combobox" aria-expanded={show} aria-controls={listId} aria-autocomplete="list"
+        aria-activedescendant={show ? listId + '-' + Math.min(hi, list.length - 1) : undefined}
+        onFocus={() => { setOpen(true); setHi(0); }} onBlur={() => setOpen(false)} onKeyDown={onKey}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); setHi(0); }} />
+      {show && (
+        <ul className="path-menu" role="listbox" id={listId}>
+          {list.map((f, i) => (
+            <li key={f.path} id={listId + '-' + i} role="option" aria-selected={i === Math.min(hi, list.length - 1)}
+              onMouseDown={(e) => { e.preventDefault(); choose(f); }} onMouseEnter={() => setHi(i)}>
+              <code className="f-path">{f.path}</code>
+              <span className={'f-type t-' + f.type}>{f.type}{f.many ? ' · nhiều' : ''}</span>
+              <code className="f-val">{fieldSample(f)}</code>
+            </li>
+          ))}
+        </ul>
+      )}
+    </span>
+  );
+}
+
 /** One condition (withOp), recorded value (withLabel) or step variable (withName). */
 export function Row({ c, n, env, withOp, withLabel, withName, onChange, onRemove }) {
   const set = (patch) => onChange(c.id, patch);
@@ -27,6 +79,17 @@ export function Row({ c, n, env, withOp, withLabel, withName, onChange, onRemove
   const pick = c.pick || 'text';
   const multi = canQuant({ ...c, source: src, pick });
   const quant = quantOf({ ...c, source: src, pick });
+  const sampleFields = useContext(FieldsContext);
+  // Choosing a field: a condition with no value yet takes the suggested op / value, a column with no name the field's name
+  const pickField = (f) => {
+    if (withOp) {
+      const sug = suggestCondition(f);
+      set(c.value || (c.op && !OP_NEEDS_VALUE[c.op]) ? { path: sug.path, quant: sug.quant } : { path: sug.path, op: sug.op, value: sug.value ?? '', quant: sug.quant });
+    } else {
+      const sug = suggestRecord(f);
+      set({ path: sug.path, quant: sug.quant, ...(withLabel && !c.label ? { label: sug.label } : {}) });
+    }
+  };
   return (
     <div className="cond">
       <span className="cond-n">{n}</span>
@@ -39,7 +102,11 @@ export function Row({ c, n, env, withOp, withLabel, withName, onChange, onRemove
         <input type="text" className="cond-expr" spellCheck={false} value={c.expr || ''} placeholder={SRC.js.hint}
           aria-label="Biểu thức JS" onChange={(e) => set({ expr: e.target.value })} />
       )}
-      {(src === 'json' || src === 'header' || src === 'el') && (
+      {src === 'json' && !withName && sampleFields.length > 0 && (
+        <PathInput value={c.path || ''} fields={sampleFields} onPick={pickField} onChange={(path) => set({ path })}
+          placeholder="bấm để chọn field từ response mẫu, hoặc gõ đường dẫn" aria-label="Đường dẫn" />
+      )}
+      {((src === 'json' && (withName || !sampleFields.length)) || src === 'header' || src === 'el') && (
         <input type="text" className="cond-path" spellCheck={false} value={c.path || ''} placeholder={SRC[src].hint}
           aria-label={src === 'el' ? 'CSS selector' : 'Đường dẫn'} onChange={(e) => set({ path: e.target.value })} />
       )}
