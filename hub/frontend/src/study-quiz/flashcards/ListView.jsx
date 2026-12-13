@@ -53,6 +53,16 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
   // "Thêm": a menu (type by hand / import JSON or text). By hand = a draft at the top of the list; it joins the set
   // (at the end) only when "Thêm vào bộ" is pressed, so the page does not jump to the bottom.
   const [addMenu, setAddMenu] = useState(false);
+  const addRef = useRef(null);
+  // The menu closes on a click / tap outside it or Esc (phones have no mouse leaving it)
+  useEffect(() => {
+    if (!addMenu) return undefined;
+    const out = (e) => { if (!addRef.current?.contains(e.target)) setAddMenu(false); };
+    const esc = (e) => { if (e.key === 'Escape') setAddMenu(false); };
+    document.addEventListener('pointerdown', out);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', out); document.removeEventListener('keydown', esc); };
+  }, [addMenu]);
   const [draft, setDraft] = useState(null);
   const [draftErr, setDraftErr] = useState('');
   const [, redrawDraft] = useState(0);
@@ -193,7 +203,7 @@ export default function ListView({ set, ctrl, commit, toast, resetModes, onSetDe
         <label className="sr" htmlFor="listSearch">Tìm câu</label>
         <input type="text" id="listSearch" placeholder={'Tìm trong ' + set.cards.length + ' câu…'} value={filter} onChange={(e) => { setFilter(e.target.value); setShown(PAGE); }} />
         {editable && (
-          <div className="actions add-wrap">
+          <div className="actions add-wrap" ref={addRef}>
             <button className="btn primary" type="button" aria-expanded={addMenu} onClick={() => setAddMenu(!addMenu)}>
               {kind === 'QUIZ' ? 'Thêm câu hỏi' : 'Thêm thẻ'} ▾
             </button>

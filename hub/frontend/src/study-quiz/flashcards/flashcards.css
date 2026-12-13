@@ -680,3 +680,7 @@ tb-topbar{position:sticky;top:0;z-index:40;background:var(--bg)}
 .lib-pct .score-right{color:var(--good);font-weight:600}
 .lib-pct .score-wrong{color:var(--bad);font-weight:600}
 .lib-pct .score-total{color:var(--muted)}
+/* "Thêm câu hỏi ▾": the menu opens under the button (the wrapper is its positioning box) */
+.add-wrap{position:relative}
+.lib-menu.add-menu{min-width:300px;max-width:min(360px,calc(100vw - 32px));max-height:none}
+.add-menu .menu-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}

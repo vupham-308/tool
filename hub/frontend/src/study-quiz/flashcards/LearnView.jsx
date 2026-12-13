@@ -243,6 +243,15 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   };
   const advance = () => setL((s) => (s.queue.length ? stepOn(s) : s));
   /** → / "Câu sau": answered = go on (Enter too); not answered = skip it for now (it comes back at the end). */
+  /**
+   * Answer the question on screen again: shown unanswered (options shuffled again if that is on). The answer given
+   * stays until the new one replaces it; a retry of it waiting later in the queue is dropped (it is asked now).
+   */
+  const redo = () => setL((s) => {
+    if (!s.queue.length || !s.answered) return s;
+    const key = s.queue[0];
+    return withOpts({ ...s, queue: [key, ...s.queue.slice(1).filter((k) => k !== key)] });
+  });
   const goNext = () => setL((s) => {
     if (!s.queue.length) return s;
     if (s.answered) return stepOn(s);
@@ -312,6 +321,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
       if (/^[1-9]$/.test(e.key)) choose(+e.key - 1);
       else if (/^[a-e]$/i.test(e.key)) choose(e.key.toLowerCase().charCodeAt(0) - 97);
       else if ((e.key === 'f' || e.key === 'F') && onFlag && L.queue.length) { const c = byKey(L.queue[0]); if (c) onFlag(c); }
+      else if ((e.key === 'r' || e.key === 'R') && L.answered) redo();
       else if (e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
       else if (e.key === 'Enter' && !e.target.closest('button')) {
@@ -530,6 +540,11 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
               </button>
             )}
             <CopyQuestionBtn prompt={prompt} opts={L.opts} index={set.cards.indexOf(c) + 1} toast={toast} />
+            <button className="icon-btn" type="button" onClick={redo} disabled={!L.answered}
+              aria-label={'Làm lại câu ' + (set.cards.indexOf(c) + 1)}
+              title={L.answered ? 'Làm lại câu này (phím R)' : 'Trả lời xong thì bấm để làm lại câu này'}>
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v4.5h4.5" /></svg>
+            </button>
             <FlagBtn card={c} onFlag={onFlag} />
             {L.order.includes(c.key) && <span className="mono">Câu {L.order.indexOf(c.key) + 1}</span>}
           </span>
