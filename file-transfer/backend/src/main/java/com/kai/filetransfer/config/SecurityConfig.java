@@ -62,6 +62,7 @@ public class SecurityConfig {
                         // "My file": files and text notes, every signed-in account (plain USER: 100 MB quota)
                         .requestMatchers("/api/files", "/api/files/**").authenticated()
                         .requestMatchers("/api/notes", "/api/notes/**").authenticated()
+                        .requestMatchers("/api/my-notes", "/api/my-notes/**").hasAnyRole("VERIFIED_USER", "ADMIN")
                         // Background jobs of Edit file, results saved to "My file"
                         .requestMatchers("/api/jobs", "/api/jobs/**").hasAnyRole("VERIFIED_USER", "ADMIN")
                         .anyRequest().permitAll())

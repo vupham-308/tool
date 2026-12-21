@@ -121,8 +121,14 @@ public class StoredFile implements Persistable<UUID> {
         return isNew;
     }
 
+    /** Zero retention is reserved for Console storage. expiresAt stays populated for the existing NOT NULL
+     * schema, but only enforces a deadline while uploading; ready permanent files have no effective expiry. */
+    public boolean isPermanent() {
+        return status == Status.READY && kind == Kind.KEEP && Long.valueOf(0).equals(retentionMinutes);
+    }
+
     public boolean isAvailable(Instant now) {
-        return status == Status.READY && expiresAt.isAfter(now);
+        return status == Status.READY && (isPermanent() || expiresAt.isAfter(now));
     }
 
     public void ready(Instant expiresAt) {

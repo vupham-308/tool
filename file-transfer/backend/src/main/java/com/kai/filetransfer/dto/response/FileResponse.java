@@ -10,7 +10,7 @@ public record FileResponse(UUID id, String name, long size, String type, StoredF
                       int downloadCount, String ownerEmail, UUID batch) {
     public static FileResponse of(StoredFile f) {
         return new FileResponse(f.getId(), f.getFileName(), f.getSizeBytes(), f.getContentType(), f.getKind(),
-                f.getStatus(), f.getCreatedAt(), f.getExpiresAt(), f.getRetentionMinutes(), f.getShareToken(),
+                f.getStatus(), f.getCreatedAt(), f.isPermanent() ? null : f.getExpiresAt(), f.getRetentionMinutes(), f.getShareToken(),
                 f.getDownloadCount(), f.getOwnerEmail(), f.getBatchId());
     }
 }

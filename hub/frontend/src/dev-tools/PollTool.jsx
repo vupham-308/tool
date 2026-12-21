@@ -177,6 +177,24 @@ export default function PollTool() {
   const sampleApi = useRef(null);
   const deferredSample = useDeferredValue(sample);
   const sampleLines = useMemo(() => fieldLines(deferredSample), [deferredSample]);
+  // The field under the caret in the JSON / clicked in the list: highlighted on both sides
+  const [activeField, setActiveField] = useState('');
+  // Objects are not in the list (only what they hold): a path with "path." / 'path["' children is skipped
+  const byLine = useMemo(() => {
+    const all = [...sampleLines.keys()];
+    const parent = new Set();
+    for (const p of all) {
+      const cut = Math.max(p.lastIndexOf('.'), p.lastIndexOf('["'));
+      if (cut > 0) parent.add(p.slice(0, cut));
+    }
+    return all.filter((p) => !parent.has(p)).map((path) => ({ path, line: sampleLines.get(path) })).sort((a, b) => a.line - b.line);
+  }, [sampleLines]);
+  const fieldAt = (n) => {
+    let hit = '';
+    for (const f of byLine) { if (f.line > n) break; hit = f.path; }
+    return hit;
+  };
+  const activeLine = activeField ? sampleLines.get(activeField) ?? -1 : -1;
 
   // The JSON path boxes drop down these (API mode: the sample is a response, not page HTML)
   const sampleFields = useSampleFields(api ? sample : '');
@@ -301,10 +319,11 @@ export default function PollTool() {
                 </div>
                 <div className={'sample-pair' + (side ? ' side' : '')}>
                   <SampleEditor value={sample} onChange={(v) => { setSample(v); setTrial(null); }} label="Response mẫu"
-                    onView={side ? setView : undefined} apiRef={sampleApi}
+                    onView={side ? setView : undefined} apiRef={sampleApi} markLine={activeLine}
+                    onCaret={(n) => setActiveField(fieldAt(n))}
                     placeholder="Tab Network → chọn request → Response (hoặc Preview → chuột phải → Copy object), dán vào đây" />
                   <FieldPicker sample={sample} conds={cfg.conds} records={cfg.records} side={side} view={view} lines={sampleLines}
-                    onGoto={(n) => sampleApi.current?.gotoLine(n)}
+                    onGoto={(n) => sampleApi.current?.gotoLine(n)} active={activeField} onActive={setActiveField}
                     onAddCond={(c) => { conds.add(c); setTrial(null); }} onAddRecord={(c) => { records.add(c); setTrial(null); }} />
                 </div>
                 <p className="muted small">Biến dùng trong URL / header / body: <code>{'{{n}}'}</code> lần thứ mấy, <code>{'{{ts}}'}</code>, <code>{'{{now}}'}</code>, <code>{'{{date}}'}</code>, <code>{'{{rand}}'}</code> và biến lấy từ các bước chạy trước.</p>

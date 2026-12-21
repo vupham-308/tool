@@ -9,6 +9,7 @@ import TextPanel from './components/TextPanel.jsx';
 import DeviceList from './components/DeviceList.jsx';
 import TransferList from './components/TransferList.jsx';
 import MyFiles from './components/MyFiles.jsx';
+import MyNotes from './components/MyNotes.jsx';
 import { parseHash, Session } from './transfer/session.js';
 
 /** Opened from a link / QR (#t=token.key) or a code link (#123456): joins the session automatically. */
@@ -86,7 +87,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
   // Page tab: send between two devices, or "My file" (kept on the account, seen by every device signed in to it)
-  const [tab, setTabState] = useState(() => { try { return localStorage.getItem('ft-tab') === 'my' ? 'my' : 'send'; } catch { return 'send'; } });
+  const [tab, setTabState] = useState(() => { try { const saved = localStorage.getItem('ft-tab'); return ['my', 'notes'].includes(saved) ? saved : 'send'; } catch { return 'send'; } });
   const setTab = (t) => { setTabState(t); try { localStorage.setItem('ft-tab', t); } catch { /* ignore */ } };
 
   // Keep the link / code in the joiner's address bar: reloading reconnects. The creator's is cleared.
@@ -151,6 +152,7 @@ export default function App() {
             Gửi giữa hai máy{connected ? ' ·' : ''}{connected && <i className="dot" aria-hidden="true" />}
           </button>
           <button type="button" role="tab" aria-selected={tab === 'my'} onClick={() => setTab('my')}>My file</button>
+          <button type="button" role="tab" aria-selected={tab === 'notes'} onClick={() => setTab('notes')}>My Note</button>
         </nav>
       )}
 
@@ -158,7 +160,7 @@ export default function App() {
         <p className="muted">Đang tải…</p>
       ) : fileToken ? (
         <DownloadView token={fileToken} />
-      ) : tab === 'my' ? (
+      ) : tab === 'notes' ? null : tab === 'my' ? (
         <MyFiles session={session} config={config} />
       ) : connected ? (
         <>
@@ -192,7 +194,11 @@ export default function App() {
         </>
       )}
 
-      {!fileToken && <footer>
+      {session && !fileToken && <div hidden={tab !== 'notes'}>
+        <MyNotes session={session} active={tab === 'notes'} />
+      </div>}
+
+      {!fileToken && tab === 'send' && <footer>
         Cần đăng nhập. Tối đa {Math.round(session ? session.limits.maxSend / 1048576 : 100)} MB mỗi lượt
         (tài khoản đã xác minh: {Math.round((config?.verifiedMaxTransfer || 2 * 1024 ** 3) / 1048576)} MB).
         Giữ trang này mở trên cả hai máy cho đến khi chuyển xong.

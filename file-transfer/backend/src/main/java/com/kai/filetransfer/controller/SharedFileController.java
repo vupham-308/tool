@@ -28,7 +28,7 @@ public class SharedFileController {
     @GetMapping("/{token}")
     public SharedFileResponse info(@PathVariable String token) {
         StoredFile f = files.shared(token);
-        return new SharedFileResponse(f.getFileName(), f.getSizeBytes(), f.getContentType(), f.getExpiresAt(),
+        return new SharedFileResponse(f.getFileName(), f.getSizeBytes(), f.getContentType(), f.isPermanent() ? null : f.getExpiresAt(),
                 f.getKind() == StoredFile.Kind.TEMP);
     }
 

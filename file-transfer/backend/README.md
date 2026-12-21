@@ -118,7 +118,16 @@ Máy chủ kiểm tra `auth` bằng khoá công khai của user-service; token h
 3. **Job quét database** (`FileService.sweep`, `NoteService.sweep`, mỗi `EXPIRY_SWEEP_INTERVAL`: 10 phút khi có Redis,
    1 phút khi không): dọn những gì sự kiện Redis bỏ lỡ (service đang tắt / deploy, Redis khởi động lại), huỷ upload bỏ dở.
    R2 lỗi thì lần sau thử lại.
-4. **Lifecycle của bucket** (lưới an toàn): xoá mọi object sau 91 ngày (xem phần cài đặt R2).
+
+4. **Lifecycle của bucket** (lưới an toàn): xoá object dưới `files/` sau 91 ngày (xem phần cài đặt R2).
+
+My Console: file `hdn-console__(code|poll)__*.txt` chỉ VERIFIED_USER / ADMIN được tải lên, lưu không thời hạn
+và vẫn tính vào hạn mức tài khoản. Backend đặt `retentionMinutes=0` (giá trị nội bộ), trả `expiresAt=null` sau khi
+hoàn tất. Khi còn UPLOADING vẫn áp deadline 1 giờ. File mới nằm ở `console/`, ngoài quy tắc lifecycle `files/`.
+Mở My Console sẽ chuyển các lệnh cũ còn đọc được sang kho vĩnh viễn; giữ nguyên nội dung, chỉ xoá bản cũ sau khi
+bản mới lưu thành công. Link chia sẻ đổi khi chuyển. File đã hết hạn/đã bị xoá không thể tự khôi phục.
+Triển khai backend và frontend cùng nhau; bảo đảm bucket không có lifecycle xoá toàn bucket hoặc tiền tố `console/`.
+
 
 | API (cần access token VERIFIED_USER/ADMIN) | Mô tả |
 |---|---|
@@ -139,6 +148,24 @@ file: tối đa 20.000 ký tự mỗi text, 200 text còn hạn mỗi tài kho�
 | `POST /api/notes {text, retentionMinutes}` | Lưu text |
 | `PATCH /api/notes/{id} {retentionMinutes}` | Gia hạn kể từ bây giờ |
 | `DELETE /api/notes/{id}` | Xoá (chỉ text của mình) |
+
+**My Note** là tab sổ ghi chú riêng cho **VERIFIED_USER / ADMIN**. Lưu tên và nội dung trong bảng PostgreSQL
+`personal_notes`, **không thời hạn**, không cần bật R2. Hibernate tạo bảng mới khi chạy với `ddl-auto=update`.
+Mỗi tài khoản tối đa 200 ghi chú, tên tối đa 200 ký tự và nội dung tối đa 100.000 ký tự mỗi ghi chú.
+Giao diện tự lưu sau 5 giây ngừng gõ ở tên/nội dung; Ctrl+S (hoặc ⌘S) và nút Save lưu ngay. Chuyển sang tab
+My file/Gửi giữa hai máy vẫn tiếp tục autosave. Bản nháp chưa lưu được giữ trong sessionStorage theo tài khoản
+để phục hồi khi tải lại tab; lỗi lưu có nút thử lại. Danh sách hỗ trợ tìm theo tên và phần đầu nội dung.
+
+| API My Note (access token VERIFIED_USER/ADMIN, chỉ ghi chú của mình) | Mô tả |
+|---|---|
+| `GET /api/my-notes` | Danh sách tên, preview, version, updatedAt, mới cập nhật trước |
+| `GET /api/my-notes/{id}` | Toàn bộ tên và nội dung ghi chú |
+| `PUT /api/my-notes/{id} {title, content, version}` | Tạo với UUID do client cấp và `version: null`; sửa với version đã đọc |
+| `DELETE /api/my-notes/{id}?version=...` | Xoá đúng version đã đọc |
+
+`@Version` ngăn hai tab/máy ghi đè bản mới của nhau: API trả 409 khi version cũ, giao diện giữ bản đang soạn và
+cho chọn tải bản trên tài khoản hoặc lưu thành bản mới. Retry cùng UUID và cùng nội dung không tạo ghi chú trùng.
+Update một ghi chú đã bị xoá trả 404. Triển khai backend file-transfer cùng frontend để bật tab này.
 
 | API quản trị (chỉ ADMIN, chặn ở service và ở gateway) | Mô tả |
 |---|---|

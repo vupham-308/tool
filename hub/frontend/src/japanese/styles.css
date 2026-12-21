@@ -211,8 +211,8 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .sp { flex: none; font-family: var(--font); font-size: 11px; font-weight: 700; width: 20px; height: 20px; display: inline-grid; place-items: center; border-radius: 99px; transform: translateY(-1px); }
 .sp-A { background: var(--sky); color: var(--ink); }
 .sp-B { background: var(--amber); color: var(--ink); }
-.mode-hide .jt { filter: blur(6px); user-select: none; opacity: .6; }
-.mode-hide .line.title .jt { filter: none; opacity: 1; }
+/* Keep line positions and playback highlighting while hiding every script line. */
+.mode-hide .jt { visibility: hidden; user-select: none; }
 .line.guess .jt { text-decoration: underline dotted var(--warn); }
 
 /* ---------- typed answers, passages, legends ---------- */

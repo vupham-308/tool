@@ -15,7 +15,7 @@ public record AdminFileResponse(UUID id, String name, long size, String type, St
 
     public static AdminFileResponse of(StoredFile f) {
         return new AdminFileResponse(f.getId(), f.getFileName(), f.getSizeBytes(), f.getContentType(), f.getKind(),
-                f.getStatus(), f.getCreatedAt(), f.getExpiresAt(), f.getRetentionMinutes(), f.getDownloadCount(),
+                f.getStatus(), f.getCreatedAt(), f.isPermanent() ? null : f.getExpiresAt(), f.getRetentionMinutes(), f.getDownloadCount(),
                 f.getOwnerId(), f.getOwnerEmail());
     }
 }

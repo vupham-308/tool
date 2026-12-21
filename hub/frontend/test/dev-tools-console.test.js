@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { access, fileName, fromFileName, parseText, toText } from '../src/dev-tools/consoleStore.js';
+import { access, fileName, fromFileName, parseText, toText, upgradeLegacyItems } from '../src/dev-tools/consoleStore.js';
 
 test('My console: who may save (verified accounts only)', () => {
   assert.equal(access(null), 'out');
@@ -36,4 +36,48 @@ test('My console: .txt content round trip, poll config kept even with */ inside'
   assert.deepEqual(parseText('alert(1)\n'), { name: '', kind: 'code', match: '', desc: '', saved: '', code: 'alert(1)', poll: null });
   // the saved script still runs as is: the header and the closing comment are comments
   assert.doesNotThrow(() => new Function(toText({ name: 'a', code: 'let x = 1;', poll: { config: {} } })));
+});
+
+
+test('My console: migration preserves exact bytes and deletes old file only after permanent upload', async (t) => {
+  const { Cloud } = await import('../src/file-transfer/cloud.js');
+  const text = '// @hdn-console 1\r\n// @name Test\r\nconsole.log(1);\r\n';
+  const actions = [];
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (opts?.method === 'DELETE') {
+      actions.push('delete');
+      assert.equal(url, '/file-transfer/api/files/old');
+      return new Response(null, { status: 204 });
+    }
+    actions.push('read');
+    return new Response(text);
+  });
+  t.mock.method(Cloud.prototype, 'upload', async (file, opts) => {
+    actions.push('upload');
+    assert.equal(await file.text(), text);
+    assert.equal(file.name, 'hdn-console__code__Test.txt');
+    assert.deepEqual(opts, { kind: 'KEEP' });
+    return { id: 'new', expiresAt: null };
+  });
+  assert.equal(await upgradeLegacyItems([{ id: 'old', token: 'token', name: 'Test', kind: 'code', expiresAt: '2026-12-30' }]), true);
+  assert.deepEqual(actions, ['read', 'upload', 'delete']);
+  actions.length = 0;
+  assert.equal(await upgradeLegacyItems([{ id: 'new', expiresAt: null }]), false);
+  assert.deepEqual(actions, []);
+});
+
+test('My console: failed migration preserves original file and can be retried', async (t) => {
+  const { Cloud } = await import('../src/file-transfer/cloud.js');
+  const original = [{ id: 'old', token: 'token', name: 'Test', kind: 'code', expiresAt: '2026-12-30' }];
+  const deleted = [];
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (opts?.method === 'DELETE') deleted.push(url);
+    return new Response('console.log(1)');
+  });
+  const upload = t.mock.method(Cloud.prototype, 'upload', async () => { throw new Error('quota'); });
+  await assert.rejects(upgradeLegacyItems(original), /quota/);
+  assert.deepEqual(deleted, []);
+  upload.mock.mockImplementation(async () => ({ expiresAt: '2026-12-30' }));
+  await assert.rejects(upgradeLegacyItems(original), /chưa hỗ trợ/);
+  assert.deepEqual(deleted, []);
 });

@@ -421,11 +421,11 @@ function MyFilesBody({ auth, cloud, verified, config }) {
                   </a>
                 )}
                 {ready && <CopyIconButton text={shareLink(it.f.shareToken)} label="Chép link" icon="link" />}
-                <button type="button" className={'btn icon ghost' + (extending?.key === it.key ? ' on' : '')}
+                {exp && <button type="button" className={'btn icon ghost' + (extending?.key === it.key ? ' on' : '')}
                   title="Gia hạn" aria-label="Gia hạn" aria-expanded={extending?.key === it.key}
                   onClick={() => setExtending(extending?.key === it.key ? null : { key: it.key, minutes: minutes || DEFAULT })}>
                   <Icon name="clock" />
-                </button>
+                </button>}
                 <button type="button" className="btn icon ghost danger" title="Xoá" aria-label="Xoá"
                   onClick={() => act(() => (it.kind === 'text' ? notesApi.remove(it.n.id) : cloud.remove(it.f.id)))}>
                   <Icon name="trash" />
@@ -733,7 +733,7 @@ function Countdown({ iso }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  if (!iso) return null;
+  if (!iso) return <span className="my-exp">không thời hạn</span>;
   const end = new Date(iso).getTime();
   const left = Math.max(0, Math.floor((end - now) / 1000));
   const pad = (n) => String(n).padStart(2, '0');

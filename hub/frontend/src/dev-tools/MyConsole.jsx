@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Copy from './Copy.jsx';
 import {
-  access, fileName, keepAlive, KINDS, listItems, openInPoll, readItem, removeItem, SAVED, saveItem, toText,
+  access, fileName, upgradeLegacyItems, KINDS, listItems, openInPoll, readItem, removeItem, SAVED, saveItem, toText,
 } from './consoleStore.js';
 
 // "My console": console commands kept on the account (each one a .txt file in "File của tôi", R2 of file-transfer).
@@ -48,7 +48,19 @@ export default function MyConsole() {
     try {
       const list = await listItems();
       setItems(list);
-      keepAlive(list).catch(() => {});
+      try {
+        if (await upgradeLegacyItems(list)) {
+          const updated = await listItems();
+          setItems(updated);
+          return updated;
+        }
+      } catch (e) {
+        setError('Chưa chuyển được lệnh cũ sang lưu không thời hạn: ' + e.message);
+        // Keep showing the original files, which remain readable and can be retried on the next open.
+        const updated = await listItems();
+        setItems(updated);
+        return updated;
+      }
       return list;
     } catch (e) {
       setError(e.message);
@@ -157,7 +169,7 @@ export default function MyConsole() {
             {!shown.length && <li className="muted small">Không có lệnh khớp "{q}".</li>}
           </ul>
         )}
-        <p className="muted small">Mỗi lệnh là một file <code>.txt</code> trong File của tôi (Chuyển file), tự gia hạn mỗi khi bạn mở tab này.</p>
+        <p className="muted small">Mỗi lệnh là một file <code>.txt</code> trong File của tôi (Chuyển file), lưu không thời hạn cho tài khoản đã xác minh.</p>
       </aside>
 
       <section className="mycon-edit" aria-label="Soạn lệnh">

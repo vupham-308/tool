@@ -55,6 +55,11 @@ public class ApiExceptionHandler {
         return body(HttpStatus.CONFLICT, "Duplicate data.");
     }
 
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> stale(org.springframework.orm.ObjectOptimisticLockingFailureException e) {
+        return body(HttpStatus.CONFLICT, "Ghi chú đã thay đổi ở tab hoặc máy khác. Tải bản mới hoặc lưu thành bản sao.");
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<Map<String, Object>> notFound(NoResourceFoundException e) {
         return body(HttpStatus.NOT_FOUND, "Not found.");

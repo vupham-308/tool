@@ -44,7 +44,8 @@ import com.kai.filetransfer.util.UuidV8;
  *
  * The stored_files table is the source of truth; {@link #sweep()} runs every minute and deletes expired files on R2.
  * Download links check the expiry at call time, so an expired file cannot be downloaded even before it is deleted.
- * The bucket lifecycle rule (delete after 91 days) is the last safety net.
+ * Console KEEP files use internal zero retention and the console/ prefix: no automatic expiry.
+ * The bucket lifecycle rule (delete files/ after 91 days) is the last safety net for ordinary files.
  */
 @Service
 @Transactional
@@ -162,14 +163,21 @@ public class FileService {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "A send between two devices is limited to " + human(transferMax) + ".");
         }
         String fileName = cleanName(name);
-        if (kind == StoredFile.Kind.KEEP) checkRetention(retentionMinutes);
+        boolean console = isConsoleName(fileName);
+        if (console && !c.verified()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "My Console requires a verified account.");
+        }
+        if (console && kind != StoredFile.Kind.KEEP) throw bad("My Console files must be kept files.");
+        // Zero is reserved internally for permanent Console files; ordinary uploads still need 1..max minutes.
+        if (console) retentionMinutes = 0L;
+        else if (kind == StoredFile.Kind.KEEP) checkRetention(retentionMinutes);
         checkQuota(c, size);
         long partSize = partSizeFor(size, cfg.partSize().toBytes());
         int partCount = (int) Math.max(1, (size + partSize - 1) / partSize);
 
         Instant now = clock.instant();
         UUID id = UuidV8.next();
-        String key = "files/" + MONTH.format(now) + "/" + id;
+        String key = (console ? "console/" : "files/") + MONTH.format(now) + "/" + id;
         String type = cleanType(contentType);
         String uploadId = r2.createMultipartUpload(key, type);
         StoredFile f = new StoredFile(id, c.id(), c.email(), key, fileName, type, size, kind,
@@ -225,7 +233,8 @@ public class FileService {
         f.ready(f.getKind() == StoredFile.Kind.TEMP
                 ? now.plus(cfg.tempTtl())
                 : now.plus(Duration.ofMinutes(f.getRetentionMinutes())));
-        expiry().schedule(ExpiryScheduler.Kind.FILE, f.getId(), f.getExpiresAt());
+        if (f.isPermanent()) expiry().cancel(ExpiryScheduler.Kind.FILE, f.getId());
+        else expiry().schedule(ExpiryScheduler.Kind.FILE, f.getId(), f.getExpiresAt());
         return f;
     }
 
@@ -290,6 +299,7 @@ public class FileService {
     public StoredFile extend(Caller c, UUID id, Long retentionMinutes) {
         StoredFile f = owned(c, id);
         if (!f.isAvailable(clock.instant())) throw new ApiException(HttpStatus.GONE, "The file has expired or has not finished uploading.");
+        if (f.isPermanent()) return f;
         checkRetention(retentionMinutes);
         f.keep(retentionMinutes, clock.instant().plus(Duration.ofMinutes(retentionMinutes)));
         expiry().schedule(ExpiryScheduler.Kind.FILE, f.getId(), f.getExpiresAt());
@@ -308,6 +318,8 @@ public class FileService {
 
     private void remove(StoredFile f) {
         if (f.getStatus() == StoredFile.Status.DELETED) return;
+        // A failed explicit delete must remain eligible for the sweep retry.
+        if (f.isPermanent()) f.keep(1, clock.instant());
         f.setExpiresAt(clock.instant());
         expiry().cancel(ExpiryScheduler.Kind.FILE, f.getId());
         purge(f);
@@ -371,6 +383,7 @@ public class FileService {
     public void expireOne(UUID id) {
         StoredFile f = repo.findById(id).orElse(null);
         if (f == null || f.getStatus() == StoredFile.Status.DELETED) return;
+        if (f.isPermanent()) return;
         Instant now = clock.instant();
         if (f.getExpiresAt().isAfter(now.plusSeconds(1))) {
             expiry().schedule(ExpiryScheduler.Kind.FILE, id, f.getExpiresAt());
@@ -423,7 +436,14 @@ public class FileService {
         if (f == null || !f.getOwnerId().equals(c.id())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "File not found.");
         }
+        if (isConsoleName(f.getFileName()) && !c.verified()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "My Console requires a verified account.");
+        }
         return f;
+    }
+
+    static boolean isConsoleName(String name) {
+        return name != null && name.matches("hdn-console__(code|poll)__.*\\.txt");
     }
 
     /** 413 when size more bytes would go over the caller's quota (no limit for ADMIN). */

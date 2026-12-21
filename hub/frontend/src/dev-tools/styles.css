@@ -457,3 +457,15 @@ textarea.code.mycon-code { min-height: 420px; font-variant-ligatures: none; }
 .keep-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .keep-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
 .keep-form p { flex-basis: 100%; margin: 0; }
+
+/* field under the caret / clicked: marked in the JSON and in the list */
+.sample-ed .ed { --ed-lh: 20.8px; }
+.ed-mark {
+  position: absolute; left: 0; right: 0; height: var(--ed-lh); pointer-events: none; will-change: transform;
+  background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent);
+}
+.field { cursor: pointer; }
+.field.active, .field.active:hover, .field.active.in-view {
+  background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 4px 0 0 var(--accent);
+}
+.field.active .f-path { color: var(--text); font-weight: 700; }

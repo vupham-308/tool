@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { degrees, PDFDocument } from 'pdf-lib';
 import Icon from './Icon.jsx';
 import { openPdf, PageImage, PageViewer, readError } from './PagePreview.jsx';
 import { toPageRect } from './pdfOps.js';
 import { ACCEPT } from './tools.js';
+import { parsePageSelection } from './pageSelection.js';
 
 // "Sửa PDF": everything happens in the browser (pdf.js draws the pages, pdf-lib writes the new file),
 // the file is never sent to the server. Pages: [{ key, src, n, rot, del, crop }], src = id of an opened file,
@@ -153,6 +154,9 @@ export default function EditPdf({ tool, onDone }) {
   const [cols, setCols] = useState(5);
   const grid = useRef(null);
   const [sel, setSel] = useState(() => new Set()); // keys of ticked pages
+  const [pageInput, setPageInput] = useState('');
+  const [pageError, setPageError] = useState('');
+  const pageInputId = useId();
   const srcRef = useRef(srcs);
   srcRef.current = srcs;
 
@@ -188,6 +192,8 @@ export default function EditPdf({ tool, onDone }) {
     setSrcs({});
     setPages([]);
     setSel(new Set());
+    setPageInput('');
+    setPageError('');
     setMsg('');
   };
 
@@ -201,6 +207,16 @@ export default function EditPdf({ tool, onDone }) {
   const picked = visible.filter((p) => sel.has(p.key));
   const allPicked = visible.length > 0 && picked.length === visible.length;
   const pickAll = () => setSel(allPicked ? new Set() : new Set(visible.map((p) => p.key)));
+  const pickPages = (e) => {
+    e.preventDefault();
+    try {
+      const nums = parsePageSelection(pageInput, visible.length);
+      setSel(new Set(nums.map((n) => visible[n - 1].key)));
+      setPageError('');
+    } catch (error) {
+      setPageError(error.message);
+    }
+  };
   const rotatePicked = () => setPages((ps) => ps.map((p) => (sel.has(p.key) && !p.del ? turn(p) : p)));
   // Page numbers (as shown) of the ticked pages, e.g. "1–3, 7"
   const pickedNos = visible.map((p, i) => (sel.has(p.key) ? i + 1 : 0)).filter(Boolean);
@@ -436,6 +452,20 @@ export default function EditPdf({ tool, onDone }) {
           <Icon name="crop" size={15} /> Cắt lề{picked.length ? ` ${picked.length} trang` : ''}
         </button>
       </div>
+
+      {visible.length > 0 && (
+        <form className="pe-quick" onSubmit={pickPages}>
+          <label htmlFor={pageInputId}>Chọn nhanh trang</label>
+          <input id={pageInputId} type="text" value={pageInput} placeholder="VD: 7,8 hoặc 7-10"
+            disabled={busy} autoComplete="off" spellCheck={false}
+            aria-invalid={!!pageError} aria-describedby={`${pageInputId}-help`}
+            onChange={(e) => { setPageInput(e.target.value); setPageError(''); }} />
+          <button type="submit" className="btn ghost small" disabled={busy || !pageInput.trim()}>Chọn trang</button>
+          <small id={`${pageInputId}-help`} className={pageError ? 'pe-quick-error' : ''} role={pageError ? 'alert' : undefined}>
+            {pageError || `Nhập số trang từ 1 đến ${visible.length}, theo thứ tự đang hiển thị. Có thể kết hợp: 1,3,7-10. Lựa chọn mới thay thế lựa chọn hiện tại.`}
+          </small>
+        </form>
+      )}
 
       {picked.length > 0 && (
         <div className="pe-sel">

@@ -18,6 +18,7 @@ export function zipName(d = new Date()) {
 
 /** Remaining time in Vietnamese: "còn 4 phút", "còn 2 giờ 5 phút", "còn 6 ngày" */
 export function fmtRemaining(iso, now = Date.now()) {
+  if (iso == null) return 'không thời hạn';
   const ms = new Date(iso).getTime() - now;
   if (!Number.isFinite(ms)) return '';
   if (ms <= 0) return 'đã hết hạn';
@@ -29,6 +30,7 @@ export function fmtRemaining(iso, now = Date.now()) {
 }
 
 export function fmtDateTime(iso) {
+  if (iso == null) return 'không thời hạn';
   const d = new Date(iso);
   return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 }

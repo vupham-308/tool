@@ -36,6 +36,7 @@ public interface StoredFileRepository extends JpaRepository<StoredFile, UUID> {
     List<Object[]> topOwners(@Param("deleted") StoredFile.Status deleted, Pageable limit);
 
     /** Files not yet deleted that are past their expiry, oldest first. */
-    @Query("select f from StoredFile f where f.status <> :deleted and f.expiresAt < :now order by f.expiresAt")
+    @Query("select f from StoredFile f where f.status <> :deleted and f.expiresAt < :now "
+            + "and (f.retentionMinutes is null or f.retentionMinutes <> 0 or f.status <> 'READY') order by f.expiresAt")
     List<StoredFile> findExpired(@Param("deleted") StoredFile.Status deleted, @Param("now") Instant now, Pageable limit);
 }

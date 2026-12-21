@@ -24,9 +24,11 @@ export const listOps = (setCfg, key) => ({
  * Sample response box: JSON coloured like the JSON tab, with line numbers (a transparent textarea over a coloured copy).
  * Pasted JSON is laid out on several lines so the fields are easy to read.
  */
-export function SampleEditor({ value, onChange, label, placeholder, onView, apiRef }) {
+export function SampleEditor({ value, onChange, label, placeholder, onView, apiRef, onCaret, markLine }) {
   const ta = useRef(null);
   const pre = useRef(null);
+  const mark = useRef(null);
+  const caretLine = useRef(-1);
   const gutter = useRef(null);
   const shown = useDeferredValue(value);
   const html = useMemo(() => highlightJson(shown) + '\n', [shown]);
@@ -38,6 +40,7 @@ export function SampleEditor({ value, onChange, label, placeholder, onView, apiR
     if (!t) return;
     pre.current.style.transform = `translate(${-t.scrollLeft}px, ${-t.scrollTop}px)`;
     gutter.current.style.transform = `translateY(${-t.scrollTop}px)`;
+    if (mark.current) mark.current.style.transform = `translateY(${-t.scrollTop}px)`;
     // Lines in sight (0-based), told to the field list beside it; only when they change
     if (onView) {
       const lh = lineHeight();
@@ -48,7 +51,15 @@ export function SampleEditor({ value, onChange, label, placeholder, onView, apiR
     }
   };
   useLayoutEffect(sync);
-  if (apiRef) apiRef.current = { gotoLine: (n) => { const t = ta.current; if (t) t.scrollTop = Math.max(0, n * lineHeight() - 4); } };
+  // Brings line n to the middle of the box (the field chosen in the list beside it)
+  if (apiRef) apiRef.current = { gotoLine: (n) => { const t = ta.current; if (t) t.scrollTop = Math.max(0, 12 + n * lineHeight() - t.clientHeight / 2 + lineHeight() / 2); } };
+  // The line the caret is on (clicking / typing / arrows in the JSON), told to the field list
+  const caret = () => {
+    const t = ta.current;
+    if (!t || !onCaret || document.activeElement !== t) return;
+    const n = t.value.slice(0, t.selectionStart).split('\n').length - 1;
+    if (n !== caretLine.current) { caretLine.current = n; onCaret(n); }
+  };
   const onPaste = (e) => {
     const text = e.clipboardData.getData('text');
     const t = ta.current;
@@ -67,10 +78,12 @@ export function SampleEditor({ value, onChange, label, placeholder, onView, apiR
           <div ref={gutter}>{Array.from({ length: Math.min(lines, 20000) }, (_, i) => <span key={i}>{i + 1}</span>)}</div>
         </div>
         <div className="ed-main">
+          {markLine >= 0 && <div ref={mark} className="ed-mark" aria-hidden="true" style={{ top: `calc(12px + ${markLine} * var(--ed-lh))` }} />}
           <pre ref={pre} className="ed-hl" aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />
           <textarea ref={ta} className="ed-in" spellCheck={false} autoCapitalize="off" autoComplete="off" wrap="off"
             value={value} aria-label={label} placeholder={placeholder}
-            onChange={(e) => onChange(e.target.value)} onScroll={sync} onPaste={onPaste} />
+            onChange={(e) => { onChange(e.target.value); caret(); }} onScroll={sync} onPaste={onPaste}
+            onSelect={caret} onKeyUp={caret} onClick={caret} onFocus={() => { caretLine.current = -1; caret(); }} />
         </div>
       </div>
       {value.trim() && (
@@ -247,7 +260,7 @@ export function StepsEditor({ steps, setCfg }) {
 }
 
 /** Every field of the sample response, with buttons that turn it into a condition or a log column. */
-export function FieldPicker({ sample, conds, records, onAddCond, onAddRecord, side, view, lines, onGoto }) {
+export function FieldPicker({ sample, conds, records, onAddCond, onAddRecord, side, view, lines, onGoto, active, onActive }) {
   const [q, setQ] = useState('');
   const [all, setAll] = useState(false);
   const listRef = useRef(null);
@@ -268,17 +281,22 @@ export function FieldPicker({ sample, conds, records, onAddCond, onAddRecord, si
   const lineOf = (f) => lines?.get(f.path);
   const inView = (f) => side && view && lineOf(f) !== undefined && lineOf(f) >= view.top && lineOf(f) <= view.bottom;
   const anchor = side && view ? shown.findIndex((f) => (lineOf(f) ?? -1) >= view.top) : -1;
+  const activeIndex = active ? shown.findIndex((f) => f.path === active) : -1;
+  // A row clicked (not its buttons): the JSON beside it shows that field
+  const pick = (f) => { onActive?.(f.path); if (lineOf(f) !== undefined) onGoto?.(lineOf(f)); };
   return (
     <div className="fields">
       <div className="toolbar">
         <b className="small">{parsed.fields.length} field trong response</b>
         <input type="text" className="wide" value={q} placeholder="Tìm field hoặc giá trị…" aria-label="Tìm field" onChange={(e) => setQ(e.target.value)} />
       </div>
-      <FollowList listRef={listRef} anchor={anchor}>
+      <FollowList listRef={listRef} anchor={anchor} active={activeIndex}>
         {shown.map((f) => (
-          <div key={f.path} role="listitem" className={'field' + (used.has(f.path) ? ' used' : '') + (inView(f) ? ' in-view' : '')}>
+          <div key={f.path} role="listitem" aria-current={f.path === active || undefined}
+            className={'field' + (used.has(f.path) ? ' used' : '') + (inView(f) ? ' in-view' : '') + (f.path === active ? ' active' : '')}
+            onClick={(e) => { if (!e.target.closest('button')) pick(f); }}>
             {onGoto && lineOf(f) !== undefined
-              ? <button type="button" className="f-path f-go" title={f.path + ' · dòng ' + (lineOf(f) + 1) + ': bấm để xem trong JSON'} onClick={() => onGoto(lineOf(f))}>{f.path}</button>
+              ? <button type="button" className="f-path f-go" title={f.path + ' · dòng ' + (lineOf(f) + 1) + ': bấm để xem trong JSON'} onClick={() => pick(f)}>{f.path}</button>
               : <code className="f-path" title={f.path}>{f.path}</code>}
             <span className={'f-type t-' + f.type}>{f.type}{f.many ? ' · nhiều' : ''}</span>
             <code className="f-val" title={fieldSample(f)}>{fieldSample(f)}</code>
@@ -293,12 +311,21 @@ export function FieldPicker({ sample, conds, records, onAddCond, onAddRecord, si
 }
 
 /** The field list; when anchor changes, scrolls so that row is at the top (following the JSON beside it). */
-function FollowList({ listRef, anchor, children }) {
+function FollowList({ listRef, anchor, active = -1, children }) {
+  // Follows the JSON: the first field in sight at the top
   useLayoutEffect(() => {
     const box = listRef.current;
     const row = anchor >= 0 ? box?.children[anchor] : null;
     if (row) box.scrollTop = row.offsetTop;
   }, [anchor, listRef]);
+  // The field under the caret (or clicked) is always in sight, in the middle when it had to move
+  useLayoutEffect(() => {
+    const box = listRef.current;
+    const row = active >= 0 ? box?.children[active] : null;
+    if (!row) return;
+    const top = row.offsetTop, bottom = top + row.offsetHeight;
+    if (top < box.scrollTop || bottom > box.scrollTop + box.clientHeight) box.scrollTop = top - (box.clientHeight - row.offsetHeight) / 2;
+  }, [active, anchor, listRef]);
   return <div className="field-list" role="list" aria-label="Field trong response" ref={listRef}>{children}</div>;
 }
 

@@ -12,7 +12,7 @@
 //   // @saved 2026-12-13T04:10:00.000Z
 //   <code>
 //   /* @hdn-poll {"config":{…},"reqText":"…","webhookUrl":"…"} */
-// Files on that storage live at most MAX_RETENTION (90 days by default): opening the tab extends those getting old.
+// Console files have no expiry; old expiring files are re-uploaded under the permanent console/ prefix on open.
 
 import { authFetch, readAuth } from '../shared/auth.js';
 
@@ -20,8 +20,6 @@ export const PREFIX = 'hdn-console__';
 export const KINDS = { code: 'Lệnh', poll: 'Gọi API lặp' };
 const VERIFIED = ['VERIFIED_USER', 'ADMIN'];
 const FT = '/file-transfer/';
-const DAY = 1440;
-const DEFAULT_RETENTION = 90 * DAY;
 
 /** 'out' (signed out) | 'basic' (signed in, not verified) | 'verified'. */
 export function access(auth = readAuth()) {
@@ -101,17 +99,6 @@ async function json(resp) {
 
 const ft = (url, opts) => authFetch(FT + url, opts).catch(() => { throw new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'); });
 
-let retention = null;
-/** Longest retention the server allows (minutes). */
-async function maxRetention() {
-  if (!retention) {
-    retention = fetch(FT + 'api/config').then(json)
-      .then((c) => c?.storage?.maxRetentionMinutes || DEFAULT_RETENTION)
-      .catch(() => { retention = null; return DEFAULT_RETENTION; });
-  }
-  return retention;
-}
-
 /** My console items of the account, newest first: [{ id, name, kind, size, savedAt, expiresAt, token }]. */
 export async function listItems() {
   const res = await ft('api/files').then(json);
@@ -139,19 +126,33 @@ export async function saveItem(item, replacing) {
   const { Cloud } = await import('../file-transfer/cloud.js');
   const text = toText(item);
   const file = new File([text], fileName(item), { type: 'text/plain' });
-  const saved = await new Cloud({ fetch: ft }).upload(file, { kind: 'KEEP', retentionMinutes: await maxRetention() });
+  const saved = await new Cloud({ fetch: ft }).upload(file, { kind: 'KEEP' });
   if (replacing) await removeItem(replacing).catch(() => {});
   return saved;
 }
 
 export const removeItem = (id) => ft('api/files/' + id, { method: 'DELETE' }).then(json);
 
-/** Extends the items that will expire within `within` minutes to the longest retention (fire and forget). */
-export async function keepAlive(items, within = 30 * DAY) {
-  const max = await maxRetention();
-  const soon = Date.now() + within * 60_000;
-  await Promise.allSettled(items.filter((i) => i.expiresAt && Date.parse(i.expiresAt) < soon)
-    .map((i) => ft('api/files/' + i.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ retentionMinutes: max }) }).then(json)));
+/** Move legacy expiring files to permanent storage, preserving their exact text. Only delete the old
+ * file after the new upload is ready and confirms no expiry. A failed migration remains retryable. */
+let upgrading = null;
+export function upgradeLegacyItems(items) {
+  if (upgrading) return upgrading;
+  upgrading = (async () => {
+    const { Cloud } = await import('../file-transfer/cloud.js');
+    let changed = false;
+    for (const item of items.filter((i) => i.expiresAt)) {
+      const response = await fetch(FT + 'api/files/s/' + encodeURIComponent(item.token) + '/download');
+      if (!response.ok) await json(response);
+      const file = new File([await response.text()], fileName(item), { type: 'text/plain' });
+      const saved = await new Cloud({ fetch: ft }).upload(file, { kind: 'KEEP' });
+      if (!saved || saved.expiresAt != null) throw new Error('Máy chủ chưa hỗ trợ lưu My Console không thời hạn.');
+      await removeItem(item.id);
+      changed = true;
+    }
+    return changed;
+  })().finally(() => { upgrading = null; });
+  return upgrading;
 }
 
 /* ---------- between tabs: open a saved "Gọi API lặp" item in that tab ---------- */

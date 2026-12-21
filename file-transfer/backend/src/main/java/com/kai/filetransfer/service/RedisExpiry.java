@@ -136,7 +136,12 @@ public class RedisExpiry implements ExpiryScheduler {
             for (int page = 0; ; page++) {
                 var batch = files.findByStatusIn(java.util.List.of(StoredFile.Status.READY, StoredFile.Status.UPLOADING),
                         PageRequest.of(page, 500));
-                for (StoredFile f : batch) { schedule(Kind.FILE, f.getId(), f.getExpiresAt()); n++; }
+                for (StoredFile f : batch) {
+                    if (!f.isPermanent()) {
+                        schedule(Kind.FILE, f.getId(), f.getExpiresAt());
+                        n++;
+                    }
+                }
                 if (!batch.hasNext()) break;
             }
             for (Note note : notes.findByExpiresAtAfter(clock.instant())) { schedule(Kind.NOTE, note.getId(), note.getExpiresAt()); n++; }

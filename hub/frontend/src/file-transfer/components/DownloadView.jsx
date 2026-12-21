@@ -29,7 +29,7 @@ export default function DownloadView({ token }) {
         <>
           <span className="label">File được chia sẻ</span>
           <h2 className="dl-name">{info.name}</h2>
-          <p>{fmtBytes(info.size)} · {fmtRemaining(info.expiresAt)} (hết hạn lúc {fmtDateTime(info.expiresAt)})</p>
+          <p>{fmtBytes(info.size)} · {fmtRemaining(info.expiresAt)} {info.expiresAt && <> (hết hạn lúc {fmtDateTime(info.expiresAt)})</>}</p>
           <a className="btn big" href={downloadUrl(token)}>Tải về</a>
           {info.temporary && <p className="muted">File tạm: tự xoá sau vài phút nếu người gửi không gia hạn.</p>}
         </>
