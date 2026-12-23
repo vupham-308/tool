@@ -12,6 +12,55 @@ spec.loader.exec_module(prepare)
 
 
 class PrepareTest(unittest.TestCase):
+    def test_workbook_coordinates_are_applied_idempotently_and_published(self):
+        lesson = {'id': '26', 'sections': []}
+        self.assertTrue(prepare.workbook_layout(lesson))
+        self.assertFalse(prepare.workbook_layout(lesson))
+        public = prepare.ck.public_lesson(lesson)
+        self.assertEqual(public['workbook'], lesson['workbook'])
+        pages = public['workbook']['pages']
+        self.assertEqual(sum(p['tab'] == 'practice' for p in pages), 2)
+        self.assertEqual(sum(len(p['slots']) for p in pages), 55)
+        self.assertFalse(prepare.workbook_layout({'id': '99', 'sections': []}))
+
+    def test_installed_workbook_rejects_missing_or_duplicate_answer_fields(self):
+        path = prepare.DATA / '27' / 'lesson.json'
+        if not path.exists():
+            self.skipTest('Local textbook data not installed')
+        lesson = json.loads(path.read_text('utf-8'))
+        prepare.validate(lesson, path.parent, assets=True)
+        duplicate = copy.deepcopy(lesson)
+        duplicate['workbook']['pages'][0]['slots'].append(copy.deepcopy(duplicate['workbook']['pages'][0]['slots'][0]))
+        with self.assertRaisesRegex(AssertionError, 'Duplicate workbook answer'):
+            prepare.validate(duplicate, path.parent)
+        missing = copy.deepcopy(lesson)
+        missing['workbook']['pages'][0]['slots'].pop()
+        with self.assertRaisesRegex(AssertionError, 'Workbook answer coverage mismatch'):
+            prepare.validate(missing, path.parent)
+
+    def test_new_lessons_preserve_book_structure_private_answers_and_public_dialogue_times(self):
+        for lid, start, tasks, mondai_count in [('35', 97, 64, 8), ('36', 109, 44, 7)]:
+            path = prepare.DATA / lid / 'lesson.json'
+            if not path.exists():
+                continue
+            with self.subTest(lesson=lid):
+                lesson = json.loads(path.read_text('utf-8'))
+                self.assertEqual(lesson['source']['pdfPages'], list(range(start, start + 8)))
+                self.assertEqual(sum(len(s['items']) for s in lesson['sections']), tasks)
+                self.assertEqual(len([s for s in lesson['sections'] if s['kind'] == 'roleplay']), 3)
+                self.assertEqual(len([s for s in lesson['sections'] if s['slug'].startswith('b')]), 7)
+                source = json.loads((prepare.DATA.parent / 'mondai' / lid / 'lesson.json').read_text('utf-8'))
+                self.assertEqual(sum(len(s['items']) for s in source['sections']), mondai_count)
+                public = prepare.ck.public_lesson(lesson)
+                dialogue = next(s for s in public['sections'] if s['kind'] == 'dialogue')
+                self.assertTrue(dialogue['publishTiming'])
+                for i, line in enumerate(dialogue['script']):
+                    self.assertGreater(line['end'], line['start'])
+                    if i:
+                        self.assertEqual(dialogue['script'][i - 1]['end'], line['start'])
+                for section in public['sections']:
+                    self.assertTrue(all('answer' not in item for item in section['items']))
+
     def test_lesson_range_is_inclusive_and_rejects_invalid_or_reversed_ranges(self):
         self.assertEqual(prepare.lesson_ids('34'), ['34'])
         self.assertEqual(prepare.lesson_ids('26-28'), ['26', '27', '28'])

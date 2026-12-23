@@ -39,9 +39,9 @@ Nguồn người dùng đã cung cấp: `C:/Users/ptvvu/OneDrive/Máy tính/N4`.
 
 ## Định dạng dữ liệu
 
-### Bộ bài 26–33 đã nhập
+### Bộ bài 26–33 và 35–36 đã nhập
 
-Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34. Có tổng 158 mục và 395 câu task riêng (không tính câu mondai và lượt luyện C), 135 ảnh cắt, 8 file hội thoại có timing từng dòng. Giữ `publishTiming: true` trên các section 会話 này.
+Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34. Riêng 26–33 có tổng 158 mục và 395 câu task riêng (không tính câu mondai và lượt luyện C), 135 ảnh cắt, 8 file hội thoại có timing từng dòng. Bài 35–36 bổ sung 39 mục và 108 câu task riêng. Giữ `publishTiming: true` trên các section 会話 này.
 
 | Bài | Trang PDF (từ 1) | Trang in | Luyện B | Luyện C | 問題 | CD hội thoại / nghe 1–2 |
 |---|---|---|---|---|---|---|
@@ -53,8 +53,12 @@ Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34.
 | 31 | 65–72 | 44–51 | 1–8 | 1–3 | 1–8 | 16 / 17–18 |
 | 32 | 73–80 | 52–59 | 1–6 | 1–3 | 1–7 | 19 / 20–21 |
 | 33 | 81–88 | 60–67 | 1–8 | 1–3 | 1–8 | 22 / 23–24 |
+| 35 | 97–104 | 76–83 | 1–7 | 1–3 | 1–8 | 28 / 29–30 |
+| 36 | 109–116 | 88–95 | 1–7 | 1–3 | 1–7 | 31 / 32–33 |
 
 - PDF 63–64 là phần ôn tập, không thuộc bài 31. Đáp án/script cuối sách cho 26–33 ở PDF 298–307; dùng đáp án chính thức thay vì chữ viết tay trên trang bài tập.
+- Bài 35–36 dùng đáp án chính thức ở PDF 309–310. PDF 105–108 là phần ôn tập/tổng hợp, không thuộc bài 36. Bài 35 có 64 câu task riêng, bài 36 có 44; mỗi bài có 9 ảnh cắt cho hội thoại, B và C. Kaiwa dùng audio thật CD28/CD31, có `publishTiming: true`; 問題1/2 tiếp tục đọc course `mondai` đã có.
+- Bài 35 問題3 có 13 hàng: 9 động từ đầu cần hai dạng, 4 tính từ/danh từ cuối chỉ một dạng. Bài 36 問題6 có hai ô cho phương tiện và khả năng ở từng thời kỳ. Giữ nguyên số item/field khi lưu/chấm/xuất. So lại furigana cửa 開く là あく, đàn 弾ける là ひける; hình vòi nước bài 35 B2 quay sang trái.
 - Render/cắt tranh bằng `annots=False` để bỏ ghi chú, đáp án viết tay và vòng tròn của người đọc PDF. Không xóa dấu cấm hay ký hiệu in trong ảnh gốc.
 - Bài 29 問題8 và bài 30 問題7 có ba tranh lựa chọn: cắt mỗi tranh riêng, lưu theo thứ tự vào `section.images`, chọn đáp án 1/2/3 ở cùng câu hỏi. `honAssets` tải các ảnh này; mỗi ảnh mở lớn ngay trong trang.
 - Bảng chia động từ giữ một item cho mỗi động từ, nhiều field nếu sách yêu cầu nhiều dạng. Lịch công tác/lịch tháng/phòng chung là một sơ đồ dùng chung, không cắt mất dữ kiện vị trí hoặc thời gian.
@@ -138,6 +142,17 @@ Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ l
 - 問題1/2 **lấy từ `mondai/<bài>/lesson.json`, CD26/CD27 của bộ Honsatsu** cho bài 34, cùng `course('mondai')`, đáp án và timing của course này. Không lấy bài nghe bổ trợ Choukai Tasuku dù số bài trùng nhau.
 - Trong tab **Giáo trình → Bài tập**, **Bài 1 (CD26)** và **Bài 2 (CD27)** là hai mục riêng trên cùng thanh chọn với 問題3–8. Không gộp thành Nghe 1–2 và không lặp lại hai thẻ chọn Bài 1/Bài 2 bên dưới. `ListeningLesson` nhận `showSections={false}` khi tích hợp; tab Nghe giáo trình cũ giữ mặc định `showSections=true` cùng UI hiện có. Bố cục đề – câu trả lời – player và course/khóa lưu đáp án không đổi.
 - Khởi đầu bài ở `#hon-34-models`. Route cũ `overview` → `models`; `a1/a2/a3/a4` → `b1/b3/b5/b6`. Canonical hóa hash và vị trí đã nhớ, không làm mất đáp án.
+
+## Xuất bài làm theo trang sách (bài 26–33, 35–36)
+
+- Nút **Xuất bài làm** trong Luyện tập/Bài tập đọc các ô người học đã nhập/chọn từ đúng course và section, đồng bộ tài khoản trước khi chụp dữ liệu. Không dùng đáp án đúng, kết quả chấm, `_done`, câu ví dụ hoặc dữ liệu câu đã xóa để thay bài làm. Không ghi ngược dữ liệu khi xuất.
+- Phạm vi **Luyện B** gồm toàn bộ B của từng bài, giữ đúng **2 trang sách gốc**, không gồm Giao tiếp C. Khi đã làm ít nhất một câu B, vẫn giữ cả hai trang. Bài tập lấy các trang gốc có câu đã làm, kể cả 問題1/2 dùng dữ liệu course `mondai`. Nút xuất chỉ hiện khi lesson có `workbook.pages`, không hard-code số bài trong UI.
+- Giữ nguyên chữ, tranh, furigana và bố cục sách. Ảnh trang gốc sạch được render với `annots=False`; chỉ chèn một dòng ô trả lời tại ranh giới đã rà soát, nới chiều cao trang tương ứng và thêm lề hẹp. Không dựng lại nội dung thành thẻ hoặc tự chia sang trang A4. Dòng có sẵn trong sách có thể nhận chữ trực tiếp bằng `mode: overlay`. Câu trả lời nhiều ô nối bằng `／`; câu dài thu vừa một dòng, không cắt mất nội dung.
+- `tools/honsatsu/workbook.json` chỉ lưu vị trí theo tỉ lệ trang và liên kết section/item. `prepare.py` tự gắn metadata này vào lesson JSON mỗi lần chạy; không thêm nội dung sách/đáp án vào mã nguồn. Full-page assets khai báo ở `crops.json`: bốn ảnh `workbook-page-XX.jpg` cho mỗi bài (hai trang B, hai trang 問題), cần upload cùng JSON khi xuất bản. Validate kiểm tra mọi field được ánh xạ đúng một lần, đúng course, item và phạm vi.
+- Bảng chia động từ (27/31/33 問題3) ghi trực tiếp vào từng ô bảng bằng `mode: overlay` và `field` nếu có nhiều dạng. Không ghép hai dạng vào cùng một ô. Các dải tranh, sơ đồ bếp/phòng, lịch công tác dùng chung phải giữ nguyên; đặt dòng trả lời ngay sau toàn khối và ghi tiền tố số bài/số câu để phân biệt. Không cắt ngang tranh, bảng hoặc khung lịch chỉ để đặt đáp án sát chữ.
+- Bài 35 xuất trang in 79/80 (B), 82/83 (問題); bài 36 xuất 91/92 và 94/95. Bảng điều kiện bài 35 và bảng phương tiện bài 36 nhận đáp án trực tiếp từng ô; phạm vi Luyện B mỗi bài vẫn đúng hai trang.
+- Preview, PDF và PNG dùng chung ảnh đã render. PDF giữ mỗi trang sách thành một trang với kích thước linh hoạt; nhiều PNG tải trong ZIP. Tạo file ngay trên trình duyệt, không upload bài làm lên R2. Kiểm tra đủ 28 câu B vẫn ra đúng hai trang, không cắt vào chữ/furigana/tranh, không làm mất câu trả lời và không thay đổi dữ liệu người học.
+- Khi phạm vi đang chọn chưa có đáp án, vẫn hiện preview các trang sách của phạm vi đó với ô trả lời trống và cho phép tải PDF/PNG. Không chặn preview bằng thông báo yêu cầu làm bài trước; số câu/ô có đáp án vẫn bằng 0.
 
 ## Các bước thực hiện
 

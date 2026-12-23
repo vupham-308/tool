@@ -60,6 +60,16 @@ def mark_lesson_words(lesson):
         section['passageWords'] = line.get('w', [])
 
 
+def workbook_layout(lesson):
+    path = HERE / 'workbook.json'
+    layouts = json.loads(path.read_text('utf-8')) if path.exists() else {}
+    layout = layouts.get(lesson['id'])
+    if layout is not None and lesson.get('workbook') != layout:
+        lesson['workbook'] = layout
+        return True
+    return False
+
+
 def validate(lesson, out, assets=False):
     sections = lesson['sections']
     assert sections and lesson['schema'] == 1
@@ -103,6 +113,42 @@ def validate(lesson, out, assets=False):
             assert s['kind'] == 'dialogue' and s['script'], s['slug']
             assert all(isinstance(line.get('start'), (int, float)) and isinstance(line.get('end'), (int, float))
                        for line in s['script']), f"Missing published times: {s['slug']}"
+    workbook_pages = lesson.get('workbook', {}).get('pages', [])
+    covered = set()
+    sources = {}
+    if workbook_pages:
+        for unit in sections:
+            if unit['tab'] not in {'practice', 'exercises'} or unit['kind'] == 'roleplay':
+                continue
+            store = unit.get('course', 'honsatsu')
+            if store == 'mondai':
+                source = json.loads((DATA.parent / 'mondai' / lesson['id'] / 'lesson.json').read_text('utf-8'))
+                sources[(store, unit['no'])] = next(s for s in source['sections'] if s['no'] == unit['no'])
+            else:
+                sources[(store, unit['no'])] = unit
+    for page in workbook_pages:
+        assert page['tab'] in {'practice', 'exercises'}
+        if assets:
+            assert (out / page['image']).is_file(), f"Missing book page: {page['image']}"
+        for slot in page['slots']:
+            assert 0 <= slot['y'] <= 1 and 0 <= slot['x'] < 1 and 0 < slot['width'] <= 1 - slot['x'] + .001
+            target = next(s for s in sections if s['no'] == slot['section'] and s.get('course', 'honsatsu') == slot.get('course', 'honsatsu'))
+            assert target['tab'] == page['tab'], 'Workbook page in wrong scope'
+            store = slot.get('course', 'honsatsu')
+            source = sources[(store, slot['section'])]
+            assert 0 <= slot['item'] < len(source['items'])
+            item = source['items'][slot['item']]
+            fields = item.get('fields') or source['fields']
+            for f in [slot['field']] if 'field' in slot else range(len(fields)):
+                assert 0 <= f < len(fields), 'Unknown workbook answer field'
+                key = (store, slot['section'], slot['item'], f)
+                assert key not in covered, f'Duplicate workbook answer: {key}'
+                covered.add(key)
+    if workbook_pages:
+        expected = {(store, no, i, f) for (store, no), source in sources.items()
+                    for i, item in enumerate(source['items']) if not item.get('example')
+                    for f in range(len(item.get('fields') or source['fields']))}
+        assert covered == expected, f'Workbook answer coverage mismatch: missing={expected - covered}, extra={covered - expected}'
     print(f"validated: {lesson['id']}, {len(sections)} units")
 
 
@@ -179,7 +225,9 @@ def main():
     out = DATA / args.lesson
     path = out / 'lesson.json'
     lesson = json.loads(path.read_text('utf-8'))
-    if inline_widths(lesson):
+    changed = inline_widths(lesson)
+    changed = workbook_layout(lesson) or changed
+    if changed:
         path.write_text(json.dumps(lesson, ensure_ascii=False, indent=2) + '\n', 'utf-8')
     validate(lesson, out)
     # Only local media sections belong here. 問題 1/2 keep their existing mondai media and progress.

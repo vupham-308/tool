@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { course, media, mediaJson } from './api.js';
 import { ListeningLesson, useUser } from './Choukai.jsx';
 import { filled } from './answers.js';
@@ -17,6 +17,7 @@ const hon = course('honsatsu');
 const mon = course('mondai');
 const stores = { honsatsu: hon, mondai: mon };
 const readSaved = (id) => ({ honsatsu: hon.loadLesson(id), mondai: mon.loadLesson(id) });
+const WorkbookExport = lazy(() => import('./WorkbookExport.jsx'));
 
 export default function Honsatsu() {
   const user = useUser();
@@ -29,6 +30,8 @@ export default function Honsatsu() {
   const [retry, setRetry] = useState(0);
   const [ruby, setRuby] = useState(true);
   const [saved, setSaved] = useState(() => readSaved(id));
+  const [exportOpen, setExportOpen] = useState(false);
+  useEffect(() => setExportOpen(false), [id, user?.id]);
 
   useEffect(() => {
     const on = () => setHash(location.hash);
@@ -169,11 +172,17 @@ export default function Honsatsu() {
             </button>
           ))}
         </nav>
+        <div className="hon-view-tools">
+        {lesson.workbook?.pages?.length > 0 && ['practice', 'exercises'].includes(route.tab) && <button className="btn small ghost" onClick={() => setExportOpen(true)}>Xuất bài làm</button>}
         <label className="check">
           <input type="checkbox" checked={ruby} onChange={(e) => setRuby(e.target.checked)} />
           Furigana
         </label>
+        </div>
       </div>
+      {exportOpen && lesson.workbook?.pages?.length > 0 && <Suspense fallback={<p role="status">Đang mở bản xuất…</p>}>
+        <WorkbookExport key={`${id}-${user?.id || 'local'}`} lesson={lesson} scope={route.tab} user={user} onClose={() => setExportOpen(false)} />
+      </Suspense>}
       <>
         {route.tab === 'practice' && (
           <nav className="hon-practice-groups" aria-label="Nhóm luyện tập">
