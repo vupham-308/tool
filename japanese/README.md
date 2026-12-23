@@ -19,6 +19,12 @@ python -X utf8 tools/honsatsu/prepare.py 34 --steps align,words,validate,db
 
 Khi xuất bản, upload bộ `honsatsu` bằng `--steps upload`, nạp `japanese/data/honsatsu.sql` vào PostgreSQL và bảo đảm `mondai/34` cùng đáp án/thời điểm đã tồn tại. Build frontend không tự upload dữ liệu hoặc nạp SQL. Quy trình nhập bài và định dạng chi tiết: [skill Honsatsu](../.claude/skills/honsatsu-lesson/SKILL.md).
 
+## Từ vựng theo từng bài
+
+Tab **Từ vựng** có đầy đủ phần I của sách *Bản dịch và Giải thích Ngữ pháp — Tiếng Việt*, bài 26–50, gồm cả từ bổ sung cho hội thoại và bài đọc. Trang sách giữ nguyên các cột và chú thích. Có 1.137 nút loa đọc từng mục bằng giọng Nhật của trình duyệt.
+
+Dữ liệu ở `hub/frontend/japanese/data/vocabulary/` (không commit), R2 `library/japanese/vocabulary/`. Chuẩn bị từ `hub/frontend` bằng `python -B -X utf8 tools/vocabulary/prepare.py 26-50 --pdf "C:/Users/ptvvu/OneDrive/Máy tính/N4/Ngữ pháp.pdf" --steps images,validate`. Khi xuất bản, chạy cùng lệnh với `--steps upload` (không cần `--pdf`), không cần nạp SQL. Chi tiết: [skill từ vựng](../.claude/skills/vocabulary-lesson/SKILL.md).
+
 ## Nghe và đọc bổ trợ
 
 Luyện nghe hiểu N4 (Minna no Nihongo II, Choukai Tasuku 25): audio + script chạy theo câu, bài tập trong sách, chấm theo

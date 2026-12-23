@@ -10,6 +10,7 @@ description: Tạo hoặc sửa một bài giáo trình chính Minna no Nihongo 
 - Tab **Giáo trình**, course `honsatsu`, URL `#hon-34-models`.
 - Giữ tab **Nghe giáo trình** (`mondai`, `#mon-34-1`) hoạt động độc lập. 問題 1/2 trong giáo trình đầy đủ dùng lại **cùng dữ liệu, audio, đáp án, tiến độ và thời điểm của mondai**; không sao chép hoặc chuyển dữ liệu người học sang course mới.
 - Các sách nghe/đọc bổ trợ `choukai`, `dokkai` vẫn độc lập. Cùng số bài không có nghĩa là cùng bài tập.
+- Tab chính **Từ vựng** (`#vocab-26`…`#vocab-50`) lấy phần I của sách Ngữ pháp tiếng Việt, có nút loa theo từng dòng; xem [vocabulary-lesson](../vocabulary-lesson/SKILL.md). Chuyển sang tab này mở đúng số bài hiện tại, không đổi nội dung hay khóa lưu đáp án Honsatsu.
 - Đọc skill `mondai-lesson` khi sửa 問題 1/2; `choukai-lesson` giải thích các helper dùng chung về audio, align, words, R2 và SQL.
 
 | Đường dẫn từ gốc repo | Vai trò |

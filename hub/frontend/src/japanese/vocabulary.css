@@ -1,0 +1,14 @@
+.jp-vocabulary { min-width: 0; margin-top: 24px; }
+.vocabulary-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.vocabulary-toolbar label { display: flex; align-items: center; gap: 10px; }
+.vocabulary-toolbar select { width: auto; }
+.vocabulary-book-page { margin: 20px 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: #fff; }
+.vocabulary-page-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.vocabulary-sheet { position: relative; width: calc(100% * var(--vocab-zoom)); min-width: calc(940px * var(--vocab-zoom)); color: #23344a; }
+.vocabulary-sheet > img { display: block; width: 100%; height: auto; }
+.vocabulary-speaker { position: absolute; left: 4.5%; transform: translateY(-50%); display: grid; place-items: center; width: 24px; height: 24px; padding: 3px; border: 1px solid #ccd5dd; border-radius: 50%; background: #fff; color: #42627c; cursor: pointer; }
+.vocabulary-speaker svg { width: 16px; height: 16px; }
+.vocabulary-speaker:hover, .vocabulary-speaker.is-selected { background: #174d75; color: #fff; border-color: #174d75; }
+.vocabulary-speaker:focus-visible { outline: 3px solid #ef867c; outline-offset: 2px; z-index: 2; }
+.vocabulary-pan-hint { display: none; }
+@media (max-width: 960px) { .vocabulary-pan-hint { display: inline; } }
