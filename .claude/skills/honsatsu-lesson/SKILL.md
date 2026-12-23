@@ -1,0 +1,112 @@
+---
+name: honsatsu-lesson
+description: Tạo hoặc sửa một bài giáo trình chính Minna no Nihongo II Honsatsu đầy đủ trong tab Giáo trình của /japanese/: 文型, 会話, 練習 B/C, 問題 1–8. Giữ nguyên thứ tự sách, dùng lại bài nghe mondai, nhập dữ liệu có furigana, cắt tranh, căn audio, tạo đáp án server và kiểm tra giao diện. Dùng khi người dùng yêu cầu số hóa trọn bài Honsatsu hoặc mở rộng bài mẫu 34.
+---
+
+# Giáo trình Honsatsu đầy đủ cho /japanese/
+
+## Phạm vi và các phần liên quan
+
+- Tab **Giáo trình**, course `honsatsu`, URL `#hon-34-models`.
+- Giữ tab **Nghe giáo trình** (`mondai`, `#mon-34-1`) hoạt động độc lập. 問題 1/2 trong giáo trình đầy đủ dùng lại **cùng dữ liệu, audio, đáp án, tiến độ và thời điểm của mondai**; không sao chép hoặc chuyển dữ liệu người học sang course mới.
+- Các sách nghe/đọc bổ trợ `choukai`, `dokkai` vẫn độc lập. Cùng số bài không có nghĩa là cùng bài tập.
+- Đọc skill `mondai-lesson` khi sửa 問題 1/2; `choukai-lesson` giải thích các helper dùng chung về audio, align, words, R2 và SQL.
+
+| Đường dẫn từ gốc repo | Vai trò |
+|---|---|
+| `hub/frontend/src/japanese/Honsatsu.jsx` | Tải bài, mẫu câu, hội thoại theo vai, luyện B/C, bài tập, tiến độ |
+| `hub/frontend/src/japanese/honsatsu.js` | Route, định danh mục, trạng thái hoàn thành và tổng điểm |
+| `hub/frontend/src/japanese/honsatsu.css` | CSS giới hạn trong `.hon` |
+| `hub/frontend/src/japanese/Choukai.jsx` | `ListeningLesson`, phần nghe có thể nhúng; giữ mặc định cũ |
+| `hub/frontend/src/japanese/Player.jsx` | Audio + script + chỉnh thời gian; `concealedSpeakers` ẩn chữ của vai đang luyện |
+| `hub/frontend/tools/honsatsu/prepare.py` | Validate, audio, cắt ảnh, align, words, index, SQL và upload |
+| `hub/frontend/tools/honsatsu/crops.json` | Vùng cắt tranh; **trang PDF đếm từ 1**, tọa độ theo tỷ lệ trang 0–1 |
+| `hub/frontend/japanese/data/honsatsu/<bài>/lesson.json` | Nội dung đầy đủ trên máy: đáp án và thời điểm còn nguyên |
+| `hub/frontend/japanese/data/honsatsu.sql` | Đáp án và thời điểm dùng cho máy chủ |
+
+Nội dung sách, tranh và audio ở `japanese/data/` bị Git bỏ qua: **không commit và không nhúng vào JS build**. Script chuẩn bị được commit chỉ chứa logic và tọa độ; không chép toàn bộ sách vào script trong `tools/`.
+
+## Nguồn và bài mẫu 34
+
+Nguồn người dùng đã cung cấp: `C:/Users/ptvvu/OneDrive/Máy tính/N4`.
+
+- PDF có `Honsatsu` trong tên, 335 trang, là scan. Tìm bằng `Path.glob('*.pdf')` để tránh khác biệt Unicode tên file.
+- Bài **34**: **PDF 89–96**, số trang in **68–75**, tất cả số này **đếm từ 1**.
+- Văn bản và đáp án 問題: **PDF 307–308** (đếm từ 1). Các skill cũ có chỗ dùng số trang từ 0; phải quy đổi trước khi render.
+- `Nghe Honsatsu/minna_shokyu_2_025.mp3`: 会話/CD25.
+- `mondai/34/CD26.mp3`, `CD27.mp3`: 問題 1/2, đã có trong bộ dữ liệu mondai.
+- Bài mẫu sau chỉnh sửa có **19 mục**: 1 mục mẫu câu, 1 hội thoại, B1–6, C1–3, 問題1–8. **Không có Tổng quan, khối 例文 hay Luyện A** theo yêu cầu người dùng. Các mục task riêng có tổng **48 câu**, không tính câu nằm trong mondai hoặc biến thể luyện hội thoại. B5 có hai ô cho mỗi cặp tranh.
+
+## Định dạng dữ liệu
+
+Root: `schema: 1`, `id`, `title`, `subtitle`, `description`, `source`, `goals`, `vocab`, `sections`, `words` khi đã chạy tách từ.
+
+Mỗi section có `no` là khóa số **ổn định** (1–99), `slug` chữ thường/số để điều hướng, `tab`, `label`, `title`, `page` là trang in, `kind`, `fields`, `items`, `script`. Ba mảng cuối để `[]` nếu không dùng.
+
+Các loại:
+
+- `models`: `patterns` gồm `id`, `label`, `form`, `meaning`, `rule`, `example`, `vi`, `practice` (slug B phù hợp). Không hiển thị hoặc nhập lại khối 例文 riêng.
+- `dialogue`: `track`, `roles`, `image`, `heading`, `context`, `script`. Mỗi dòng có `sp`, `t`, `part`; thời điểm và `w` do công cụ sinh.
+- `builder`/A không thuộc cấu trúc hiện tại. `honSections` lọc các mục này từ dữ liệu cũ; giữ nguyên progress đã lưu, không tái sử dụng khóa 11–14 cho mục khác.
+- `roleplay`: `variants` gồm `label` và `turns` có `sp: A/B`, `t`. Gồm mẫu và tất cả biến thể sách. Có thể thêm `image`. Người học chọn vai, mở câu mẫu và lưu bản viết.
+- `task`: dùng `items/fields/answer` tương thích `answers.js` và `GradeService`. `prompt`, `example`, `instruction`, `image`, `passage`, `grammar` tùy mục. Item có thể có fields riêng, `sample`, `hint`, `explanation`, **`image`/`imageAlt` riêng cho câu đó**. Tranh ví dụ dùng **`section.exampleImage`**. Mỗi answer ứng với đúng một field.
+- Phần nghe dùng `course: 'mondai'`, `no: 1/2`, `kind: 'listening'`. **Không** chép audio hay answer từ mondai sang JSON honsatsu.
+
+Phân bố khóa bài 34: mondai 1/2; models 3; dialogue 4; 11–14 dành riêng cho A cũ (không hiển thị); B 21–26; C 31–33; 問題3–8 là 43–48. Không đổi khóa khi đổi thứ tự hiển thị; tiến độ và SQL dùng các số này.
+
+## Quy tắc nội dung và chấm bài
+
+1. Render toàn bộ trang liên quan ở 150–220 dpi, đọc cả trang rồi mới tách tranh. Không suy đoán chữ hoặc nội dung tranh từ ảnh nhỏ. Kiểm tra lại **ảnh đã cắt**; đủ số câu, cạnh tranh và chi tiết quan trọng.
+2. Giữ nguyên đề và thứ tự câu trong sách. Giải thích tiếng Việt, gợi ý và câu mẫu ứng dụng phải được nhận diện là phần bổ sung. Không sửa nội dung bài đọc hoặc đổi nhân vật/tình huống.
+3. Mọi chữ Hán có furigana `{漢字|かな}`. Nếu tạo gợi ý đọc bằng Fugashi, phải so lại cách đọc với sách; kiểm tra tên người, số đếm, counters và từ nhiều cách đọc.
+4. Trắc nghiệm/biến đổi có đáp án xác định được chấm qua server trên production. Đáp án tương đương dùng `／`; chấp nhận kana/chữ Hán theo quy tắc chung. Không dùng từ khóa quá rộng thay cho kiểm tra cả câu.
+5. Nói/viết mở: `open: true`, mỗi answer là `null`; `sample` chỉ là câu tham khảo. Lưu bài làm, tự đánh giá; không cho điểm đúng/sai giả. Bài 34 問題8 là mở; B3 là biến đổi câu có đáp án xác định.
+6. Bài có nhiều tranh **phải cắt riêng từng câu**, không đặt nguyên dải tranh ở đầu bài. Bài 34 có **25 tranh câu hỏi và 6 tranh ví dụ** riêng, tương ứng B2/B5/B6/問題3/4/7. Cắt trực tiếp từ PDF, có thể đặt `dpi: 240` trong crops.json; xem lại mọi ảnh đã cắt. B5 và B6 giữ cả hai trạng thái/hành động liên quan trong một tranh câu hỏi. 問題7: thứ tự ảnh gốc 1,3,4,5 ứng với bốn item, hình thứ hai là ví dụ. Giữ nguyên thứ tự item dùng để chấm/lưu.
+7. Ghi chú điền trong ngoặc phải rõ cần nhập từ, đoạn câu hay cả câu. Với một tranh có hai trạng thái, nhập **cả hai** (bài 34 B5). 問題7 giữ hình thứ hai là ví dụ 1 và chỉ chấm bốn hình còn lại.
+8. Chỉ dùng audio sách khi có file thật. Nút đọc cho C dùng `speechSynthesis` phải ghi **Đọc bằng giọng máy**. Không tạo thời điểm giả hoặc nói TTS là audio sách.
+9. Tab Ẩn giấu tất cả `.jt`, cả dòng không có người nói. Vai được chọn vẫn bị ẩn trong chế độ Chữ/Furigana; giữ hàng và nền đánh dấu để theo dõi audio.
+
+## Tiến độ
+
+Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: localStorage trước, hàng đợi gửi lên tài khoản, hợp nhất khi đăng nhập. API hiện chấp nhận course tùy ý; không cần thêm controller riêng.
+
+- Các bài chấm: `checked/ok/all/result`, kết quả từng ô lấy lại từ server khi đồng bộ sang máy khác.
+- Các phần tự học: `picks._done = { 0: true }`; để `checked: false`, không cộng vào điểm khách quan.
+- Sửa câu trả lời hoặc lựa chọn sẽ xóa đánh dấu tự học/kết quả cũ.
+- Thanh tiến độ đọc cả hai course, bỏ qua A cũ. 問題1 đánh dấu tự đánh giá trong chính progress mondai/34/1, các ô số cũ được giữ nguyên.
+- Vị trí học lưu `saveSpot('honsatsu', '#hon-34-…')`; đổi tab lớn rồi quay lại phải về đúng mục.
+
+
+## UI nghe và tương thích khi migrate
+
+- Giữ nguyên tab **Nghe giáo trình** và route `#mon-…` đến khi người dùng yêu cầu xóa sau khi migrate hết; không tự xóa trong các lần nhập bài tiếp theo.
+- 問題1/2 **lấy từ `mondai/<bài>/lesson.json`, CD26/CD27 của bộ Honsatsu** cho bài 34, cùng `course('mondai')`, đáp án và timing của course này. Không lấy bài nghe bổ trợ Choukai Tasuku dù số bài trùng nhau.
+- Trong Bài tập, mục **Nghe 1–2** mở `ListeningLesson` với **cả hai sections**, giữ nguyên hai thẻ **Bài 1 · CD26 / Bài 2 · CD27**, bố cục `.layout` đề – câu trả lời – player, nghe từng câu, script, tốc độ, âm lượng, lặp và chấm bài của tab cũ. Không dùng `embedded` để giấu hai thẻ. `onSection` chỉ đổi route `#hon-34-m1/m2`; không chuyển course hay sao chép progress.
+- Khởi đầu bài ở `#hon-34-models`. Route cũ `overview` → `models`; `a1/a2/a3/a4` → `b1/b3/b5/b6`. Canonical hóa hash và vị trí đã nhớ, không làm mất đáp án.
+
+## Các bước thực hiện
+
+Chạy từ `hub/frontend`:
+
+```powershell
+python -X utf8 tools/honsatsu/prepare.py 34 --book "C:/Users/ptvvu/OneDrive/Máy tính/N4" --steps audio,images
+python -X utf8 tools/honsatsu/prepare.py 34 --steps align,words,validate,db
+```
+
+`vocab-todo.json`: bổ sung nghĩa vào `tools/choukai/vocab-vi.json` với prefix `hon34:` nếu nghĩa riêng, rồi chạy lại words đến khi hết todo. Không ghi tay `start/end/w`. Khi sửa câu thoại, chạy align lại; cache `.words.json` giúp tránh nhận dạng lại audio không đổi.
+
+```powershell
+npm test
+npm run build
+npm run dev
+```
+
+Mở `/japanese/#hon-34-models`. Kiểm tra trên desktop/mobile: điều hướng, xác nhận không còn Tổng quan/例文/A, tranh gắn đúng từng câu, giấu vai, mở câu C, chấm sai/đúng, thử lại, tải lại giữ đáp án, chuyển sách giữ vị trí, hai tab nghe chia sẻ cùng tiến độ. Kiểm tra bản JSON public không còn đáp án task hoặc start/end của hội thoại; samples bài mở và nội dung giảng dạy được giữ có chủ đích.
+
+Upload/deploy chỉ thực hiện khi thuộc yêu cầu người dùng; bản triển khai local không có nghĩa đã xuất bản. Khi cần xuất bản:
+
+```powershell
+python -X utf8 tools/honsatsu/prepare.py 34 --steps upload
+```
+
+Đẩy R2 `library/japanese/honsatsu/`, tạo SQL; nạp `honsatsu.sql` vào database và bảo đảm bộ mondai đã có trên R2/database. Giữ thời điểm admin mặc định; chỉ `--steps db --force` khi có chủ đích ghi đè. Không in khóa R2 hay thông tin đăng nhập vào log.
