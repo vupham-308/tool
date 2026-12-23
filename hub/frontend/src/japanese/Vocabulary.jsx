@@ -27,6 +27,12 @@ export default function Vocabulary() {
   const [retry, setRetry] = useState(0);
   const [volume, setVolume] = useState(savedVolume);
   const [selected, setSelected] = useState('');
+  const [copyStatus, setCopyStatus] = useState(null);
+  useEffect(() => {
+    if (!copyStatus) return;
+    const timer = setTimeout(() => setCopyStatus(null), 2000);
+    return () => clearTimeout(timer);
+  }, [copyStatus]);
   useEffect(() => {
     try { localStorage.setItem(VOLUME_KEY, String(volume)); } catch { /* Browser storage can be unavailable. */ }
   }, [volume]);
@@ -56,6 +62,20 @@ export default function Vocabulary() {
     const hash = `#vocab-${next}`;
     history.replaceState(null, '', hash); setId(next); saveSpot('vocabulary', hash);
   };
+  const playEntry = (entry, key) => {
+    if (!canSpeak()) return;
+    setSelected(key);
+    speak(entry.reading, volume / 100);
+  };
+  const copyEntry = async (entry, key) => {
+    const text = [entry.kana || entry.reading, entry.kanji, entry.meaning].filter(Boolean).join(' — ');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyStatus({ key, copied: true });
+    } catch {
+      setCopyStatus({ key, copied: false });
+    }
+  };
   if (locked) return <p className="note">Đăng nhập ở góc trên bên phải để mở từ vựng giáo trình.</p>;
   if (error) return <p className="note bad" role="alert">{error} <button className="btn small ghost" onClick={() => setRetry((n) => n + 1)}>Thử lại</button></p>;
   if (!lesson) return <p className="muted" role="status">Đang tải từ vựng…</p>;
@@ -81,17 +101,20 @@ export default function Vocabulary() {
     <h2>Từ vựng · Bài {id}</h2>
     {!canSpeak() && <p className="note">Trình duyệt này chưa hỗ trợ đọc tiếng Nhật. Bạn vẫn có thể xem toàn bộ từ vựng.</p>}
     {groups.map((group, groupIndex) => (
-      <table className="vocabulary-table" key={groupIndex}>
+      <table className="vocabulary-table" key={groupIndex} role="table">
         <caption>{group.name}</caption>
-        <thead><tr><th scope="col">Cách đọc</th><th scope="col">Chữ Hán / Cách viết</th><th scope="col">Nghĩa tiếng Việt</th></tr></thead>
-        <tbody>{group.entries.map((entry, i) => {
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Cách đọc</th><th scope="col" role="columnheader">Chữ Hán / Cách viết</th><th scope="col" role="columnheader">Nghĩa tiếng Việt</th></tr></thead>
+        <tbody role="rowgroup">{group.entries.map((entry, i) => {
           const key = `${groupIndex}-${i}`;
-          return <tr key={key} className={selected === key ? 'vocabulary-selected' : undefined}>
-            <td lang="ja">
+          const copyKey = `${lesson.id}-${key}`;
+          const rowStatus = copyStatus?.key === copyKey ? copyStatus : null;
+          return <tr key={key} role="row" className={selected === key ? 'vocabulary-selected' : undefined}
+            onDoubleClick={(e) => { if (!e.target.closest('button')) playEntry(entry, key); }}>
+            <td lang="ja" role="cell">
               <div className="vocabulary-reading">
                 <button type="button" className="vocabulary-speaker" disabled={!canSpeak()}
                   aria-label={`Phát âm ${entry.reading}`} title="Phát âm bằng giọng máy"
-                  onClick={() => { setSelected(key); speak(entry.reading, volume / 100); }}>
+                  onClick={() => playEntry(entry, key)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
                   </svg>
@@ -99,8 +122,25 @@ export default function Vocabulary() {
                 <span>{entry.kana || entry.reading}</span>
               </div>
             </td>
-            <td lang="ja"><span>{entry.kanji}</span></td>
-            <td><span>{entry.meaning}</span></td>
+            <td lang="ja" role="cell"><span>{entry.kanji}</span></td>
+            <td role="cell">
+              <div className="vocabulary-meaning">
+                <span>{entry.meaning}</span>
+                <button type="button" className="vocabulary-copy"
+                  aria-label={`Sao chép từ ${entry.reading}`} title="Sao chép cách đọc, chữ Hán và nghĩa"
+                  onClick={() => copyEntry(entry, copyKey)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    {rowStatus?.copied ? <path d="m5 12 4 4L19 6" /> : <>
+                      <rect x="8" y="8" width="12" height="12" rx="2" />
+                      <path d="M16 4H6a2 2 0 0 0-2 2v10" />
+                    </>}
+                  </svg>
+                </button>
+              </div>
+              <span role="status" className={rowStatus && !rowStatus.copied ? 'vocabulary-copy-error' : 'vocabulary-copy-status'}>
+                {rowStatus && (rowStatus.copied ? 'Đã sao chép' : 'Không sao chép được')}
+              </span>
+            </td>
           </tr>;
         })}</tbody>
       </table>

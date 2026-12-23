@@ -385,6 +385,31 @@ html[data-theme="dark"] .dk-img { filter: brightness(.92); }
 .dk-box p { margin: 0; white-space: pre-line; }
 .dk-label { position: absolute; top: -12px; left: 10px; padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--surface); line-height: 1.6; }
 
+@media (max-width: 600px) {
+  .wrap, .ck { grid-template-columns: minmax(0, 1fr); }
+  .wrap { gap: 12px; }
+  .wrap > .tb-head { gap: 10px; }
+  .wrap > .tb-head .tb-tile { width: 44px; border-radius: 10px; }
+  .parts {
+    width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin-bottom: 2px; border-radius: var(--r-md);
+  }
+  .part-tab { grid-column: span 2; min-height: 44px; padding: 6px; line-height: 1.25; border-radius: 8px; }
+  .part-tab:nth-child(n+4) { grid-column: span 3; }
+  .lesson-pick { max-width: 100%; min-width: 0; }
+  .lesson-select { min-width: 0; max-width: 100%; flex: 1 1 auto; }
+  .lesson-step { width: 44px; flex: 0 0 44px; }
+  .lesson-select, .lesson-step { height: 44px; }
+  .dk-tabs { grid-template-columns: minmax(0, 1fr); }
+  .dk-read > .dk-text { max-height: none; }
+  .dk-text { padding-inline: 12px; }
+  .controls, .rates { flex-wrap: wrap; }
+  .controls .icon, .vol-btn { width: 44px; height: 44px; }
+  .controls .seek { flex: 1 0 100%; height: 24px; margin-inline: 0; }
+  .seg button, .rates button, .listen-btn, .choice { min-height: 36px; }
+  .wrap input[type="text"], .wrap textarea, .lesson-select { font-size: 16px; }
+}
+
 /* sample answer of an open question (Honsatsu 問題 1: "例：…") */
 .sample { margin-top: 6px; font-size: 14px; }
 .sample summary { cursor: pointer; color: var(--muted); width: fit-content; }

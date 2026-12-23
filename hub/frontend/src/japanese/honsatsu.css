@@ -659,11 +659,16 @@
   }
 }
 @media (max-width: 600px) {
+  .hon-nav button { min-height: 44px; }
+  .hon-unit-heading { gap: 8px; }
+  .hon-instruction { flex-basis: 100%; }
+  .hon-task { padding-inline: 10px; }
   .hon-task .has-picture {
-    grid-template-columns: 96px minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
   .hon-task .has-picture > .hon-picture img {
     max-height: 140px;
   }
+  .hon-inline-sentence .answer { font-size: 16px; }
 }

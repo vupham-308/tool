@@ -14,7 +14,7 @@ Nguồn người dùng cung cấp: `C:/Users/ptvvu/OneDrive/Máy tính/N4/Ngữ 
 - OCR chỉ hỗ trợ tìm dòng. Phải rà bằng mắt từng trang, thêm dòng bị bỏ sót, bỏ dòng tiêu đề và gộp ngữ cảnh nằm ở dòng kế tiếp. Mỗi từ/cụm từ có một nút loa; không đọc I/II/III, dấu ※/*, dấu ~ hay các placeholder. Các cách đọc thay thế có thể nối bằng dấu phẩy trong cùng một nút. So riêng tên người, địa danh, chữ nhỏ ゃゅょっ và dakuten.
 - `Vocabulary.jsx` dùng `speak`/`canSpeak` từ `words.jsx` để phát âm bằng giọng máy. Thanh âm lượng dùng chung cho các nút loa trong tab, lưu trong trình duyệt với khóa `jp-vocabulary-volume`. Vị trí bài dùng `saveSpot('vocabulary', ...)`.
 - Tab chính **Từ vựng**, route `#vocab-26`…`#vocab-50`. Chuyển từ giáo trình/nghe/đọc sang từ vựng mở đúng số bài đang học. Các tab cũ và khóa lưu đáp án giữ nguyên.
-- Chữ trong các ô có thể chọn và sao chép. Trên màn hình hẹp, chữ xuống dòng trong từng cột. Nút loa có nhãn phát âm và viền focus khi dùng bàn phím.
+- Nút sao chép ở mỗi dòng lấy cách đọc, chữ Hán nếu có và nghĩa tiếng Việt, ngăn cách bằng dấu gạch ngang dài. Nhấp đúp vào nội dung dòng dùng cùng thao tác phát âm với nút loa. Trên điện thoại, nghĩa và nút sao chép nằm dưới cách đọc và cách viết.
 
 Chạy từ `hub/frontend`:
 
