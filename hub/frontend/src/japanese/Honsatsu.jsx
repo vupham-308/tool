@@ -4,7 +4,7 @@ import { ListeningLesson, useUser } from './Choukai.jsx';
 import { filled } from './answers.js';
 import { Furi, kana, plain } from './furigana.jsx';
 import { History } from './exercise.jsx';
-import { canSpeak, speak } from './words.jsx';
+import { canSpeak, ScriptText, speak, WordCard } from './words.jsx';
 import { saveSpot } from './spot.js';
 import Player from './Player.jsx';
 import { withLineTiming } from './playerTiming.js';
@@ -193,7 +193,7 @@ export default function Honsatsu() {
             ))}
           </nav>
         )}
-        <div className={'hon-workspace' + (route.tab === 'practice' ? ' hon-workspace-practice' : '')}>
+        <div className={'hon-workspace' + (['practice', 'exercises'].includes(route.tab) ? ' hon-workspace-practice' : '')}>
           {units.length > 1 && (
             <nav className="hon-unit-nav" aria-label="Chọn mục">
               {units.map((s) => (
@@ -210,21 +210,9 @@ export default function Honsatsu() {
             </nav>
           )}
           <div className="hon-unit-content">
-            <div className="hon-unit-heading">
-              <div>
-                <span className="hon-eyebrow">
-                  {active.label} · TRANG {active.page}
-                </span>
-                <h3>{active.title}</h3>
-              </div>
-              {active.grammar?.length > 0 && (
-                <button className="btn small ghost" onClick={() => go('models')}>
-                  Xem mẫu câu
-                </button>
-              )}
-            </div>
+            {active.course !== 'mondai' && <UnitHeading unit={active} ruby={ruby} go={go} />}
             {active.course === 'mondai' ? (
-              <MondaiUnit key={id} id={id} no={active.no} user={user} />
+              <MondaiUnit key={id} id={id} no={active.no} unit={active} ruby={ruby} user={user} />
             ) : active.kind === 'models' ? (
               <Models unit={active} ruby={ruby} go={go} />
             ) : active.kind === 'dialogue' ? (
@@ -273,6 +261,23 @@ export default function Honsatsu() {
         </div>
       </>
     </div>
+  );
+}
+
+function UnitHeading({ unit, ruby, go, question }) {
+  const japanese = question || unit.instructionJa;
+  return (
+    <header className="hon-unit-heading">
+      {!japanese && <div>
+        <span className="hon-eyebrow">{unit.label} · TRANG {unit.page}</span>
+        <h3>{unit.title}</h3>
+      </div>}
+      {(japanese || unit.instruction) && <div className="hon-instruction">
+        {japanese && <h3 lang="ja"><Furi text={japanese} ruby={ruby} /></h3>}
+        {unit.instruction && <p className="muted small" lang="vi">{unit.instruction}</p>}
+      </div>}
+      {unit.grammar?.length > 0 && <button className="btn small ghost" onClick={() => go('models')}>Xem mẫu câu</button>}
+    </header>
   );
 }
 
@@ -333,7 +338,6 @@ function Dialogue({ lesson, unit, user, ruby, onFixes }) {
           key={unit.track}
           src={lesson.files[`${unit.track}.mp3`]}
           script={script}
-          showTiming
           concealedSpeakers={role ? [role] : []}
           where={`${lesson.title} · 会話`}
           words={lesson.words}
@@ -352,12 +356,20 @@ function Dialogue({ lesson, unit, user, ruby, onFixes }) {
 }
 
 function Picture({ src, alt }) {
+  const dialog = useRef(null);
   if (!src) return null;
   return (
-    <a className="hon-picture" href={src} target="_blank" rel="noreferrer" title="Mở hình lớn">
-      <img src={src} alt={alt} />
-      <span>Phóng to hình ↗</span>
-    </a>
+    <>
+      <button type="button" className="hon-picture" onClick={() => dialog.current.showModal()} aria-label={`Phóng to hình: ${alt}`}>
+        <img src={src} alt={alt} />
+        <span>Phóng to hình ⤢</span>
+      </button>
+      <dialog ref={dialog} className="hon-image-dialog" aria-label={alt}
+        onClick={(e) => { if (e.target === e.currentTarget) dialog.current.close(); }}>
+        <button type="button" className="btn hon-image-close" onClick={() => dialog.current.close()} autoFocus>Đóng ×</button>
+        <img src={src} alt={alt} />
+      </dialog>
+    </>
   );
 }
 
@@ -368,7 +380,6 @@ function Roleplay({ unit, state, update, ruby, image }) {
   const dialogue = unit.variants[variant];
   return (
     <section className="panel">
-      <p>{unit.instruction}</p>
       <Picture src={image} alt="Tranh tình huống luyện hội thoại" />
       <div className="hon-role-controls">
         <label>
@@ -438,6 +449,41 @@ function Roleplay({ unit, state, update, ruby, image }) {
         chấm tự động.
       </p>
     </section>
+  );
+}
+
+function ReadingPassage({ lesson, unit, ruby }) {
+  const box = useRef(null);
+  const [card, setCard] = useState(null);
+  useEffect(() => {
+    setCard(null);
+  }, [unit, ruby]);
+  useEffect(() => {
+    const close = () => setCard(null);
+    window.addEventListener('resize', close);
+    return () => window.removeEventListener('resize', close);
+  }, []);
+  const openWord = (mark, el) => {
+    const word = lesson.words?.[mark[2]];
+    if (!word || !box.current) return;
+    if (card?.key === mark[0]) { setCard(null); return; }
+    const b = box.current.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const width = Math.min(300, box.current.clientWidth - 16);
+    setCard({
+      key: mark[0], word: { lemma: mark[2], ...word },
+      top: r.bottom - b.top + box.current.scrollTop + 6,
+      above: r.top - b.top + box.current.scrollTop - 6,
+      left: Math.max(8, Math.min(r.left - b.left, box.current.clientWidth - width - 8)),
+    });
+    speak(mark[3] || word.r || mark[2]);
+  };
+  return (
+    <div ref={box} className="hon-passage" lang="ja">
+      <ScriptText text={unit.passage} ruby={ruby} marks={unit.passageWords} onWord={openWord} />
+      {card && <WordCard key={card.key} {...card} sentence={plain(unit.passage)}
+        where={`${lesson.title} · ${unit.label}`} onClose={() => setCard(null)} />}
+    </div>
   );
 }
 
@@ -548,12 +594,13 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
   };
   return (
     <section className="panel hon-task">
-      <p>{unit.instruction}</p>
-      {unit.passage && (
-        <div className="hon-passage" lang="ja">
-          <Furi text={unit.passage} ruby={ruby} />
-        </div>
-      )}
+      {unit.passage && <ReadingPassage lesson={lesson} unit={unit} ruby={ruby} />}
+      {unit.images?.length > 0 && <div className="hon-choice-pictures" aria-label="Các tranh lựa chọn">
+        {unit.images.map((name, i) => <div key={name}>
+          <b>{i + 1}</b>
+          <Picture src={lesson.files[name]} alt={`Tranh lựa chọn ${i + 1} · ${unit.label}`} />
+        </div>)}
+      </div>}
       <Picture src={lesson.files[unit.image]} alt={`Hình ${unit.label} trong sách`} />
       {unit.example && (
         <div className={'hon-example-box' + (unit.exampleImage ? ' has-picture' : '')}>
@@ -563,6 +610,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
             <p lang="ja">
               <Furi text={unit.example} ruby={ruby} />
             </p>
+            {unit.exampleVi && <p className="muted small" lang="vi">{unit.exampleVi}</p>}
           </div>
         </div>
       )}
@@ -593,6 +641,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                       <Furi text={it.prompt} ruby={ruby} />
                     </p>
                   )}
+                  {it.promptVi && <p className="muted small" lang="vi">{it.promptVi}</p>}
 
                   {it.hint && <p className="muted small">{it.hint}</p>}
                   {parts ? (
@@ -700,7 +749,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
   );
 }
 
-function MondaiUnit({ id, no, user }) {
+function MondaiUnit({ id, no, unit, ruby, user }) {
   const [lesson, setLesson] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -740,6 +789,7 @@ function MondaiUnit({ id, no, user }) {
   if (!lesson) return <p className="muted">Đang tải bài nghe…</p>;
   return (
     <div className="hon-listening">
+      <UnitHeading unit={unit} ruby={ruby} question={lesson.sections.find((s) => s.no === no)?.question} />
       <ListeningLesson
         lesson={lesson}
         section={no}
@@ -749,6 +799,7 @@ function MondaiUnit({ id, no, user }) {
         admin={import.meta.env.DEV || user?.role === 'ADMIN'}
         onFixes={(section, lines) => setLesson((l) => ({ ...l, fixes: { ...l.fixes, [section]: lines } }))}
         showSections={false}
+        showQuestion={false}
       />
     </div>
   );

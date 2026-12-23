@@ -39,6 +39,28 @@ Nguồn người dùng đã cung cấp: `C:/Users/ptvvu/OneDrive/Máy tính/N4`.
 
 ## Định dạng dữ liệu
 
+### Bộ bài 26–33 đã nhập
+
+Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34. Có tổng 158 mục và 395 câu task riêng (không tính câu mondai và lượt luyện C), 135 ảnh cắt, 8 file hội thoại có timing từng dòng. Giữ `publishTiming: true` trên các section 会話 này.
+
+| Bài | Trang PDF (từ 1) | Trang in | Luyện B | Luyện C | 問題 | CD hội thoại / nghe 1–2 |
+|---|---|---|---|---|---|---|
+| 26 | 23–30 | 2–9 | 1–7 | 1–3 | 1–8 | 01 / 02–03 |
+| 27 | 31–38 | 10–17 | 1–7 | 1–3 | 1–8 | 04 / 05–06 |
+| 28 | 39–46 | 18–25 | 1–6 | 1–3 | 1–7 | 07 / 08–09 |
+| 29 | 47–54 | 26–33 | 1–7 | 1–3 | 1–9 | 10 / 11–12 |
+| 30 | 55–62 | 34–41 | 1–6 | 1–3 | 1–8 | 13 / 14–15 |
+| 31 | 65–72 | 44–51 | 1–8 | 1–3 | 1–8 | 16 / 17–18 |
+| 32 | 73–80 | 52–59 | 1–6 | 1–3 | 1–7 | 19 / 20–21 |
+| 33 | 81–88 | 60–67 | 1–8 | 1–3 | 1–8 | 22 / 23–24 |
+
+- PDF 63–64 là phần ôn tập, không thuộc bài 31. Đáp án/script cuối sách cho 26–33 ở PDF 298–307; dùng đáp án chính thức thay vì chữ viết tay trên trang bài tập.
+- Render/cắt tranh bằng `annots=False` để bỏ ghi chú, đáp án viết tay và vòng tròn của người đọc PDF. Không xóa dấu cấm hay ký hiệu in trong ảnh gốc.
+- Bài 29 問題8 và bài 30 問題7 có ba tranh lựa chọn: cắt mỗi tranh riêng, lưu theo thứ tự vào `section.images`, chọn đáp án 1/2/3 ở cùng câu hỏi. `honAssets` tải các ảnh này; mỗi ảnh mở lớn ngay trong trang.
+- Bảng chia động từ giữ một item cho mỗi động từ, nhiều field nếu sách yêu cầu nhiều dạng. Lịch công tác/lịch tháng/phòng chung là một sơ đồ dùng chung, không cắt mất dữ kiện vị trí hoặc thời gian.
+- Đọc hiểu có `passageWords` và nghĩa từ đầy đủ; ghép furigana cho từ ghép thực sự, không ghép nhầm các từ liền nhau như 毎日＋運動, 今＋友達, 最近＋体. Kiểm tra cách đọc 非常袋 là ひじょうぶくろ.
+- CLI nhận khoảng bài, ví dụ `prepare.py 26-33 --steps validate,db`. Chuẩn bị/kiểm tra từng bài trước; SQL chung và upload toàn thư mục chỉ chạy một lần sau khi tất cả bài thành công. `--steps upload` vẫn đẩy cả cây honsatsu (gồm bài 34), không xóa file R2 dư.
+
 Root: `schema: 1`, `id`, `title`, `subtitle`, `description`, `source`, `goals`, `vocab`, `sections`, `words` khi đã chạy tách từ.
 
 Mỗi section có `no` là khóa số **ổn định** (1–99), `slug` chữ thường/số để điều hướng, `tab`, `label`, `title`, `page` là trang in, `kind`, `fields`, `items`, `script`. Ba mảng cuối để `[]` nếu không dùng.
@@ -83,6 +105,10 @@ Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ l
 - Trên desktop, danh sách Vận dụng 1–6 (và Giao tiếp 1–3) xếp **dọc ở cột trái**, nội dung mục đang chọn ở cột phải. Nhóm B/C vẫn nằm phía trên; giữ sidebar khi cuộn bài dài.
 - Trong từng câu có tranh, **ảnh nhỏ ở bên trái**, câu hỏi, ô nhập và phản hồi chấm bài ở bên phải. Ảnh không vượt 164px rộng / 180px cao trên desktop, vẫn có liên kết phóng to bản gốc. Ví dụ có tranh dùng cùng cách trình bày.
 - Màn hình nhỏ chuyển danh sách mục lên trên thành lưới gọn; ảnh trong từng câu thu về cột 96px để ô trả lời vẫn nằm sát nội dung. Không tạo cuộn ngang toàn trang.
+- Bài tập 問題1–8 cũng dùng sidebar dọc ở cột trái như luyện tập. Header nội dung dùng đề tiếng Nhật và chú thích tiếng Việt phía dưới; bỏ khối lặp số bài/số trang/tiêu đề tiếng Việt bên trái khi đã có đề Nhật. Không giữ khung đề riêng phía dưới. `ListeningLesson` nhận `showQuestion={false}` chỉ khi nhúng Honsatsu, vẫn giữ tranh/legends/từ vựng nếu có. Tab nghe cũ giữ mặc định.
+- Mọi hướng dẫn làm bài dùng `instructionJa` có furigana và `instruction` chú thích tiếng Việt. Hướng dẫn bổ sung do ứng dụng biên soạn phải giữ đủ nghĩa, không giả là trích nguyên văn sách. Với 問題1/2 lấy tiếng Nhật từ `mondai.section.question`. Không lặp hướng dẫn trong panel bài tập. Prompt/ví dụ diễn giải bằng tiếng Việt có bản Nhật và `promptVi`/`exampleVi` đi kèm.
+- `Picture` mở ảnh lớn bằng `<dialog>` trong trang, không mở tab/link R2. Dùng lại URL ảnh đã tải; đóng bằng nút Đóng, Esc hoặc bấm nền. Giữ focus khi đóng và giới hạn ảnh theo viewport trên mobile.
+- Bài đọc xếp thứ tự tranh (bài 34 問題7): chỉ giữ số tranh, ảnh và lựa chọn trả lời; không thêm miêu tả hành động trong tranh bằng tiếng Nhật hoặc tiếng Việt. Giữ nguyên hướng dẫn chung, bài đọc và đáp án.
 
 ## Ô nhập ngay trong câu
 
@@ -91,12 +117,18 @@ Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ l
 - Độ rộng mặc định theo đáp án chính trong sách, bỏ furigana và bỏ các phương án tương đương sau `／`, cộng khoảng 0,5em và padding. `prepare.py` sinh `item.answerWidths` (số em từng ô) trong mọi lần chuẩn bị/upload; metadata kích thước được giữ trên R2, đáp án vẫn chỉ ở DB.
 - `InlineAnswer` đo độ rộng glyph của nội dung người học nhập (kể cả kana/kanji/IME), tự giãn khi vượt độ rộng ban đầu và co lại khi xóa. Giới hạn trong khung câu trên mobile; khi hết bề ngang thì xuống dòng tự nhiên, không làm trang tràn ngang.
 
+## Tra từ trong đọc hiểu
+
+- Đoạn `section.passage` dùng `ScriptText` và `WordCard` chung với bài nghe: bấm từ có gạch chân để xem nghĩa tiếng Việt, cách đọc, nghe phát âm bằng giọng máy và lưu flashcard.
+- `prepare.py --steps words` tách cả script và passage trong cùng lượt, sinh `section.passageWords` theo vị trí trong chữ không furigana và gộp nghĩa vào `lesson.words`. Không thay thế hoặc làm mất từ vựng của hội thoại. Bổ sung nghĩa còn thiếu trong `tools/choukai/vocab-vi.json`, chạy lại tới khi hết todo.
+- Giữ furigana và xuống dòng của bài đọc; thẻ nghĩa phải nằm trong khung đọc trên desktop/mobile. Thay đổi dữ liệu tra từ cần upload lại JSON lên R2.
+
 ## Mốc thời gian Kaiwa
 
 - Section 会話 của bài 34 có `publishTiming: true`: xuất `start/end` của **từng dòng** vào JSON trên R2. Đây là metadata của file ghi âm, không phải đáp án hay tracking người học.
 - Đáp án bài tập vẫn bị bỏ khỏi JSON public. Các section khác giữ mặc định chỉ lấy timing từ database.
 - `Dialogue` dùng `withLineTiming`: mốc đã xuất theo file ghi âm là dự phòng khi DB chưa có dòng timing; bản admin sửa hợp lệ được ưu tiên.
-- Player có `showTiming` để hiện bắt đầu–kết thúc tới 0,01 giây cạnh từng dòng; bấm dòng phải nhảy tới đúng mốc, kể cả khi chữ đang ẩn.
+- Không hiển thị mốc bắt đầu–kết thúc cạnh từng câu trong giao diện hội thoại. Vẫn giữ dữ liệu timing và bấm dòng phải nhảy tới đúng mốc, kể cả khi chữ đang ẩn; công cụ chỉnh thời gian vẫn dùng được.
 - `prepare.py --steps align` dùng mốc từ Whisper và căn lại các từ đáp ngắn ええ/はい bị nhận khác chữ để không bỏ mất đầu câu. Không ước lượng thời lượng từ độ dài văn bản.
 - Sau khi sửa mốc cần chạy `--steps upload` để cập nhật JSON trên R2. Kaiwa vẫn nhảy câu khi chưa nạp SQL; SQL tiếp tục cung cấp đáp án và các chỉnh sửa timing từ server.
 

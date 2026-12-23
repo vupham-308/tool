@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('honsatsu_prepare', Path(__file__).with_name('prepare.py'))
 prepare = importlib.util.module_from_spec(spec)
@@ -11,6 +12,32 @@ spec.loader.exec_module(prepare)
 
 
 class PrepareTest(unittest.TestCase):
+    def test_lesson_range_is_inclusive_and_rejects_invalid_or_reversed_ranges(self):
+        self.assertEqual(prepare.lesson_ids('34'), ['34'])
+        self.assertEqual(prepare.lesson_ids('26-28'), ['26', '27', '28'])
+        for value in ['33-26', '25-34', '26-51', '26,33', '../26', '26-33-extra']:
+            with self.assertRaises(ValueError):
+                prepare.lesson_ids(value)
+
+    def test_passage_words_and_dialogue_share_vocabulary_without_publishing_answers(self):
+        dialogue = {'script': [{'t': 'Example audio'}], 'items': []}
+        passage = {'passage': 'Example reading', 'items': [{'answer': ['private']}]}
+        lesson = {'id': '99', 'sections': [dialogue, passage]}
+        marks = [[0, 7, 'example', 'example']]
+        def mark(lines, *args):
+            self.assertEqual([line['t'] for line in lines], ['Example audio', 'Example reading'])
+            for line in lines:
+                line['w'] = marks
+            return {'example': {'r': 'example', 'vi': 'ví dụ'}}
+        with patch.object(prepare.ck, 'mark_words', side_effect=mark):
+            prepare.mark_lesson_words(lesson)
+        self.assertEqual(dialogue['script'][0]['w'], marks)
+        self.assertEqual(passage['passageWords'], marks)
+        exported = prepare.ck.public_lesson(lesson)
+        self.assertEqual(exported['sections'][1]['passageWords'], marks)
+        self.assertIn('example', exported['words'])
+        self.assertNotIn('answer', exported['sections'][1]['items'][0])
+
     def test_inline_width_metadata_survives_public_export_without_answer_keys(self):
         lesson = {'sections': [{'fields': [{'type': 'text'}, {'type': 'text'}], 'items': [
             {'prompt': '（　）あとで、（　）。', 'answer': ['{図書館|としょかん}へ', 'もどりました／べつのこたえ']}

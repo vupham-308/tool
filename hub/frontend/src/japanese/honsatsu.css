@@ -200,6 +200,50 @@
   color: var(--muted);
   text-align: center;
   text-decoration: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.hon-image-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 54px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  overflow: auto;
+}
+.hon-image-dialog::backdrop { background: rgb(0 0 0 / .75); }
+.hon-image-dialog > img {
+  display: block;
+  width: min(900px, calc(100vw - 68px));
+  height: auto;
+  max-width: min(1100px, calc(100vw - 68px));
+  max-height: calc(100dvh - 110px);
+  object-fit: contain;
+  margin: auto;
+}
+.hon-image-close { position: absolute; right: 12px; top: 10px; }
+.hon-instruction { flex: 1 1 320px; min-width: 0; }
+.hon-instruction p { margin: 0; line-height: 1.9; }
+.hon-instruction h3[lang='ja'] { font-family: var(--jp); line-height: 1.9; margin: 0; }
+.hon-listening .layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'answers listen';
+}
+.hon-listening .layout:has(> .stem) { grid-template-areas: 'stem listen' 'answers listen'; }
+@media (max-width: 1000px) {
+  .hon-listening .layout,
+  .hon-listening .layout:has(> .stem) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'listen' 'stem' 'answers';
+  }
+  .hon-listening .listen { position: static; }
 }
 .hon-picture img {
   display: block;
@@ -307,6 +351,8 @@
   max-height: 520px;
 }
 .hon-passage {
+  position: relative;
+  overflow: auto;
   white-space: pre-line;
   background: var(--sunken);
   border: 1px solid var(--line);
@@ -315,6 +361,19 @@
   line-height: 2.3;
   font-family: var(--jp);
 }
+.hon-passage .wcard {
+  white-space: normal;
+  line-height: 1.5;
+  font-family: var(--font);
+}
+.hon-choice-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 16px;
+  margin-block: 16px;
+}
+.hon-choice-pictures > div { min-width: 0; text-align: center; }
+.hon-task .hon-choice-pictures .hon-picture img { max-height: 220px; }
 .hon-example-box {
   border-left: 3px solid var(--accent);
   padding: 12px 16px;

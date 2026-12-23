@@ -27,6 +27,8 @@ Thư mục sách `C:/Users/ptvvu/OneDrive/Máy tính/N4` (hỏi lại nếu khá
 
 ## lesson.json
 
+Khi nhúng vào Honsatsu, danh sách Bài 1–8 xếp dọc bên trái. Câu `question` được đưa lên cạnh tiêu đề nội dung và kèm chú thích tiếng Việt; truyền `showQuestion={false}` để không lặp lại khung đề bên dưới. Các nội dung phụ (tranh, legends, passage, từ vựng) vẫn giữ nếu có. Tab Nghe giáo trình cũ giữ `showQuestion=true` mặc định.
+
 ```jsonc
 { "id": "26", "title": "第26課", "pages": { "mondai": [28, 28], "script": [297, 297] },
   "sections": [

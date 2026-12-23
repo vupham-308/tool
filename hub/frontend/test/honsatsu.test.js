@@ -13,6 +13,52 @@ import {
 } from '../src/japanese/honsatsu.js';
 import { answerPicks, completionOnly, gradeLocal, isRight } from '../src/japanese/answers.js';
 
+test('installed lessons 26–33 retain their textbook structure, assets and gradable answer keys', {
+  skip: !Array.from({ length: 8 }, (_, i) => 26 + i).every((n) =>
+    existsSync(new URL(`../japanese/data/honsatsu/${n}/lesson.json`, import.meta.url))),
+}, () => {
+  const counts = { 26: [7, 8], 27: [7, 8], 28: [6, 7], 29: [7, 9], 30: [6, 8], 31: [8, 8], 32: [6, 7], 33: [8, 8] };
+  for (const [id, [bCount, mCount]] of Object.entries(counts)) {
+    const lesson = JSON.parse(readFileSync(new URL(`../japanese/data/honsatsu/${id}/lesson.json`, import.meta.url), 'utf8'));
+    assert.equal(lesson.sections.length, 2 + bCount + 3 + mCount, id);
+    assert.equal(new Set(lesson.sections.map((s) => s.no)).size, lesson.sections.length, id);
+    assert.equal(honSections(lesson.sections).length, lesson.sections.length, id);
+    for (const [prefix, count] of [['b', bCount], ['c', 3], ['m', mCount]]) {
+      for (let n = 1; n <= count; n++) assert.ok(lesson.sections.some((s) => s.slug === `${prefix}${n}`), `${id}/${prefix}${n}`);
+    }
+    for (const asset of honAssets(lesson.sections)) {
+      assert.ok(existsSync(new URL(`../japanese/data/honsatsu/${id}/${asset}`, import.meta.url)), `${id}/${asset}`);
+    }
+    const dialogue = lesson.sections.find((s) => s.kind === 'dialogue');
+    assert.equal(dialogue.publishTiming, true, id);
+    assert.ok(dialogue.script.every((line) => Number.isFinite(line.start) && line.end > line.start), id);
+    for (const section of lesson.sections) {
+      if (section.course) assert.equal(section.course, 'mondai');
+      if (section.passage) {
+        assert.ok(section.passageWords.length > 0, `${id}/${section.slug}`);
+        const plainLength = section.passage.replace(/\{([^|{}]+)\|([^{}]+)\}/g, '$1').length;
+        let last = 0;
+        for (const [start, end, lemma] of section.passageWords) {
+          assert.ok(start >= last && end > start && end <= plainLength, `${id}/${lemma}`);
+          assert.ok(lesson.words[lemma]?.vi, `${id}/${lemma}`);
+          last = end;
+        }
+      }
+      if (section.kind !== 'task') continue;
+      assert.ok(section.instructionJa && section.instruction, `${id}/${section.slug}`);
+      if (section.open) {
+        assert.ok(section.items.every((it) => it.answer.every((a) => a === null)));
+        continue;
+      }
+      const picks = Object.fromEntries(section.items.map((it, i) => [i, Object.fromEntries(it.answer.map((a, f) =>
+        [f, a.split('／')[0].replace(/\{([^|{}]+)\|([^{}]+)\}/g, '$1')]))]));
+      const result = gradeLocal(section, picks);
+      assert.ok(result.all > 0, `${id}/${section.slug}`);
+      assert.equal(result.ok, result.all, `${id}/${section.slug}`);
+    }
+  }
+});
+
 const sections = [
   { no: 3, slug: 'models', tab: 'models', kind: 'models' },
   { no: 11, slug: 'a1', tab: 'practice', kind: 'builder' },

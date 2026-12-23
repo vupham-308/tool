@@ -3,6 +3,7 @@
 python -X utf8 tools/honsatsu/prepare.py 34 --book "C:/.../N4" --steps audio,images,align,words,validate,db
 python -X utf8 tools/honsatsu/prepare.py 34 --steps validate,db
 python -X utf8 tools/honsatsu/prepare.py 34 --steps upload
+python -X utf8 tools/honsatsu/prepare.py 26-33 --steps validate,db
 
 Author japanese/data/honsatsu/<id>/lesson.json first (see .claude/skills/honsatsu-lesson/SKILL.md).
 The default only validates and builds the index; upload is an explicit step. All page numbers in crops.json are
@@ -49,6 +50,16 @@ def inline_widths(lesson):
     return changed
 
 
+def mark_lesson_words(lesson):
+    """Tokenize audio scripts and reading passages with the same vocabulary pipeline."""
+    lines = [line for section in lesson['sections'] for line in section.get('script', [])]
+    passages = [(section, {'t': section['passage']}) for section in lesson['sections'] if section.get('passage')]
+    lines.extend(line for _, line in passages)
+    lesson['words'] = ck.mark_words(lines, lesson['id'], [f"hon{lesson['id']}:", f"{lesson['id']}:"], HERE / 'vocab-todo.json')
+    for section, line in passages:
+        section['passageWords'] = line.get('w', [])
+
+
 def validate(lesson, out, assets=False):
     sections = lesson['sections']
     assert sections and lesson['schema'] == 1
@@ -81,7 +92,7 @@ def validate(lesson, out, assets=False):
             assert s['variants'], s['slug']
             for variant in s['variants']:
                 assert variant['turns'] and all(line['sp'] in ('A', 'B') and line['t'] for line in variant['turns']), s['slug']
-        images = [s.get('image'), s.get('exampleImage'), *[it.get('image') for it in s['items']]]
+        images = [s.get('image'), s.get('exampleImage'), *s.get('images', []), *[it.get('image') for it in s['items']]]
         for filename in [*images, f"{s['track']}.mp3" if s.get('track') else None]:
             if assets and filename:
                 assert (out / filename).is_file(), f'Missing asset: {filename}'
@@ -120,6 +131,19 @@ def align_response_starts(section, words):
                 previous['end'] = start
 
 
+def lesson_ids(value):
+    """Accept a single numeric lesson or an inclusive range, without expanding arbitrary input."""
+    if re.fullmatch(r'\d+', value):
+        return [str(int(value))]
+    match = re.fullmatch(r'(\d+)-(\d+)', value)
+    if not match:
+        raise ValueError('lesson must be numeric or an inclusive range such as 26-33')
+    first, last = map(int, match.groups())
+    if not 26 <= first <= last <= 50:
+        raise ValueError('lesson ranges must stay within 26-50 and run in ascending order')
+    return [str(n) for n in range(first, last + 1)]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('lesson')
@@ -128,13 +152,30 @@ def main():
     p.add_argument('--model', default='small')
     p.add_argument('--force', action='store_true')
     args = p.parse_args()
-    if not re.fullmatch(r'\d+', args.lesson):
-        p.error('lesson must be numeric')
+    try:
+        lessons = lesson_ids(args.lesson)
+    except ValueError as error:
+        p.error(str(error))
     steps = args.steps.split(',')
     if set(steps) - {'audio', 'images', 'align', 'words', 'validate', 'db', 'upload'}:
         p.error('unknown step')
     if {'audio', 'images'} & set(steps) and not args.book:
         p.error('audio/images require --book')
+    if len(lessons) > 1:
+        # Prepare every requested lesson first; aggregate SQL and tree upload run only once, after all succeed.
+        local_steps = [step for step in steps if step not in {'db', 'upload'}] or ['validate']
+        for lid in lessons:
+            command = [sys.executable, '-B', '-X', 'utf8', str(Path(__file__).resolve()), lid,
+                       '--steps', ','.join(local_steps), '--model', args.model]
+            if args.book:
+                command.extend(['--book', str(args.book)])
+            if args.force:
+                command.append('--force')
+            subprocess.run(command, check=True)
+        steps = [step for step in steps if step in {'db', 'upload'}]
+        if not steps:
+            return
+    args.lesson = lessons[-1]
     out = DATA / args.lesson
     path = out / 'lesson.json'
     lesson = json.loads(path.read_text('utf-8'))
@@ -164,7 +205,8 @@ def main():
                 page = doc[crop['page'] - 1]
                 x0, y0, x1, y1 = crop['rect']
                 clip = pymupdf.Rect(x0 * page.rect.width, y0 * page.rect.height, x1 * page.rect.width, y1 * page.rect.height)
-                page.get_pixmap(dpi=crop.get('dpi', 180), clip=clip).save(dst, jpg_quality=88)
+                # Exclude PDF annotations: handwritten answers/circles must not leak into exercise pictures.
+                page.get_pixmap(dpi=crop.get('dpi', 180), clip=clip, annots=False).save(dst, jpg_quality=88)
                 print('image', filename)
     if 'align' in steps:
         ck.ARGS = args
@@ -174,8 +216,7 @@ def main():
             if words_path.exists():
                 align_response_starts(section, json.loads(words_path.read_text('utf-8')))
     if 'words' in steps:
-        lines = [line for sec in audio_sections for line in sec['script']]
-        lesson['words'] = ck.mark_words(lines, lesson['id'], [f"hon{lesson['id']}:", f"{lesson['id']}:"], HERE / 'vocab-todo.json')
+        mark_lesson_words(lesson)
     if {'words', 'align'} & set(steps):
         path.write_text(json.dumps(lesson, ensure_ascii=False, indent=2) + '\n', 'utf-8')
     if 'validate' in steps:

@@ -111,7 +111,7 @@ export default function Choukai({ book = BOOKS.choukai }) {
   );
 }
 
-export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes, section, onSection, showSections = true }) {
+export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes, section, onSection, showSections = true, showQuestion = true }) {
   const { attempts: loadAttempts, grade, loadLesson, onProgress, saveSection, saveTiming } = api;
   const sec = lesson.sections.find((s) => s.no === section) || lesson.sections[0];
   const fix = lesson.fixes?.[sec.no];
@@ -174,7 +174,7 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
       </div>}
 
       <div className="layout">
-        <Exercise sec={sec} where={`${lesson.title} · bài ${sec.no} (${source})`}
+        <Exercise sec={sec} showQuestion={showQuestion} where={`${lesson.title} · bài ${sec.no} (${source})`}
           image={sec.image && lesson.files[sec.image]} state={state} setState={update} onCheck={check}
           grading={grading} gradeError={gradeError} playPart={playPart}
           history={signedIn && <History load={loadAttempts} lessonId={lesson.id} no={sec.no} version={historyVersion} />} />
@@ -197,7 +197,7 @@ function withFixes(script, fix) {
 }
 
 /** Nghe hiểu: the đề (question, picture, legends, vocabulary) in one panel, the items in another. */
-function Exercise({ sec, where, image, state, setState, onCheck, grading, gradeError, playPart, history }) {
+function Exercise({ sec, showQuestion = true, where, image, state, setState, onCheck, grading, gradeError, playPart, history }) {
   const [adding, setAdding] = useState(null);   // flashcards about to be saved (the "Thêm vào flashcard" dialog)
   // The same button again closes the popup
   const open = (e, cards) => { const el = e.currentTarget; setAdding((a) => (a?.el === el ? null : { el, cards })); };
@@ -206,8 +206,8 @@ function Exercise({ sec, where, image, state, setState, onCheck, grading, gradeE
 
   return (
     <>
-    <section className="panel stem ex" aria-label="Đề bài">
-      <h2 className="q"><span className="qno">{sec.no}.</span> <Furi text={sec.question} /></h2>
+    {(showQuestion || image || sec.passage || sec.vocab?.length || sec.legends?.length || sec.fields.some((f) => f.legend)) ? <section className="panel stem ex" aria-label="Đề bài">
+      {showQuestion && <h2 className="q"><span className="qno">{sec.no}.</span> <Furi text={sec.question} /></h2>}
 
       {image && <img className="ex-img" src={image} alt={`Hình bài ${sec.no} trong sách`} />}
 
@@ -250,7 +250,7 @@ function Exercise({ sec, where, image, state, setState, onCheck, grading, gradeE
         </details>
       )}
       {adding && <DeckDialog cards={adding.cards} anchor={adding.el} onClose={() => setAdding(null)} />}
-    </section>
+    </section> : null}
 
     <section className="panel answers ex" aria-label="Ví dụ và câu hỏi">
       <Answers sec={sec} state={state} setState={setState} onCheck={onCheck} grading={grading} gradeError={gradeError}

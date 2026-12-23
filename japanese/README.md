@@ -84,6 +84,17 @@ nhập được đưa vào tài khoản. Đăng nhập tài khoản khác trên 
 
 ## Chạy trên máy
 
+Giáo trình Honsatsu hiện có bài **26–34** đầy đủ trên máy. Bài 26–33 dùng cùng UI của bài 34; số phần B/問題 giữ theo từng bài trong sách. Nghe 問題1/2 dùng lại course `mondai`, nên bài làm đã lưu vẫn dùng chung với tab Nghe giáo trình.
+
+Chuẩn bị dữ liệu từ `hub/frontend` (nội dung sách trong `japanese/data/` bị Git bỏ qua):
+
+```powershell
+python -X utf8 tools/honsatsu/prepare.py 26-33 --steps validate,db
+python -X utf8 tools/honsatsu/prepare.py 26-33 --steps upload
+```
+
+Lệnh upload chạy một lần cho cả cây Honsatsu, bỏ qua file không đổi và không xóa file R2 dư. SQL chung ở `hub/frontend/japanese/data/honsatsu.sql`; nạp vào PostgreSQL để dùng đáp án trên production. Hội thoại có timing trong JSON, không cần chờ nạp SQL để bấm câu tua audio. Xem quy trình và trang sách trong [skill Honsatsu](../.claude/skills/honsatsu-lesson/SKILL.md).
+
 Cần JDK 21, Maven; PostgreSQL có database + role `japanese` (hoặc chỉ chạy test, dùng H2).
 
 ```bash
