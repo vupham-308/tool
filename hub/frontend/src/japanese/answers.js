@@ -7,6 +7,10 @@
 //   { any: ["キッチン"], show } text fields: right if the answer contains one of the keywords; `show` is the book's answer
 const FURI = /\{([^|{}]+)\|([^{}]+)\}/g;
 
+/** Completion markers from the retired lesson tracker are not learner answers. */
+export const answerPicks = (picks) => Object.fromEntries(Object.entries(picks || {}).filter(([k]) => k !== '_done'));
+export const completionOnly = (picks) => !!picks && '_done' in picks && Object.keys(answerPicks(picks)).length === 0;
+
 /** Compare-friendly: full-width → half-width, katakana → hiragana, no spaces / punctuation. */
 export function norm(s) {
   return String(s ?? '').normalize('NFKC').toLowerCase()

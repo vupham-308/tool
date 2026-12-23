@@ -14,8 +14,8 @@ description: Tạo hoặc sửa một bài giáo trình chính Minna no Nihongo 
 
 | Đường dẫn từ gốc repo | Vai trò |
 |---|---|
-| `hub/frontend/src/japanese/Honsatsu.jsx` | Tải bài, mẫu câu, hội thoại theo vai, luyện B/C, bài tập, tiến độ |
-| `hub/frontend/src/japanese/honsatsu.js` | Route, định danh mục, trạng thái hoàn thành và tổng điểm |
+| `hub/frontend/src/japanese/Honsatsu.jsx` | Tải bài, mẫu câu, hội thoại theo vai, luyện B/C, bài tập, lưu đáp án |
+| `hub/frontend/src/japanese/honsatsu.js` | Route, định danh mục, thay đổi đáp án |
 | `hub/frontend/src/japanese/honsatsu.css` | CSS giới hạn trong `.hon` |
 | `hub/frontend/src/japanese/Choukai.jsx` | `ListeningLesson`, phần nghe có thể nhúng; giữ mặc định cũ |
 | `hub/frontend/src/japanese/Player.jsx` | Audio + script + chỉnh thời gian; `concealedSpeakers` ẩn chữ của vai đang luyện |
@@ -60,22 +60,32 @@ Phân bố khóa bài 34: mondai 1/2; models 3; dialogue 4; 11–14 dành riêng
 2. Giữ nguyên đề và thứ tự câu trong sách. Giải thích tiếng Việt, gợi ý và câu mẫu ứng dụng phải được nhận diện là phần bổ sung. Không sửa nội dung bài đọc hoặc đổi nhân vật/tình huống.
 3. Mọi chữ Hán có furigana `{漢字|かな}`. Nếu tạo gợi ý đọc bằng Fugashi, phải so lại cách đọc với sách; kiểm tra tên người, số đếm, counters và từ nhiều cách đọc.
 4. Trắc nghiệm/biến đổi có đáp án xác định được chấm qua server trên production. Đáp án tương đương dùng `／`; chấp nhận kana/chữ Hán theo quy tắc chung. Không dùng từ khóa quá rộng thay cho kiểm tra cả câu.
-5. Nói/viết mở: `open: true`, mỗi answer là `null`; `sample` chỉ là câu tham khảo. Lưu bài làm, tự đánh giá; không cho điểm đúng/sai giả. Bài 34 問題8 là mở; B3 là biến đổi câu có đáp án xác định.
+5. Nói/viết mở: `open: true`, mỗi answer là `null`; `sample` chỉ là câu tham khảo. Lưu bài làm để đối chiếu câu mẫu; không tạo nút tự đánh dấu hoặc cho điểm đúng/sai giả. Bài 34 問題8 là mở; B3 là biến đổi câu có đáp án xác định.
 6. Bài có nhiều tranh **phải cắt riêng từng câu**, không đặt nguyên dải tranh ở đầu bài. Bài 34 có **25 tranh câu hỏi và 6 tranh ví dụ** riêng, tương ứng B2/B5/B6/問題3/4/7. Cắt trực tiếp từ PDF, có thể đặt `dpi: 240` trong crops.json; xem lại mọi ảnh đã cắt. B5 và B6 giữ cả hai trạng thái/hành động liên quan trong một tranh câu hỏi. 問題7: thứ tự ảnh gốc 1,3,4,5 ứng với bốn item, hình thứ hai là ví dụ. Giữ nguyên thứ tự item dùng để chấm/lưu.
 7. Ghi chú điền trong ngoặc phải rõ cần nhập từ, đoạn câu hay cả câu. Với một tranh có hai trạng thái, nhập **cả hai** (bài 34 B5). 問題7 giữ hình thứ hai là ví dụ 1 và chỉ chấm bốn hình còn lại.
 8. Chỉ dùng audio sách khi có file thật. Nút đọc cho C dùng `speechSynthesis` phải ghi **Đọc bằng giọng máy**. Không tạo thời điểm giả hoặc nói TTS là audio sách.
 9. Tab Ẩn giấu tất cả `.jt`, cả dòng không có người nói. Vai được chọn vẫn bị ẩn trong chế độ Chữ/Furigana; giữ hàng và nền đánh dấu để theo dõi audio.
 
-## Tiến độ
+## Chỉ lưu bài làm, không tracking hoàn thành
 
-Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: localStorage trước, hàng đợi gửi lên tài khoản, hợp nhất khi đăng nhập. API hiện chấp nhận course tùy ý; không cần thêm controller riêng.
+Theo yêu cầu người dùng: **không có thanh tiến độ 0/19, checkmark hoàn thành, nút Đánh dấu đã học hoặc Tôi đã nghe/luyện và đối chiếu**. Xem mẫu câu, nghe audio, chọn vai và đọc câu mẫu không tạo bản ghi hoàn thành.
 
-- Các bài chấm: `checked/ok/all/result`, kết quả từng ô lấy lại từ server khi đồng bộ sang máy khác.
-- Các phần tự học: `picks._done = { 0: true }`; để `checked: false`, không cộng vào điểm khách quan.
-- Sửa câu trả lời hoặc lựa chọn sẽ xóa đánh dấu tự học/kết quả cũ.
-- Thanh tiến độ đọc cả hai course, bỏ qua A cũ. 問題1 đánh dấu tự đánh giá trong chính progress mondai/34/1, các ô số cũ được giữ nguyên.
-- Vị trí học lưu `saveSpot('honsatsu', '#hon-34-…')`; đổi tab lớn rồi quay lại phải về đúng mục.
+Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ lưu khi người học nhập/chọn đáp án, localStorage trước rồi đồng bộ tài khoản. Giữ các khóa item/section hiện có và chấm bài theo đáp án như cũ.
 
+- Không tạo `picks._done`. `answerPicks` bỏ metadata này khi lưu/gửi; bản ghi legacy chỉ có `_done` được bỏ qua khi flush, không gửi record rỗng lên server.
+- Xóa nội dung một ô đã nhập vẫn phải đồng bộ, để đáp án cũ không tự xuất hiện lại. Không nhầm thao tác xóa đáp án với việc chưa từng làm bài.
+- Không tự xóa dữ liệu tài khoản đã tồn tại. Chỉ bỏ hiển thị tracking và ngừng ghi các marker mới.
+- `checked/ok/all/result` phục vụ chấm bài có đáp án, không dùng để suy ra phần trăm hoàn thành.
+- Vị trí mở gần nhất (`saveSpot`) và cài đặt player là tiện ích giao diện riêng, không phải trạng thái hoàn thành bài.
+
+## Mốc thời gian Kaiwa
+
+- Section 会話 của bài 34 có `publishTiming: true`: xuất `start/end` của **từng dòng** vào JSON trên R2. Đây là metadata của file ghi âm, không phải đáp án hay tracking người học.
+- Đáp án bài tập vẫn bị bỏ khỏi JSON public. Các section khác giữ mặc định chỉ lấy timing từ database.
+- `Dialogue` dùng `withLineTiming`: mốc đã xuất theo file ghi âm là dự phòng khi DB chưa có dòng timing; bản admin sửa hợp lệ được ưu tiên.
+- Player có `showTiming` để hiện bắt đầu–kết thúc tới 0,01 giây cạnh từng dòng; bấm dòng phải nhảy tới đúng mốc, kể cả khi chữ đang ẩn.
+- `prepare.py --steps align` dùng mốc từ Whisper và căn lại các từ đáp ngắn ええ/はい bị nhận khác chữ để không bỏ mất đầu câu. Không ước lượng thời lượng từ độ dài văn bản.
+- Sau khi sửa mốc cần chạy `--steps upload` để cập nhật JSON trên R2. Kaiwa vẫn nhảy câu khi chưa nạp SQL; SQL tiếp tục cung cấp đáp án và các chỉnh sửa timing từ server.
 
 ## UI nghe và tương thích khi migrate
 
@@ -101,7 +111,7 @@ npm run build
 npm run dev
 ```
 
-Mở `/japanese/#hon-34-models`. Kiểm tra trên desktop/mobile: điều hướng, xác nhận không còn Tổng quan/例文/A, tranh gắn đúng từng câu, giấu vai, mở câu C, chấm sai/đúng, thử lại, tải lại giữ đáp án, chuyển sách giữ vị trí, hai tab nghe chia sẻ cùng tiến độ. Kiểm tra bản JSON public không còn đáp án task hoặc start/end của hội thoại; samples bài mở và nội dung giảng dạy được giữ có chủ đích.
+Mở `/japanese/#hon-34-models`. Kiểm tra trên desktop/mobile: điều hướng, xác nhận không còn Tổng quan/例文/A, tranh gắn đúng từng câu, giấu vai, mở câu C, chấm sai/đúng, thử lại, tải lại giữ đáp án, chuyển sách giữ vị trí, hai tab nghe chia sẻ cùng đáp án. Kiểm tra JSON public không còn đáp án task và vẫn có start/end của Kaiwa; samples bài mở và nội dung giảng dạy được giữ có chủ đích.
 
 Upload/deploy chỉ thực hiện khi thuộc yêu cầu người dùng; bản triển khai local không có nghĩa đã xuất bản. Khi cần xuất bản:
 

@@ -4,9 +4,11 @@
 
 ## Giáo trình Honsatsu đầy đủ
 
-Tab **Giáo trình** có bài mẫu **34**, mở `/japanese/#hon-34-models`: mẫu câu, hội thoại CD25, luyện B1–6/C1–3 và 問題1–8 (19 mục). Không có Tổng quan, khối 例文 hoặc Luyện A. Có furigana, luyện theo vai, lưu câu trả lời, chấm bài có đáp án xác định và tự đánh giá bài mở. Các bài nhiều tranh dùng 25 ảnh câu hỏi và 6 ảnh ví dụ riêng, gắn đúng từng câu.
+Tab **Giáo trình** có bài mẫu **34**, mở `/japanese/#hon-34-models`: mẫu câu, hội thoại CD25, luyện B1–6/C1–3 và 問題1–8 (19 mục). Không có Tổng quan, khối 例文 hoặc Luyện A. Có furigana, luyện theo vai, lưu câu trả lời, chấm bài có đáp án xác định và lưu bản viết của bài mở để tự đối chiếu. Không tracking hoàn thành hoặc hiển thị thanh 0/19. Các bài nhiều tranh dùng 25 ảnh câu hỏi và 6 ảnh ví dụ riêng, gắn đúng từng câu.
 
 `course=honsatsu` dùng API tiến độ/chấm/thời điểm hiện có; 問題1/2 dùng nguyên `course=mondai` nên hai tab chia sẻ cùng bài làm, điểm và thời điểm. Mục Nghe 1–2 giữ hai thẻ chọn bài và bố cục từ tab nghe cũ. **Giữ tab Nghe giáo trình đến khi migrate xong toàn bộ; chưa xóa trong bản thử bài 34.** Dữ liệu sách nằm ở `hub/frontend/japanese/data/honsatsu/` trên máy, R2 prefix `library/japanese/honsatsu/` ở bản thật; không nhúng nội dung sách vào bundle. Mã nguồn: `Honsatsu.jsx`, `honsatsu.js`, `honsatsu.css` trong `hub/frontend/src/japanese/`.
+
+Kaiwa CD25 xuất sẵn thời điểm từng dòng vào JSON R2 (`publishTiming`), hiện mốc bắt đầu–kết thúc trên player; bản admin sửa trong database được ưu tiên. Nhờ vậy hội thoại vẫn nhảy câu khi chưa có timing trong DB.
 
 Chuẩn bị từ `hub/frontend`:
 

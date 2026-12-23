@@ -7,17 +7,8 @@ import { History } from './exercise.jsx';
 import { canSpeak, speak } from './words.jsx';
 import { saveSpot } from './spot.js';
 import Player from './Player.jsx';
-import {
-  editPick,
-  HON_TABS,
-  honAssets,
-  honRoute,
-  honSections,
-  honUnitNav,
-  stateOf,
-  summaryOf,
-  unitDone,
-} from './honsatsu.js';
+import { withLineTiming } from './playerTiming.js';
+import { editPick, HON_TABS, honAssets, honRoute, honSections, honUnitNav, stateOf } from './honsatsu.js';
 import './honsatsu.css';
 
 const hon = course('honsatsu');
@@ -105,7 +96,7 @@ export default function Honsatsu() {
   }, [lesson, id, route.slug, hash]);
   if (locked)
     return (
-      <p className="note">Đăng nhập ở góc trên bên phải để mở giáo trình và lưu tiến độ vào tài khoản.</p>
+      <p className="note">Đăng nhập ở góc trên bên phải để mở giáo trình và lưu bài làm vào tài khoản.</p>
     );
   if (error)
     return (
@@ -125,7 +116,6 @@ export default function Honsatsu() {
         Đang tải giáo trình…
       </p>
     );
-  const summary = summaryOf(lesson.sections, saved);
   const active = route.unit;
   const units = honUnitNav(lesson.sections, route);
   const currentIndex = lesson.sections.indexOf(active);
@@ -135,8 +125,6 @@ export default function Honsatsu() {
     const current = api.loadLesson(id)[active.no] || { picks: {}, checked: false };
     api.saveSection(id, active.no, fn(current));
   };
-  const complete = () =>
-    update((st) => ({ ...st, picks: { ...st.picks, _done: { 0: !unitDone(active, st) } } }));
   const tabGo = (tab) => go(lesson.sections.find((s) => s.tab === tab)?.slug || 'models');
 
   return (
@@ -154,28 +142,16 @@ export default function Honsatsu() {
           <span className="hon-edition">Honsatsu II</span>
         </label>
         <span className="muted small">
-          {user ? 'Lưu vào tài khoản khi có kết nối.' : 'Tự động lưu trên trình duyệt này.'}
+          {user ? 'Đáp án tự động lưu vào tài khoản.' : 'Đáp án tự động lưu trên trình duyệt này.'}
         </span>
       </div>
-      <section className="hon-banner" aria-label="Tiến độ bài học">
+      <section className="hon-banner" aria-label="Bài học">
         <div>
           <span className="hon-eyebrow">BÀI {id} · GIÁO TRÌNH CHÍNH</span>
           <h2 lang="ja">
             <Furi text={lesson.subtitle} ruby={ruby} />
           </h2>
           <p>{lesson.description}</p>
-        </div>
-        <div className="hon-progress">
-          <b>
-            {summary.done}
-            <span>/{summary.total} mục</span>
-          </b>
-          <progress max={summary.total} value={summary.done} aria-label="Số mục đã hoàn thành" />
-          <span className="small muted">
-            {summary.all
-              ? `Bài đã chấm: ${summary.ok}/${summary.all} câu đúng`
-              : 'Học từng bước, tiếp tục bất cứ lúc nào.'}
-          </span>
         </div>
       </section>
       <div className="hon-nav" aria-label="Nội dung bài học">
@@ -228,10 +204,7 @@ export default function Honsatsu() {
                 }
                 onClick={() => go(s.slug)}
               >
-                <span>
-                  {unitDone(s, stateOf(s, saved)) ? '✓ ' : ''}
-                  {s.label}
-                </span>
+                <span>{s.label}</span>
                 <small>{s.short}</small>
               </button>
             ))}
@@ -284,24 +257,6 @@ export default function Honsatsu() {
             user={user}
           />
         )}
-        {(active.open || ['models', 'dialogue', 'builder', 'roleplay'].includes(active.kind)) &&
-          active.course !== 'mondai' && (
-            <div className="hon-complete">
-              <button
-                type="button"
-                className={'btn ' + (unitDone(active, state) ? 'ghost' : '')}
-                aria-pressed={unitDone(active, state)}
-                onClick={complete}
-              >
-                {unitDone(active, state)
-                  ? '✓ Đã hoàn thành · Bỏ đánh dấu'
-                  : active.open || active.kind === 'roleplay'
-                    ? 'Tôi đã luyện và đối chiếu câu mẫu'
-                    : 'Đánh dấu đã học'}
-              </button>
-              <span className="small muted">Tự đánh giá, không tính vào điểm đúng/sai.</span>
-            </div>
-          )}
         <nav className="hon-footer" aria-label="Tiếp tục bài học">
           <button
             className="btn ghost"
@@ -346,7 +301,7 @@ function Models({ unit, ruby, go }) {
 function Dialogue({ lesson, unit, user, ruby, onFixes }) {
   const [role, setRole] = useState('');
   const fix = lesson.fixes?.[unit.no];
-  const script = unit.script.map((l, i) => (fix?.[i] ? { ...l, start: fix[i][0], end: fix[i][1] } : l));
+  const script = withLineTiming(unit.script, fix);
   return (
     <div className="hon-dialogue">
       <section className="panel">
@@ -376,6 +331,7 @@ function Dialogue({ lesson, unit, user, ruby, onFixes }) {
           key={unit.track}
           src={lesson.files[`${unit.track}.mp3`]}
           script={script}
+          showTiming
           concealedSpeakers={role ? [role] : []}
           where={`${lesson.title} · 会話`}
           words={lesson.words}
@@ -748,27 +704,6 @@ function MondaiUnit({ id, no, user, onSection }) {
         onFixes={(section, lines) => setLesson((l) => ({ ...l, fixes: { ...l.fixes, [section]: lines } }))}
         onSection={onSection}
       />
-      {no === 1 && <ListeningComplete id={id} />}
-    </div>
-  );
-}
-
-function ListeningComplete({ id }) {
-  const [state, setState] = useState(() => mon.loadLesson(id)[1] || { picks: {} });
-  useEffect(() => mon.onProgress(() => setState(mon.loadLesson(id)[1] || { picks: {} })), [id]);
-  const done = state.picks?._done?.[0] === true;
-  return (
-    <div className="hon-complete">
-      <button
-        className="btn ghost"
-        aria-pressed={done}
-        onClick={() => {
-          const st = mon.loadLesson(id)[1] || { picks: {}, checked: false };
-          mon.saveSection(id, 1, { ...st, picks: { ...st.picks, _done: { 0: !done } } });
-        }}
-      >
-        {done ? '✓ Đã luyện nghe · Bỏ đánh dấu' : 'Tôi đã nghe và đối chiếu câu trả lời'}
-      </button>
     </div>
   );
 }

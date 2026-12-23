@@ -48,7 +48,7 @@
 }
 .hon-banner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.35fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   align-items: center;
   padding: 28px;
@@ -75,36 +75,6 @@
   margin-bottom: 0;
   max-width: 65ch;
   line-height: 1.8;
-}
-.hon-progress {
-  display: grid;
-  gap: 10px;
-}
-.hon-progress b {
-  font-size: 32px;
-}
-.hon-progress b span {
-  font-size: 14px;
-  color: var(--muted);
-  padding-left: 6px;
-  font-weight: 400;
-}
-.hon-progress progress {
-  width: 100%;
-  height: 8px;
-  accent-color: var(--accent);
-  border: 0;
-  border-radius: 8px;
-  overflow: hidden;
-}
-.hon-progress progress::-webkit-progress-bar {
-  background: var(--line);
-}
-.hon-progress progress::-webkit-progress-value {
-  background: var(--accent);
-}
-.hon-progress progress::-moz-progress-bar {
-  background: var(--accent);
 }
 .hon-nav {
   display: flex;
@@ -420,15 +390,11 @@
   color: var(--muted);
   font-size: 14px;
 }
-.hon-task-actions,
-.hon-complete {
+.hon-task-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
-}
-.hon-complete {
-  padding: 16px 0;
 }
 .hon-footer {
   display: flex;

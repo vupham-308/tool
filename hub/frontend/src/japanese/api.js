@@ -12,7 +12,7 @@
 // Changes are sent ~1.5 s after the last one and when leaving the tab. On sign-in the account's progress is merged in:
 // for each exercise the newer side (at) wins.
 import { authFetch, readAuth } from '../shared/auth.js';
-import { gradeLocal } from './answers.js';
+import { answerPicks, completionOnly, gradeLocal } from './answers.js';
 
 const DEV = import.meta.env.DEV;
 
@@ -78,6 +78,8 @@ function makeCourse(COURSE) {
 
   /** Saves one exercise here and queues it for the account. */
   function saveSection(lesson, section, state, { at = Date.now(), quiet = false } = {}) {
+    if (completionOnly(state.picks)) return;
+    state = { ...state, picks: answerPicks(state.picks) };
     write(KEY(lesson), { ...loadLesson(lesson), [section]: { ...state, at } });
     enqueue(`${lesson}-${section}`);
     if (!quiet) emit();
@@ -96,7 +98,7 @@ function makeCourse(COURSE) {
   }
 
   const body = (st) => JSON.stringify({
-    picks: st.picks || {},
+    picks: answerPicks(st.picks),
     // a check saved before scores were kept: sent as not checked (the next check stores the score)
     checked: !!st.checked && st.ok != null,
     ok: st.ok ?? null,
@@ -114,6 +116,10 @@ function makeCourse(COURSE) {
         const cut = key.lastIndexOf('-');
         const lesson = key.slice(0, cut), section = key.slice(cut + 1);
         const st = loadLesson(lesson)[section];
+        if (completionOnly(st?.picks)) {
+          write(QUEUE, read(QUEUE, []).filter((k) => k !== key));
+          continue;
+        }
         let resp;
         try {
           resp = st && await authFetch(`api/progress/${COURSE}/${lesson}/${section}`, {
@@ -194,7 +200,7 @@ function makeCourse(COURSE) {
   async function grade(lesson, sec, picks, record) {
     if (DEV) return gradeLocal(sec, picks);
     const resp = await authFetch(`api/grade/${COURSE}/${lesson}/${sec.no}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks, record }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks: answerPicks(picks), record }),
     });
     if (!resp.ok) {
       const msg = await resp.json().then((j) => j.message).catch(() => '');

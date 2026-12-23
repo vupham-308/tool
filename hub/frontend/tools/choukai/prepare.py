@@ -487,7 +487,7 @@ def r2_settings():
 
 
 def public_lesson(lesson) -> dict:
-    """lesson.json as the page gets it from R2: no answers (examples keep theirs: they are shown), no line times.
+    """lesson.json on R2: no answer keys. Recording times are included only with explicit publishTiming.
     Each graded item gets "graded": [true|false per field] so the page knows which fields must be filled in."""
     out = json.loads(json.dumps(lesson))
     for sec in out['sections']:
@@ -495,8 +495,9 @@ def public_lesson(lesson) -> dict:
             if not it.get('example'):
                 it['graded'] = [a is not None for a in it.pop('answer', [])]
         for line in sec.get('script', []):
-            line.pop('start', None)
-            line.pop('end', None)
+            if not sec.get('publishTiming'):
+                line.pop('start', None)
+                line.pop('end', None)
     return out
 
 

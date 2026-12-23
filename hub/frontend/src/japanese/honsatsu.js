@@ -52,33 +52,7 @@ export const unitKey = (unit) => `${unit.course || 'honsatsu'}:${unit.no}`;
 export const stateOf = (unit, saved) =>
   saved[unit.course || 'honsatsu']?.[unit.no] || { picks: {}, checked: false };
 
-export function unitDone(unit, state) {
-  if (unit.open || ['models', 'dialogue', 'builder', 'roleplay'].includes(unit.kind))
-    return state.picks?._done?.[0] === true;
-  return !!state.checked && state.all > 0;
-}
-
-export function summaryOf(sections, saved) {
-  return sections.reduce(
-    (out, unit) => {
-      const state = stateOf(unit, saved);
-      if (unitDone(unit, state)) out.done++;
-      // Self assessment is deliberately excluded from the objective score.
-      if (
-        unitDone(unit, state) &&
-        !unit.open &&
-        !['models', 'dialogue', 'builder', 'roleplay'].includes(unit.kind)
-      ) {
-        out.ok += state.ok || 0;
-        out.all += state.all || 0;
-      }
-      return out;
-    },
-    { done: 0, total: sections.length, ok: 0, all: 0 },
-  );
-}
-
-// A visible field edit invalidates a grade and a previous self assessment.
+// Changing an answer invalidates its previous grade and drops legacy completion metadata.
 export function editPick(state, item, field, value) {
   const { _done, ...picks } = state.picks || {};
   return {

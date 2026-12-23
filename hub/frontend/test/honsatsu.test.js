@@ -9,11 +9,9 @@ import {
   honSections,
   honUnitNav,
   stateOf,
-  summaryOf,
-  unitDone,
   unitKey,
 } from '../src/japanese/honsatsu.js';
-import { gradeLocal, isRight } from '../src/japanese/answers.js';
+import { answerPicks, completionOnly, gradeLocal, isRight } from '../src/japanese/answers.js';
 
 const sections = [
   { no: 3, slug: 'models', tab: 'models', kind: 'models' },
@@ -53,14 +51,11 @@ test('Mondai references retain a separate identity and read the existing progres
   assert.deepEqual(stateOf(sections[2], saved), { picks: {}, checked: false });
 });
 
-test('self assessment never contributes a fabricated objective score', () => {
-  const saved = {
-    honsatsu: { 3: done, 21: { checked: true, ok: 2, all: 3 }, 48: { ...done, ok: 99, all: 99 } },
-    mondai: { 1: done, 2: { checked: true, ok: 4, all: 5 } },
-  };
-  assert.deepEqual(summaryOf(sections, saved), { done: 5, total: 7, ok: 6, all: 8 });
-  assert.equal(unitDone(sections[4], { checked: true, all: 4, ok: 4 }), false);
-  assert.equal(unitDone(sections[2], { checked: true, all: 0, ok: 0 }), false);
+test('legacy completion-only records are not answers; clearing a typed answer still syncs', () => {
+  assert.equal(completionOnly({ _done: { 0: true } }), true);
+  assert.equal(completionOnly({ _done: { 0: true }, 0: { 0: '' } }), false);
+  assert.deepEqual(answerPicks({ _done: { 0: true }, 0: { 0: 'draft' } }), { 0: { 0: 'draft' } });
+  assert.deepEqual(answerPicks(undefined), {});
 });
 
 test('Mondai navigation uses one listening entry and retains the original two-section selector inside it', () => {
@@ -82,7 +77,7 @@ test('media signing includes individual question and example images, with duplic
   assert.deepEqual(files, ['shared.jpg', 'ex.jpg', 'q1.jpg', 'q2.jpg', 'CD25.mp3']);
 });
 
-test('changing an answer invalidates a check/self assessment and preserves unrelated inputs', () => {
+test('changing an answer invalidates a grade, removes legacy completion flags and preserves other inputs', () => {
   const original = {
     ...done,
     at: 1,

@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { plain } from './furigana.jsx';
 import { ScriptText, WordCard, speak } from './words.jsx';
+import { lineTimed, lineTime } from './playerTiming.js';
 
 const MODES = [
   { id: 'hide', name: 'Ẩn' },
@@ -21,7 +22,7 @@ const sec2 = (x) => x.toFixed(2);
  * script: lines with their times (from the japanese service's database; lesson.json on R2 has none).
  * onSaveTiming(lines): admins only (null for everyone else): saves { <line index>: [start, end] } for every line.
  */
-export default function Player({ ref, src, script: given, onSaveTiming, words, where, concealedSpeakers = [] }) {
+export default function Player({ ref, src, script: given, onSaveTiming, words, where, concealedSpeakers = [], showTiming = false }) {
   // Time editor (admins): changes wait in draft until "Lưu"; playing and highlighting use them right away
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState(null);   // { <line index>: [start, end] } changed and not saved yet
@@ -47,7 +48,7 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
   const loopLine = useRef(null); // index of the line "Lặp câu" repeats
   const gapTimer = useRef(0);    // "Lặp câu": the 1 s pause before the line starts again
   const [gap, setGap] = useState(false);
-  const timed = script.length > 0 && script.every((l) => typeof l.start === 'number');
+  const timed = script.length > 0 && script.every(lineTimed);
 
   useEffect(() => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* ignore */ } }, [pref]);
   useEffect(() => { if (audio.current) audio.current.playbackRate = pref.rate; }, [pref.rate]);
@@ -111,7 +112,7 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
   }, []);
 
   const playLine = (i) => {
-    if (!script[i]) return;
+    if (!timed || !script[i]) return;
     stopAt.current = null;
     loopLine.current = i;
     seek(script[i].start);
@@ -140,7 +141,7 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
     if (!sel?.rangeCount || sel.isCollapsed) return;
     const div = document.createElement('div');
     div.appendChild(sel.getRangeAt(0).cloneContents());
-    div.querySelectorAll('rt, .hint, .wcard').forEach((n) => n.remove());
+    div.querySelectorAll('rt, .hint, .wcard, .line-time').forEach((n) => n.remove());
     const lines = [...div.querySelectorAll('.line')];
     const text = lines.length
       ? lines.map((n) => { const sp = n.querySelector('.sp')?.textContent; const t = n.querySelector('.jt')?.textContent ?? n.textContent; return sp ? `${sp}: ${t}` : t; }).join('\n')
@@ -339,7 +340,8 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
                   <div role="button" tabIndex={0} data-i={i}
                     onClick={() => { if (!window.getSelection()?.toString()) playLine(i); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); playLine(i); } }}
-                    className={'line' + (i === active ? ' active' : '') + (l.sp ? '' : ' title') + (l.guess ? ' guess' : '') + (concealedSpeakers.includes(l.sp) ? ' concealed' : '')}>
+                    className={'line' + (i === active ? ' active' : '') + (l.sp ? '' : ' title') + (l.guess ? ' guess' : '') + (concealedSpeakers.includes(l.sp) ? ' concealed' : '') + (showTiming && timed ? ' with-timing' : '')}>
+                    {showTiming && timed && <span className="line-time">{lineTime(l.start)} – {lineTime(l.end)}</span>}
                     {l.sp && <span className={'sp sp-' + l.sp}>{l.sp}</span>}
                     <span className="jt">
                       <ScriptText text={l.t} ruby={pref.mode === 'furi'} marks={pref.mode === 'hide' ? null : l.w}

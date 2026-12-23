@@ -63,11 +63,36 @@ def validate(lesson, out, assets=False):
         for line in s.get('script', []):
             if 'start' in line:
                 assert 0 <= line['start'] < line['end'], (s['slug'], line)
+        if s.get('publishTiming'):
+            assert s['kind'] == 'dialogue' and s['script'], s['slug']
+            assert all(isinstance(line.get('start'), (int, float)) and isinstance(line.get('end'), (int, float))
+                       for line in s['script']), f"Missing published times: {s['slug']}"
     print(f"validated: {lesson['id']}, {len(sections)} units")
 
 
 def textbook_pdf(book):
     return next(p for p in book.glob('*.pdf') if 'Honsatsu' in p.name)
+
+
+def align_response_starts(section, words):
+    """Include a short spoken reply when Whisper transcribed it differently (ええ / はい).
+
+    Use the recognizer's actual word boundaries, never a duration inferred from text length.
+    Keep the adjoining line ends consistent with the corrected starts.
+    """
+    replies = {'ええ', 'はい', 'え', 'えっ', 'うん'}
+    for i, line in enumerate(section['script']):
+        text = ck.FURI.sub(r'\1', line['t'])
+        if i == 0 or not re.match(r'^(ええ|はい|えっ)[。！？]', text):
+            continue
+        previous = section['script'][i - 1]
+        candidates = [w for w in words if re.sub(r'[\s。、？！?!]', '', w[0]) in replies
+                      and max(previous['start'] + .1, line['start'] - 2) <= w[1] <= line['start'] + .2]
+        if candidates:
+            start = round(max(0, candidates[-1][1] - .15), 2)
+            if previous['start'] < start < line['end']:
+                line['start'] = start
+                previous['end'] = start
 
 
 def main():
@@ -117,6 +142,10 @@ def main():
     if 'align' in steps:
         ck.ARGS = args
         ck.step_align({**lesson, 'sections': audio_sections}, out, args.force)
+        for section in audio_sections:
+            words_path = out / f"{section['track']}.words.json"
+            if words_path.exists():
+                align_response_starts(section, json.loads(words_path.read_text('utf-8')))
     if 'words' in steps:
         lines = [line for sec in audio_sections for line in sec['script']]
         lesson['words'] = ck.mark_words(lines, lesson['id'], [f"hon{lesson['id']}:", f"{lesson['id']}:"], HERE / 'vocab-todo.json')
