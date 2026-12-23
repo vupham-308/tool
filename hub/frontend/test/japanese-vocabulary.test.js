@@ -11,23 +11,27 @@ test('vocabulary opens the active textbook/listening/reading lesson and accepts 
 });
 
 const indexPath = new URL('../japanese/data/vocabulary/index.json', import.meta.url);
-test('installed vocabulary includes all 25 lessons, both complete book pages, and reviewed speaker positions', { skip: !existsSync(indexPath) }, () => {
+test('installed vocabulary transcribes both source pages for lessons 26–50', { skip: !existsSync(indexPath) }, () => {
   const index = JSON.parse(readFileSync(indexPath, 'utf8'));
   assert.deepEqual(index.map((lesson) => lesson.id), Array.from({ length: 25 }, (_, i) => String(i + 26)));
   let count = 0;
   for (const item of index) {
     const base = `../japanese/data/vocabulary/${item.id}/`;
     const lesson = JSON.parse(readFileSync(new URL(`${base}lesson.json`, import.meta.url), 'utf8'));
+    assert.equal(lesson.schema, 2);
     assert.equal(lesson.pages.length, 2);
     assert.deepEqual(lesson.sections, []);
     assert.deepEqual(lesson.pages.map((p) => p.sourcePage), [2 + 6 * (Number(item.id) - 26), 3 + 6 * (Number(item.id) - 26)]);
     for (const page of lesson.pages) {
-      assert.ok(existsSync(new URL(base + page.image, import.meta.url)));
-      let previous = 0;
+      assert.deepEqual(Object.keys(page).sort(), ['entries', 'sourcePage']);
+      assert.ok(page.entries.length);
       for (const entry of page.entries) {
-        assert.ok(entry.y > previous && entry.y < 1);
         assert.ok(entry.reading && !/[{}\[\]ⅠⅡⅢ~～〜*※]/.test(entry.reading));
-        previous = entry.y; count++;
+        assert.ok(entry.kana.trim());
+        assert.equal(typeof entry.kanji, 'string');
+        assert.ok(entry.meaning.trim());
+        assert.ok(['Từ vựng chính', 'Hội thoại', 'Đọc thêm'].includes(entry.section));
+        count++;
       }
     }
   }

@@ -21,9 +21,9 @@ Khi xuất bản, upload bộ `honsatsu` bằng `--steps upload`, nạp `japanes
 
 ## Từ vựng theo từng bài
 
-Tab **Từ vựng** có đầy đủ phần I của sách *Bản dịch và Giải thích Ngữ pháp — Tiếng Việt*, bài 26–50, gồm cả từ bổ sung cho hội thoại và bài đọc. Trang sách giữ nguyên các cột và chú thích. Có 1.137 nút loa đọc từng mục bằng giọng Nhật của trình duyệt.
+Tab **Từ vựng** trình bày phần I của sách *Bản dịch và Giải thích Ngữ pháp — Tiếng Việt*, bài 26–50, dưới dạng bảng chữ với cách đọc, chữ Hán và nghĩa tiếng Việt. Từ bổ sung cho hội thoại và bài đọc có nhóm riêng. Có 1.137 nút loa dùng giọng Nhật của trình duyệt và thanh âm lượng chung cho tab.
 
-Dữ liệu ở `hub/frontend/japanese/data/vocabulary/` (không commit), R2 `library/japanese/vocabulary/`. Chuẩn bị từ `hub/frontend` bằng `python -B -X utf8 tools/vocabulary/prepare.py 26-50 --pdf "C:/Users/ptvvu/OneDrive/Máy tính/N4/Ngữ pháp.pdf" --steps images,validate`. Khi xuất bản, chạy cùng lệnh với `--steps upload` (không cần `--pdf`), không cần nạp SQL. Chi tiết: [skill từ vựng](../.claude/skills/vocabulary-lesson/SKILL.md).
+Dữ liệu JSON ở `hub/frontend/japanese/data/vocabulary/` (không commit), R2 `library/japanese/vocabulary/`. Từ `hub/frontend`, chạy `python -B -X utf8 tools/vocabulary/prepare.py 26-50 --steps validate` để kiểm tra dữ liệu. Khi xuất bản, dùng `--steps upload` để đẩy JSON lên R2. [Skill từ vựng](../.claude/skills/vocabulary-lesson/SKILL.md)
 
 ## Nghe và đọc bổ trợ
 

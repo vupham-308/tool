@@ -1,10 +1,21 @@
 import { useEffect, useState } from 'react';
-import { media, mediaJson } from './api.js';
+import { mediaJson } from './api.js';
 import { useUser } from './Choukai.jsx';
 import { canSpeak, speak } from './words.jsx';
 import { saveSpot } from './spot.js';
 import { vocabularyLesson } from './vocabulary.js';
 import './vocabulary.css';
+
+const VOLUME_KEY = 'jp-vocabulary-volume';
+
+function savedVolume() {
+  try {
+    const stored = localStorage.getItem(VOLUME_KEY);
+    const value = Number(stored);
+    if (stored !== null && Number.isInteger(value) && value >= 0 && value <= 100) return value;
+  } catch { /* Browser storage can be unavailable. */ }
+  return 100;
+}
 
 export default function Vocabulary() {
   const user = useUser();
@@ -14,8 +25,11 @@ export default function Vocabulary() {
   const [index, setIndex] = useState([]);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
-  const [zoom, setZoom] = useState(100);
+  const [volume, setVolume] = useState(savedVolume);
   const [selected, setSelected] = useState('');
+  useEffect(() => {
+    try { localStorage.setItem(VOLUME_KEY, String(volume)); } catch { /* Browser storage can be unavailable. */ }
+  }, [volume]);
   useEffect(() => {
     const onHash = () => setId(vocabularyLesson(location.hash));
     window.addEventListener('hashchange', onHash);
@@ -29,11 +43,10 @@ export default function Vocabulary() {
       const list = await mediaJson('vocabulary/index.json');
       if (!list.some((item) => item.id === id)) throw new Error(`Chưa có từ vựng bài ${id}.`);
       const data = await mediaJson(`vocabulary/${id}/lesson.json`);
-      const paths = data.pages.map((page) => `vocabulary/${id}/${page.image}`);
-      const urls = await media(paths);
+      if (data.schema !== 2) throw new Error('Chưa có dữ liệu từ vựng dạng chữ cho bài này.');
       if (live) {
         setIndex(list);
-        setLesson({ ...data, pages: data.pages.map((page, i) => ({ ...page, url: urls[paths[i]] })) });
+        setLesson(data);
         saveSpot('vocabulary', `#vocab-${id}`);
       }
     })().catch((e) => live && setError(e.message?.startsWith('Chưa có') ? e.message : 'Chưa tải được từ vựng. Hãy thử lại.'));
@@ -46,7 +59,11 @@ export default function Vocabulary() {
   if (locked) return <p className="note">Đăng nhập ở góc trên bên phải để mở từ vựng giáo trình.</p>;
   if (error) return <p className="note bad" role="alert">{error} <button className="btn small ghost" onClick={() => setRetry((n) => n + 1)}>Thử lại</button></p>;
   if (!lesson) return <p className="muted" role="status">Đang tải từ vựng…</p>;
-  const count = lesson.pages.reduce((sum, page) => sum + page.entries.length, 0);
+  const groups = [];
+  for (const entry of lesson.pages.flatMap((page) => page.entries)) {
+    if (groups.at(-1)?.name !== entry.section) groups.push({ name: entry.section, entries: [] });
+    groups.at(-1).entries.push(entry);
+  }
   return <section className="jp-vocabulary" aria-label={`Từ vựng bài ${id}`}>
     <div className="vocabulary-toolbar">
       <label className="lesson-pick"><span>Chọn bài</span>
@@ -54,29 +71,39 @@ export default function Vocabulary() {
           {index.map((item) => <option key={item.id} value={item.id}>Bài {item.id}　第{item.id}課</option>)}
         </select>
       </label>
-      <label>Cỡ trang{' '}<select aria-label="Cỡ trang từ vựng" value={zoom} onChange={(e) => setZoom(Number(e.target.value))}>
-        {[100, 125, 150].map((value) => <option key={value} value={value}>{value}%</option>)}
-      </select></label>
+      <label className="vocabulary-volume">
+        Âm lượng
+        <input aria-label="Âm lượng phát âm" aria-valuetext={`${volume}%`} type="range"
+          min="0" max="100" value={volume} onChange={(e) => setVolume(e.target.valueAsNumber)} disabled={!canSpeak()} />
+        <span>{volume}%</span>
+      </label>
     </div>
     <h2>Từ vựng · Bài {id}</h2>
-    <p className="muted">Đầy đủ cách đọc, chữ Hán, nghĩa tiếng Việt và từ bổ sung theo sách. Bấm biểu tượng loa cạnh từng dòng để nghe bằng giọng máy.</p>
-    <p className="muted small">{count} mục có phát âm. <span className="vocabulary-pan-hint">Vuốt ngang trang sách để xem đủ các cột.</span></p>
     {!canSpeak() && <p className="note">Trình duyệt này chưa hỗ trợ đọc tiếng Nhật. Bạn vẫn có thể xem toàn bộ từ vựng.</p>}
-    {lesson.pages.map((page, pageIndex) => <section key={page.image} className="vocabulary-book-page" aria-label={`Trang từ vựng ${pageIndex + 1}`}>
-      <div className="vocabulary-page-scroll" tabIndex={0} aria-label={`Trang ${pageIndex + 1}, có thể cuộn ngang`}>
-        <div className="vocabulary-sheet" style={{ '--vocab-zoom': zoom / 100 }}>
-          <img src={page.url} width={page.width} height={page.height} alt={`Từ vựng bài ${id}, trang ${page.sourcePage} trong sách Ngữ pháp: cách đọc, chữ Hán, nghĩa và chú thích tiếng Việt.`} />
-          {page.entries.map((entry, i) => <button key={i} type="button"
-            className={`vocabulary-speaker${selected === `${pageIndex}-${i}` ? ' is-selected' : ''}`}
-            style={{ top: `${entry.y * 100}%` }} disabled={!canSpeak()}
-            aria-label={`Phát âm ${entry.reading}`} title={entry.reading}
-            onClick={() => { setSelected(`${pageIndex}-${i}`); speak(entry.reading); }}>
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
-            </svg>
-          </button>)}
-        </div>
-      </div>
-    </section>)}
+    {groups.map((group, groupIndex) => (
+      <table className="vocabulary-table" key={groupIndex}>
+        <caption>{group.name}</caption>
+        <thead><tr><th scope="col">Cách đọc</th><th scope="col">Chữ Hán / Cách viết</th><th scope="col">Nghĩa tiếng Việt</th></tr></thead>
+        <tbody>{group.entries.map((entry, i) => {
+          const key = `${groupIndex}-${i}`;
+          return <tr key={key} className={selected === key ? 'vocabulary-selected' : undefined}>
+            <td lang="ja">
+              <div className="vocabulary-reading">
+                <button type="button" className="vocabulary-speaker" disabled={!canSpeak()}
+                  aria-label={`Phát âm ${entry.reading}`} title="Phát âm bằng giọng máy"
+                  onClick={() => { setSelected(key); speak(entry.reading, volume / 100); }}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+                  </svg>
+                </button>
+                <span>{entry.kana || entry.reading}</span>
+              </div>
+            </td>
+            <td lang="ja"><span>{entry.kanji}</span></td>
+            <td><span>{entry.meaning}</span></td>
+          </tr>;
+        })}</tbody>
+      </table>
+    ))}
   </section>;
 }

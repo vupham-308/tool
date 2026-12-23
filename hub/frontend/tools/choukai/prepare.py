@@ -560,7 +560,7 @@ def step_db(force: bool, data: Path = DATA, course: str = 'choukai'):
     print(f'   chạy trên VPS: docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < {out.name}')
 
 
-def step_upload(force: bool, data: Path = DATA, prefix: str = R2_PREFIX):
+def step_upload(force: bool, data: Path = DATA, prefix: str = R2_PREFIX, *, include=None):
     """Đẩy cả thư mục data/<khóa> (mọi bài + index.json) lên R2: <bucket>/library/japanese/<khóa>/. Bỏ qua file không đổi."""
     import hashlib
     import boto3
@@ -573,7 +573,10 @@ def step_upload(force: bool, data: Path = DATA, prefix: str = R2_PREFIX):
     for f in sorted(data.rglob('*')):
         if not f.is_file() or f.name.endswith('.words.json') or f.name.startswith('.'):
             continue  # .words.json: kết quả Whisper để align lại, trang web không dùng
-        key = prefix + f.relative_to(data).as_posix()
+        relative = f.relative_to(data).as_posix()
+        if include is not None and not include(relative):
+            continue
+        key = prefix + relative
         if f.name == 'lesson.json':   # answers and line times stay in the database
             body = json.dumps(public_lesson(json.loads(f.read_text('utf-8'))), ensure_ascii=False).encode('utf-8')
         else:

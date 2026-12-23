@@ -115,13 +115,14 @@ function next() {
   setTimeout(() => { waking = false; if (!current && queue.length) read(queue.shift(), 0); }, delay);
 }
 
-function read(text, n) {
+function read(entry, n) {
+  const { text, volume } = entry;
   const syn = window.speechSynthesis;
   const list = jaVoices();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ja-JP';
   u.rate = 0.9;
-  u.volume = 1;   // the most the Web Speech API allows
+  u.volume = volume;
   if (list[n]) u.voice = list[n];
   let started = false;
   const done = (retry) => {
@@ -129,7 +130,7 @@ function read(text, n) {
     clearTimeout(watchdog);
     current = null;
     // this voice failed: try the next Japanese voice (past the end = the browser's default), else the next word
-    if (retry && n < list.length) setTimeout(() => read(text, n + 1), 80); else setTimeout(next, 60);
+    if (retry && n < list.length) setTimeout(() => read(entry, n + 1), 80); else setTimeout(next, 60);
   };
   u.onstart = () => {
     started = true;
@@ -147,10 +148,12 @@ function read(text, n) {
 }
 
 /** Reads a Japanese word aloud with the browser's voice, after any words still waiting (no speech support: nothing). */
-export function speak(text) {
+export function speak(text, volume = 1) {
   if (!canSpeak() || !text) return;
+  const level = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1;
+  if (level === 0) return;
   if (queue.length >= MAX_QUEUE) return;
-  queue.push(text);
+  queue.push({ text, volume: level });
   next();
 }
 
