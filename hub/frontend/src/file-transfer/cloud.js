@@ -21,8 +21,9 @@ export class Cloud {
     this.auth = auth;
   }
 
-  list() {
-    return this.auth.fetch('api/files').then(json);
+  list(sourceFeature) {
+    const path = sourceFeature ? `api/files?${new URLSearchParams({ sourceFeature })}` : 'api/files';
+    return this.auth.fetch(path).then(json);
   }
 
   extend(id, retentionMinutes) {
@@ -48,9 +49,9 @@ export class Cloud {
    * onProgress(bytesUploaded). signal: AbortSignal to cancel. batch: id shared by files uploaded together.
    * Returns the file info (with shareToken).
    */
-  async upload(file, { kind, retentionMinutes, batch, onProgress, signal } = {}) {
+  async upload(file, { kind, retentionMinutes, batch, sourceFeature, onProgress, signal } = {}) {
     const started = await this.auth.fetch('api/files', body({
-      name: file.name, size: file.size, type: file.type, kind, retentionMinutes, batch: batch || undefined,
+      name: file.name, size: file.size, type: file.type, kind, retentionMinutes, sourceFeature, batch: batch || undefined,
     })).then(json);
     const { file: meta, partSize, partCount } = started;
     const urls = new Map(Object.entries(started.urls || {}).map(([k, v]) => [Number(k), v]));

@@ -56,7 +56,7 @@ test('My console: migration preserves exact bytes and deletes old file only afte
     actions.push('upload');
     assert.equal(await file.text(), text);
     assert.equal(file.name, 'hdn-console__code__Test.txt');
-    assert.deepEqual(opts, { kind: 'KEEP' });
+    assert.deepEqual(opts, { kind: 'KEEP', sourceFeature: 'MY_CONSOLE' });
     return { id: 'new', expiresAt: null };
   });
   assert.equal(await upgradeLegacyItems([{ id: 'old', token: 'token', name: 'Test', kind: 'code', expiresAt: '2026-12-30' }]), true);

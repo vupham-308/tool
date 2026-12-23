@@ -276,7 +276,7 @@ export class Session {
       for (let i = 0; i < files.length; i++) {
         const base = item.done;
         const meta = await this.cloud.upload(files[i], {
-          kind: 'TEMP',
+          kind: 'TEMP', sourceFeature: 'DEVICE_TRANSFER',
           signal: controller.signal,
           onProgress: (b) => { item.files[i].done = b; item.done = base + b; this.#emit(); },
         });

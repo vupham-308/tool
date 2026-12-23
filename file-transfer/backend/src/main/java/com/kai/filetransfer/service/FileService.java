@@ -154,6 +154,11 @@ public class FileService {
 
     public Started start(Caller c, String name, long size, String contentType, StoredFile.Kind kind, Long retentionMinutes,
                          UUID batch) {
+        return start(c, name, size, contentType, kind, retentionMinutes, batch, null);
+    }
+
+    public Started start(Caller c, String name, long size, String contentType, StoredFile.Kind kind, Long retentionMinutes,
+                         UUID batch, StoredFile.SourceFeature sourceFeature) {
         requireEnabled();
         if (size < 0) throw bad("Invalid file size.");
         if (kind == StoredFile.Kind.TEMP && !c.verified()) {
@@ -163,11 +168,19 @@ public class FileService {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "A send between two devices is limited to " + human(transferMax) + ".");
         }
         String fileName = cleanName(name);
-        boolean console = isConsoleName(fileName);
+        if (sourceFeature == null) {
+            // Older clients identify Console uploads by the filename convention.
+            sourceFeature = isConsoleName(fileName) ? StoredFile.SourceFeature.MY_CONSOLE
+                    : kind == StoredFile.Kind.TEMP ? StoredFile.SourceFeature.DEVICE_TRANSFER : StoredFile.SourceFeature.MY_FILE;
+        }
+        boolean console = sourceFeature == StoredFile.SourceFeature.MY_CONSOLE;
+        if ((kind == StoredFile.Kind.TEMP) != (sourceFeature == StoredFile.SourceFeature.DEVICE_TRANSFER)) {
+            throw bad("The source feature does not match the file storage kind.");
+        }
+        if (console && !isConsoleName(fileName)) throw bad("Invalid My Console filename.");
         if (console && !c.verified()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "My Console requires a verified account.");
         }
-        if (console && kind != StoredFile.Kind.KEEP) throw bad("My Console files must be kept files.");
         // Zero is reserved internally for permanent Console files; ordinary uploads still need 1..max minutes.
         if (console) retentionMinutes = 0L;
         else if (kind == StoredFile.Kind.KEEP) checkRetention(retentionMinutes);
@@ -183,6 +196,7 @@ public class FileService {
         StoredFile f = new StoredFile(id, c.id(), c.email(), key, fileName, type, size, kind,
                 kind == StoredFile.Kind.KEEP ? retentionMinutes : null, partSize, partCount, uploadId,
                 newToken(), now, now.plus(UPLOAD_WINDOW));
+        f.setSourceFeature(sourceFeature);
         f.setBatchId(batch);
         repo.save(f);
         expiry().schedule(ExpiryScheduler.Kind.FILE, id, f.getExpiresAt());   // abandoned upload: cleaned when the window ends
@@ -283,6 +297,15 @@ public class FileService {
     @Transactional(readOnly = true)
     public List<StoredFile> mine(Caller c) {
         return repo.findByOwnerIdAndStatusInOrderByCreatedAtDesc(c.id(), ACTIVE);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StoredFile> mine(Caller c, StoredFile.SourceFeature sourceFeature) {
+        if (sourceFeature == null) return mine(c);
+        if (sourceFeature == StoredFile.SourceFeature.MY_CONSOLE && !c.verified()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "My Console requires a verified account.");
+        }
+        return repo.findByOwnerIdAndSourceFeatureAndStatusInOrderByCreatedAtDesc(c.id(), sourceFeature, ACTIVE);
     }
 
     @Transactional(readOnly = true)
@@ -436,7 +459,9 @@ public class FileService {
         if (f == null || !f.getOwnerId().equals(c.id())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "File not found.");
         }
-        if (isConsoleName(f.getFileName()) && !c.verified()) {
+        boolean console = f.getSourceFeature() == StoredFile.SourceFeature.MY_CONSOLE
+                || (f.getSourceFeature() == null && (f.getObjectKey().startsWith("console/") || isConsoleName(f.getFileName())));
+        if (console && !c.verified()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "My Console requires a verified account.");
         }
         return f;

@@ -1,4 +1,4 @@
-// The last place the learner was on /japanese/: which part (Nghe hiểu, Đọc hiểu, Nghe giáo trình) and, for each
+// The last place the learner was on /japanese/: which part (Giáo trình, Nghe hiểu, Đọc hiểu, Nghe giáo trình) and, for each
 // part, the lesson + section hash. Opening the page without a hash goes back there; switching part tabs returns to
 // where that part was left.
 const KEY = 'jp-spot';

@@ -21,7 +21,7 @@ const sec2 = (x) => x.toFixed(2);
  * script: lines with their times (from the japanese service's database; lesson.json on R2 has none).
  * onSaveTiming(lines): admins only (null for everyone else): saves { <line index>: [start, end] } for every line.
  */
-export default function Player({ ref, src, script: given, onSaveTiming, words, where }) {
+export default function Player({ ref, src, script: given, onSaveTiming, words, where, concealedSpeakers = [] }) {
   // Time editor (admins): changes wait in draft until "Lưu"; playing and highlighting use them right away
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState(null);   // { <line index>: [start, end] } changed and not saved yet
@@ -339,7 +339,7 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
                   <div role="button" tabIndex={0} data-i={i}
                     onClick={() => { if (!window.getSelection()?.toString()) playLine(i); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); playLine(i); } }}
-                    className={'line' + (i === active ? ' active' : '') + (l.sp ? '' : ' title') + (l.guess ? ' guess' : '')}>
+                    className={'line' + (i === active ? ' active' : '') + (l.sp ? '' : ' title') + (l.guess ? ' guess' : '') + (concealedSpeakers.includes(l.sp) ? ' concealed' : '')}>
                     {l.sp && <span className={'sp sp-' + l.sp}>{l.sp}</span>}
                     <span className="jt">
                       <ScriptText text={l.t} ruby={pref.mode === 'furi'} marks={pref.mode === 'hide' ? null : l.w}

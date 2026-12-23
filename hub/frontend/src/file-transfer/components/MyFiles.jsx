@@ -56,7 +56,7 @@ function MyFilesBody({ auth, cloud, verified, config }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [n, f, j] = await Promise.all([notesApi.list(), cloud ? cloud.list() : Promise.resolve(null),
+      const [n, f, j] = await Promise.all([notesApi.list(), cloud ? cloud.list('MY_FILE') : Promise.resolve(null),
         cloud && verified ? cloud.jobs().catch(() => []) : Promise.resolve([])]);
       setNotes(n);
       setJobs((j || []).filter((x) => x.status !== 'DONE'));
@@ -137,7 +137,7 @@ function MyFilesBody({ auth, cloud, verified, config }) {
         const i = next++;
         try {
           await cloud.upload(list[i], {
-            kind: 'KEEP', retentionMinutes: minutes, batch, signal: controller.signal,
+            kind: 'KEEP', sourceFeature: 'MY_FILE', retentionMinutes: minutes, batch, signal: controller.signal,
             onProgress: (done) => setDone(i, done),
           });
           setDone(i, list[i].size);

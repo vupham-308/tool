@@ -101,7 +101,7 @@ const ft = (url, opts) => authFetch(FT + url, opts).catch(() => { throw new Erro
 
 /** My console items of the account, newest first: [{ id, name, kind, size, savedAt, expiresAt, token }]. */
 export async function listItems() {
-  const res = await ft('api/files').then(json);
+  const res = await ft('api/files?sourceFeature=MY_CONSOLE').then(json);
   const files = Array.isArray(res) ? res : res?.files || res?.items || [];
   return files
     .filter((f) => f.status !== 'DELETED' && f.status !== 'UPLOADING' && fromFileName(f.name))
@@ -126,7 +126,7 @@ export async function saveItem(item, replacing) {
   const { Cloud } = await import('../file-transfer/cloud.js');
   const text = toText(item);
   const file = new File([text], fileName(item), { type: 'text/plain' });
-  const saved = await new Cloud({ fetch: ft }).upload(file, { kind: 'KEEP' });
+  const saved = await new Cloud({ fetch: ft }).upload(file, { kind: 'KEEP', sourceFeature: 'MY_CONSOLE' });
   if (replacing) await removeItem(replacing).catch(() => {});
   return saved;
 }
@@ -145,7 +145,7 @@ export function upgradeLegacyItems(items) {
       const response = await fetch(FT + 'api/files/s/' + encodeURIComponent(item.token) + '/download');
       if (!response.ok) await json(response);
       const file = new File([await response.text()], fileName(item), { type: 'text/plain' });
-      const saved = await new Cloud({ fetch: ft }).upload(file, { kind: 'KEEP' });
+      const saved = await new Cloud({ fetch: ft }).upload(file, { kind: 'KEEP', sourceFeature: 'MY_CONSOLE' });
       if (!saved || saved.expiresAt != null) throw new Error('Máy chủ chưa hỗ trợ lưu My Console không thời hạn.');
       await removeItem(item.id);
       changed = true;

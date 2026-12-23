@@ -2,6 +2,23 @@
 
 > Thuộc bộ **Hộp đồ nghề** — kiến trúc chung, thứ tự cài đặt, secrets: [README gốc](../README.md)
 
+## Giáo trình Honsatsu đầy đủ
+
+Tab **Giáo trình** có bài mẫu **34**, mở `/japanese/#hon-34-models`: mẫu câu, hội thoại CD25, luyện B1–6/C1–3 và 問題1–8 (19 mục). Không có Tổng quan, khối 例文 hoặc Luyện A. Có furigana, luyện theo vai, lưu câu trả lời, chấm bài có đáp án xác định và tự đánh giá bài mở. Các bài nhiều tranh dùng 25 ảnh câu hỏi và 6 ảnh ví dụ riêng, gắn đúng từng câu.
+
+`course=honsatsu` dùng API tiến độ/chấm/thời điểm hiện có; 問題1/2 dùng nguyên `course=mondai` nên hai tab chia sẻ cùng bài làm, điểm và thời điểm. Mục Nghe 1–2 giữ hai thẻ chọn bài và bố cục từ tab nghe cũ. **Giữ tab Nghe giáo trình đến khi migrate xong toàn bộ; chưa xóa trong bản thử bài 34.** Dữ liệu sách nằm ở `hub/frontend/japanese/data/honsatsu/` trên máy, R2 prefix `library/japanese/honsatsu/` ở bản thật; không nhúng nội dung sách vào bundle. Mã nguồn: `Honsatsu.jsx`, `honsatsu.js`, `honsatsu.css` trong `hub/frontend/src/japanese/`.
+
+Chuẩn bị từ `hub/frontend`:
+
+```powershell
+python -X utf8 tools/honsatsu/prepare.py 34 --book "C:/Users/ptvvu/OneDrive/Máy tính/N4" --steps audio,images
+python -X utf8 tools/honsatsu/prepare.py 34 --steps align,words,validate,db
+```
+
+Khi xuất bản, upload bộ `honsatsu` bằng `--steps upload`, nạp `japanese/data/honsatsu.sql` vào PostgreSQL và bảo đảm `mondai/34` cùng đáp án/thời điểm đã tồn tại. Build frontend không tự upload dữ liệu hoặc nạp SQL. Quy trình nhập bài và định dạng chi tiết: [skill Honsatsu](../.claude/skills/honsatsu-lesson/SKILL.md).
+
+## Nghe và đọc bổ trợ
+
 Luyện nghe hiểu N4 (Minna no Nihongo II, Choukai Tasuku 25): audio + script chạy theo câu, bài tập trong sách, chấm theo
 đáp án cuối sách. **Bắt buộc đăng nhập** trên site thật: tiến độ lưu vào tài khoản, học được trên nhiều máy.
 

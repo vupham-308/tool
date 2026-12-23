@@ -82,6 +82,30 @@ class ConsoleStorageTest {
         assertThat(f.isAvailable(NOW.plus(Duration.ofDays(91)))).isFalse();
     }
 
+    @Test void explicitSourceSeparatesMyFileFromTheLegacyConsoleFilenameConvention() {
+        StoredFile ordinary = files.start(verified, "hdn-console__code__Example.txt", 10, "text/plain",
+                StoredFile.Kind.KEEP, 60L, null, StoredFile.SourceFeature.MY_FILE).file();
+        assertThat(FileResponse.of(ordinary).sourceFeature()).isEqualTo(StoredFile.SourceFeature.MY_FILE);
+        assertThat(ordinary.getObjectKey()).startsWith("files/");
+        assertThat(ordinary.getRetentionMinutes()).isEqualTo(60L);
+        StoredFile console = files.start(verified, "hdn-console__code__Example.txt", 10, "text/plain",
+                StoredFile.Kind.KEEP, null, null, StoredFile.SourceFeature.MY_CONSOLE).file();
+        assertThat(console.getSourceFeature()).isEqualTo(StoredFile.SourceFeature.MY_CONSOLE);
+        assertThat(console.getObjectKey()).startsWith("console/");
+        when(repo.findByOwnerIdAndSourceFeatureAndStatusInOrderByCreatedAtDesc(eq(verified.id()),
+                eq(StoredFile.SourceFeature.MY_FILE), anyCollection())).thenReturn(List.of(ordinary));
+        assertThat(files.mine(verified, StoredFile.SourceFeature.MY_FILE)).containsExactly(ordinary);
+    }
+
+    @Test void savingATemporaryTransferMovesItToMyFile() {
+        StoredFile f = files.start(verified, "example.txt", 10, "text/plain", StoredFile.Kind.TEMP,
+                null, null, StoredFile.SourceFeature.DEVICE_TRANSFER).file();
+        assertThat(f.getSourceFeature()).isEqualTo(StoredFile.SourceFeature.DEVICE_TRANSFER);
+        f.ready(NOW.plusSeconds(60));
+        when(repo.findById(f.getId())).thenReturn(Optional.of(f));
+        assertThat(files.extend(verified, f.getId(), 60L).getSourceFeature()).isEqualTo(StoredFile.SourceFeature.MY_FILE);
+    }
+
     @Test void abandonedConsoleUploadsExpireAndQuotaStillApplies() {
         StoredFile f = start(verified, "hdn-console__code__Test.txt", null);
         f.setExpiresAt(NOW.minusSeconds(5));

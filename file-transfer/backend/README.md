@@ -121,6 +121,20 @@ Máy chủ kiểm tra `auth` bằng khoá công khai của user-service; token h
 
 4. **Lifecycle của bucket** (lưới an toàn): xoá object dưới `files/` sau 91 ngày (xem phần cài đặt R2).
 
+### Phân loại file theo tính năng
+
+`stored_files.source_feature` xác định danh sách đích: `MY_FILE`, `MY_CONSOLE` hoặc `DEVICE_TRANSFER`.
+Một file chuyển tạm được lưu lại sẽ sang `MY_FILE`; kết quả PDF cũng vào `MY_FILE`.
+My Note dùng bảng `personal_notes`. Hạn mức file vẫn tính theo tài khoản.
+
+Khi nâng cấp database đã có dữ liệu, dừng backend cũ để tránh phát sinh dòng chưa có nguồn, sau đó
+chạy `psql -v ON_ERROR_STOP=1 -d filetransfer -f deploy/backfill-stored-file-sources.sql` bằng tài khoản có
+quyền sửa schema, rồi triển khai backend và frontend mới. Script báo số lượng theo nguồn và rollback
+nếu có dòng chưa xác định được. Script in ID để kiểm tra các file có thời hạn 0 nhưng thiếu dấu hiệu
+Console hoặc file `KEEP` có tên kiểu Console nhưng thiếu bằng chứng về nguồn. Có thể chạy lại sau khi
+gán nguồn cho những ID đã xác minh. Cài đặt mới với
+`DDL_AUTO=update` được Hibernate tạo cột lúc khởi động.
+
 My Console: file `hdn-console__(code|poll)__*.txt` chỉ VERIFIED_USER / ADMIN được tải lên, lưu không thời hạn
 và vẫn tính vào hạn mức tài khoản. Backend đặt `retentionMinutes=0` (giá trị nội bộ), trả `expiresAt=null` sau khi
 hoàn tất. Khi còn UPLOADING vẫn áp deadline 1 giờ. File mới nằm ở `console/`, ngoài quy tắc lifecycle `files/`.

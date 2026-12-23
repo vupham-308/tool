@@ -103,7 +103,7 @@ export default function Choukai({ book = BOOKS.choukai }) {
         </div>
         <span className="muted small">{user ? 'Tiến độ được lưu vào tài khoản.' : 'Chưa đăng nhập: tiến độ chỉ lưu trên trình duyệt này.'}</span>
       </nav>
-      {lesson ? <Lesson key={lesson.id} lesson={lesson} signedIn={!!user} api={api} source={book.source}
+      {lesson ? <ListeningLesson key={lesson.id} lesson={lesson} signedIn={!!user} api={api} source={book.source}
           admin={import.meta.env.DEV || user?.role === 'ADMIN'}
           onFixes={(no, lines) => setLesson((l) => ({ ...l, fixes: { ...l.fixes, [no]: lines } }))} section={pick.section} onSection={(s) => go(lesson.id, s)} />
         : <p className="muted">Đang tải bài…</p>}
@@ -111,7 +111,7 @@ export default function Choukai({ book = BOOKS.choukai }) {
   );
 }
 
-function Lesson({ lesson, signedIn, api, source, admin, onFixes, section, onSection }) {
+export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes, section, onSection }) {
   const { attempts: loadAttempts, grade, loadLesson, onProgress, saveSection, saveTiming } = api;
   const sec = lesson.sections.find((s) => s.no === section) || lesson.sections[0];
   const fix = lesson.fixes?.[sec.no];

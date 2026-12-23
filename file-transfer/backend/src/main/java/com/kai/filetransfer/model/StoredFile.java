@@ -36,6 +36,7 @@ import org.hibernate.annotations.Check;
 @Check(name = "ck_stored_files_size", constraints = "size_bytes >= 0")
 public class StoredFile implements Persistable<UUID> {
 
+    public enum SourceFeature { MY_FILE, MY_CONSOLE, DEVICE_TRANSFER }
     public enum Kind { TEMP, KEEP }
 
     public enum Status { UPLOADING, READY, DELETED }
@@ -57,6 +58,9 @@ public class StoredFile implements Persistable<UUID> {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private Kind kind;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source_feature", length = 32)
+    private SourceFeature sourceFeature;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)
     private Status status;
@@ -100,6 +104,7 @@ public class StoredFile implements Persistable<UUID> {
         this.contentType = contentType;
         this.sizeBytes = sizeBytes;
         this.kind = kind;
+        this.sourceFeature = kind == Kind.TEMP ? SourceFeature.DEVICE_TRANSFER : SourceFeature.MY_FILE;
         this.retentionMinutes = retentionMinutes;
         this.partSize = partSize;
         this.partCount = partCount;
@@ -138,6 +143,7 @@ public class StoredFile implements Persistable<UUID> {
     }
 
     public void keep(long minutes, Instant expiresAt) {
+        if (this.kind == Kind.TEMP) this.sourceFeature = SourceFeature.MY_FILE;
         this.kind = Kind.KEEP;
         this.retentionMinutes = minutes;
         this.expiresAt = expiresAt;
@@ -161,6 +167,8 @@ public class StoredFile implements Persistable<UUID> {
     public String getFileName() { return fileName; }
     public String getContentType() { return contentType; }
     public long getSizeBytes() { return sizeBytes; }
+    public SourceFeature getSourceFeature() { return sourceFeature; }
+    public void setSourceFeature(SourceFeature sourceFeature) { this.sourceFeature = sourceFeature; }
     public Kind getKind() { return kind; }
     public Status getStatus() { return status; }
     public String getUploadId() { return uploadId; }

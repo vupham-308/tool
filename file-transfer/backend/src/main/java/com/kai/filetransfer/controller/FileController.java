@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,10 +43,12 @@ public class FileController {
 
     /** The caller's stored files. ADMIN sees everyone's files at /api/admin/files. */
     @GetMapping
-    public FileListResponse list(@AuthenticationPrincipal Jwt jwt) {
+    public FileListResponse list(@AuthenticationPrincipal Jwt jwt,
+                                 @RequestParam(name = "sourceFeature", required = false) StoredFile.SourceFeature sourceFeature) {
         FileService.Caller c = caller(jwt);
         FileService.Usage u = files.usage(c);
-        List<FileResponse> mine = files.mine(c).stream().map(FileResponse::of).toList();
+        List<StoredFile> stored = sourceFeature == null ? files.mine(c) : files.mine(c, sourceFeature);
+        List<FileResponse> mine = stored.stream().map(FileResponse::of).toList();
         return new FileListResponse(mine, u.usedBytes(), u.quotaBytes(), mine.size());
     }
 
@@ -55,7 +58,7 @@ public class FileController {
     public StartUploadResponse start(@AuthenticationPrincipal Jwt jwt, @RequestBody StartUploadRequest body) {
         if (body.size() == null) throw new ApiException(HttpStatus.BAD_REQUEST, "File size is required.");
         FileService.Started s = files.start(caller(jwt), body.name(), body.size(), body.type(),
-                body.kind() == null ? StoredFile.Kind.KEEP : body.kind(), body.retentionMinutes(), body.batch());
+                body.kind() == null ? StoredFile.Kind.KEEP : body.kind(), body.retentionMinutes(), body.batch(), body.sourceFeature());
         return new StartUploadResponse(FileResponse.of(s.file()), s.file().getPartSize(), s.file().getPartCount(), s.firstUrls());
     }
 

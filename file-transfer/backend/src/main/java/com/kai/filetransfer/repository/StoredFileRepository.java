@@ -20,6 +20,9 @@ public interface StoredFileRepository extends JpaRepository<StoredFile, UUID> {
 
     List<StoredFile> findByOwnerIdAndStatusInOrderByCreatedAtDesc(UUID ownerId, Collection<StoredFile.Status> statuses);
 
+    List<StoredFile> findByOwnerIdAndSourceFeatureAndStatusInOrderByCreatedAtDesc(
+            UUID ownerId, StoredFile.SourceFeature sourceFeature, Collection<StoredFile.Status> statuses);
+
     Page<StoredFile> findByStatusIn(Collection<StoredFile.Status> statuses, Pageable pageable);
 
     /** Space used (uploading + ready) by one user. */

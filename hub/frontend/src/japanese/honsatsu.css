@@ -1,0 +1,492 @@
+/* Main textbook. Scoped to .hon so the other Japanese books keep their layouts. */
+.hon {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.hon .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.hon h2,
+.hon h3,
+.hon p {
+  margin-top: 0;
+}
+.hon h3 {
+  margin-bottom: 12px;
+  font-size: 19px;
+}
+.hon button,
+.hon input,
+.hon select,
+.hon textarea {
+  font: inherit;
+}
+.hon button {
+  cursor: pointer;
+}
+.hon button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.hon button:focus-visible,
+.hon a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.hon-edition {
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 6px 10px;
+}
+.hon-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.35fr);
+  gap: 28px;
+  align-items: center;
+  padding: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: linear-gradient(120deg, var(--accent-soft), var(--surface) 75%);
+}
+.hon-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.hon-banner h2 {
+  font-family: var(--jp);
+  font-size: clamp(22px, 2.5vw, 32px);
+  line-height: 1.9;
+  margin-bottom: 8px;
+}
+.hon-banner p {
+  color: var(--muted);
+  margin-bottom: 0;
+  max-width: 65ch;
+  line-height: 1.8;
+}
+.hon-progress {
+  display: grid;
+  gap: 10px;
+}
+.hon-progress b {
+  font-size: 32px;
+}
+.hon-progress b span {
+  font-size: 14px;
+  color: var(--muted);
+  padding-left: 6px;
+  font-weight: 400;
+}
+.hon-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.hon-progress progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.hon-progress progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.hon-progress progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.hon-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.hon-nav nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hon-nav button {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 18px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 650;
+}
+.hon-nav button[aria-current] {
+  color: var(--text);
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.hon-dialogue {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.hon-dialogue > .listen {
+  grid-area: auto;
+}
+.hon-good-text {
+  color: var(--good, #23805c);
+}
+.hon-unit-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hon-practice-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.hon-unit-nav button {
+  display: grid;
+  gap: 4px;
+  min-width: 90px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.hon-unit-nav small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.hon-unit-nav button[aria-current] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.hon-unit-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.hon-unit-heading h3 {
+  margin-bottom: 0;
+}
+.hon-unit-heading .hon-eyebrow {
+  margin-bottom: 7px;
+}
+.hon-models {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.hon-models .panel {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+.hon-models .panel > .btn {
+  margin-top: auto;
+}
+.hon-models h3,
+.hon-jp {
+  font-family: var(--jp);
+  line-height: 2.1;
+}
+.hon-rule {
+  padding: 12px;
+  background: var(--sunken);
+  border-radius: 8px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.hon summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.hon details p {
+  margin: 12px 0 0;
+  line-height: 2;
+}
+.hon-picture {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 14px auto;
+  color: var(--muted);
+  text-align: center;
+  text-decoration: none;
+}
+.hon-picture img {
+  display: block;
+  max-width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.hon-picture span {
+  display: block;
+  font-size: 11px;
+  padding: 7px;
+}
+.hon-role-buttons,
+.hon-role-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.hon .btn[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.hon .script .line.concealed .jt {
+  visibility: hidden;
+  user-select: none;
+}
+.hon-no-ruby rt {
+  display: none;
+}
+.hon-dialogue .sp {
+  width: 6.5em;
+  height: auto;
+  min-height: 20px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  line-height: 1.6;
+  white-space: normal;
+  text-align: center;
+  background: var(--raised);
+}
+.hon-role-controls label {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.hon select:not(.lesson-select),
+.hon textarea {
+  color: var(--text);
+  background: var(--sunken);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 10px 12px;
+  max-width: 100%;
+}
+.hon-turns {
+  list-style: none;
+  margin: 20px 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.hon-turns li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px;
+  background: var(--sunken);
+  border-radius: 10px;
+  line-height: 2;
+}
+.hon-turns li > div {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.hon-reveal {
+  background: var(--accent-soft);
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: var(--muted);
+  text-align: left;
+}
+.hon-writing {
+  display: grid;
+  gap: 10px;
+  line-height: 1.8;
+}
+.hon-writing textarea {
+  width: 100%;
+}
+.hon-task {
+  max-width: 1100px;
+  width: 100%;
+  justify-self: center;
+  line-height: 1.8;
+}
+.hon-task .hon-picture img {
+  max-height: 520px;
+}
+.hon-passage {
+  white-space: pre-line;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 22px;
+  line-height: 2.3;
+  font-family: var(--jp);
+}
+.hon-example-box {
+  border-left: 3px solid var(--accent);
+  padding: 12px 16px;
+  background: var(--accent-soft);
+  border-radius: 6px;
+  margin: 18px 0;
+}
+.hon-example-box p {
+  margin-bottom: 0;
+  line-height: 2;
+}
+.hon-task-items {
+  list-style: none;
+  margin: 20px 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.hon-task-items > li {
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+}
+.hon-task-head {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.hon-task-head > span {
+  font-size: 12px;
+}
+.hon-task-items p[lang='ja'] {
+  font-family: var(--jp);
+  line-height: 2.2;
+  white-space: pre-line;
+}
+.hon-fields {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.hon-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.hon-field > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.hon-fields .answer,
+.hon-fields textarea {
+  width: 100%;
+  min-width: 0;
+}
+.hon-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hon-options .hon-right {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.hon-options .hon-wrong {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+.hon-correction {
+  color: var(--muted);
+  font-size: 14px;
+}
+.hon-task-actions,
+.hon-complete {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.hon-complete {
+  padding: 16px 0;
+}
+.hon-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+@media (max-width: 960px) {
+  .hon-banner {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 20px;
+  }
+  .hon-dialogue {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .hon {
+    gap: 16px;
+  }
+  .hon-edition {
+    display: none;
+  }
+  .hon-nav button {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .hon-models {
+    grid-template-columns: 1fr;
+  }
+  .hon-unit-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+  .hon-unit-nav button {
+    flex: none;
+  }
+  .hon-unit-heading h3 {
+    font-size: 18px;
+  }
+  .hon-task-items > li,
+  .hon-passage {
+    padding: 14px;
+  }
+  .hon-footer .btn {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+}
+
+.hon-listening {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.hon-task-items > li > .hon-picture {
+  margin: 12px auto 18px;
+}
