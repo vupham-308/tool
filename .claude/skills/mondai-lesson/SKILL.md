@@ -7,7 +7,7 @@ description: Tạo hoặc sửa bài tập nghe 問題 của giáo trình chính
 
 Tab **"Nghe giáo trình"** (hash `#mon-<bài>-<mục>`), course `mondai`. Dùng chung trang Nghe hiểu (`src/japanese/Choukai.jsx`, `BOOKS.mondai`) và chấm bài (`exercise.jsx`, `answers.js`); định dạng `lesson.json` giống hệt Nghe hiểu (xem skill `choukai-lesson`).
 
-**Giáo trình trọn bài:** xem [honsatsu-lesson](../honsatsu-lesson/SKILL.md). Tab **Giáo trình** (`#hon-34-models`) đã có bài 34 đầy đủ. Phần 問題 1/2 nhúng lại `ListeningLesson` và dùng nguyên course `mondai` để chia sẻ bài làm, điểm và thời điểm; không nhập lặp vào course `honsatsu`. Giữ nguyên cả hai thẻ chọn bài và bố cục của tab nghe cũ khi tích hợp. **Chưa xóa tab Nghe giáo trình**; chỉ xóa sau khi migrate xong toàn bộ và người dùng yêu cầu. Skill này tiếp tục chỉ phụ trách hai mục nghe. CD25 là hội thoại 会話, nay được dùng trong giáo trình đầy đủ.
+**Giáo trình trọn bài:** xem [honsatsu-lesson](../honsatsu-lesson/SKILL.md). Tab **Giáo trình** (`#hon-34-models`) đã có bài 34 đầy đủ. Phần 問題 1/2 nhúng lại `ListeningLesson` và dùng nguyên course `mondai` để chia sẻ bài làm, điểm và thời điểm; không nhập lặp vào course `honsatsu`. Trong tab Giáo trình, đưa Bài 1/CD26 và Bài 2/CD27 lên thanh chọn bài chung, ẩn hàng chọn bài trùng phía dưới; vẫn dùng chung bố cục nghe. Tab Nghe giáo trình cũ giữ nguyên hai thẻ chọn bài. **Chưa xóa tab Nghe giáo trình**; chỉ xóa sau khi migrate xong toàn bộ và người dùng yêu cầu. Skill này tiếp tục chỉ phụ trách hai mục nghe. CD25 là hội thoại 会話, nay được dùng trong giáo trình đầy đủ.
 
 | Đường dẫn (trong `hub/frontend/`) | Là gì |
 |---|---|

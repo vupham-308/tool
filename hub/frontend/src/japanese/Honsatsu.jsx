@@ -8,6 +8,8 @@ import { canSpeak, speak } from './words.jsx';
 import { saveSpot } from './spot.js';
 import Player from './Player.jsx';
 import { withLineTiming } from './playerTiming.js';
+import InlineAnswer from './InlineAnswer.jsx';
+import { answerEm, inlineParts } from './inlineAnswers.js';
 import { editPick, HON_TABS, honAssets, honRoute, honSections, honUnitNav, stateOf } from './honsatsu.js';
 import './honsatsu.css';
 
@@ -191,84 +193,84 @@ export default function Honsatsu() {
             ))}
           </nav>
         )}
-        {units.length > 1 && (
-          <nav className="hon-unit-nav" aria-label="Chọn mục">
-            {units.map((s) => (
-              <button
-                type="button"
-                key={s.slug}
-                aria-current={
-                  (s.listeningGroup ? active.course === 'mondai' : s.slug === active.slug)
-                    ? 'step'
-                    : undefined
-                }
-                onClick={() => go(s.slug)}
-              >
-                <span>{s.label}</span>
-                <small>{s.short}</small>
-              </button>
-            ))}
-          </nav>
-        )}
-        <div className="hon-unit-heading">
-          <div>
-            <span className="hon-eyebrow">
-              {active.label} · TRANG {active.page}
-            </span>
-            <h3>{active.title}</h3>
-          </div>
-          {active.grammar?.length > 0 && (
-            <button className="btn small ghost" onClick={() => go('models')}>
-              Xem mẫu câu
-            </button>
+        <div className={'hon-workspace' + (route.tab === 'practice' ? ' hon-workspace-practice' : '')}>
+          {units.length > 1 && (
+            <nav className="hon-unit-nav" aria-label="Chọn mục">
+              {units.map((s) => (
+                <button
+                  type="button"
+                  key={s.slug}
+                  aria-current={s.slug === active.slug ? 'step' : undefined}
+                  onClick={() => go(s.slug)}
+                >
+                  <span>{s.label}</span>
+                  <small>{s.short}</small>
+                </button>
+              ))}
+            </nav>
           )}
+          <div className="hon-unit-content">
+            <div className="hon-unit-heading">
+              <div>
+                <span className="hon-eyebrow">
+                  {active.label} · TRANG {active.page}
+                </span>
+                <h3>{active.title}</h3>
+              </div>
+              {active.grammar?.length > 0 && (
+                <button className="btn small ghost" onClick={() => go('models')}>
+                  Xem mẫu câu
+                </button>
+              )}
+            </div>
+            {active.course === 'mondai' ? (
+              <MondaiUnit key={id} id={id} no={active.no} user={user} />
+            ) : active.kind === 'models' ? (
+              <Models unit={active} ruby={ruby} go={go} />
+            ) : active.kind === 'dialogue' ? (
+              <Dialogue
+                key={active.slug}
+                lesson={lesson}
+                unit={active}
+                user={user}
+                ruby={ruby}
+                onFixes={(lines) => setLesson((l) => ({ ...l, fixes: { ...l.fixes, [active.no]: lines } }))}
+              />
+            ) : active.kind === 'roleplay' ? (
+              <Roleplay
+                key={active.slug}
+                unit={active}
+                state={state}
+                update={update}
+                ruby={ruby}
+                image={lesson.files[active.image]}
+              />
+            ) : (
+              <Task
+                key={`${id}-${active.slug}`}
+                lesson={lesson}
+                unit={active}
+                api={api}
+                state={state}
+                update={update}
+                ruby={ruby}
+                user={user}
+              />
+            )}
+            <nav className="hon-footer" aria-label="Tiếp tục bài học">
+              <button
+                className="btn ghost"
+                disabled={currentIndex === 0}
+                onClick={() => go(currentIndex > 0 ? lesson.sections[currentIndex - 1].slug : 'models')}
+              >
+                ← Mục trước
+              </button>
+              <button className="btn" onClick={() => go(lesson.sections[currentIndex + 1]?.slug || 'models')}>
+                {lesson.sections[currentIndex + 1] ? 'Mục tiếp theo →' : 'Về mẫu câu'}
+              </button>
+            </nav>
+          </div>
         </div>
-        {active.course === 'mondai' ? (
-          <MondaiUnit key={id} id={id} no={active.no} user={user} onSection={(no) => go(`m${no}`)} />
-        ) : active.kind === 'models' ? (
-          <Models unit={active} ruby={ruby} go={go} />
-        ) : active.kind === 'dialogue' ? (
-          <Dialogue
-            key={active.slug}
-            lesson={lesson}
-            unit={active}
-            user={user}
-            ruby={ruby}
-            onFixes={(lines) => setLesson((l) => ({ ...l, fixes: { ...l.fixes, [active.no]: lines } }))}
-          />
-        ) : active.kind === 'roleplay' ? (
-          <Roleplay
-            key={active.slug}
-            unit={active}
-            state={state}
-            update={update}
-            ruby={ruby}
-            image={lesson.files[active.image]}
-          />
-        ) : (
-          <Task
-            key={`${id}-${active.slug}`}
-            lesson={lesson}
-            unit={active}
-            api={api}
-            state={state}
-            update={update}
-            ruby={ruby}
-            user={user}
-          />
-        )}
-        <nav className="hon-footer" aria-label="Tiếp tục bài học">
-          <button
-            className="btn ghost"
-            disabled={currentIndex === 0}
-            onClick={() => go(currentIndex > 0 ? lesson.sections[currentIndex - 1].slug : 'models')}
-          >
-            ← Mục trước
-          </button>
-          <button className="btn" onClick={() => go(lesson.sections[currentIndex + 1]?.slug || 'models')}>
-            {lesson.sections[currentIndex + 1] ? 'Mục tiếp theo →' : 'Về mẫu câu'}
-          </button>
-        </nav>
       </>
     </div>
   );
@@ -485,10 +487,21 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
     }
   };
   const choose = (i, f, value) => update((st) => editPick(st, i, f, value));
-  const field = (it, i, f, spec) => {
+  const field = (it, i, f, spec, inline = false) => {
     const mark = state.result?.[i]?.[f];
     const value = state.picks?.[i]?.[f] || '';
     const label = `${unit.label}, câu ${it.part || i + 1}, ${spec.label || `ô ${f + 1}`}`;
+    if (inline)
+      return (
+        <InlineAnswer
+          value={value}
+          minEm={it.answerWidths?.[f] ?? answerEm(it.answer?.[f])}
+          label={label}
+          disabled={grading || state.checked}
+          status={state.checked && mark ? (mark.right ? 'right' : 'wrong') : ''}
+          onChange={(v) => choose(i, f, v)}
+        />
+      );
     if (spec.options)
       return (
         <div className="hon-options" role="group" aria-label={label}>
@@ -543,68 +556,101 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
       )}
       <Picture src={lesson.files[unit.image]} alt={`Hình ${unit.label} trong sách`} />
       {unit.example && (
-        <div className="hon-example-box">
-          <b>例 · Ví dụ</b>
-          <p lang="ja">
-            <Furi text={unit.example} ruby={ruby} />
-          </p>
+        <div className={'hon-example-box' + (unit.exampleImage ? ' has-picture' : '')}>
           <Picture src={lesson.files[unit.exampleImage]} alt={`Tranh ví dụ · ${unit.label}`} />
+          <div className="hon-question-content">
+            <b>例 · Ví dụ</b>
+            <p lang="ja">
+              <Furi text={unit.example} ruby={ruby} />
+            </p>
+          </div>
         </div>
       )}
       <ol className="hon-task-items">
-        {unit.items.map((it, i) => (
-          <li key={i}>
-            <div className="hon-task-head">
-              <b>{it.part || `${i + 1})`}</b>
-              {state.checked && state.result?.[i] && (
-                <span className={state.result[i].every((m) => !m || m.right) ? 'hon-good-text' : 'bad-text'}>
-                  {state.result[i].every((m) => !m || m.right) ? 'Đúng' : 'Cần xem lại'}
-                </span>
-              )}
-            </div>
-            {it.prompt && (
-              <p lang="ja">
-                <Furi text={it.prompt} ruby={ruby} />
-              </p>
-            )}
-            <Picture
-              src={lesson.files[it.image]}
-              alt={it.imageAlt || `Tranh câu ${it.part || i + 1} · ${unit.label}`}
-            />
-            {it.hint && <p className="muted small">{it.hint}</p>}
-            <div className="hon-fields">
-              {(it.fields || unit.fields).map((spec, f) => (
-                <div className="hon-field" key={f}>
-                  {spec.label && <span>{spec.label}</span>}
-                  {field(it, i, f, spec)}
+        {unit.items.map((it, i) => {
+          const fields = it.fields || unit.fields;
+          const parts = inlineParts(it.prompt, fields);
+          return (
+            <li key={i}>
+              <div className={'hon-question-layout' + (it.image ? ' has-picture' : '')}>
+                <Picture
+                  src={lesson.files[it.image]}
+                  alt={it.imageAlt || `Tranh câu ${it.part || i + 1} · ${unit.label}`}
+                />
+                <div className="hon-question-content">
+                  <div className="hon-task-head">
+                    <b>{it.part || `${i + 1})`}</b>
+                    {state.checked && state.result?.[i] && (
+                      <span
+                        className={state.result[i].every((m) => !m || m.right) ? 'hon-good-text' : 'bad-text'}
+                      >
+                        {state.result[i].every((m) => !m || m.right) ? 'Đúng' : 'Cần xem lại'}
+                      </span>
+                    )}
+                  </div>
+                  {it.prompt && !parts && (
+                    <p lang="ja">
+                      <Furi text={it.prompt} ruby={ruby} />
+                    </p>
+                  )}
+
+                  {it.hint && <p className="muted small">{it.hint}</p>}
+                  {parts ? (
+                    <div className="hon-inline-sentence" lang="ja">
+                      {parts[0] && (
+                        <span className="hon-sentence-text">
+                          <Furi text={parts[0]} ruby={ruby} />
+                        </span>
+                      )}
+                      {fields.map((spec, f) => (
+                        <span className="hon-sentence-clause" key={f}>
+                          {field(it, i, f, spec, true)}
+                          {parts[f + 1] && (
+                            <span className="hon-sentence-text">
+                              <Furi text={parts[f + 1]} ruby={ruby} />
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="hon-fields">
+                      {fields.map((spec, f) => (
+                        <div className="hon-field" key={f}>
+                          {spec.label && <span>{spec.label}</span>}
+                          {field(it, i, f, spec)}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {state.checked && state.result?.[i]?.some((m) => m && !m.right) && (
+                    <p className="hon-correction">
+                      Đáp án:{' '}
+                      <span lang="ja">
+                        <Furi
+                          text={state.result[i]
+                            .filter(Boolean)
+                            .map((m) => m.answer)
+                            .join(' / ')}
+                          ruby={ruby}
+                        />
+                      </span>
+                    </p>
+                  )}
+                  {it.sample && (
+                    <details>
+                      <summary>Câu tham khảo · Tự đối chiếu</summary>
+                      <p lang="ja">
+                        <Furi text={it.sample} ruby={ruby} />
+                      </p>
+                    </details>
+                  )}
+                  {state.checked && it.explanation && <p className="muted small">{it.explanation}</p>}
                 </div>
-              ))}
-            </div>
-            {state.checked && state.result?.[i]?.some((m) => m && !m.right) && (
-              <p className="hon-correction">
-                Đáp án:{' '}
-                <span lang="ja">
-                  <Furi
-                    text={state.result[i]
-                      .filter(Boolean)
-                      .map((m) => m.answer)
-                      .join(' / ')}
-                    ruby={ruby}
-                  />
-                </span>
-              </p>
-            )}
-            {it.sample && (
-              <details>
-                <summary>Câu tham khảo · Tự đối chiếu</summary>
-                <p lang="ja">
-                  <Furi text={it.sample} ruby={ruby} />
-                </p>
-              </details>
-            )}
-            {state.checked && it.explanation && <p className="muted small">{it.explanation}</p>}
-          </li>
-        ))}
+              </div>
+            </li>
+          );
+        })}
       </ol>
       {error && (
         <p className="bad-text" role="alert">
@@ -654,7 +700,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
   );
 }
 
-function MondaiUnit({ id, no, user, onSection }) {
+function MondaiUnit({ id, no, user }) {
   const [lesson, setLesson] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -702,7 +748,7 @@ function MondaiUnit({ id, no, user, onSection }) {
         source="Honsatsu 問題"
         admin={import.meta.env.DEV || user?.role === 'ADMIN'}
         onFixes={(section, lines) => setLesson((l) => ({ ...l, fixes: { ...l.fixes, [section]: lines } }))}
-        onSection={onSection}
+        showSections={false}
       />
     </div>
   );

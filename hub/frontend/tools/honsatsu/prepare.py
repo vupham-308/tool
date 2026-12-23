@@ -9,6 +9,7 @@ The default only validates and builds the index; upload is an explicit step. All
 one-based PDF pages; rectangles are fractions of page width/height. Existing admin timings are kept by default.
 """
 import argparse
+import math
 import importlib.util
 import json
 import re
@@ -22,6 +23,30 @@ sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location('choukai_prepare', HERE.parent / 'choukai' / 'prepare.py')
 ck = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ck)
+
+
+def inline_widths(lesson):
+    """Publish only field widths for in-sentence blanks; the answer keys remain private."""
+    changed = False
+    for section in lesson['sections']:
+        for item in section['items']:
+            fields = item.get('fields') or section['fields']
+            blanks = re.findall(r'（[\s　]*）|\([\s　]*\)', item.get('prompt', ''))
+            if not fields or len(blanks) != len(fields) or any(f.get('type') != 'text' or f.get('multiline') for f in fields):
+                continue
+            widths = []
+            for answer in item['answer']:
+                text = answer.get('show', '') if isinstance(answer, dict) else answer or ''
+                if not text:
+                    widths.append(6)
+                    continue
+                plain = ck.FURI.sub(r'\1', text.split('／')[0])
+                cells = sum(1 if ord(c) > 255 else .3 if c.isspace() else .55 for c in plain)
+                widths.append(max(2, math.ceil(cells * 4) / 4 + .5))
+            if item.get('answerWidths') != widths:
+                item['answerWidths'] = widths
+                changed = True
+    return changed
 
 
 def validate(lesson, out, assets=False):
@@ -113,6 +138,8 @@ def main():
     out = DATA / args.lesson
     path = out / 'lesson.json'
     lesson = json.loads(path.read_text('utf-8'))
+    if inline_widths(lesson):
+        path.write_text(json.dumps(lesson, ensure_ascii=False, indent=2) + '\n', 'utf-8')
     validate(lesson, out)
     # Only local media sections belong here. 問題 1/2 keep their existing mondai media and progress.
     local_sections = [s for s in lesson['sections'] if not s.get('course')]

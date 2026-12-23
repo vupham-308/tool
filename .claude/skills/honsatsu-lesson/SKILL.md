@@ -78,6 +78,19 @@ Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ l
 - `checked/ok/all/result` phục vụ chấm bài có đáp án, không dùng để suy ra phần trăm hoàn thành.
 - Vị trí mở gần nhất (`saveSpot`) và cài đặt player là tiện ích giao diện riêng, không phải trạng thái hoàn thành bài.
 
+## Bố cục luyện tập
+
+- Trên desktop, danh sách Vận dụng 1–6 (và Giao tiếp 1–3) xếp **dọc ở cột trái**, nội dung mục đang chọn ở cột phải. Nhóm B/C vẫn nằm phía trên; giữ sidebar khi cuộn bài dài.
+- Trong từng câu có tranh, **ảnh nhỏ ở bên trái**, câu hỏi, ô nhập và phản hồi chấm bài ở bên phải. Ảnh không vượt 164px rộng / 180px cao trên desktop, vẫn có liên kết phóng to bản gốc. Ví dụ có tranh dùng cùng cách trình bày.
+- Màn hình nhỏ chuyển danh sách mục lên trên thành lưới gọn; ảnh trong từng câu thu về cột 96px để ô trả lời vẫn nằm sát nội dung. Không tạo cuộn ngang toàn trang.
+
+## Ô nhập ngay trong câu
+
+- Dạng điền chỗ trống có đủ số ô text tương ứng `（　）` phải hiển thị **[ô nhập] あとで、[ô nhập]。** ngay trong câu, giữ nguyên từ nối, dấu câu và furigana. Không lặp lại câu chứa ngoặc trống rồi đặt các input thành hàng riêng phía dưới.
+- `inlineParts` chỉ áp dụng khi số khoảng trống khớp số field text; không đổi UI cho trắc nghiệm, văn bản tự do hoặc ngoặc có nội dung thật. Khóa item/field và cách lưu/chấm không đổi.
+- Độ rộng mặc định theo đáp án chính trong sách, bỏ furigana và bỏ các phương án tương đương sau `／`, cộng khoảng 0,5em và padding. `prepare.py` sinh `item.answerWidths` (số em từng ô) trong mọi lần chuẩn bị/upload; metadata kích thước được giữ trên R2, đáp án vẫn chỉ ở DB.
+- `InlineAnswer` đo độ rộng glyph của nội dung người học nhập (kể cả kana/kanji/IME), tự giãn khi vượt độ rộng ban đầu và co lại khi xóa. Giới hạn trong khung câu trên mobile; khi hết bề ngang thì xuống dòng tự nhiên, không làm trang tràn ngang.
+
 ## Mốc thời gian Kaiwa
 
 - Section 会話 của bài 34 có `publishTiming: true`: xuất `start/end` của **từng dòng** vào JSON trên R2. Đây là metadata của file ghi âm, không phải đáp án hay tracking người học.
@@ -91,7 +104,7 @@ Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ l
 
 - Giữ nguyên tab **Nghe giáo trình** và route `#mon-…` đến khi người dùng yêu cầu xóa sau khi migrate hết; không tự xóa trong các lần nhập bài tiếp theo.
 - 問題1/2 **lấy từ `mondai/<bài>/lesson.json`, CD26/CD27 của bộ Honsatsu** cho bài 34, cùng `course('mondai')`, đáp án và timing của course này. Không lấy bài nghe bổ trợ Choukai Tasuku dù số bài trùng nhau.
-- Trong Bài tập, mục **Nghe 1–2** mở `ListeningLesson` với **cả hai sections**, giữ nguyên hai thẻ **Bài 1 · CD26 / Bài 2 · CD27**, bố cục `.layout` đề – câu trả lời – player, nghe từng câu, script, tốc độ, âm lượng, lặp và chấm bài của tab cũ. Không dùng `embedded` để giấu hai thẻ. `onSection` chỉ đổi route `#hon-34-m1/m2`; không chuyển course hay sao chép progress.
+- Trong tab **Giáo trình → Bài tập**, **Bài 1 (CD26)** và **Bài 2 (CD27)** là hai mục riêng trên cùng thanh chọn với 問題3–8. Không gộp thành Nghe 1–2 và không lặp lại hai thẻ chọn Bài 1/Bài 2 bên dưới. `ListeningLesson` nhận `showSections={false}` khi tích hợp; tab Nghe giáo trình cũ giữ mặc định `showSections=true` cùng UI hiện có. Bố cục đề – câu trả lời – player và course/khóa lưu đáp án không đổi.
 - Khởi đầu bài ở `#hon-34-models`. Route cũ `overview` → `models`; `a1/a2/a3/a4` → `b1/b3/b5/b6`. Canonical hóa hash và vị trí đã nhớ, không làm mất đáp án.
 
 ## Các bước thực hiện

@@ -111,7 +111,7 @@ export default function Choukai({ book = BOOKS.choukai }) {
   );
 }
 
-export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes, section, onSection }) {
+export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes, section, onSection, showSections = true }) {
   const { attempts: loadAttempts, grade, loadLesson, onProgress, saveSection, saveTiming } = api;
   const sec = lesson.sections.find((s) => s.no === section) || lesson.sections[0];
   const fix = lesson.fixes?.[sec.no];
@@ -160,7 +160,7 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
 
   return (
     <>
-      <div className="sections" role="tablist" aria-label="Bài tập">
+      {showSections && <div className="sections" role="tablist" aria-label="Bài tập">
         {lesson.sections.map((s) => {
           const st = saved[s.no];
           const sc = st?.checked && st.all != null ? st : null;
@@ -171,7 +171,7 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div className="layout">
         <Exercise sec={sec} where={`${lesson.title} · bài ${sec.no} (${source})`}

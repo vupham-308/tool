@@ -11,6 +11,16 @@ spec.loader.exec_module(prepare)
 
 
 class PrepareTest(unittest.TestCase):
+    def test_inline_width_metadata_survives_public_export_without_answer_keys(self):
+        lesson = {'sections': [{'fields': [{'type': 'text'}, {'type': 'text'}], 'items': [
+            {'prompt': '（　）あとで、（　）。', 'answer': ['{図書館|としょかん}へ', 'もどりました／べつのこたえ']}
+        ]}]}
+        self.assertTrue(prepare.inline_widths(lesson))
+        self.assertFalse(prepare.inline_widths(lesson))
+        public = prepare.ck.public_lesson(lesson)['sections'][0]['items'][0]
+        self.assertEqual(public['answerWidths'], [4.5, 6.5])
+        self.assertNotIn('answer', public)
+
     def test_public_recording_times_are_opt_in_and_never_publish_answer_keys(self):
         section = {'kind': 'dialogue', 'items': [{'answer': ['private']}],
                    'script': [{'t': 'Example', 'start': 1, 'end': 3}]}

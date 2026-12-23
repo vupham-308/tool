@@ -40,12 +40,7 @@ export function honUnitNav(sections, route) {
   const units = sections.filter(
     (s) => s.tab === route.tab && (route.tab !== 'practice' || s.slug[0] === route.unit.slug[0]),
   );
-  if (route.tab !== 'exercises') return units;
-  return units
-    .filter((s) => !(s.course === 'mondai' && s.no === 2))
-    .map((s) =>
-      s.course === 'mondai' ? { ...s, label: 'Nghe 1–2', short: 'CD26 · CD27', listeningGroup: true } : s,
-    );
+  return units.map((s) => (s.course === 'mondai' ? { ...s, label: `Bài ${s.no}` } : s));
 }
 
 export const unitKey = (unit) => `${unit.course || 'honsatsu'}:${unit.no}`;

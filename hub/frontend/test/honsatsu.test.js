@@ -58,14 +58,16 @@ test('legacy completion-only records are not answers; clearing a typed answer st
   assert.deepEqual(answerPicks(undefined), {});
 });
 
-test('Mondai navigation uses one listening entry and retains the original two-section selector inside it', () => {
+test('Mondai 1 and 2 are separate top-level exercise entries with stable routes and course ids', () => {
   const nav = honUnitNav(sections, honRoute('#hon-34-m2', sections));
   assert.deepEqual(
     nav.map((s) => s.slug),
-    ['m1', 'm8'],
+    ['m1', 'm2', 'm8'],
   );
-  assert.equal(nav[0].listeningGroup, true);
-  assert.equal(nav[0].label, 'Nghe 1–2');
+  assert.equal(nav[0].label, 'Bài 1');
+  assert.equal(nav[1].label, 'Bài 2');
+  assert.equal(nav[1].course, 'mondai');
+  assert.equal(honRoute('#hon-34-m2', sections).unit.no, 2);
   assert.equal(sections[4].label, undefined); // navigation does not mutate source sections
 });
 
