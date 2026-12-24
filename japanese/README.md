@@ -25,6 +25,14 @@ Tab **Từ vựng** trình bày phần I của sách *Bản dịch và Giải th
 
 Dữ liệu JSON ở `hub/frontend/japanese/data/vocabulary/` (không commit), R2 `library/japanese/vocabulary/`. Từ `hub/frontend`, chạy `python -B -X utf8 tools/vocabulary/prepare.py 26-50 --steps validate` để kiểm tra dữ liệu. Khi xuất bản, dùng `--steps upload` để đẩy JSON lên R2. [Skill từ vựng](../.claude/skills/vocabulary-lesson/SKILL.md)
 
+## Sửa nội dung trên web
+
+Tài khoản `ADMIN` có nút **Sửa nội dung đề** ở bài Giáo trình, Nghe hiểu, Đọc hiểu và Nghe giáo trình. Trong Từ vựng, nút **Sửa JSON từ vựng** mở danh sách mục từ theo hai trang nguồn. Thay đổi được lưu vào `lesson.json` đang dùng trên R2 qua backend Tiếng Nhật. Khóa R2 của backend cần quyền đọc và ghi.
+
+Giao diện sửa chữ đề, hướng dẫn, câu hỏi, đoạn đọc và lời thoại có sẵn. ID câu, dữ liệu chấm điểm và thời điểm audio nằm ngoài các trường có thể sửa. Khi sửa văn bản đã gắn từ tra cứu, vị trí từ tra cứu cũ của đoạn đó được bỏ để tránh trỏ sai sau khi chữ dịch chuyển.
+
+Máy chủ kiểm tra phiên bản trước khi ghi để phát hiện sửa đồng thời. Lệnh upload từ máy dùng JSON trong workspace, nên cần đồng bộ bản sửa trên R2 về dữ liệu nguồn trước khi upload lại cùng bài.
+
 ## Nghe và đọc bổ trợ
 
 Luyện nghe hiểu N4 (Minna no Nihongo II, Choukai Tasuku 25): audio + script chạy theo câu, bài tập trong sách, chấm theo

@@ -9,6 +9,8 @@ import { saveSpot } from './spot.js';
 import Player from './Player.jsx';
 import { withLineTiming } from './playerTiming.js';
 import InlineAnswer from './InlineAnswer.jsx';
+import KanaAnswer from './KanaAnswer.jsx';
+import LessonEditor from './LessonEditor.jsx';
 import { answerEm, inlineParts } from './inlineAnswers.js';
 import { editPick, HON_TABS, honAssets, honRoute, honSections, honUnitNav, stateOf } from './honsatsu.js';
 import './honsatsu.css';
@@ -146,6 +148,8 @@ export default function Honsatsu() {
           </select>
           <span className="hon-edition">Honsatsu II</span>
         </label>
+        {user?.role === 'ADMIN' && active?.course !== 'mondai' &&
+          <LessonEditor key={id} course="honsatsu" lesson={id} onSaved={() => setRetry((n) => n + 1)} />}
         <span className="muted small">
           {user ? 'Đáp án tự động lưu vào tài khoản.' : 'Đáp án tự động lưu trên trình duyệt này.'}
         </span>
@@ -446,11 +450,11 @@ function Roleplay({ unit, state, update, ruby, image }) {
       </ol>
       <label className="hon-writing">
         Ghi lại hội thoại hoặc cách trả lời của bạn
-        <textarea
-          lang="ja"
+        <KanaAnswer
+          as="textarea"
           rows={4}
           value={state.picks?.[variant]?.[0] || ''}
-          onChange={(e) => update((st) => editPick(st, variant, 0, e.target.value))}
+          onValue={(value) => update((st) => editPick(st, variant, 0, value))}
         />
       </label>
       <p className="muted small">
@@ -580,23 +584,23 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
       );
     if (spec.multiline)
       return (
-        <textarea
-          lang="ja"
+        <KanaAnswer
+          as="textarea"
           aria-label={label}
           rows={5}
           value={value}
-          onChange={(e) => choose(i, f, e.target.value)}
+          disabled={grading || state.checked}
+          onValue={(value) => choose(i, f, value)}
         />
       );
     return (
-      <input
-        lang="ja"
+      <KanaAnswer
         type="text"
         aria-label={label}
         className={'answer' + (state.checked && mark ? (mark.right ? ' right' : ' wrong') : '')}
         value={value}
         disabled={grading || state.checked}
-        onChange={(e) => choose(i, f, e.target.value)}
+        onValue={(value) => choose(i, f, value)}
         placeholder="Viết câu trả lời"
       />
     );
@@ -798,6 +802,9 @@ function MondaiUnit({ id, no, unit, ruby, user }) {
   if (!lesson) return <p className="muted">Đang tải bài nghe…</p>;
   return (
     <div className="hon-listening">
+      {user?.role === 'ADMIN' && <div>
+        <LessonEditor key={id} course="mondai" lesson={id} onSaved={() => setRetry((n) => n + 1)} />
+      </div>}
       <UnitHeading unit={unit} ruby={ruby} question={lesson.sections.find((s) => s.no === no)?.question} />
       <ListeningLesson
         lesson={lesson}

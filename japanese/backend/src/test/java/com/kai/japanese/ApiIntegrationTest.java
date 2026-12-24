@@ -1,12 +1,16 @@
 package com.kai.japanese;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +21,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -25,6 +31,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kai.japanese.model.AnswerKey;
 import com.kai.japanese.repository.AnswerKeyRepository;
+import com.kai.japanese.storage.LessonObjects;
 
 /** Media links and progress through the HTTP API (H2 in memory, tokens mocked). */
 @SpringBootTest(properties = {
@@ -53,6 +60,9 @@ class ApiIntegrationTest {
     @Autowired
     AnswerKeyRepository keys;
 
+    @MockitoBean
+    LessonObjects lessonObjects;
+
     private JsonNode call(MockHttpServletRequestBuilder req, String user, Object body, int expect) throws Exception {
         if (user != null) req.with(jwt().jwt(j -> j.subject(user).claim("role", "USER")));
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
@@ -79,6 +89,65 @@ class ApiIntegrationTest {
         call(post("/api/library/sign"), YOU, Map.of("paths", List.of("../files/x")), 400);
         call(post("/api/library/sign"), YOU, Map.of("paths", List.of(".hidden")), 400);
         call(post("/api/library/sign"), YOU, Map.of("paths", List.of()), 400);
+    }
+
+    @Test
+    void onlyAdminsEditLessonTextAndAStaleDraftCannotOverwriteIt() throws Exception {
+        String url = "/api/library/edit/honsatsu/34";
+        String key = "library/japanese/honsatsu/34/lesson.json";
+        var admin = jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        var source = """
+                {"id":"34","sections":[{"no":3,"instructionJa":"書いてください。",
+                "items":[{"prompt":"（ ）を書きます。","graded":[true]}]}]}
+                """;
+        when(lessonObjects.read(key)).thenReturn(snapshot(source, "\"v1\""));
+        call(get(url), null, null, 401);
+        call(get(url), YOU, null, 403);
+        call(put(url), YOU, Map.of(), 403);
+        JsonNode draft = json.readTree(mvc.perform(get(url).with(admin)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertThat(draft.path("content").path("/sections/0/instructionJa").asText()).isEqualTo("書いてください。");
+        assertThat(draft.path("content").has("/sections/0/items/0/graded")).isFalse();
+
+        var changed = Map.of("/sections/0/items/0/prompt", "（　）に書きます。");
+        mvc.perform(put(url).with(admin).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("version", "\"old\"", "content", changed))))
+                .andExpect(status().isConflict());
+        for (var invalid : List.of(Map.of("/sections/0/items/0/answer", "秘密"),
+                Map.of("/sections/0/items/0/prompt", "空欄なし"))) {
+            mvc.perform(put(url).with(admin).contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("version", "\"v1\"", "content", invalid))))
+                    .andExpect(status().isBadRequest());
+        }
+        JsonNode saved = json.readTree(mvc.perform(put(url).with(admin).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("version", "\"v1\"", "content", changed)))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertThat(saved.at("/sections/0/items/0/prompt").asText()).isEqualTo("（　）に書きます。");
+        assertThat(saved.at("/sections/0/items/0/graded/0").asBoolean()).isTrue();
+        verify(lessonObjects).write(eq(key), eq("\"v1\""), eq(json.writerWithDefaultPrettyPrinter().writeValueAsBytes(saved)));
+    }
+
+    @Test
+    void validatesVocabularyRowsBeforeSaving() throws Exception {
+        String url = "/api/library/edit/vocabulary/26";
+        String key = "library/japanese/vocabulary/26/lesson.json";
+        var admin = jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        var row = Map.of("section", "Từ vựng chính", "reading", "みます", "kana", "みます", "kanji", "見ます", "meaning", "xem");
+        var pages = List.of(Map.of("sourcePage", 2, "entries", List.of(row)), Map.of("sourcePage", 3, "entries", List.of(row)));
+        String source = json.writeValueAsString(Map.of("schema", 2, "id", "26", "pages", pages, "sections", List.of()));
+        when(lessonObjects.read(key)).thenReturn(snapshot(source, "\"v1\""));
+        mvc.perform(put(url).with(admin).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("version", "\"v1\"", "content", List.of(Map.of("sourcePage", 5))))))
+                .andExpect(status().isBadRequest());
+        JsonNode saved = json.readTree(mvc.perform(put(url).with(admin).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("version", "\"v1\"", "content", pages)))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertThat(saved.at("/pages/0/entries/0/meaning").asText()).isEqualTo("xem");
+        verify(lessonObjects).write(eq(key), eq("\"v1\""), eq(json.writerWithDefaultPrettyPrinter().writeValueAsBytes(saved)));
+    }
+
+    private static LessonObjects.Snapshot snapshot(String value, String version) {
+        return new LessonObjects.Snapshot(value.getBytes(StandardCharsets.UTF_8), version);
     }
 
     @Test

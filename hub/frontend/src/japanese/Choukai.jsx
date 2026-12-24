@@ -7,6 +7,7 @@ import Player from './Player.jsx';
 import { Answers, EMPTY, History, OxMark } from './exercise.jsx';
 import { course, media, mediaJson } from './api.js';
 import { saveSpot } from './spot.js';
+import LessonEditor from './LessonEditor.jsx';
 
 // Lesson files: choukai/index.json + choukai/<id>/lesson.json, <track>.mp3, images (made by tools/choukai/prepare.py into
 // japanese/data/choukai/). npm run dev: read straight from japanese/data/. Built site: R2 (library/japanese/, uploaded with
@@ -45,6 +46,7 @@ export default function Choukai({ book = BOOKS.choukai }) {
   const [error, setError] = useState('');
   const [pick, setPick] = useState(() => fromHash(book));
   const [lesson, setLesson] = useState(null);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     const on = () => setPick(fromHash(book));
@@ -78,7 +80,7 @@ export default function Choukai({ book = BOOKS.choukai }) {
       if (live) setLesson({ ...data, files, fixes });
     })().catch(() => live && setError(`Không mở được bài ${lessonId}.`));
     return () => { live = false; };
-  }, [lessonId, needSignIn, index]);
+  }, [lessonId, needSignIn, index, revision]);
 
   const go = (l, s) => history.replaceState(null, '', `#${book.hash ? book.hash + '-' : ''}${l}-${s}`) || setPick({ lesson: l, section: s });
 
@@ -101,6 +103,8 @@ export default function Choukai({ book = BOOKS.choukai }) {
           <button type="button" className="lesson-step" aria-label="Bài sau" disabled={at >= index.length - 1}
             onClick={() => go(index[at + 1].id, 1)}>›</button>
         </div>
+        {user?.role === 'ADMIN' && lesson && <LessonEditor key={lesson.id} course={dir} lesson={lesson.id}
+          onSaved={() => setRevision((n) => n + 1)} />}
         <span className="muted small">{user ? 'Tiến độ được lưu vào tài khoản.' : 'Chưa đăng nhập: tiến độ chỉ lưu trên trình duyệt này.'}</span>
       </nav>
       {lesson ? <ListeningLesson key={lesson.id} lesson={lesson} signedIn={!!user} api={api} source={book.source}

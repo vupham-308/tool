@@ -25,7 +25,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * /api/config: public (the UI needs the sign-in address before signing in).
- * Saving fixed script line times (PUT /api/timing/**): ADMIN role only (token claim "role").
+ * Editing lesson JSON and saving script line times: ADMIN role only (token claim "role").
  * Everything else (media links, progress, reading line times): a user-service access token, any role.
  * Tokens are verified with public keys from user-service's JWKS (cached, not fetched on every request).
  */
@@ -59,6 +59,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/config").permitAll()
+                        .requestMatchers("/api/library/edit/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/timing/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter))

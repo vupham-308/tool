@@ -12,6 +12,24 @@
 .note { padding: 12px 16px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
 .note.bad { background: var(--bad-soft); border-color: var(--bad); }
 
+.jp-editor {
+  color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+  width: min(760px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: clamp(12px, 3vw, 24px);
+}
+.jp-editor::backdrop { background: rgb(0 0 0 / .55); }
+.jp-editor-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.jp-editor-bar h2 { margin: 0; }
+.jp-editor-form, .jp-editor-fields { display: grid; gap: 12px; }
+.jp-editor-form { margin-top: 12px; }
+.jp-editor-form label { display: grid; gap: 4px; min-width: 0; }
+.jp-editor select, .jp-editor textarea {
+  width: 100%; padding: 8px; border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--sunken); color: var(--text); font: inherit; font-size: 16px;
+}
+.jp-editor textarea { resize: vertical; }
+.jp-editor .jp-editor-json { font-family: monospace; min-height: min(48dvh, 480px); }
+.jp-editor-form > .btn { justify-self: end; }
+
 .ck { display: grid; gap: 16px; min-width: 0; }
 /* Lesson picker: ‹ [Bài 44 第44課 ▾] ›, progress note on the right */
 .lessons { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
@@ -183,6 +201,7 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .vol-btn[aria-pressed="true"] { color: var(--muted); }
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; cursor: pointer; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+.jp-kana-switch { justify-self: end; }
 
 .script {
   max-height: calc(100vh - 290px); min-height: 220px; overflow-y: auto; overscroll-behavior: contain;

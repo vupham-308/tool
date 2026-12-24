@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Furi } from './furigana.jsx';
 import { ScriptText } from './words.jsx';
+import KanaAnswer from './KanaAnswer.jsx';
 import { filled as isFilled, graded, isText, shown } from './answers.js';
 
 export const EMPTY = { picks: {}, checked: false };
@@ -126,10 +127,10 @@ function Item({ it, fields, pick, marks, checked, open, onPick, onListen, onWord
           return (
             <div key={fi} className="field">
               {label}
-              <input type="text" lang="ja" className={'answer' + (checked && m ? (m.right ? ' right' : ' wrong') : '')}
+              <KanaAnswer type="text" className={'answer' + (checked && m ? (m.right ? ' right' : ' wrong') : '')}
                 value={pick[fi] ?? ''} disabled={checked}
                 placeholder={open ? 'Viết câu trả lời của bạn' : isGraded ? 'Gõ câu trả lời' : '(không cần)'}
-                onChange={(e) => onPick(fi, e.target.value)} />
+                onValue={(value) => onPick(fi, value)} />
               {checked && m && !m.right && <span className="key">Đáp án: <Furi text={m.answer} /></span>}
             </div>
           );

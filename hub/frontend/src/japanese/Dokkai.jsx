@@ -6,6 +6,7 @@ import { Answers, EMPTY, History } from './exercise.jsx';
 import { useUser } from './Choukai.jsx';
 import { course, media, mediaJson } from './api.js';
 import { saveSpot } from './spot.js';
+import LessonEditor from './LessonEditor.jsx';
 
 // Đọc hiểu (Minna no Nihongo II, 初級で読めるトピック25). Files: dokkai/index.json + dokkai/<id>/lesson.json and the
 // pictures cut from the book (made by tools/dokkai/prepare.py into japanese/data/dokkai/). Same service as Nghe hiểu:
@@ -32,6 +33,7 @@ export default function Dokkai() {
   const [error, setError] = useState('');
   const [pick, setPick] = useState(fromHash);
   const [lesson, setLesson] = useState(null);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     const on = () => setPick(fromHash());
@@ -65,7 +67,7 @@ export default function Dokkai() {
       if (live) setLesson({ ...data, files });
     })().catch(() => live && setError(`Không mở được bài ${lessonId}.`));
     return () => { live = false; };
-  }, [lessonId, needSignIn, index]);
+  }, [lessonId, needSignIn, index, revision]);
 
   const go = (l, r) => history.replaceState(null, '', `#doc-${l}-${r}`) || setPick({ lesson: l, reading: r });
 
@@ -88,6 +90,8 @@ export default function Dokkai() {
           <button type="button" className="lesson-step" aria-label="Bài sau" disabled={at >= index.length - 1}
             onClick={() => go(index[at + 1].id, 1)}>›</button>
         </div>
+        {user?.role === 'ADMIN' && lesson && <LessonEditor key={lesson.id} course="dokkai" lesson={lesson.id}
+          onSaved={() => setRevision((n) => n + 1)} />}
         <span className="muted small">{user ? 'Tiến độ được lưu vào tài khoản.' : 'Chưa đăng nhập: tiến độ chỉ lưu trên trình duyệt này.'}</span>
       </nav>
       {lesson ? <Lesson key={lesson.id} lesson={lesson} signedIn={!!user} reading={pick.reading} onReading={(r) => go(lesson.id, r)} />

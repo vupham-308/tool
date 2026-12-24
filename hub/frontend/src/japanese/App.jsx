@@ -5,6 +5,9 @@ import Honsatsu from './Honsatsu.jsx';
 import Vocabulary from './Vocabulary.jsx';
 import { vocabularyTarget } from './vocabulary.js';
 import { spotOf } from './spot.js';
+import { KanaInputMode } from './KanaAnswer.jsx';
+
+const KANA_PREF = 'jp-kana-input';
 
 // One part per book: the full textbook (#hon-34-models), listening (#26-1), reading (#doc-26-1),
 // and the textbook's listening exercises (#mon-26-1), shared with Honsatsu.
@@ -21,6 +24,13 @@ const partOf = () => (location.hash.startsWith('#vocab') ? 'vocabulary' : locati
 
 export default function App() {
   const [part, setPart] = useState(partOf);
+  const [kanaInput, setKanaInput] = useState(() => {
+    try { return localStorage.getItem(KANA_PREF) !== 'off'; } catch { return true; }
+  });
+  const changeKanaInput = (enabled) => {
+    setKanaInput(enabled);
+    try { localStorage.setItem(KANA_PREF, enabled ? 'on' : 'off'); } catch { /* storage blocked */ }
+  };
   useEffect(() => {
     const on = () => setPart(partOf());
     window.addEventListener('hashchange', on);
@@ -49,11 +59,17 @@ export default function App() {
             <button key={p.id} type="button" role="tab" className="part-tab" aria-selected={p.id === part} onClick={() => go(p)}>{p.name}</button>
           ))}
         </div>
-        {part === 'honsatsu' ? <Honsatsu />
-          : part === 'vocabulary' ? <Vocabulary />
-          : part === 'dokkai' ? <Dokkai key="dokkai" />
-          : part === 'mondai' ? <Choukai key="mondai" book={BOOKS.mondai} />
-          : <Choukai key="choukai" />}
+        {part !== 'vocabulary' && <label className="check jp-kana-switch">
+          <input type="checkbox" checked={kanaInput} onChange={(e) => changeKanaInput(e.target.checked)} />
+          Gõ romaji thành hiragana
+        </label>}
+        <KanaInputMode.Provider value={kanaInput}>
+          {part === 'honsatsu' ? <Honsatsu />
+            : part === 'vocabulary' ? <Vocabulary />
+            : part === 'dokkai' ? <Dokkai key="dokkai" />
+            : part === 'mondai' ? <Choukai key="mondai" book={BOOKS.mondai} />
+            : <Choukai key="choukai" />}
+        </KanaInputMode.Provider>
       </main>
     </>
   );

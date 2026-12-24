@@ -14,7 +14,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Presigned GET URLs for Cloudflare R2 (S3 API, AWS Signature Version 4, query-string auth). JDK only; the same
+ * Presigned GET and PUT URLs for Cloudflare R2 (S3 API, AWS Signature Version 4, query-string auth). JDK only; the same
  * algorithm as file-transfer's SigV4, reduced to presigning. Path style: https://&lt;account&gt;.r2.cloudflarestorage.com/&lt;bucket&gt;/&lt;key&gt;.
  */
 public final class R2Presigner {
@@ -42,6 +42,15 @@ public final class R2Presigner {
 
     /** Anyone holding the URL can GET the object until signedAt + expiresSeconds. Only the host header is signed. */
     public String presignGet(String key, long expiresSeconds, Instant signedAt) {
+        return presign("GET", key, expiresSeconds, signedAt);
+    }
+
+    /** Used for server-side writes of validated lesson JSON. */
+    public String presignPut(String key, long expiresSeconds, Instant signedAt) {
+        return presign("PUT", key, expiresSeconds, signedAt);
+    }
+
+    private String presign(String method, String key, long expiresSeconds, Instant signedAt) {
         String path = "/" + bucket + "/" + key;
         String amzDate = AMZ_DATE.format(signedAt);
         String scope = amzDate.substring(0, 8) + "/" + REGION + "/" + SERVICE + "/aws4_request";
@@ -52,7 +61,7 @@ public final class R2Presigner {
         q.put("X-Amz-Expires", Long.toString(expiresSeconds));
         q.put("X-Amz-SignedHeaders", "host");
         String query = canonicalQuery(q);
-        String canonical = "GET\n" + encodePath(path) + "\n" + query + "\nhost:" + host + "\n\nhost\nUNSIGNED-PAYLOAD";
+        String canonical = method + "\n" + encodePath(path) + "\n" + query + "\nhost:" + host + "\n\nhost\nUNSIGNED-PAYLOAD";
         String toSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" + scope + "\n" + sha256Hex(canonical);
         byte[] k = hmac(("AWS4" + secretKey).getBytes(StandardCharsets.UTF_8), amzDate.substring(0, 8));
         k = hmac(k, REGION);

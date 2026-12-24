@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import KanaAnswer from './KanaAnswer.jsx';
 
 /** Measure the actual typed glyphs, including Japanese IME text, and cap growth at the sentence width. */
 export default function InlineAnswer({ value, minEm, label, disabled, status, onChange }) {
@@ -17,14 +18,14 @@ export default function InlineAnswer({ value, minEm, label, disabled, status, on
       <span ref={measureRef} className="hon-answer-measure" aria-hidden="true">
         {value || '\u200b'}
       </span>
-      <input
+      <KanaAnswer
         type="text"
         lang="ja"
         aria-label={label}
         value={value}
         disabled={disabled}
         className={'answer' + (status ? ` ${status}` : '')}
-        onChange={(e) => onChange(e.target.value)}
+        onValue={onChange}
       />
     </span>
   );

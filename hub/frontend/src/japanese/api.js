@@ -20,6 +20,7 @@ const DEV = import.meta.env.DEV;
 
 const LINK_TTL = 50 * 60_000;   // the service's links stay valid at least 1 hour
 const links = new Map();        // path -> { url, exp }
+const editedDevLessons = new Map();
 
 /** { path: url } for files under library/japanese/ (e.g. "choukai/26/A-01.mp3"). */
 export async function media(paths) {
@@ -40,10 +41,25 @@ export async function media(paths) {
 }
 
 export async function mediaJson(path) {
+  if (DEV && editedDevLessons.has(path)) return editedDevLessons.get(path);
   const url = (await media([path]))[path];
-  const resp = await fetch(url);
+  const resp = await fetch(url, path.endsWith('/lesson.json') ? { cache: 'no-cache' } : undefined);
   if (!resp.ok) throw new Error(String(resp.status));
   return resp.json();
+}
+
+export async function editLesson(course, id, draft) {
+  const resp = await authFetch(`api/library/edit/${course}/${encodeURIComponent(id)}`, draft && {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft),
+  });
+  const data = await resp.json().catch(() => null);
+  if (!resp.ok || !data) {
+    throw new Error(resp.status === 401 || resp.status === 403
+      ? 'Bạn cần đăng nhập bằng tài khoản admin.'
+      : data?.message || `Không truy cập được trình sửa bài (lỗi ${resp.status}).`);
+  }
+  if (DEV && draft) editedDevLessons.set(`${course}/${id}/lesson.json`, data);
+  return data;
 }
 
 const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };

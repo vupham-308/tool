@@ -4,6 +4,7 @@ import { useUser } from './Choukai.jsx';
 import { canSpeak, speak } from './words.jsx';
 import { saveSpot } from './spot.js';
 import { vocabularyLesson } from './vocabulary.js';
+import LessonEditor from './LessonEditor.jsx';
 import './vocabulary.css';
 
 const VOLUME_KEY = 'jp-vocabulary-volume';
@@ -97,6 +98,8 @@ export default function Vocabulary() {
           min="0" max="100" value={volume} onChange={(e) => setVolume(e.target.valueAsNumber)} disabled={!canSpeak()} />
         <span>{volume}%</span>
       </label>
+      {user?.role === 'ADMIN' && <LessonEditor key={lesson.id} course="vocabulary" lesson={lesson.id}
+        onSaved={() => setRetry((n) => n + 1)} />}
     </div>
     <h2>Từ vựng · Bài {id}</h2>
     {!canSpeak() && <p className="note">Trình duyệt này chưa hỗ trợ đọc tiếng Nhật. Bạn vẫn có thể xem toàn bộ từ vựng.</p>}
