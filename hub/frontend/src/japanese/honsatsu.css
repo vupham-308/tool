@@ -627,7 +627,6 @@
   min-width: 0;
   margin: 3px 4px 3px 0;
   line-height: normal;
-  overflow: hidden;
   border-radius: 8px;
 }
 .hon-inline-answer:focus-within {

@@ -1,5 +1,5 @@
-import { createContext, useContext, useRef } from 'react';
-import { toKana } from 'wanakana';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { toKana, toKatakana } from 'wanakana';
 
 export const KanaInputMode = createContext(true);
 
@@ -15,20 +15,51 @@ function convert(text, composingTail) {
 
 export default function KanaAnswer({ as: Field = 'input', value, onValue, ...props }) {
   const enabled = useContext(KanaInputMode);
-  const composing = useRef(false);
+  const inputRef = useRef(null);
+  const menuRef = useRef(null);
+  const composition = useRef(null);
+  const [candidate, setCandidate] = useState(null);
 
-  function publish(input, { whole = false, commit = false } = {}) {
+  const hira = candidate && convert(candidate.text, false);
+  const show = enabled && !!hira && /^[\p{Script=Hiragana}ー]+$/u.test(hira);
+  const kata = show ? toKatakana(hira) : '';
+
+  // Keep the menu within the viewport, including when an inline blank is near the right edge.
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!menu) return;
+    menu.style.marginLeft = '';
+    const overflow = menu.getBoundingClientRect().right - document.documentElement.clientWidth + 8;
+    if (overflow > 0) menu.style.marginLeft = `-${overflow}px`;
+  }, [hira, show]);
+
+  function publish(input, { whole = false, commit = false, start } = {}) {
     const text = input.value;
     const caret = input.selectionStart ?? text.length;
-    const next = convert(text.slice(0, caret), !commit);
+    const prefix = text.slice(0, caret);
+    const trailing = prefix.match(/[\p{Script=Latin}\p{M}']+$/u);
+    const romaji = trailing && /^[a-z']+$/i.test(trailing[0]);
+    const previous = candidate && !candidate.preview && candidate.end <= caret
+      && prefix.slice(0, candidate.end) === value.slice(0, candidate.end);
+    const from = start ?? (previous ? candidate.start : trailing?.index);
+    const head = from != null ? prefix.slice(0, from) : prefix;
+    const convertedHead = convert(head, false);
+    const tail = from != null ? convert(prefix.slice(from), !commit) : '';
+    const next = convertedHead + tail;
     const suffix = text.slice(caret);
     const converted = whole ? convert(text, !commit) : next + suffix;
+    if (!whole && !commit && romaji && tail) {
+      setCandidate({ start: convertedHead.length, end: next.length, text: tail });
+    } else setCandidate(null);
+    update(input, converted, next.length);
+  }
+
+  function update(input, converted, caret) {
     if (converted !== value) onValue(converted);
-    if (converted !== text && caret !== text.length) {
+    if (converted !== input.value && caret < converted.length) {
       requestAnimationFrame(() => {
         if (document.activeElement === input && input.value === converted) {
-          const position = Math.min(next.length, converted.length);
-          input.setSelectionRange(position, position);
+          input.setSelectionRange(caret, caret);
         }
       });
     }
@@ -36,24 +67,67 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
 
   function change(event) {
     const native = event.nativeEvent;
-    if (!enabled || composing.current || native.isComposing || native.inputType?.startsWith('delete')
+    if (composition.current !== null || native.isComposing) {
+      onValue(event.currentTarget.value);
+      return;
+    }
+    if (!enabled || native.inputType?.startsWith('delete')
         || native.inputType?.startsWith('history')) {
+      setCandidate(null);
       onValue(event.currentTarget.value);
       return;
     }
     publish(event.currentTarget);
   }
 
-  return <Field lang="ja" autoComplete="off" autoCapitalize="off" spellCheck={false}
-    value={value} {...props} onChange={change}
-    onFocus={(event) => { if (enabled) publish(event.currentTarget, { whole: true }); }}
-    onCompositionStart={() => { composing.current = true; }}
-    onCompositionEnd={(event) => {
-      composing.current = false;
-      if (enabled) publish(event.currentTarget);
-      else onValue(event.currentTarget.value);
-    }}
-    onBlur={(event) => {
-      if (enabled && !composing.current) publish(event.currentTarget, { whole: true, commit: true });
-    }} />;
+  function accept(replacement) {
+    const input = inputRef.current;
+    const { start, end } = candidate;
+    const text = input.value;
+    setCandidate(null);
+    update(input, text.slice(0, start) + replacement + text.slice(end), start + replacement.length);
+  }
+
+  return <span className="jp-kana-field">
+    <Field ref={inputRef} lang="ja" autoComplete="off" autoCapitalize="off" spellCheck={false}
+      value={value} {...props} onChange={change}
+      onFocus={(event) => { if (enabled) publish(event.currentTarget, { whole: true }); }}
+      onClick={() => setCandidate(null)}
+      onKeyDown={(event) => {
+        if (composition.current !== null || event.nativeEvent.isComposing) return;
+        if (show && ['Tab', ' ', 'Enter'].includes(event.key)) {
+          if (event.key !== 'Tab') event.preventDefault();
+          accept(hira);
+        } else if (['Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+          setCandidate(null);
+        }
+      }}
+      onCompositionStart={(event) => {
+        composition.current = candidate?.end === event.currentTarget.selectionStart
+          ? candidate.start : event.currentTarget.selectionStart;
+      }}
+      onCompositionUpdate={(event) => {
+        if (!enabled) return;
+        const input = event.currentTarget;
+        setCandidate({ preview: true, text: event.data, start: input.selectionStart });
+      }}
+      onCompositionEnd={(event) => {
+        const start = composition.current;
+        composition.current = null;
+        if (enabled) publish(event.currentTarget, { start: start ?? undefined });
+        else onValue(event.currentTarget.value);
+      }}
+      onBlur={(event) => {
+        if (enabled && composition.current === null) publish(event.currentTarget, { whole: true, commit: true });
+        else setCandidate(null);
+      }} />
+    {show && <span ref={menuRef} className="jp-kana-candidates" role="group" aria-label="Gợi ý kana">
+      {[['Hiragana', hira], ['Katakana', kata]].map(([label, text]) => (
+        <button key={label} type="button" tabIndex={-1} disabled={candidate.preview}
+          onPointerDown={(event) => event.preventDefault()} onClick={() => accept(text)}>
+          <span lang="ja">{text}</span><small>{label}</small>
+        </button>
+      ))}
+    </span>}
+  </span>;
 }
