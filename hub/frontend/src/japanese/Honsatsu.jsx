@@ -209,17 +209,21 @@ export default function Honsatsu() {
         <div className={'hon-workspace' + (['practice', 'exercises'].includes(route.tab) ? ' hon-workspace-practice' : '')}>
           {units.length > 1 && (
             <nav className="hon-unit-nav" aria-label="Chọn mục">
-              {units.map((s) => (
-                <button
-                  type="button"
-                  key={s.slug}
-                  aria-current={s.slug === active.slug ? 'step' : undefined}
-                  onClick={() => go(s.slug)}
-                >
-                  <span>{s.label}</span>
-                  <small>{s.short}</small>
-                </button>
-              ))}
+              {units.map((s) => {
+                const checked = stateOf(s, saved).checked;
+                return (
+                  <button
+                    type="button"
+                    key={s.slug}
+                    aria-current={s.slug === active.slug ? 'step' : undefined}
+                    data-checked={checked ? '' : undefined}
+                    onClick={() => go(s.slug)}
+                  >
+                    <span>{s.label}</span>
+                    <small>{s.short}{checked && <span className="hon-unit-checked"> · Đã kiểm tra</span>}</small>
+                  </button>
+                );
+              })}
             </nav>
           )}
           <div className="hon-unit-content">

@@ -145,6 +145,14 @@
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+.hon-unit-nav button[data-checked] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.hon-unit-nav button[data-checked][aria-current] {
+  box-shadow: inset 3px 0 var(--ok);
+}
+.hon-unit-checked { color: var(--ok); font-weight: 600; }
 .hon-unit-heading {
   display: flex;
   flex-wrap: wrap;
