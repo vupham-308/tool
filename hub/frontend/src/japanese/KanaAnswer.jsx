@@ -3,44 +3,57 @@ import { toKana } from 'wanakana';
 
 export const KanaInputMode = createContext(true);
 
+const ROMAN_RUN = /[\p{Script=Latin}\p{M}']+/gu;
+
+function convert(text, composingTail) {
+  return text.replace(ROMAN_RUN, (word, offset) => {
+    if (!/^[a-z']+$/i.test(word)) return word;
+    const pending = composingTail && offset + word.length === text.length;
+    return toKana(word.toLowerCase(), { IMEMode: pending });
+  });
+}
+
 export default function KanaAnswer({ as: Field = 'input', value, onValue, ...props }) {
   const enabled = useContext(KanaInputMode);
   const composing = useRef(false);
-  const pendingN = useRef(false);
 
-  function change(event) {
-    const input = event.currentTarget;
+  function publish(input, { whole = false, commit = false } = {}) {
     const text = input.value;
-    const native = event.nativeEvent;
-    if (!enabled || composing.current || native.isComposing || native.inputType !== 'insertText') {
-      pendingN.current = false;
-      onValue(text);
-      return;
-    }
     const caret = input.selectionStart ?? text.length;
-    const before = text.slice(0, caret);
-    const next = before.replace(/[a-z']+([\s。、.,!?])?$/i, (romaji, delimiter) => {
-      const word = delimiter ? romaji.slice(0, -1) : romaji;
-      return toKana(word.toLowerCase(), { IMEMode: !delimiter }) + (delimiter || '');
-    });
-    pendingN.current = next.endsWith('n') && caret === text.length;
-    const converted = next + text.slice(caret);
-    onValue(converted);
+    const next = convert(text.slice(0, caret), !commit);
+    const suffix = text.slice(caret);
+    const converted = whole ? convert(text, !commit) : next + suffix;
+    if (converted !== value) onValue(converted);
     if (converted !== text && caret !== text.length) {
       requestAnimationFrame(() => {
         if (document.activeElement === input && input.value === converted) {
-          input.setSelectionRange(next.length, next.length);
+          const position = Math.min(next.length, converted.length);
+          input.setSelectionRange(position, position);
         }
       });
     }
   }
 
+  function change(event) {
+    const native = event.nativeEvent;
+    if (!enabled || composing.current || native.isComposing || native.inputType?.startsWith('delete')
+        || native.inputType?.startsWith('history')) {
+      onValue(event.currentTarget.value);
+      return;
+    }
+    publish(event.currentTarget);
+  }
+
   return <Field lang="ja" autoComplete="off" autoCapitalize="off" spellCheck={false}
     value={value} {...props} onChange={change}
-    onCompositionStart={() => { composing.current = true; pendingN.current = false; }}
-    onCompositionEnd={(event) => { composing.current = false; onValue(event.currentTarget.value); }}
+    onFocus={(event) => { if (enabled) publish(event.currentTarget, { whole: true }); }}
+    onCompositionStart={() => { composing.current = true; }}
+    onCompositionEnd={(event) => {
+      composing.current = false;
+      if (enabled) publish(event.currentTarget);
+      else onValue(event.currentTarget.value);
+    }}
     onBlur={(event) => {
-      if (enabled && pendingN.current) onValue(event.currentTarget.value.replace(/n$/, 'ん'));
-      pendingN.current = false;
+      if (enabled && !composing.current) publish(event.currentTarget, { whole: true, commit: true });
     }} />;
 }

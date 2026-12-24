@@ -63,7 +63,7 @@ Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34.
 - Render/cắt tranh bằng `annots=False` để bỏ ghi chú, đáp án viết tay và vòng tròn của người đọc PDF. Không xóa dấu cấm hay ký hiệu in trong ảnh gốc.
 - Bài 29 問題8 và bài 30 問題7 có ba tranh lựa chọn: cắt mỗi tranh riêng, lưu theo thứ tự vào `section.images`, chọn đáp án 1/2/3 ở cùng câu hỏi. `honAssets` tải các ảnh này; mỗi ảnh mở lớn ngay trong trang.
 - Bảng chia động từ giữ một item cho mỗi động từ, nhiều field nếu sách yêu cầu nhiều dạng. Lịch công tác/lịch tháng/phòng chung là một sơ đồ dùng chung, không cắt mất dữ kiện vị trí hoặc thời gian.
-- Ô trả lời tiếng Nhật dùng `KanaAnswer` để chuyển romaji sang hiragana khi gõ. Công tắc trên trang áp dụng cho mọi ô trả lời, giữ nguyên thao tác dán và bộ gõ tiếng Nhật của hệ điều hành.
+- Ô trả lời tiếng Nhật dùng `KanaAnswer` để chuyển romaji sang hiragana khi gõ hoặc dán. Công tắc trên trang áp dụng cho mọi ô trả lời. Khi bộ gõ của hệ điều hành đang ghép chữ, đợi nhập xong rồi mới chuyển phần romaji.
 - Đọc hiểu có `passageWords` và nghĩa từ đầy đủ; ghép furigana cho từ ghép thực sự, không ghép nhầm các từ liền nhau như 毎日＋運動, 今＋友達, 最近＋体. Kiểm tra cách đọc 非常袋 là ひじょうぶくろ.
 - CLI nhận khoảng bài, ví dụ `prepare.py 26-33 --steps validate,db`. Chuẩn bị/kiểm tra từng bài trước; SQL chung và upload toàn thư mục chỉ chạy một lần sau khi tất cả bài thành công. `--steps upload` vẫn đẩy cả cây honsatsu (gồm bài 34), không xóa file R2 dư.
 
