@@ -10,7 +10,7 @@ function convert(text, composingTail) {
     if (!/^[a-z']+$/i.test(word)) return word;
     const pending = composingTail && offset + word.length === text.length;
     return toKana(word.toLowerCase(), { IMEMode: pending });
-  });
+  }).replace(/[.．]/g, '。').replace(/[,，]/g, '、');
 }
 
 export default function KanaAnswer({ as: Field = 'input', value, onValue, ...props }) {

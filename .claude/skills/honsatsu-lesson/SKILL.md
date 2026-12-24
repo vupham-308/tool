@@ -64,6 +64,7 @@ Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34.
 - Bài 29 問題8 và bài 30 問題7 có ba tranh lựa chọn: cắt mỗi tranh riêng, lưu theo thứ tự vào `section.images`, chọn đáp án 1/2/3 ở cùng câu hỏi. `honAssets` tải các ảnh này; mỗi ảnh mở lớn ngay trong trang.
 - Bảng chia động từ giữ một item cho mỗi động từ, nhiều field nếu sách yêu cầu nhiều dạng. Lịch công tác/lịch tháng/phòng chung là một sơ đồ dùng chung, không cắt mất dữ kiện vị trí hoặc thời gian.
 - Ô trả lời tiếng Nhật dùng `KanaAnswer` để hiện hiragana ngay khi gõ đủ âm, kèm gợi ý hiragana và katakana. Chữ `n` ở cuối hiện tạm thành `ん` và vẫn có thể ghép nguyên âm tiếp theo. Tab, Space và Enter chốt hiragana, bấm gợi ý thứ hai chốt katakana. Khi bộ gõ hệ điều hành đang ghép romaji, ô hiển thị hiragana dự kiến và ghi giá trị chuyển đổi khi bộ gõ chốt.
+- Khi bật chế độ gõ hiragana, dấu chấm và dấu phẩy dạng Latin được đổi sang `。` và `、`.
 - Đọc hiểu có `passageWords` và nghĩa từ đầy đủ; ghép furigana cho từ ghép thực sự, không ghép nhầm các từ liền nhau như 毎日＋運動, 今＋友達, 最近＋体. Kiểm tra cách đọc 非常袋 là ひじょうぶくろ.
 - CLI nhận khoảng bài, ví dụ `prepare.py 26-33 --steps validate,db`. Chuẩn bị/kiểm tra từng bài trước; SQL chung và upload toàn thư mục chỉ chạy một lần sau khi tất cả bài thành công. `--steps upload` vẫn đẩy cả cây honsatsu (gồm bài 34), không xóa file R2 dư.
 
