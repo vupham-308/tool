@@ -5,6 +5,15 @@ export const KanaInputMode = createContext(true);
 
 const ROMAN_RUN = /[\p{Script=Latin}\p{M}']+/gu;
 
+function adjacentAnswer(input, backwards) {
+  const group = input.closest('[data-kana-answer-group]');
+  if (!group) return null;
+  const fields = [...group.querySelectorAll('[data-kana-answer]:enabled:not([readonly])')]
+    .filter((field) => field.getClientRects().length > 0);
+  const index = fields.indexOf(input);
+  return index < 0 ? null : fields[index + (backwards ? -1 : 1)];
+}
+
 function convert(text, composingTail) {
   return text.replace(ROMAN_RUN, (word, offset) => {
     if (!/^[a-z']+$/i.test(word)) return word;
@@ -122,6 +131,7 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
 
   return <span className="jp-kana-field">
     <Field ref={inputRef} lang="ja" autoComplete="off" autoCapitalize="off" spellCheck={false}
+      data-kana-answer=""
       data-kana-preview={preview ? '' : undefined}
       value={value} {...props} onChange={change}
       onScroll={(event) => {
@@ -134,9 +144,19 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
       onFocus={(event) => { if (enabled) publish(event.currentTarget, { whole: true }); }}
       onClick={() => setCandidate(null)}
       onKeyDown={(event) => {
-        if (composition.current !== null || event.nativeEvent.isComposing) return;
-        if (show && ['Tab', ' ', 'Enter'].includes(event.key)) {
-          if (event.key !== 'Tab') event.preventDefault();
+        const composing = composition.current !== null || event.nativeEvent.isComposing;
+        if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          if (show && !composing) accept(hira);
+          const next = adjacentAnswer(event.currentTarget, event.shiftKey);
+          if (next) {
+            event.preventDefault();
+            next.focus();
+          }
+          return;
+        }
+        if (composing) return;
+        if (show && [' ', 'Enter'].includes(event.key)) {
+          event.preventDefault();
           accept(hira);
         } else if (['Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
           setCandidate(null);

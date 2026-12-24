@@ -648,7 +648,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
           </div>
         </div>
       )}
-      <ol className="hon-task-items">
+      <ol className="hon-task-items" data-kana-answer-group>
         {unit.items.map((it, i) => {
           const fields = it.fields || unit.fields;
           const parts = inlineParts(it.prompt, fields);

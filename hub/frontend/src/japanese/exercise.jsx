@@ -52,7 +52,7 @@ export function Answers({ sec, state, setState, onCheck, grading, gradeError, pl
 
   return (
     <>
-      <ol className="items">
+      <ol className="items" data-kana-answer-group>
         {sec.items.map((it, i) => (
           <Item key={i} it={it} fields={it.fields ?? sec.fields} pick={it.example ? it.answer : (picks[i] || {})}
             marks={it.example ? null : result?.[i]} checked={checked || it.example} open={sec.open}
