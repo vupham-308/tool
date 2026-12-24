@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { course, media, mediaJson } from './api.js';
 import { ListeningLesson, useUser } from './Choukai.jsx';
-import { filled } from './answers.js';
+import { choiceCount, choiceScore, filled, graded, isText } from './answers.js';
 import { Furi, kana, plain } from './furigana.jsx';
 import { History } from './exercise.jsx';
 import { canSpeak, ScriptText, speak, WordCard } from './words.jsx';
@@ -508,6 +508,14 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
   const [grading, setGrading] = useState(false);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
+  const [retryDraft, setRetryDraft] = useState(null);
+  const retry = state.checked && retryDraft?.at === state.at ? retryDraft : null;
+  const score = choiceScore(unit, state);
+  const retryQuestion = useRef(null);
+  const retryItem = retry?.item;
+  useEffect(() => {
+    retryQuestion.current?.querySelector('input, textarea, .hon-options button')?.focus({ preventScroll: true });
+  }, [retryItem]);
   const live = useRef(true);
   const current = useRef(state);
   current.current = state;
@@ -526,21 +534,25 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
       .then((result) => {
         const latest = api.loadLesson(lesson.id)[unit.no];
         if (mounted && latest?.at === at && latest.checked)
-          api.saveSection(lesson.id, unit.no, { ...latest, result: result.items }, { at, quiet: false });
+          api.saveSection(lesson.id, unit.no, { ...latest, result: result.items, ok: result.ok, all: result.all }, { at, quiet: false });
       })
       .catch((e) => mounted && setError(e.message));
     return () => {
       mounted = false;
     };
   }, [state.checked, state.at, !!state.result, unit, api, lesson.id]);
-  const check = async () => {
+  const check = async (retryItem = null) => {
     const snapshot = current.current;
+    const picks = retryItem
+      ? { ...snapshot.picks, [retryItem.item]: retryItem.picks }
+      : snapshot.picks;
     setGrading(true);
     setError('');
     try {
-      const r = await api.grade(lesson.id, unit, snapshot.picks, true);
+      const r = await api.grade(lesson.id, unit, picks, true);
       if (live.current && current.current.at === snapshot.at) {
-        update((st) => ({ ...st, checked: true, result: r.items, ok: r.ok, all: r.all }));
+        update((st) => ({ ...st, picks, checked: true, result: r.items, ok: r.ok, all: r.all }));
+        setRetryDraft(null);
         setVersion((v) => v + 1);
       }
     } catch (e) {
@@ -549,10 +561,16 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
       if (live.current) setGrading(false);
     }
   };
-  const choose = (i, f, value) => update((st) => editPick(st, i, f, value));
+  const choose = (i, f, value) => {
+    if (retry?.item === i) {
+      setRetryDraft((draft) => ({ ...draft, picks: { ...draft.picks, [f]: value } }));
+    } else update((st) => editPick(st, i, f, value));
+  };
   const field = (it, i, f, spec, inline = false) => {
-    const mark = state.result?.[i]?.[f];
-    const value = state.picks?.[i]?.[f] || '';
+    const retrying = retry?.item === i;
+    const checked = state.checked && !retrying;
+    const mark = checked ? state.result?.[i]?.[f] : null;
+    const value = (retrying ? retry.picks : state.picks?.[i])?.[f] || '';
     const label = `${unit.label}, câu ${it.part || i + 1}, ${spec.label || `ô ${f + 1}`}`;
     if (inline)
       return (
@@ -560,8 +578,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
           value={value}
           minEm={it.answerWidths?.[f] ?? answerEm(it.answer?.[f])}
           label={label}
-          disabled={grading || state.checked}
-          status={state.checked && mark ? (mark.right ? 'right' : 'wrong') : ''}
+          disabled={grading || checked}
           onChange={(v) => choose(i, f, v)}
         />
       );
@@ -572,12 +589,12 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
             <button
               type="button"
               key={option}
-              disabled={grading || state.checked}
+              disabled={grading || checked}
               aria-pressed={value === option}
               className={
                 'btn small ghost' +
-                (state.checked && mark?.answer === option ? ' hon-right' : '') +
-                (state.checked && value === option && mark && !mark.right ? ' hon-wrong' : '')
+                (mark?.answer === option ? ' hon-right' : '') +
+                (value === option && mark && !mark.right ? ' hon-wrong' : '')
               }
               onClick={() => choose(i, f, option)}
             >
@@ -593,7 +610,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
           aria-label={label}
           rows={5}
           value={value}
-          disabled={grading || state.checked}
+          disabled={grading || checked}
           onValue={(value) => choose(i, f, value)}
         />
       );
@@ -601,9 +618,9 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
       <KanaAnswer
         type="text"
         aria-label={label}
-        className={'answer' + (state.checked && mark ? (mark.right ? ' right' : ' wrong') : '')}
+        className="answer"
         value={value}
-        disabled={grading || state.checked}
+        disabled={grading || checked}
         onValue={(value) => choose(i, f, value)}
         placeholder="Viết câu trả lời"
       />
@@ -635,6 +652,13 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
         {unit.items.map((it, i) => {
           const fields = it.fields || unit.fields;
           const parts = inlineParts(it.prompt, fields);
+          const retrying = retry?.item === i;
+          const marks = state.checked && !retrying ? state.result?.[i] : null;
+          const optionMarks = marks?.filter((m, f) => m && !isText(fields[f])) ?? [];
+          const wrong = optionMarks.some((mark) => !mark.right);
+          const referenceAnswers = marks?.filter((m, f) => m?.answer && (isText(fields[f]) || !m.right)) ?? [];
+          const gradedFields = !unit.open && !it.example ? graded(it) : [];
+          const canRetry = state.checked && gradedFields.some(Boolean);
           return (
             <li key={i}>
               <div className={'hon-question-layout' + (it.image ? ' has-picture' : '')}>
@@ -642,16 +666,25 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                   src={lesson.files[it.image]}
                   alt={it.imageAlt || `Tranh câu ${it.part || i + 1} · ${unit.label}`}
                 />
-                <div className="hon-question-content">
+                <div className="hon-question-content" ref={retrying ? retryQuestion : null}>
                   <div className="hon-task-head">
                     <b>{it.part || `${i + 1})`}</b>
-                    {state.checked && state.result?.[i] && (
-                      <span
-                        className={state.result[i].every((m) => !m || m.right) ? 'hon-good-text' : 'bad-text'}
-                      >
-                        {state.result[i].every((m) => !m || m.right) ? 'Đúng' : 'Cần xem lại'}
-                      </span>
-                    )}
+                    <div className="hon-task-item-actions">
+                      {optionMarks.length > 0 && (
+                        <span className={wrong ? 'bad-text' : 'hon-good-text'}>
+                          {wrong ? 'Cần xem lại' : 'Đúng'}
+                        </span>
+                      )}
+                      {canRetry && !retry && (
+                        <button type="button" className="btn small ghost" aria-label={`Làm lại câu ${i + 1}`}
+                          disabled={grading} onClick={() => {
+                            setError('');
+                            setRetryDraft({ item: i, at: state.at, picks: {} });
+                          }}>
+                          Làm lại câu này
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {it.prompt && !parts && (
                     <p lang="ja">
@@ -689,15 +722,12 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                       ))}
                     </div>
                   )}
-                  {state.checked && state.result?.[i]?.some((m) => m && !m.right) && (
+                  {referenceAnswers.length > 0 && (
                     <p className="hon-correction">
-                      Đáp án:{' '}
+                      Đáp án trong sách{' '}
                       <span lang="ja">
                         <Furi
-                          text={state.result[i]
-                            .filter(Boolean)
-                            .map((m) => m.answer)
-                            .join(' / ')}
+                          text={referenceAnswers.map((m) => m.answer).join(' / ')}
                           ruby={ruby}
                         />
                       </span>
@@ -711,14 +741,30 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                       </p>
                     </details>
                   )}
-                  {state.checked && it.explanation && <p className="muted small">{it.explanation}</p>}
+                  {state.checked && !retrying && it.explanation && <p className="muted small">{it.explanation}</p>}
+                  {retrying && (
+                    <div className="hon-task-item-retry">
+                      {error && <p className="bad-text" role="alert">{error}</p>}
+                      <button type="button" className="btn small"
+                        disabled={grading || !gradedFields.every((g, f) => !g || String(retry.picks[f] ?? '').trim())}
+                        onClick={() => check(retry)}>
+                        {grading ? 'Đang chấm…' : 'Kiểm tra câu này'}
+                      </button>
+                      <button type="button" className="btn small ghost" disabled={grading} onClick={() => {
+                        setRetryDraft(null);
+                        setError('');
+                      }}>
+                        Hủy làm lại
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </li>
           );
         })}
       </ol>
-      {error && (
+      {error && !retry && (
         <p className="bad-text" role="alert">
           {error}
         </p>
@@ -726,17 +772,18 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
       <div className="hon-task-actions">
         {!unit.open &&
           (!state.checked ? (
-            <button className="btn" disabled={!filled(unit, state.picks) || grading} onClick={check}>
+            <button className="btn" disabled={!filled(unit, state.picks) || grading} onClick={() => check()}>
               {grading ? 'Đang chấm…' : 'Kiểm tra'}
             </button>
           ) : (
             <>
-              <b className="score">
-                Đúng {state.ok}/{state.all}
-              </b>
+              {score ? <b className="score">Đúng {score.ok}/{score.all}</b>
+                : <span className="muted small">{state.result ? 'Đã hiện đáp án' : 'Đã kiểm tra'}</span>}
               <button
                 className="btn ghost"
+                disabled={!!retry || grading}
                 onClick={() => {
+                  setRetryDraft(null);
                   update(() => ({ picks: {}, checked: false }));
                   setError('');
                 }}
@@ -753,14 +800,14 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
           !state.checked && (
             <span className="muted small">
               {filled(unit, state.picks)
-                ? 'Chấp nhận chữ Hán hoặc cách đọc kana của đáp án.'
+                ? 'Câu tự gõ sẽ hiện đáp án trong sách để đối chiếu.'
                 : 'Trả lời đủ các ô để kiểm tra.'}
             </span>
           )
         )}
       </div>
       {user && !unit.open && (
-        <History load={api.attempts} lessonId={lesson.id} no={unit.no} version={version} />
+        <History load={api.attempts} lessonId={lesson.id} no={unit.no} version={version} choiceTotal={choiceCount(unit)} />
       )}
     </section>
   );

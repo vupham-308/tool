@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react';
 import { Furi } from './furigana.jsx';
 import { ScriptText } from './words.jsx';
 import KanaAnswer from './KanaAnswer.jsx';
-import { filled as isFilled, graded, isText, shown } from './answers.js';
+import { choiceScore, filled as isFilled, graded, isText, shown } from './answers.js';
 
 export const EMPTY = { picks: {}, checked: false };
 
 const when = (iso) => new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 /** The latest checks of this exercise (from the account). load(lessonId, no) = the course's attempts(). */
-export function History({ load, lessonId, no, version }) {
+export function History({ load, lessonId, no, version, choiceTotal }) {
   const [list, setList] = useState([]);
   useEffect(() => {
     let live = true;
@@ -23,11 +23,15 @@ export function History({ load, lessonId, no, version }) {
     <div className="history">
       <span className="muted small">Các lần kiểm tra</span>
       <ol>
-        {list.slice(0, 8).map((a) => (
-          <li key={a.id} className={a.ok === a.all ? 'good' : ''} title={when(a.createdAt)}>
-            <b>{a.ok}/{a.all}</b> <time dateTime={a.createdAt}>{when(a.createdAt)}</time>
-          </li>
-        ))}
+        {list.slice(0, 8).map((a) => {
+          const scored = choiceTotal > 0 && a.all === choiceTotal;
+          return (
+            <li key={a.id} className={scored && a.ok === a.all ? 'good' : ''} title={when(a.createdAt)}>
+              <b>{scored ? `${a.ok}/${a.all}` : 'Đã kiểm tra'}</b>{' '}
+              <time dateTime={a.createdAt}>{when(a.createdAt)}</time>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -40,6 +44,7 @@ export function History({ load, lessonId, no, version }) {
  */
 export function Answers({ sec, state, setState, onCheck, grading, gradeError, playPart, onWord, history }) {
   const { picks, checked, result } = state;
+  const score = choiceScore(sec, state);
   const started = checked || Object.values(picks).some((p) => Object.values(p || {}).some((x) => x != null && x !== ''));
   const redo = () => setState(() => ({ picks: {}, checked: false }));
   const choose = (i, f, v) => setState((st) => (st.checked ? st : { ...st, picks: { ...st.picks, [i]: { ...st.picks[i], [f]: v } } }));
@@ -68,7 +73,8 @@ export function Answers({ sec, state, setState, onCheck, grading, gradeError, pl
           </>
         ) : (
           <>
-            {state.all != null && <span className={'score ' + (state.ok === state.all ? 'good' : '')}>Đúng {state.ok}/{state.all}</span>}
+            {score ? <span className={'score ' + (score.ok === score.all ? 'good' : '')}>Đúng {score.ok}/{score.all}</span>
+              : <span className="muted small">{result ? 'Đã hiện đáp án' : 'Đã kiểm tra'}</span>}
             <button type="button" className="btn ghost" onClick={redo}>Làm lại bài</button>
           </>
         )}
@@ -100,7 +106,8 @@ function Item({ it, fields, pick, marks, checked, open, onPick, onListen, onWord
     if (v === key(f)) return pick[f] === v ? 'on right' : 'right';
     return pick[f] === v ? 'on wrong' : '';
   };
-  const allRight = !it.example && checked && marks && marks.every((m) => m == null || m.right);
+  const optionMarks = !it.example && checked ? marks?.filter((m, f) => m && !isText(fields[f])) ?? [] : [];
+  const allRight = optionMarks.every((mark) => mark.right);
 
   return (
     <li className={'item' + (it.example ? ' example' : '')}>
@@ -111,7 +118,7 @@ function Item({ it, fields, pick, marks, checked, open, onPick, onListen, onWord
             {onWord ? <ScriptText text={it.prompt} ruby marks={it.w} onWord={onWord} /> : <Furi text={it.prompt} />}
           </span>
         )}
-        {checked && !it.example && marks && <span className={'mark ' + (allRight ? 'right' : 'wrong')}>{allRight ? 'Đúng' : 'Sai'}</span>}
+        {optionMarks.length > 0 && <span className={'mark ' + (allRight ? 'right' : 'wrong')}>{allRight ? 'Đúng' : 'Sai'}</span>}
         {onListen && (
           <button type="button" className="listen-btn" onClick={onListen} title="Nghe đoạn này" aria-label={`Nghe đoạn ${it.part}`}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6h2.5L9 3v10L5.5 10H3z" fill="currentColor"/><path d="M11 5.5q1.5 2.5 0 5M12.8 3.8q3 4.2 0 8.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg>
@@ -127,11 +134,11 @@ function Item({ it, fields, pick, marks, checked, open, onPick, onListen, onWord
           return (
             <div key={fi} className="field">
               {label}
-              <KanaAnswer type="text" className={'answer' + (checked && m ? (m.right ? ' right' : ' wrong') : '')}
+              <KanaAnswer type="text" className="answer"
                 value={pick[fi] ?? ''} disabled={checked}
                 placeholder={open ? 'Viết câu trả lời của bạn' : isGraded ? 'Gõ câu trả lời' : '(không cần)'}
                 onValue={(value) => onPick(fi, value)} />
-              {checked && m && !m.right && <span className="key">Đáp án: <Furi text={m.answer} /></span>}
+              {checked && m?.answer && <span className="key">Đáp án trong sách <Furi text={m.answer} /></span>}
             </div>
           );
         }

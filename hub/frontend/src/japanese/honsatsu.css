@@ -429,14 +429,23 @@
 }
 .hon-task-head {
   display: flex;
-  gap: 16px;
+  gap: 8px 16px;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
 }
-.hon-task-head > span {
+.hon-task-item-actions,
+.hon-task-item-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.hon-task-item-actions {
+  justify-content: flex-end;
   font-size: 12px;
 }
+.hon-task-item-retry > [role="alert"] { flex-basis: 100%; margin: 0; }
 .hon-task-items p[lang='ja'] {
   font-family: var(--jp);
   line-height: 2.2;

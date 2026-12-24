@@ -202,8 +202,8 @@ class ApiIntegrationTest {
 
         JsonNode r = call(post(url), YOU, Map.of("picks",
                 Map.of("1", Map.of("0", "b", "1", "ワルイ"), "2", Map.of("0", "大学の食堂です。")), "record", true), 200);
-        assertThat(r.get("ok").asInt()).isEqualTo(3);
-        assertThat(r.get("all").asInt()).isEqualTo(3);
+        assertThat(r.get("ok").asInt()).isEqualTo(1);
+        assertThat(r.get("all").asInt()).isEqualTo(1);
         assertThat(r.get("items").get(0).isNull()).isTrue();
         assertThat(r.get("items").get(2).get(0).get("answer").asText()).isEqualTo("{大学|だいがく}の{食堂|しょくどう}");
         assertThat(r.get("items").get(2).get(1).isNull()).isTrue();
@@ -211,13 +211,13 @@ class ApiIntegrationTest {
         r = call(post(url), YOU, Map.of("picks", Map.of("1", Map.of("0", "a", "1", "良くない"))), 200);
         assertThat(r.get("ok").asInt()).isZero();
         assertThat(r.get("items").get(1).get(0).get("answer").asText()).isEqualTo("b");
-        assertThat(r.get("items").get(1).get(1).get("right").asBoolean()).isFalse();
+        assertThat(r.get("items").get(1).get(1).get("right").isNull()).isTrue();
 
-        // a checked save gets the server's score, whatever the browser says ("よくない" is the second alternative)
+        // A checked save gets the server's score, with typed responses excluded.
         JsonNode saved = call(put("/api/progress/choukai/28/2"), THIRD,
                 Map.of("picks", Map.of("1", Map.of("0", "b", "1", "よくない")), "checked", true, "ok", 3, "all", 3), 200);
-        assertThat(saved.get("ok").asInt()).isEqualTo(2);
-        assertThat(saved.get("all").asInt()).isEqualTo(3);
+        assertThat(saved.get("ok").asInt()).isEqualTo(1);
+        assertThat(saved.get("all").asInt()).isEqualTo(1);
 
         // history: only record = true, at most 3 (test limit), newest first
         for (int i = 0; i < 4; i++) {

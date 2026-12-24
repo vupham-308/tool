@@ -6,6 +6,8 @@
 
 Tab **Giáo trình** có bài mẫu **34**, mở `/japanese/#hon-34-models`: mẫu câu, hội thoại CD25, luyện B1–6/C1–3 và 問題1–8 (19 mục). Không có Tổng quan, khối 例文 hoặc Luyện A. Có furigana, luyện theo vai, lưu câu trả lời, chấm bài có đáp án xác định và lưu bản viết của bài mở để tự đối chiếu. Không tracking hoàn thành hoặc hiển thị thanh 0/19. Các bài nhiều tranh dùng 25 ảnh câu hỏi và 6 ảnh ví dụ riêng, gắn đúng từng câu.
 
+Các ô chọn được chấm đúng/sai. Ô tự gõ có đáp án sẽ hiện đáp án trong sách để đối chiếu sau khi bấm **Kiểm tra**. Trong Luyện tập và Bài tập của Giáo trình, có thể làm lại riêng một câu trong khi giữ các câu đã kiểm tra khác.
+
 `course=honsatsu` dùng API tiến độ/chấm/thời điểm hiện có; 問題1/2 dùng nguyên `course=mondai` nên hai tab chia sẻ cùng bài làm, điểm và thời điểm. Bài 1/CD26 và Bài 2/CD27 tách riêng trên thanh chọn bài chung; bỏ hàng chọn trùng bên dưới và giữ bố cục nghe từ tab cũ. **Giữ tab Nghe giáo trình đến khi migrate xong toàn bộ; chưa xóa trong bản thử bài 34.** Dữ liệu sách nằm ở `hub/frontend/japanese/data/honsatsu/` trên máy, R2 prefix `library/japanese/honsatsu/` ở bản thật; không nhúng nội dung sách vào bundle. Mã nguồn: `Honsatsu.jsx`, `honsatsu.js`, `honsatsu.css` trong `hub/frontend/src/japanese/`.
 
 Kaiwa CD25 xuất sẵn thời điểm từng dòng vào JSON R2 (`publishTiming`), hiện mốc bắt đầu–kết thúc trên player; bản admin sửa trong database được ưu tiên. Nhờ vậy hội thoại vẫn nhảy câu khi chưa có timing trong DB.
@@ -90,7 +92,7 @@ Bảng do Hibernate tạo (`ddl-auto=update`).
 
 ## Giao diện lưu tiến độ thế nào
 
-Trình duyệt lưu trước (`localStorage`: `jp-choukai-<bài>`, hàng đợi `jp-choukai-queue`), gửi lên ~1,5 giây sau lần sửa cuối
+Trình duyệt lưu trước (`localStorage`: `jp-choukai-<bài>`, hàng đợi `jp-choukai-queue`), gửi lên khoảng 2 giây sau lần sửa cuối
 và khi rời tab. Lúc đăng nhập: tải tiến độ của tài khoản về, mỗi bài tập bên nào sửa sau thì thắng; phần làm khi chưa đăng
 nhập được đưa vào tài khoản. Đăng nhập tài khoản khác trên cùng trình duyệt: dữ liệu cũ trên máy bị xoá trước khi tải về.
 

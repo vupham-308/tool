@@ -9,7 +9,7 @@
 //   jp-<course>-<lesson>  { <section>: { picks, checked, ok, all, at } }   at = time of the last change (ms)
 //   jp-<course>-queue     ["<lesson>-<section>", ...]                       not sent yet
 //   jp-<course>-owner     id of the account the local data belongs to
-// Changes are sent ~1.5 s after the last one and when leaving the tab. On sign-in the account's progress is merged in:
+// Changes are sent ~2 s after the last one and when leaving the tab. On sign-in the account's progress is merged in:
 // for each exercise the newer side (at) wins.
 import { authFetch, readAuth } from '../shared/auth.js';
 import { answerPicks, completionOnly, gradeLocal } from './answers.js';
@@ -110,7 +110,7 @@ function makeCourse(COURSE) {
   let timer = null;
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(() => flush(), 1500);
+    timer = setTimeout(() => flush(), 2000);
   }
 
   const body = (st) => JSON.stringify({

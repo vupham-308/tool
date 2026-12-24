@@ -65,6 +65,7 @@ Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34.
 - Bảng chia động từ giữ một item cho mỗi động từ, nhiều field nếu sách yêu cầu nhiều dạng. Lịch công tác/lịch tháng/phòng chung là một sơ đồ dùng chung, không cắt mất dữ kiện vị trí hoặc thời gian.
 - Ô trả lời tiếng Nhật dùng `KanaAnswer` để hiện hiragana ngay khi gõ đủ âm, kèm gợi ý hiragana và katakana. Chữ `n` ở cuối hiện tạm thành `ん` và vẫn có thể ghép nguyên âm tiếp theo. Tab, Space và Enter chốt hiragana, bấm gợi ý thứ hai chốt katakana. Khi bộ gõ hệ điều hành đang ghép romaji, ô hiển thị hiragana dự kiến và ghi giá trị chuyển đổi khi bộ gõ chốt.
 - Khi bật chế độ gõ hiragana, dấu chấm và dấu phẩy dạng Latin được đổi sang `。` và `、`.
+- Kiểm tra ô tự gõ để hiện đáp án trong sách, chỉ tính điểm cho các ô chọn. Sau khi kiểm tra, người dùng có thể làm lại một câu. Giữ nguyên các câu khác và chỉ lưu câu làm lại khi kiểm tra lại thành công.
 - Đọc hiểu có `passageWords` và nghĩa từ đầy đủ; ghép furigana cho từ ghép thực sự, không ghép nhầm các từ liền nhau như 毎日＋運動, 今＋友達, 最近＋体. Kiểm tra cách đọc 非常袋 là ひじょうぶくろ.
 - CLI nhận khoảng bài, ví dụ `prepare.py 26-33 --steps validate,db`. Chuẩn bị/kiểm tra từng bài trước; SQL chung và upload toàn thư mục chỉ chạy một lần sau khi tất cả bài thành công. `--steps upload` vẫn đẩy cả cây honsatsu (gồm bài 34), không xóa file R2 dư.
 
@@ -88,7 +89,7 @@ Phân bố khóa bài 34: mondai 1/2; models 3; dialogue 4; 11–14 dành riêng
 1. Render toàn bộ trang liên quan ở 150–220 dpi, đọc cả trang rồi mới tách tranh. Không suy đoán chữ hoặc nội dung tranh từ ảnh nhỏ. Kiểm tra lại **ảnh đã cắt**; đủ số câu, cạnh tranh và chi tiết quan trọng.
 2. Giữ nguyên đề và thứ tự câu trong sách. Giải thích tiếng Việt, gợi ý và câu mẫu ứng dụng phải được nhận diện là phần bổ sung. Không sửa nội dung bài đọc hoặc đổi nhân vật/tình huống.
 3. Mọi chữ Hán có furigana `{漢字|かな}`. Nếu tạo gợi ý đọc bằng Fugashi, phải so lại cách đọc với sách; kiểm tra tên người, số đếm, counters và từ nhiều cách đọc.
-4. Trắc nghiệm/biến đổi có đáp án xác định được chấm qua server trên production. Đáp án tương đương dùng `／`; chấp nhận kana/chữ Hán theo quy tắc chung. Không dùng từ khóa quá rộng thay cho kiểm tra cả câu.
+4. Máy chủ chấm điểm các ô chọn. Ô tự gõ hiện đáp án trong sách từ cùng API để người học đối chiếu. Dùng `／` để ghi các phương án tương đương trong đáp án tham khảo.
 5. Nói/viết mở: `open: true`, mỗi answer là `null`; `sample` chỉ là câu tham khảo. Lưu bài làm để đối chiếu câu mẫu; không tạo nút tự đánh dấu hoặc cho điểm đúng/sai giả. Bài 34 問題8 là mở; B3 là biến đổi câu có đáp án xác định.
 6. Bài có nhiều tranh **phải cắt riêng từng câu**, không đặt nguyên dải tranh ở đầu bài. Bài 34 có **25 tranh câu hỏi và 6 tranh ví dụ** riêng, tương ứng B2/B5/B6/問題3/4/7. Cắt trực tiếp từ PDF, có thể đặt `dpi: 240` trong crops.json; xem lại mọi ảnh đã cắt. B5 và B6 giữ cả hai trạng thái/hành động liên quan trong một tranh câu hỏi. 問題7: thứ tự ảnh gốc 1,3,4,5 ứng với bốn item, hình thứ hai là ví dụ. Giữ nguyên thứ tự item dùng để chấm/lưu.
 7. Ghi chú điền trong ngoặc phải rõ cần nhập từ, đoạn câu hay cả câu. Với một tranh có hai trạng thái, nhập **cả hai** (bài 34 B5). 問題7 giữ hình thứ hai là ví dụ 1 và chỉ chấm bốn hình còn lại.

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import KanaAnswer from './KanaAnswer.jsx';
 
 /** Measure the actual typed glyphs, including Japanese IME text, and cap growth at the sentence width. */
-export default function InlineAnswer({ value, minEm, label, disabled, status, onChange }) {
+export default function InlineAnswer({ value, minEm, label, disabled, onChange }) {
   const measureRef = useRef(null);
   const [typedWidth, setTypedWidth] = useState(0);
   useLayoutEffect(() => {
@@ -24,7 +24,7 @@ export default function InlineAnswer({ value, minEm, label, disabled, status, on
         aria-label={label}
         value={value}
         disabled={disabled}
-        className={'answer' + (status ? ` ${status}` : '')}
+        className="answer"
         onValue={onChange}
       />
     </span>

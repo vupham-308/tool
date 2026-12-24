@@ -11,7 +11,7 @@ import {
   stateOf,
   unitKey,
 } from '../src/japanese/honsatsu.js';
-import { answerPicks, completionOnly, gradeLocal, isRight } from '../src/japanese/answers.js';
+import { answerPicks, choiceCount, choiceScore, completionOnly, gradeLocal } from '../src/japanese/answers.js';
 
 test('installed lessons 26–33 retain their textbook structure, assets and gradable answer keys', {
   skip: !Array.from({ length: 8 }, (_, i) => 26 + i).every((n) =>
@@ -53,7 +53,7 @@ test('installed lessons 26–33 retain their textbook structure, assets and grad
       const picks = Object.fromEntries(section.items.map((it, i) => [i, Object.fromEntries(it.answer.map((a, f) =>
         [f, a.split('／')[0].replace(/\{([^|{}]+)\|([^{}]+)\}/g, '$1')]))]));
       const result = gradeLocal(section, picks);
-      assert.ok(result.all > 0, `${id}/${section.slug}`);
+      assert.equal(result.all, choiceCount(section), `${id}/${section.slug}`);
       assert.equal(result.ok, result.all, `${id}/${section.slug}`);
     }
   }
@@ -144,19 +144,21 @@ test('changing an answer invalidates a grade, removes legacy completion flags an
   assert.equal(original.picks[0][0], 'old');
 });
 
-test('multi-field Japanese transformations accept readings and punctuation; open answers stay ungraded', () => {
+test('typed answers reveal the book answers and only choices count toward the score', () => {
   const sec = {
-    fields: [{ type: 'text' }, { type: 'text' }],
+    fields: [{ type: 'text' }, { options: ['a', 'b'] }],
     items: [
-      { answer: ['{音楽|おんがく}を{聞|き}きます。', '{図書館|としょかん}／{公園|こうえん}'] },
+      { answer: ['{音楽|おんがく}を{聞|き}きます。', 'b'] },
       { answer: [null, null] },
     ],
   };
-  const result = gradeLocal(sec, { 0: { 0: 'おんがくをききます', 1: '公園。' }, _done: { 0: true } });
-  assert.equal(result.ok, 2);
-  assert.equal(result.all, 2);
+  const result = gradeLocal(sec, { 0: { 0: '別の答え', 1: 'b' }, _done: { 0: true } });
+  assert.equal(result.ok, 1);
+  assert.equal(result.all, 1);
+  assert.deepEqual(result.items[0][0], { right: null, answer: sec.items[0].answer[0] });
   assert.deepEqual(result.items[1], [null, null]);
-  assert.equal(isRight(sec.fields[0], sec.items[0].answer[0], '別の答え'), false);
+  const legacyResult = [[{ right: true }, { right: false }], [null, null]];
+  assert.deepEqual(choiceScore(sec, { checked: true, result: legacyResult }), { ok: 0, all: 1 });
 });
 
 // Proprietary content is intentionally absent from a fresh checkout. When installed locally, exercise every key
@@ -195,7 +197,7 @@ test(
         ]),
       );
       const result = gradeLocal(s, picks);
-      assert.ok(result.all > 0, s.slug);
+      assert.equal(result.all, choiceCount(s), s.slug);
       assert.equal(result.ok, result.all, s.slug);
     }
   },

@@ -8,6 +8,7 @@ import { Answers, EMPTY, History, OxMark } from './exercise.jsx';
 import { course, media, mediaJson } from './api.js';
 import { saveSpot } from './spot.js';
 import LessonEditor from './LessonEditor.jsx';
+import { choiceCount, choiceScore } from './answers.js';
 
 // Lesson files: choukai/index.json + choukai/<id>/lesson.json, <track>.mp3, images (made by tools/choukai/prepare.py into
 // japanese/data/choukai/). npm run dev: read straight from japanese/data/. Built site: R2 (library/japanese/, uploaded with
@@ -153,11 +154,12 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
     grade(lesson.id, sec, state.picks, false).then((r) => {
       if (!live) return;
       const st = loadLesson(lesson.id)[sec.no];
-      if (st?.checked) saveSection(lesson.id, sec.no, { ...st, result: r.items }, { at: st.at, quiet: true });
+      if (st?.checked && st.at === state.at)
+        saveSection(lesson.id, sec.no, { ...st, result: r.items, ok: r.ok, all: r.all }, { at: st.at, quiet: true });
       setSaved(loadLesson(lesson.id));
     }).catch(() => {});
     return () => { live = false; };
-  }, [lesson.id, sec, state.checked, state.result]);
+  }, [lesson.id, sec, state.checked, state.at, state.result]);
 
   const playerRef = useRef(null);
   const playPart = (part) => playerRef.current?.playPart(part);
@@ -167,11 +169,11 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
       {showSections && <div className="sections" role="tablist" aria-label="Bài tập">
         {lesson.sections.map((s) => {
           const st = saved[s.no];
-          const sc = st?.checked && st.all != null ? st : null;
+          const sc = choiceScore(s, st);
           return (
             <button key={s.no} type="button" role="tab" className="tab" aria-selected={s.no === sec.no} onClick={() => onSection(s.no)}>
               <b>Bài {s.no} <span className="cd">{s.cd}</span></b>
-              <small>{sc ? `Đúng ${sc.ok}/${sc.all}` : 'Chưa làm'}</small>
+              <small>{sc ? `Đúng ${sc.ok}/${sc.all}` : st?.checked ? 'Đã kiểm tra' : 'Chưa làm'}</small>
             </button>
           );
         })}
@@ -181,7 +183,8 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
         <Exercise sec={sec} showQuestion={showQuestion} where={`${lesson.title} · bài ${sec.no} (${source})`}
           image={sec.image && lesson.files[sec.image]} state={state} setState={update} onCheck={check}
           grading={grading} gradeError={gradeError} playPart={playPart}
-          history={signedIn && <History load={loadAttempts} lessonId={lesson.id} no={sec.no} version={historyVersion} />} />
+          history={signedIn && <History load={loadAttempts} lessonId={lesson.id} no={sec.no} version={historyVersion}
+            choiceTotal={choiceCount(sec)} />} />
         <section className="panel listen" aria-label="Nghe và script">
           {sec.noAudio && <p className="muted">Bộ file nghe đang có thiếu track {sec.cd}, bài này chỉ xem được script.</p>}
           <Player ref={playerRef} key={sec.track} src={sec.noAudio ? undefined : lesson.files[`${sec.track}.mp3`]}

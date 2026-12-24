@@ -7,6 +7,7 @@ import { useUser } from './Choukai.jsx';
 import { course, media, mediaJson } from './api.js';
 import { saveSpot } from './spot.js';
 import LessonEditor from './LessonEditor.jsx';
+import { choiceCount, choiceScore } from './answers.js';
 
 // Đọc hiểu (Minna no Nihongo II, 初級で読めるトピック25). Files: dokkai/index.json + dokkai/<id>/lesson.json and the
 // pictures cut from the book (made by tools/dokkai/prepare.py into japanese/data/dokkai/). Same service as Nghe hiểu:
@@ -135,11 +136,13 @@ function Lesson({ lesson, signedIn, reading: readingNo, onReading }) {
 
   const summary = (r) => {
     const secs = lesson.sections.filter((s) => s.reading === r.no && !s.open);
-    const done = secs.map((s) => saved[s.no]).filter((st) => st?.checked && st.all != null);
+    const done = secs.filter((s) => saved[s.no]?.checked);
     if (!secs.length) return 'Đọc';
     if (!done.length) return 'Chưa làm';
-    const ok = done.reduce((n, st) => n + st.ok, 0), all = done.reduce((n, st) => n + st.all, 0);
-    return done.length < secs.length ? `Đúng ${ok}/${all} · còn ${secs.length - done.length} phần` : `Đúng ${ok}/${all}`;
+    const scores = done.map((s) => choiceScore(s, saved[s.no])).filter(Boolean);
+    const ok = scores.reduce((n, st) => n + st.ok, 0), all = scores.reduce((n, st) => n + st.all, 0);
+    const summary = all ? `Đúng ${ok}/${all}` : 'Đã kiểm tra';
+    return done.length < secs.length ? `${summary} · còn ${secs.length - done.length} phần` : summary;
   };
 
   return (
@@ -347,11 +350,12 @@ function Section({ lesson, sec, saved, setSaved, signedIn, ruby, where, selectin
     dk.grade(lesson.id, sec, state.picks, false).then((r) => {
       if (!live) return;
       const st = dk.loadLesson(lesson.id)[sec.no];
-      if (st?.checked) dk.saveSection(lesson.id, sec.no, { ...st, result: r.items }, { at: st.at, quiet: true });
+      if (st?.checked && st.at === state.at)
+        dk.saveSection(lesson.id, sec.no, { ...st, result: r.items, ok: r.ok, all: r.all }, { at: st.at, quiet: true });
       setSaved(dk.loadLesson(lesson.id));
     }).catch(() => {});
     return () => { live = false; };
-  }, [lesson.id, sec, state.checked, state.result, setSaved]);
+  }, [lesson.id, sec, state.checked, state.at, state.result, setSaved]);
 
   const onWord = (mark, el, text) => (selecting ? toggle(mark[2]) : openWord(`${text}-${mark[0]}`, mark, el, text));
 
@@ -361,7 +365,8 @@ function Section({ lesson, sec, saved, setSaved, signedIn, ruby, where, selectin
       {sec.image && lesson.files[sec.image] && <img className="dk-img" src={lesson.files[sec.image]} alt="Hình của câu hỏi" loading="lazy" />}
       <Answers sec={sec} state={state} setState={update} onCheck={check} grading={grading} gradeError={gradeError}
         onWord={onWord}
-        history={signedIn && !sec.open && <History load={dk.attempts} lessonId={lesson.id} no={sec.no} version={historyVersion} />} />
+        history={signedIn && !sec.open && <History load={dk.attempts} lessonId={lesson.id} no={sec.no}
+          version={historyVersion} choiceTotal={choiceCount(sec)} />} />
       {card}
     </section>
   );
