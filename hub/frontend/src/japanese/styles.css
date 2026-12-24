@@ -205,6 +205,13 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .jp-kana-field { display: block; position: relative; min-width: 0; }
 .field > .jp-kana-field { flex: 1 1 200px; }
 .jp-kana-field > .answer { width: 100%; }
+.jp-kana-field [data-kana-preview] {
+  color: transparent; caret-color: transparent; -webkit-text-fill-color: transparent;
+}
+.jp-kana-preview {
+  position: absolute; pointer-events: none; overflow: hidden; color: var(--text); overflow-wrap: break-word;
+}
+.jp-kana-preview > span { text-decoration: underline; text-underline-offset: 2px; }
 .jp-kana-candidates {
   position: absolute; z-index: 6; top: calc(100% + 4px); left: 0;
   display: flex; width: max-content; max-width: calc(100vw - 16px); gap: 4px; padding: 4px;

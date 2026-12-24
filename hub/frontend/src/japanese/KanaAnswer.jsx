@@ -17,12 +17,35 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
   const enabled = useContext(KanaInputMode);
   const inputRef = useRef(null);
   const menuRef = useRef(null);
+  const previewRef = useRef(null);
   const composition = useRef(null);
   const [candidate, setCandidate] = useState(null);
 
   const hira = candidate && convert(candidate.text, false);
   const show = enabled && !!hira && /^[\p{Script=Hiragana}ー]+$/u.test(hira);
   const kata = show ? toKatakana(hira) : '';
+  const preview = enabled && candidate?.preview && hira !== candidate.text ? candidate.preview : null;
+
+  useLayoutEffect(() => {
+    const layer = previewRef.current;
+    if (!layer) return;
+    const input = inputRef.current;
+    const style = getComputedStyle(input);
+    Object.assign(layer.style, {
+      inset: `${style.borderTopWidth} ${style.borderRightWidth} ${style.borderBottomWidth} ${style.borderLeftWidth}`,
+      padding: style.padding,
+      fontFamily: style.fontFamily,
+      fontSize: style.fontSize,
+      fontStyle: style.fontStyle,
+      fontWeight: style.fontWeight,
+      lineHeight: style.lineHeight,
+      letterSpacing: style.letterSpacing,
+      textAlign: style.textAlign,
+      whiteSpace: Field === 'textarea' ? 'pre-wrap' : 'pre',
+    });
+    layer.scrollLeft = input.scrollLeft;
+    layer.scrollTop = input.scrollTop;
+  }, [Field, hira, preview]);
 
   // Keep the menu within the viewport, including when an inline blank is near the right edge.
   useLayoutEffect(() => {
@@ -39,15 +62,24 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
     const prefix = text.slice(0, caret);
     const trailing = prefix.match(/[\p{Script=Latin}\p{M}']+$/u);
     const romaji = trailing && /^[a-z']+$/i.test(trailing[0]);
-    const previous = candidate && !candidate.preview && candidate.end <= caret
+    const previous = candidate && !candidate.preview && candidate.end < caret
       && prefix.slice(0, candidate.end) === value.slice(0, candidate.end);
     const from = start ?? (previous ? candidate.start : trailing?.index);
     const head = from != null ? prefix.slice(0, from) : prefix;
     const convertedHead = convert(head, false);
-    const tail = from != null ? convert(prefix.slice(from), !commit) : '';
-    const next = convertedHead + tail;
+    let segment = from != null ? prefix.slice(from) : '';
+    // Show ん provisionally, but keep the pending n so the next vowel can still form な, に, etc.
+    if (previous && candidate.text.endsWith('n') && !whole && !commit) {
+      const boundary = candidate.end - from;
+      if (segment[boundary - 1] === 'ん') {
+        segment = segment.slice(0, boundary - 1) + 'n' + segment.slice(boundary);
+      }
+    }
+    const tail = convert(segment, !commit);
+    const displayedTail = romaji ? tail.replace(/n$/, 'ん') : tail;
+    const next = convertedHead + displayedTail;
     const suffix = text.slice(caret);
-    const converted = whole ? convert(text, !commit) : next + suffix;
+    const converted = whole ? convert(text, false) : next + suffix;
     if (!whole && !commit && romaji && tail) {
       setCandidate({ start: convertedHead.length, end: next.length, text: tail });
     } else setCandidate(null);
@@ -90,7 +122,15 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
 
   return <span className="jp-kana-field">
     <Field ref={inputRef} lang="ja" autoComplete="off" autoCapitalize="off" spellCheck={false}
+      data-kana-preview={preview ? '' : undefined}
       value={value} {...props} onChange={change}
+      onScroll={(event) => {
+        const layer = previewRef.current;
+        if (layer) {
+          layer.scrollLeft = event.currentTarget.scrollLeft;
+          layer.scrollTop = event.currentTarget.scrollTop;
+        }
+      }}
       onFocus={(event) => { if (enabled) publish(event.currentTarget, { whole: true }); }}
       onClick={() => setCandidate(null)}
       onKeyDown={(event) => {
@@ -103,16 +143,21 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
         }
       }}
       onCompositionStart={(event) => {
-        composition.current = candidate?.end === event.currentTarget.selectionStart
-          ? candidate.start : event.currentTarget.selectionStart;
+        const input = event.currentTarget;
+        const start = input.selectionStart ?? input.value.length;
+        composition.current = {
+          start,
+          candidateStart: candidate?.end === start ? candidate.start : start,
+          before: input.value.slice(0, start),
+          after: input.value.slice(input.selectionEnd ?? start),
+        };
       }}
       onCompositionUpdate={(event) => {
-        if (!enabled) return;
-        const input = event.currentTarget;
-        setCandidate({ preview: true, text: event.data, start: input.selectionStart });
+        if (!enabled || !composition.current) return;
+        setCandidate({ preview: composition.current, text: event.data });
       }}
       onCompositionEnd={(event) => {
-        const start = composition.current;
+        const start = composition.current?.candidateStart;
         composition.current = null;
         if (enabled) publish(event.currentTarget, { start: start ?? undefined });
         else onValue(event.currentTarget.value);
@@ -121,6 +166,9 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
         if (enabled && composition.current === null) publish(event.currentTarget, { whole: true, commit: true });
         else setCandidate(null);
       }} />
+    {preview && <span ref={previewRef} className="jp-kana-preview" aria-hidden="true">
+      {preview.before}<span>{hira}</span>{preview.after}
+    </span>}
     {show && <span ref={menuRef} className="jp-kana-candidates" role="group" aria-label="Gợi ý kana">
       {[['Hiragana', hira], ['Katakana', kata]].map(([label, text]) => (
         <button key={label} type="button" tabIndex={-1} disabled={candidate.preview}
