@@ -465,7 +465,10 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 .fc{
 .study-split{display:grid;grid-template-columns:236px minmax(0,1fr);gap:24px;align-items:start}
 .study-split > .learn{margin:0;max-width:760px}
+.study-split.nav-collapsed{grid-template-columns:minmax(0,1fr)}
+.study-split.nav-collapsed > .learn{max-width:none}
 .qnav{position:sticky;top:calc(var(--topbar-h) + var(--tabs-h) + 14px);max-height:calc(100vh - var(--topbar-h) - var(--tabs-h) - 28px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
+.qnav[hidden]{display:none}
 .qnav-toggle{display:none}
 .qnav-body{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:0;overflow:auto}
 .qnav-title{margin:0;font-weight:600;font-size:14px}
@@ -581,10 +584,11 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 .fc .autonext{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
 .fc .autonext select{padding:4px 8px;font-size:13px;min-height:0;width:auto}
 
-/* "Làm bài" header: ⚙ settings popover + reset icon (its label shows on hover) */
+/* "Làm bài" header controls and remaining question count */
 .fc{
 .learn-head{opacity:1}
 .learn-head-l{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.learn-remaining{margin-left:auto;color:var(--muted);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .icon-btn{display:inline-flex;align-items:center;gap:0;height:34px;min-width:34px;padding:0 9px;border:1px solid var(--line);border-radius:999px;
   background:transparent;color:var(--muted);cursor:pointer;font:inherit;font-size:13px;font-weight:600;transition:color .15s,border-color .15s,background .15s}
 .icon-btn:hover,.icon-btn:focus-visible{color:var(--accent-text, var(--accent));border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:var(--accent-soft)}
