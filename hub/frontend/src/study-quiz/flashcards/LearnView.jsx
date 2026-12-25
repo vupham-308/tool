@@ -56,6 +56,13 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   const [askRestart, setAskRestart] = useState(false);   // "Làm lại từ đầu": the save-to-history question is open
   const [navCollapsed, setNavCollapsed] = useState(false);
   const navId = useId();
+  const navToggleRef = useRef(null);
+  const focusNavToggle = useRef(false);
+  useEffect(() => {
+    if (!focusNavToggle.current) return;
+    focusNavToggle.current = false;
+    navToggleRef.current?.focus({ preventScroll: true });
+  }, [navCollapsed]);
   const settingsRef = useRef(null);
   // Close the settings popover on a click outside it / Esc
   useEffect(() => {
@@ -377,11 +384,24 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   const remaining = new Set(L.answered ? L.queue.slice(1) : L.queue).size;
   const navLabel = navCollapsed ? 'Hiện danh sách câu hỏi' : 'Ẩn danh sách câu hỏi';
   const splitClass = 'study-split' + (navCollapsed ? ' nav-collapsed' : '');
+  const navToggle = (
+    <button ref={navToggleRef} className={navCollapsed ? 'icon-btn' : 'icon-btn qnav-action'} type="button"
+      aria-label={navLabel} title={navLabel} aria-expanded={!navCollapsed} aria-controls={navId}
+      onClick={() => { focusNavToggle.current = true; setNavCollapsed((value) => !value); }}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+        strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16" />
+        <path d={navCollapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'} />
+      </svg>
+    </button>
+  );
 
   const nav = (
     <QuestionNav
       id={navId}
       hidden={navCollapsed}
+      topAction={!navCollapsed && navToggle}
       head={navHead}
       onJump={jump}
       items={L.order.map((key, i) => {
@@ -452,15 +472,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>
             <span className="reveal-text">Làm lại từ đầu</span>
           </button>
-          <button className="icon-btn" type="button" aria-label={navLabel} title={navLabel}
-            aria-expanded={!navCollapsed} aria-controls={navId} onClick={() => setNavCollapsed((value) => !value)}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M9 4v16" />
-              <path d={navCollapsed ? 'm13 9 3 3-3 3' : 'm16 9-3 3 3 3'} />
-            </svg>
-          </button>
+          {navCollapsed && navToggle}
           {askRestart && (
             <RestartDialog
               done={answeredCards?.length ?? Object.keys(L.answers || {}).length}

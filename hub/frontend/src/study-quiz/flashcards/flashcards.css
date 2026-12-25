@@ -469,6 +469,9 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 .study-split.nav-collapsed > .learn{max-width:none}
 .qnav{position:sticky;top:calc(var(--topbar-h) + var(--tabs-h) + 14px);max-height:calc(100vh - var(--topbar-h) - var(--tabs-h) - 28px);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
 .qnav[hidden]{display:none}
+.qnav-action{position:absolute;top:10px;right:10px}
+.qnav-action + .qnav-head > :is(.eyebrow,.qnav-set){margin-right:40px}
+.qnav-action + .qnav-toggle + .qnav-body .qnav-title{min-height:30px;padding-right:40px}
 .qnav-toggle{display:none}
 .qnav-body{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:0;overflow:auto}
 .qnav-title{margin:0;font-weight:600;font-size:14px}
@@ -493,6 +496,8 @@ kbd{font-size:11.5px;font-weight:600;border:1px solid var(--line-strong);border-
 @media (max-width:860px){
   .study-split{grid-template-columns:minmax(0,1fr);gap:12px}
   .qnav{position:static;max-height:none}
+  .qnav.has-action{position:relative}
+  .qnav-action + .qnav-toggle{min-height:54px;padding-right:54px}
   .qnav-toggle{display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;border:0;background:none;color:inherit;font:inherit;font-weight:600;font-size:14px;padding:12px 14px;cursor:pointer}
   .qnav:not(.open) .qnav-body{display:none}
   .qnav-body{padding-top:0;max-height:50vh}
