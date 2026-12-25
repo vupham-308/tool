@@ -308,14 +308,14 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
 
   // Right answer + auto-next on: go on by itself (a wrong answer always waits, so the correction can be read)
   useEffect(() => {
-    if (!active || !L?.answered || !L.lastOk || L.review || !autoNext) return undefined;
+    if (!active || askRestart || !L?.answered || !L.lastOk || L.review || !autoNext) return undefined;
     const t = setTimeout(advance, autoNext);
     return () => clearTimeout(t);
-  }, [active, L, autoNext]);
+  }, [active, askRestart, L, autoNext]);
 
   // Keys A–E or 1–9 pick an option, Enter checks / goes to the next question
   useEffect(() => {
-    if (!active || !L) return undefined;
+    if (!active || !L || askRestart) return undefined;
     const onKey = (e) => {
       if (editing || e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
       if (/^[1-9]$/.test(e.key)) choose(+e.key - 1);
@@ -361,6 +361,16 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
   if (!set.cards.length) return <EmptyState message="Bộ thẻ đang trống" onTab={onTab} />;
   if (!canStart) return <EmptyState message="Cần ít nhất 2 thẻ để làm trắc nghiệm" onTab={onTab} />;
   if (!L) return null;
+
+  const restart = () => {
+    if (Object.keys(L.answers || {}).length || (onReset && set.cards.some((c) => c.answered))) {
+      setShowSettings(false);
+      setAskRestart(true);
+    } else {
+      start();
+    }
+  };
+  const answeredCards = askRestart && onReset ? set.cards.filter((c) => c.answered) : null;
 
   const nav = (
     <QuestionNav
@@ -430,13 +440,15 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
           </span>
           {/* Nothing answered yet: restart right away; otherwise ask whether to keep this round in history */}
           <button className="icon-btn reveal-btn" type="button" aria-label="Làm lại từ đầu"
-            onClick={() => { if (Object.keys(L.answers || {}).length) setAskRestart(true); else start(); }}>
+            onClick={restart}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg>
             <span className="reveal-text">Làm lại từ đầu</span>
           </button>
           {askRestart && (
             <RestartDialog
-              done={Object.keys(L.answers || {}).length} wrong={wrongKeys(L).length} total={L.total} server={!!onReset}
+              done={answeredCards?.length ?? Object.keys(L.answers || {}).length}
+              wrong={answeredCards?.filter((c) => !c.known).length ?? wrongKeys(L).length}
+              total={onReset ? set.cards.length : L.total} server={!!onReset}
               onClose={() => setAskRestart(false)}
               onChoose={async (save) => {
                 try {
@@ -497,7 +509,7 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
                 Làm lại {wrong.length} câu sai
               </button>
             )}
-            <button className={'btn' + (wrong.length ? '' : ' primary')} type="button" onClick={() => start()}>Học lại</button>
+            <button className={'btn' + (wrong.length ? '' : ' primary')} type="button" onClick={restart}>Học lại</button>
             <button className="btn" type="button" onClick={() => onTab('test')}>Làm bài kiểm tra</button>
             {studyCards && missedKeys.length > 0 && (
               <button className="btn" type="button" disabled={subBusy}

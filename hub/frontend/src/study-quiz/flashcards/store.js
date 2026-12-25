@@ -141,6 +141,7 @@ class ServerStore {
     this.saveTimer = null;
     this.inFlight = false;
     this.pending = readPending();
+    this.resettingProgress = new Set();
     this.onToast = () => {};
     // Sets saved on this device (while signed out), offered for upload to the account
     this.localSets = loadLocalSets();
@@ -462,11 +463,19 @@ class ServerStore {
   }
 
   /** Send the pending progress. keepalive: when leaving the tab (the browser still sends while the page closes). */
-  async flush(keepalive = false) {
-    if (this.flushing && !keepalive) return;
-    const mine = this.pending.filter((e) => e.userId === this.userId);
-    if (!mine.length) return;
-    this.flushing = true;
+  flush(keepalive = false) {
+    if (this.flushing && !keepalive) return this.flushing;
+    const mine = this.pending.filter((e) => e.userId === this.userId && !this.resettingProgress.has(e.setId));
+    if (!mine.length) return this.flushing;
+    const sending = this.sendProgress(mine, keepalive);
+    const flush = Promise.all([this.flushing, sending]).finally(() => {
+      if (this.flushing === flush) this.flushing = null;
+    });
+    this.flushing = flush;
+    return flush;
+  }
+
+  async sendProgress(mine, keepalive) {
     this.fresh = false;
     let failed = false;
     const bySet = new Map();
@@ -483,7 +492,6 @@ class ServerStore {
         }
       }
     } finally {
-      this.flushing = false;
       // Wait longer after each failed send in a row, so being offline does not mean a request every 7 s
       this.failures = failed ? (this.failures || 0) + 1 : 0;
       this.retryAt = failed ? Date.now() + Math.min(60_000, FLUSH_EVERY * 2 ** (this.failures - 1)) : 0;
@@ -624,13 +632,26 @@ class ServerStore {
 
   /** Reset progress: the server saves the current round to history (save = false: it is just deleted) and starts a new one. */
   async resetProgress(set, save = true) {
-    await this.flush();
-    await this.apiFor(set).resetProgress(set.id, save);
-    this.pending = this.pending.filter((e) => !(e.userId === this.userId && e.setId === set.id));
-    writePending(this.pending);
-    set.cards.forEach((c) => { c.known = false; c.selected = null; c.answered = false; c.answeredAt = null; this.cardSnap.set(c, progKey(c)); });
-    try { localStorage.removeItem('study-quiz.learn:' + set.id); } catch { /* ignore */ }   // the quiz round kept in this browser
-    this.bump();
+    const belongsToSet = (e) => e.userId === this.userId && e.setId === set.id && !!e.sub === !!set.subset;
+    while (this.flushing) await this.flushing;
+    if (save && this.pending.some(belongsToSet)) {
+      await this.flush();
+      while (this.flushing) await this.flushing;
+      if (this.pending.some(belongsToSet)) {
+        throw new Error('Chưa đồng bộ được các câu đã trả lời. Vui lòng thử lưu lại.');
+      }
+    }
+    if (this.resettingProgress.has(set.id)) throw new Error('Tiến độ đang được đặt lại.');
+    this.resettingProgress.add(set.id);
+    try {
+      await this.apiFor(set).resetProgress(set.id, save);
+      this.removePending(this.pending.filter(belongsToSet));
+      set.cards.forEach((c) => { c.known = false; c.selected = null; c.answered = false; c.answeredAt = null; this.cardSnap.set(c, progKey(c)); });
+      try { localStorage.removeItem('study-quiz.learn:' + set.id); } catch { /* ignore */ }   // the quiz round kept in this browser
+      this.bump();
+    } finally {
+      this.resettingProgress.delete(set.id);
+    }
   }
 
   /** "Thay tiến độ hiện tại bằng lượt này": the server keeps the current round in history, then that round's answers become current. */
