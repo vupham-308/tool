@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { course, media, mediaJson } from './api.js';
 import { ListeningLesson, useUser } from './Choukai.jsx';
-import { choiceCount, choiceScore, filled, graded, isText } from './answers.js';
+import { choiceCount, choiceScore, filled, graded, isText, matchesReference } from './answers.js';
 import { Furi, kana, plain } from './furigana.jsx';
 import { History } from './exercise.jsx';
 import { canSpeak, ScriptText, speak, WordCard } from './words.jsx';
@@ -657,12 +657,18 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
       <ol className="hon-task-items" data-kana-answer-group>
         {unit.items.map((it, i) => {
           const fields = it.fields || unit.fields;
-          const parts = inlineParts(it.prompt, fields);
+          const prompt = it.promptDisplay?.replace(/\s/gu, '') === it.prompt?.replace(/\s/gu, '')
+            ? it.promptDisplay ?? it.prompt
+            : it.prompt;
+          const parts = inlineParts(prompt, fields);
           const retrying = retry?.item === i;
           const marks = state.checked && !retrying ? state.result?.[i] : null;
           const optionMarks = marks?.filter((m, f) => m && !isText(fields[f])) ?? [];
           const wrong = optionMarks.some((mark) => !mark.right);
           const referenceAnswers = marks?.filter((m, f) => m?.answer && (isText(fields[f]) || !m.right)) ?? [];
+          const textMarks = marks?.flatMap((m, f) => m?.answer && isText(fields[f]) ? [{ answer: m.answer, f }] : []) ?? [];
+          const referenceMatch = textMarks.length > 0 && !wrong && textMarks.every(({ answer, f }) =>
+            matchesReference(state.picks?.[i]?.[f], answer));
           const gradedFields = !unit.open && !it.example ? graded(it) : [];
           const canRetry = state.checked && gradedFields.some(Boolean);
           return (
@@ -695,9 +701,9 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                       )}
                     </div>
                   </div>
-                  {it.prompt && !parts && (
-                    <p lang="ja">
-                      <Furi text={it.prompt} ruby={ruby} />
+                  {prompt && !parts && (
+                    <p className="hon-question-prompt" lang="ja">
+                      <Furi text={prompt} ruby={ruby} />
                     </p>
                   )}
                   {it.promptVi && <p className="muted small" lang="vi">{it.promptVi}</p>}
@@ -733,6 +739,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                   )}
                   {referenceAnswers.length > 0 && (
                     <p className="hon-correction">
+                      {referenceMatch && <span className="hon-reference-match" role="img" aria-label="Khớp đáp án tham khảo">✓</span>}
                       {unit.referenceSample ? 'Đáp án mẫu' : 'Đáp án trong sách'}{' '}
                       <span lang="ja">
                         <Furi

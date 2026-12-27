@@ -451,6 +451,16 @@
   line-height: 2.2;
   white-space: pre-line;
 }
+.hon-task-items .hon-question-prompt,
+.hon-inline-sentence {
+  font-size: clamp(1.125rem, 1rem + .35vw, 1.375rem);
+  word-spacing: .24em;
+}
+.hon-task [data-kana-answer][lang='ja'],
+.hon-task .hon-answer-measure {
+  font-size: clamp(1.0625rem, 1rem + .25vw, 1.25rem);
+}
+.hon-task .hon-answer-measure { word-spacing: .24em; }
 .hon-fields {
   display: grid;
   gap: 12px;
@@ -486,6 +496,11 @@
 .hon-correction {
   color: var(--muted);
   font-size: 14px;
+}
+.hon-reference-match {
+  color: var(--ok);
+  font-weight: 700;
+  margin-inline-end: .5em;
 }
 .hon-task-actions {
   display: flex;
@@ -608,7 +623,6 @@
 }
 .hon-inline-sentence {
   font-family: var(--jp);
-  font-size: 17px;
   line-height: 2.8;
   overflow-wrap: anywhere;
 }
@@ -622,7 +636,7 @@
 }
 .hon-sentence-text {
   flex: none;
-  white-space: nowrap;
+  white-space: pre-wrap;
 }
 .hon-sentence-clause .hon-inline-answer {
   flex: 0 1 auto;

@@ -1,3 +1,5 @@
+import { toHiragana } from 'wanakana';
+
 // Grading rules for lesson.json items. On the built site the server grades (japanese/backend GradeService, same rules:
 // keep the two in step) because lesson.json on R2 has no answers; npm run dev grades here from the full local file.
 // An answer per field is:
@@ -13,6 +15,22 @@ export const isText = (field) => field.type === 'text';
 
 /** The answer as the book prints it. */
 export const shown = (answer) => (answer == null ? '—' : typeof answer === 'object' ? answer.show : answer);
+
+const comparisonText = (text) => toHiragana(text.normalize('NFKC'), { passRomaji: true })
+  .replace(/[,、\s]/gu, '').replace(/[。.!?]+$/u, '');
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Compare against a displayed reference without grading other phrasings. */
+export function matchesReference(value, reference) {
+  const typed = comparisonText(String(value ?? ''));
+  return !!typed && reference.split('／').some((variant) => {
+    const parts = comparisonText(variant).split(/(\{[^|{}]+\|[^{}]+\})/g);
+    const pattern = parts.map((part, i) => i % 2
+      ? `(?:${part.slice(1, -1).split('|').map(literal).join('|')})`
+      : literal(part)).join('');
+    return new RegExp(`^${pattern}$`, 'u').test(typed);
+  });
+}
 
 /** Same shape as the server's grade: { ok, all, items: [null (example) | [{ right, answer } | null per field]] }. */
 export function gradeLocal(sec, picks) {

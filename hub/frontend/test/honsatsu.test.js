@@ -11,7 +11,7 @@ import {
   stateOf,
   unitKey,
 } from '../src/japanese/honsatsu.js';
-import { answerPicks, choiceCount, choiceScore, completionOnly, gradeLocal } from '../src/japanese/answers.js';
+import { answerPicks, choiceCount, choiceScore, completionOnly, gradeLocal, matchesReference } from '../src/japanese/answers.js';
 
 test('installed lessons 26–33 retain their textbook structure, assets and gradable answer keys', {
   skip: !Array.from({ length: 8 }, (_, i) => 26 + i).every((n) =>
@@ -181,6 +181,15 @@ test('changing an answer invalidates a grade, removes legacy completion flags an
     all: null,
   });
   assert.equal(original.picks[0][0], 'old');
+});
+
+test('reference ticks accept kana, mixed kanji and kana, spaces, and listed variants', () => {
+  assert.equal(matchesReference('いけ', '{行け|いけ}。'), true);
+  assert.equal(matchesReference('駅で　まって。', '{駅|えき}で{待っ|まっ}て。'), true);
+  assert.equal(matchesReference('ろんどん', 'ロンドン／ローマ'), true);
+  assert.equal(matchesReference('いかない', '{行け|いけ}。'), false);
+  assert.equal(matchesReference(' ', '{行け|いけ}。'), false);
+  assert.equal(matchesReference('ab', 'a+b'), false);
 });
 
 test('typed answers reveal the book answers and only choices count toward the score', () => {

@@ -60,6 +60,61 @@ def mark_lesson_words(lesson):
         section['passageWords'] = line.get('w', [])
 
 
+def spaced_prompt(prompt, tagger):
+    """Add soft phrase breaks without altering the original prompt or splitting ruby markup."""
+    boundaries = {}
+    plain = []
+    pos = 0
+    for chunk in re.split(r'(\{[^|{}]+\|[^{}]+\})', prompt):
+        ruby = ck.FURI.fullmatch(chunk)
+        if ruby:
+            plain.append(ruby[1])
+            pos += len(ruby[1])
+            boundaries[pos] = boundaries.get(pos - len(ruby[1]), 0) + len(chunk)
+        else:
+            start = boundaries.get(pos, 0)
+            plain.append(chunk)
+            for offset in range(1, len(chunk) + 1):
+                boundaries[pos + offset] = start + offset
+            pos += len(chunk)
+    text = ''.join(plain)
+    ends = []
+    cursor = 0
+    for word in tagger(text):
+        start = text.index(word.surface, cursor)
+        cursor = start + len(word.surface)
+        ends.append((word, start, cursor))
+    breaks = []
+    for (word, _, end), (following, start, _) in zip(ends, ends[1:]):
+        if end != start or end not in boundaries:
+            continue
+        if following.feature.pos1 in {'助詞', '助動詞', '接尾辞', '補助記号'} and following.surface not in '「『（':
+            continue
+        particle = word.feature.pos1 == '助詞' and (
+            word.feature.pos2 in {'格助詞', '係助詞', '接続助詞', '副助詞'} or word.surface in {'は', 'も', 'の'})
+        if particle or word.surface in '。、・→⇒／？！':
+            breaks.append(boundaries[end])
+    for index in reversed(breaks):
+        prompt = prompt[:index] + ' ' + prompt[index:]
+    return prompt
+
+
+def space_task_prompts(lesson):
+    from fugashi import Tagger
+    tagger = Tagger()
+    changed = False
+    for section in lesson['sections']:
+        for item in section['items']:
+            prompt = item.get('prompt')
+            if not prompt:
+                continue
+            spaced = spaced_prompt(prompt, tagger)
+            if spaced != item.get('promptDisplay', prompt):
+                item['promptDisplay'] = spaced
+                changed = True
+    return changed
+
+
 def workbook_layout(lesson):
     path = HERE / 'workbook.json'
     layouts = json.loads(path.read_text('utf-8')) if path.exists() else {}
@@ -205,7 +260,7 @@ def main():
     except ValueError as error:
         p.error(str(error))
     steps = args.steps.split(',')
-    if set(steps) - {'audio', 'images', 'align', 'words', 'validate', 'db', 'upload'}:
+    if set(steps) - {'audio', 'images', 'align', 'words', 'spacing', 'validate', 'db', 'upload'}:
         p.error('unknown step')
     if {'audio', 'images'} & set(steps) and not args.book:
         p.error('audio/images require --book')
@@ -229,6 +284,8 @@ def main():
     lesson = json.loads(path.read_text('utf-8'))
     changed = inline_widths(lesson)
     changed = workbook_layout(lesson) or changed
+    if 'spacing' in steps:
+        changed = space_task_prompts(lesson) or changed
     if changed:
         path.write_text(json.dumps(lesson, ensure_ascii=False, indent=2) + '\n', 'utf-8')
     validate(lesson, out)
