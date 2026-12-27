@@ -12,7 +12,7 @@
 // Changes are sent ~2 s after the last one and when leaving the tab. On sign-in the account's progress is merged in:
 // for each exercise the newer side (at) wins.
 import { authFetch, readAuth } from '../shared/auth.js';
-import { answerPicks, completionOnly, gradeLocal } from './answers.js';
+import { answerPicks, completionOnly, gradeLocal, progressPicks, savedProgress } from './answers.js';
 
 const DEV = import.meta.env.DEV;
 
@@ -93,10 +93,12 @@ function makeCourse(COURSE) {
   const loadLesson = (lesson) => read(KEY(lesson), {});
 
   /** Saves one exercise here and queues it for the account. */
-  function saveSection(lesson, section, state, { at = Date.now(), quiet = false } = {}) {
+  function saveSection(lesson, section, state, { at, quiet = false } = {}) {
     if (completionOnly(state.picks)) return;
+    const saved = loadLesson(lesson);
+    at ??= Math.max(Date.now(), (saved[section]?.at ?? 0) + 1);
     state = { ...state, picks: answerPicks(state.picks) };
-    write(KEY(lesson), { ...loadLesson(lesson), [section]: { ...state, at } });
+    write(KEY(lesson), { ...saved, [section]: { ...state, at } });
     enqueue(`${lesson}-${section}`);
     if (!quiet) emit();
   }
@@ -114,7 +116,7 @@ function makeCourse(COURSE) {
   }
 
   const body = (st) => JSON.stringify({
-    picks: answerPicks(st.picks),
+    picks: progressPicks(st.picks, st.completed),
     // a check saved before scores were kept: sent as not checked (the next check stores the score)
     checked: !!st.checked && st.ok != null,
     ok: st.ok ?? null,
@@ -145,6 +147,10 @@ function makeCourse(COURSE) {
           return;   // offline: try again later
         }
         if (resp && (resp.status === 401 || resp.status >= 500)) return;
+        if (st && loadLesson(lesson)[section]?.at !== st.at) {
+          schedule();
+          continue;
+        }
         write(QUEUE, read(QUEUE, []).filter((k) => k !== key));
       }
     })();
@@ -191,7 +197,7 @@ function makeCourse(COURSE) {
       const mine = get(r.lesson)[r.section];
       seen.add(`${r.lesson}-${r.section}`);
       if (!mine || (mine.at || 0) < r.at) {
-        lessons[r.lesson][r.section] = { picks: r.picks || {}, checked: r.checked, ok: r.ok, all: r.all, at: r.at };
+        lessons[r.lesson][r.section] = { ...savedProgress(r.picks), checked: r.checked, ok: r.ok, all: r.all, at: r.at };
       } else if (mine.at > r.at) {
         enqueue(`${r.lesson}-${r.section}`);
       }

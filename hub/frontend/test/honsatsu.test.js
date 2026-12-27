@@ -11,7 +11,7 @@ import {
   stateOf,
   unitKey,
 } from '../src/japanese/honsatsu.js';
-import { answerPicks, choiceCount, choiceScore, completionOnly, gradeLocal, matchesReference } from '../src/japanese/answers.js';
+import { answerPicks, choiceCount, choiceScore, completionOnly, gradeLocal, matchesReference, progressPicks, reopenAnswers, savedProgress } from '../src/japanese/answers.js';
 
 test('installed lessons 26–33 retain their textbook structure, assets and gradable answer keys', {
   skip: !Array.from({ length: 8 }, (_, i) => 26 + i).every((n) =>
@@ -190,6 +190,22 @@ test('reference ticks accept kana, mixed kanji and kana, spaces, and listed vari
   assert.equal(matchesReference('いかない', '{行け|いけ}。'), false);
   assert.equal(matchesReference(' ', '{行け|いけ}。'), false);
   assert.equal(matchesReference('ab', 'a+b'), false);
+});
+
+test('manual completion syncs with the answers but stays outside the answer fields', () => {
+  const picks = { 0: { 0: 'はい。' } };
+  assert.deepEqual(savedProgress(progressPicks(picks, true)), { picks, completed: true });
+  assert.deepEqual(savedProgress(progressPicks(picks, false)), { picks, completed: false });
+  assert.deepEqual(answerPicks(progressPicks({}, true)), {});
+  assert.equal(completionOnly(progressPicks({}, true)), false);
+  assert.equal(savedProgress({ _done: { 0: true } }).completed, false);
+});
+
+test('reopening an exercise preserves typed and selected answers and clears feedback', () => {
+  const picks = { 0: { 0: 'わすれろ', 1: 'わすれるな' }, 1: { 0: '○' } };
+  const checked = { picks, checked: true, ok: 1, all: 1, result: [[{ right: null }]] };
+  assert.deepEqual(reopenAnswers(checked), { picks, checked: false, ok: null, all: null });
+  assert.equal(checked.checked, true);
 });
 
 test('typed answers reveal the book answers and only choices count toward the score', () => {

@@ -75,7 +75,7 @@ Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34.
 - Ô trả lời tiếng Nhật dùng `KanaAnswer` để hiện hiragana và gạch chân cụm đang gõ. Chữ `n` ở cuối hiện tạm thành `ん` và vẫn có thể ghép nguyên âm tiếp theo. Khi có gợi ý, phím → chọn katakana, phím ← quay lại hiragana. Tab và Enter chốt lựa chọn, Space chốt và thêm một khoảng cách. Khi bộ gõ hệ điều hành đang ghép romaji, ô hiển thị hiragana dự kiến và ghi giá trị chuyển đổi khi bộ gõ chốt.
 - Khi bật chế độ gõ hiragana, dấu chấm và dấu phẩy dạng Latin được đổi sang `。` và `、`.
 - Gõ `-` sau kana để nhập dấu kéo dài âm `ー` trong cùng cụm. Ví dụ `mi-thingu` rồi → xác nhận `ミーティング`. Dấu trừ giữa các số giữ nguyên.
-- Kiểm tra ô tự gõ để hiện đáp án trong sách, chỉ tính điểm cho các ô chọn. Sau khi kiểm tra, người dùng có thể làm lại một câu. Giữ nguyên các câu khác và chỉ lưu câu làm lại khi kiểm tra lại thành công.
+- Kiểm tra ô tự gõ để hiện đáp án trong sách, chỉ tính điểm cho các ô chọn. Làm lại một câu hoặc cả bài mở lại các ô với đáp án đã nhập hoặc đã chọn. Khi làm lại một câu, giữ nguyên các câu khác và chỉ lưu câu đang sửa khi kiểm tra lại thành công.
 - Tick xanh chỉ báo ô tự gõ khớp đáp án tham khảo sau khi chuẩn hóa kana, furigana, khoảng trắng và dấu cuối câu. Các cách viết khác vẫn hiện đáp án để tự đối chiếu.
 - Chạy `prepare.py 26-50 --steps spacing,validate` để sinh `promptDisplay` với khoảng cách theo cụm. Đây là cách trình bày, giữ `prompt` gốc để dùng khi xuất bài làm và giữ nguyên các chỉ số ô trả lời.
 - Đọc hiểu có `passageWords` và nghĩa từ đầy đủ; ghép furigana cho từ ghép thực sự, không ghép nhầm các từ liền nhau như 毎日＋運動, 今＋友達, 最近＋体. Kiểm tra cách đọc 非常袋 là ひじょうぶくろ.
@@ -108,13 +108,14 @@ Phân bố khóa bài 34: mondai 1/2; models 3; dialogue 4; 11–14 dành riêng
 8. Chỉ dùng audio sách khi có file thật. Nút đọc cho C dùng `speechSynthesis` phải ghi **Đọc bằng giọng máy**. Không tạo thời điểm giả hoặc nói TTS là audio sách.
 9. Tab Ẩn giấu tất cả `.jt`, cả dòng không có người nói. Vai được chọn vẫn bị ẩn trong chế độ Chữ/Furigana; giữ hàng và nền đánh dấu để theo dõi audio.
 
-## Chỉ lưu bài làm, không tracking hoàn thành
+## Lưu bài làm và đánh dấu bài nghe mở
 
-Theo yêu cầu người dùng: **không có thanh tiến độ 0/19, checkmark hoàn thành, nút Đánh dấu đã học hoặc Tôi đã nghe/luyện và đối chiếu**. Xem mẫu câu, nghe audio, chọn vai và đọc câu mẫu không tạo bản ghi hoàn thành.
+Chỉ bài nghe câu hỏi mở có nút **Đánh dấu là đã hoàn thành**. Người học có thể bỏ dấu hoặc tiếp tục chỉnh câu trả lời. Xem mẫu câu, nghe audio và chọn vai không tự đánh dấu hoàn thành.
 
 Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ lưu khi người học nhập/chọn đáp án, localStorage trước rồi đồng bộ tài khoản. Giữ các khóa item/section hiện có và chấm bài theo đáp án như cũ.
 
 - Không tạo `picks._done`. `answerPicks` bỏ metadata này khi lưu/gửi; bản ghi legacy chỉ có `_done` được bỏ qua khi flush, không gửi record rỗng lên server.
+- Trạng thái đánh dấu thủ công dùng `completed` trong giao diện và được đồng bộ dưới khóa `_completed` trong dữ liệu tiến độ. Khóa này được tách khỏi các ô trả lời khi đọc, chấm hoặc xuất bài. Mondai đọc cùng trạng thái ở cả tab Giáo trình và Nghe giáo trình.
 - Xóa nội dung một ô đã nhập vẫn phải đồng bộ, để đáp án cũ không tự xuất hiện lại. Không nhầm thao tác xóa đáp án với việc chưa từng làm bài.
 - Không tự xóa dữ liệu tài khoản đã tồn tại. Chỉ bỏ hiển thị tracking và ngừng ghi các marker mới.
 - `checked/ok/all/result` phục vụ chấm bài có đáp án, không dùng để suy ra phần trăm hoàn thành.

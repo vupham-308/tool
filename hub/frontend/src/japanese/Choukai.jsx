@@ -149,7 +149,7 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
   };
   // Checked on another device (the account keeps answers and score, not the marks): ask for the marks again
   useEffect(() => {
-    if (!state.checked || state.result) return;
+    if (sec.open || !state.checked || state.result) return;
     let live = true;
     grade(lesson.id, sec, state.picks, false).then((r) => {
       if (!live) return;
@@ -171,9 +171,10 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
           const st = saved[s.no];
           const sc = choiceScore(s, st);
           return (
-            <button key={s.no} type="button" role="tab" className="tab" aria-selected={s.no === sec.no} onClick={() => onSection(s.no)}>
+            <button key={s.no} type="button" role="tab" className="tab" aria-selected={s.no === sec.no}
+              data-completed={s.open && st?.completed ? '' : undefined} onClick={() => onSection(s.no)}>
               <b>Bài {s.no} <span className="cd">{s.cd}</span></b>
-              <small>{sc ? `Đúng ${sc.ok}/${sc.all}` : st?.checked ? 'Đã kiểm tra' : 'Chưa làm'}</small>
+              <small>{s.open && st?.completed ? 'Đã hoàn thành' : sc ? `Đúng ${sc.ok}/${sc.all}` : st?.checked ? 'Đã kiểm tra' : 'Chưa làm'}</small>
             </button>
           );
         })}
@@ -183,7 +184,8 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
         <Exercise sec={sec} showQuestion={showQuestion} where={`${lesson.title} · bài ${sec.no} (${source})`}
           image={sec.image && lesson.files[sec.image]} state={state} setState={update} onCheck={check}
           grading={grading} gradeError={gradeError} playPart={playPart}
-          history={signedIn && <History load={loadAttempts} lessonId={lesson.id} no={sec.no} version={historyVersion}
+          onToggleComplete={sec.open ? () => update((st) => ({ ...st, completed: !st.completed })) : undefined}
+          history={!sec.open && signedIn && <History load={loadAttempts} lessonId={lesson.id} no={sec.no} version={historyVersion}
             choiceTotal={choiceCount(sec)} />} />
         <section className="panel listen" aria-label="Nghe và script">
           {sec.noAudio && <p className="muted">Bộ file nghe đang có thiếu track {sec.cd}, bài này chỉ xem được script.</p>}
@@ -204,7 +206,7 @@ function withFixes(script, fix) {
 }
 
 /** Nghe hiểu: the đề (question, picture, legends, vocabulary) in one panel, the items in another. */
-function Exercise({ sec, showQuestion = true, where, image, state, setState, onCheck, grading, gradeError, playPart, history }) {
+function Exercise({ sec, showQuestion = true, where, image, state, setState, onCheck, grading, gradeError, playPart, history, onToggleComplete }) {
   const [adding, setAdding] = useState(null);   // flashcards about to be saved (the "Thêm vào flashcard" dialog)
   // The same button again closes the popup
   const open = (e, cards) => { const el = e.currentTarget; setAdding((a) => (a?.el === el ? null : { el, cards })); };
@@ -261,7 +263,7 @@ function Exercise({ sec, showQuestion = true, where, image, state, setState, onC
 
     <section className="panel answers ex" aria-label="Ví dụ và câu hỏi">
       <Answers sec={sec} state={state} setState={setState} onCheck={onCheck} grading={grading} gradeError={gradeError}
-        playPart={playPart} history={history} />
+        playPart={playPart} history={history} onToggleComplete={onToggleComplete} />
     </section>
     </>
   );

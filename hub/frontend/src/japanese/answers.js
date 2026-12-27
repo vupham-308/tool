@@ -8,7 +8,17 @@ import { toHiragana } from 'wanakana';
 //   text fields: the book's answer (a string or an object with `show`) for comparison only
 
 /** Completion markers from the retired lesson tracker are not learner answers. */
-export const answerPicks = (picks) => Object.fromEntries(Object.entries(picks || {}).filter(([k]) => k !== '_done'));
+export const answerPicks = (picks) => Object.fromEntries(Object.entries(picks || {})
+  .filter(([k]) => k !== '_done' && k !== '_completed'));
+export const progressPicks = (picks, completed) =>
+  completed ? { ...answerPicks(picks), _completed: true } : answerPicks(picks);
+export const savedProgress = (picks) => ({ picks: answerPicks(picks), completed: picks?._completed === true });
+
+/** Reopen the fields with the learner's existing answers and discard the previous feedback. */
+export function reopenAnswers(state) {
+  const { result, ...saved } = state;
+  return { ...saved, picks: answerPicks(state.picks), checked: false, ok: null, all: null };
+}
 export const completionOnly = (picks) => !!picks && '_done' in picks && Object.keys(answerPicks(picks)).length === 0;
 
 export const isText = (field) => field.type === 'text';

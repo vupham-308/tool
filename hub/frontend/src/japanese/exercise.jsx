@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Furi } from './furigana.jsx';
 import { ScriptText } from './words.jsx';
 import KanaAnswer from './KanaAnswer.jsx';
-import { choiceScore, filled as isFilled, graded, isText, shown } from './answers.js';
+import { choiceScore, filled as isFilled, graded, isText, reopenAnswers, shown } from './answers.js';
 
 export const EMPTY = { picks: {}, checked: false };
 
@@ -42,11 +42,10 @@ export function History({ load, lessonId, no, version, choiceTotal }) {
  * playPart(part): Nghe hiểu's "Nghe đoạn này" (none in Đọc hiểu). onWord(mark, el, text): a word underlined in a
  * question was clicked (items with "w"). sec.open: questions to answer freely, nothing graded (no "Kiểm tra").
  */
-export function Answers({ sec, state, setState, onCheck, grading, gradeError, playPart, onWord, history }) {
+export function Answers({ sec, state, setState, onCheck, grading, gradeError, playPart, onWord, history, onToggleComplete }) {
   const { picks, checked, result } = state;
   const score = choiceScore(sec, state);
-  const started = checked || Object.values(picks).some((p) => Object.values(p || {}).some((x) => x != null && x !== ''));
-  const redo = () => setState(() => ({ picks: {}, checked: false }));
+  const redo = () => setState(reopenAnswers);
   const choose = (i, f, v) => setState((st) => (st.checked ? st : { ...st, picks: { ...st.picks, [i]: { ...st.picks[i], [f]: v } } }));
   const filled = isFilled(sec, picks);
 
@@ -63,11 +62,18 @@ export function Answers({ sec, state, setState, onCheck, grading, gradeError, pl
 
       <div className="actions">
         {sec.open ? (
-          <span className="muted small">Câu hỏi mở: tự viết câu trả lời (được lưu lại), không chấm điểm.</span>
+          <>
+            {onToggleComplete && (
+              <button type="button" className={state.completed ? 'btn ghost' : 'btn'} aria-pressed={!!state.completed}
+                onClick={onToggleComplete}>
+                {state.completed ? '✓ Đã hoàn thành · Bỏ đánh dấu' : 'Đánh dấu là đã hoàn thành'}
+              </button>
+            )}
+            <span className="muted small">Câu hỏi mở: tự viết câu trả lời (được lưu lại), không chấm điểm.</span>
+          </>
         ) : !checked ? (
           <>
             <button type="button" className="btn" disabled={!filled || grading} onClick={onCheck}>{grading ? 'Đang chấm…' : 'Kiểm tra'}</button>
-            {started && <button type="button" className="btn ghost" disabled={grading} onClick={redo}>Làm lại bài</button>}
             {!filled && <span className="muted small">Trả lời đủ các câu để kiểm tra.</span>}
             {gradeError && <span className="small bad-text" role="alert">{gradeError}</span>}
           </>

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { course, media, mediaJson } from './api.js';
 import { ListeningLesson, useUser } from './Choukai.jsx';
-import { choiceCount, choiceScore, filled, graded, isText, matchesReference } from './answers.js';
+import { choiceCount, choiceScore, filled, graded, isText, matchesReference, reopenAnswers } from './answers.js';
 import { Furi, kana, plain } from './furigana.jsx';
 import { History } from './exercise.jsx';
 import { canSpeak, ScriptText, speak, WordCard } from './words.jsx';
@@ -210,17 +210,19 @@ export default function Honsatsu() {
           {units.length > 1 && (
             <nav className="hon-unit-nav" aria-label="Chọn mục">
               {units.map((s) => {
-                const checked = stateOf(s, saved).checked;
+                const status = stateOf(s, saved);
+                const completed = s.course === 'mondai' && status.completed;
+                const label = completed ? 'Đã hoàn thành' : status.checked ? 'Đã kiểm tra' : '';
                 return (
                   <button
                     type="button"
                     key={s.slug}
                     aria-current={s.slug === active.slug ? 'step' : undefined}
-                    data-checked={checked ? '' : undefined}
+                    data-checked={label ? '' : undefined}
                     onClick={() => go(s.slug)}
                   >
                     <span>{s.label}</span>
-                    <small>{s.short}{checked && <span className="hon-unit-checked"> · Đã kiểm tra</span>}</small>
+                    <small>{s.short}{label && <span className="hon-unit-checked"> · {label}</span>}</small>
                   </button>
                 );
               })}
@@ -694,7 +696,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                         <button type="button" className="btn small ghost" aria-label={`Làm lại câu ${i + 1}`}
                           disabled={grading} onClick={() => {
                             setError('');
-                            setRetryDraft({ item: i, at: state.at, picks: {} });
+                            setRetryDraft({ item: i, at: state.at, picks: { ...state.picks?.[i] } });
                           }}>
                           Làm lại câu này
                         </button>
@@ -800,7 +802,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                 disabled={!!retry || grading}
                 onClick={() => {
                   setRetryDraft(null);
-                  update(() => ({ picks: {}, checked: false }));
+                  update(reopenAnswers);
                   setError('');
                 }}
               >
