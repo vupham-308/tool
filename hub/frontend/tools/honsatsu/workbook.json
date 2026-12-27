@@ -5121,5 +5121,6674 @@
         ]
       }
     ]
+  },
+  "37": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-99.jpg",
+        "page": 99,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.3056,
+            "width": 0.75,
+            "section": 21,
+            "item": 0,
+            "prefix": "練習B 1 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3056,
+            "width": 0.75,
+            "section": 21,
+            "item": 1,
+            "prefix": "練習B 1 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3056,
+            "width": 0.75,
+            "section": 21,
+            "item": 2,
+            "prefix": "練習B 1 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3056,
+            "width": 0.75,
+            "section": 21,
+            "item": 3,
+            "prefix": "練習B 1 · 4)  "
+          },
+          {
+            "x": 0.158,
+            "y": 0.4,
+            "width": 0.54,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.155,
+            "y": 0.4222,
+            "width": 0.54,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.155,
+            "y": 0.4463,
+            "width": 0.54,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.155,
+            "y": 0.4704,
+            "width": 0.54,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.158,
+            "y": 0.5648,
+            "width": 0.54,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.156,
+            "y": 0.587,
+            "width": 0.54,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.156,
+            "y": 0.6111,
+            "width": 0.54,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.156,
+            "y": 0.6352,
+            "width": 0.54,
+            "section": 23,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.8611,
+            "width": 0.75,
+            "section": 24,
+            "item": 0,
+            "prefix": "練習B 4 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8611,
+            "width": 0.75,
+            "section": 24,
+            "item": 1,
+            "prefix": "練習B 4 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8611,
+            "width": 0.75,
+            "section": 24,
+            "item": 2,
+            "prefix": "練習B 4 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8611,
+            "width": 0.75,
+            "section": 24,
+            "item": 3,
+            "prefix": "練習B 4 · 4)  "
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-100.jpg",
+        "page": 100,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.3704,
+            "width": 0.75,
+            "section": 25,
+            "item": 0,
+            "prefix": "練習B 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3704,
+            "width": 0.75,
+            "section": 25,
+            "item": 1,
+            "prefix": "練習B 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3704,
+            "width": 0.75,
+            "section": 25,
+            "item": 2,
+            "prefix": "練習B 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3704,
+            "width": 0.75,
+            "section": 25,
+            "item": 3,
+            "prefix": "練習B 5 · 4)  "
+          },
+          {
+            "x": 0.215,
+            "y": 0.4852,
+            "width": 0.54,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.213,
+            "y": 0.5093,
+            "width": 0.54,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.213,
+            "y": 0.5333,
+            "width": 0.54,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.213,
+            "y": 0.5574,
+            "width": 0.54,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.216,
+            "y": 0.65,
+            "width": 0.54,
+            "section": 27,
+            "item": 0
+          },
+          {
+            "x": 0.213,
+            "y": 0.6722,
+            "width": 0.54,
+            "section": 27,
+            "item": 1
+          },
+          {
+            "x": 0.213,
+            "y": 0.6981,
+            "width": 0.54,
+            "section": 27,
+            "item": 2
+          },
+          {
+            "x": 0.213,
+            "y": 0.7444,
+            "width": 0.54,
+            "section": 27,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-102.jpg",
+        "page": 102,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 0,
+            "prefix": "問題 3 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 1,
+            "prefix": "問題 3 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 2,
+            "prefix": "問題 3 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 3,
+            "prefix": "問題 3 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 4,
+            "prefix": "問題 3 · 5)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 5,
+            "prefix": "問題 3 · 6)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 6,
+            "prefix": "問題 3 · 7)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 7,
+            "prefix": "問題 3 · 8)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 8,
+            "prefix": "問題 3 · 9)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 9,
+            "prefix": "問題 3 · 10)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4481,
+            "width": 0.75,
+            "section": 43,
+            "item": 10,
+            "prefix": "問題 3 · 11)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5981,
+            "width": 0.75,
+            "section": 44,
+            "item": 0,
+            "prefix": "問題 4 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5981,
+            "width": 0.75,
+            "section": 44,
+            "item": 1,
+            "prefix": "問題 4 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5981,
+            "width": 0.75,
+            "section": 44,
+            "item": 2,
+            "prefix": "問題 4 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5981,
+            "width": 0.75,
+            "section": 44,
+            "item": 3,
+            "prefix": "問題 4 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.1815,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.1815,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.1815,
+            "width": 0.75,
+            "prefix": "問題 1 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.1815,
+            "width": 0.75,
+            "prefix": "問題 1 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2593,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2593,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2593,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2593,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-103.jpg",
+        "page": 103,
+        "slots": [
+          {
+            "x": 0.163,
+            "y": 0.0981,
+            "width": 0.72,
+            "section": 45,
+            "item": 0
+          },
+          {
+            "x": 0.163,
+            "y": 0.1167,
+            "width": 0.72,
+            "section": 45,
+            "item": 1
+          },
+          {
+            "x": 0.163,
+            "y": 0.1444,
+            "width": 0.72,
+            "section": 45,
+            "item": 2
+          },
+          {
+            "x": 0.163,
+            "y": 0.1685,
+            "width": 0.72,
+            "section": 45,
+            "item": 3
+          },
+          {
+            "x": 0.157,
+            "y": 0.3019,
+            "width": 0.54,
+            "section": 46,
+            "item": 0
+          },
+          {
+            "x": 0.155,
+            "y": 0.3259,
+            "width": 0.54,
+            "section": 46,
+            "item": 1
+          },
+          {
+            "x": 0.155,
+            "y": 0.35,
+            "width": 0.54,
+            "section": 46,
+            "item": 2
+          },
+          {
+            "x": 0.156,
+            "y": 0.3741,
+            "width": 0.54,
+            "section": 46,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.8148,
+            "width": 0.75,
+            "section": 47,
+            "item": 0,
+            "prefix": "問題 7 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8148,
+            "width": 0.75,
+            "section": 47,
+            "item": 1,
+            "prefix": "問題 7 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8148,
+            "width": 0.75,
+            "section": 47,
+            "item": 2,
+            "prefix": "問題 7 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8148,
+            "width": 0.75,
+            "section": 47,
+            "item": 3,
+            "prefix": "問題 7 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9315,
+            "width": 0.74,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "38": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-107.jpg",
+        "page": 107,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.1852,
+            "width": 0.75,
+            "section": 21,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "section": 21,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.2315,
+            "width": 0.75,
+            "section": 21,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.2611,
+            "width": 0.75,
+            "section": 21,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.3722,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.4185,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.4426,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.4722,
+            "width": 0.75,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.5611,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.5833,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.6074,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.6315,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.6556,
+            "width": 0.75,
+            "section": 23,
+            "item": 4
+          },
+          {
+            "x": 0.16,
+            "y": 0.6852,
+            "width": 0.75,
+            "section": 23,
+            "item": 5
+          },
+          {
+            "x": 0.162,
+            "y": 0.7963,
+            "width": 0.75,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.8444,
+            "width": 0.75,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.8907,
+            "width": 0.75,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.937,
+            "width": 0.75,
+            "section": 24,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-108.jpg",
+        "page": 108,
+        "slots": [
+          {
+            "x": 0.217,
+            "y": 0.1296,
+            "width": 0.726,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.1519,
+            "width": 0.728,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.1759,
+            "width": 0.728,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.2056,
+            "width": 0.728,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.217,
+            "y": 0.2926,
+            "width": 0.726,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.3167,
+            "width": 0.728,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.3389,
+            "width": 0.728,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.3685,
+            "width": 0.728,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.164,
+            "y": 0.4926,
+            "width": 0.74,
+            "section": 27,
+            "item": 0
+          },
+          {
+            "x": 0.164,
+            "y": 0.5389,
+            "width": 0.74,
+            "section": 27,
+            "item": 1
+          },
+          {
+            "x": 0.164,
+            "y": 0.5852,
+            "width": 0.74,
+            "section": 27,
+            "item": 2
+          },
+          {
+            "x": 0.164,
+            "y": 0.6222,
+            "width": 0.74,
+            "section": 27,
+            "item": 3
+          },
+          {
+            "x": 0.215,
+            "y": 0.7389,
+            "width": 0.728,
+            "section": 28,
+            "item": 0
+          },
+          {
+            "x": 0.214,
+            "y": 0.763,
+            "width": 0.729,
+            "section": 28,
+            "item": 1
+          },
+          {
+            "x": 0.214,
+            "y": 0.787,
+            "width": 0.729,
+            "section": 28,
+            "item": 2
+          },
+          {
+            "x": 0.214,
+            "y": 0.8167,
+            "width": 0.729,
+            "section": 28,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-110.jpg",
+        "page": 110,
+        "slots": [
+          {
+            "x": 0.216,
+            "y": 0.3889,
+            "width": 0.727,
+            "section": 43,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.4426,
+            "width": 0.728,
+            "section": 43,
+            "item": 1
+          },
+          {
+            "x": 0.214,
+            "y": 0.5296,
+            "width": 0.729,
+            "section": 43,
+            "item": 2
+          },
+          {
+            "x": 0.214,
+            "y": 0.587,
+            "width": 0.729,
+            "section": 43,
+            "item": 3
+          },
+          {
+            "x": 0.215,
+            "y": 0.6796,
+            "width": 0.728,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.214,
+            "y": 0.7259,
+            "width": 0.729,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.213,
+            "y": 0.7722,
+            "width": 0.73,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.213,
+            "y": 0.837,
+            "width": 0.73,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2019,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2019,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2019,
+            "width": 0.75,
+            "prefix": "問題 1 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2019,
+            "width": 0.75,
+            "prefix": "問題 1 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2019,
+            "width": 0.75,
+            "prefix": "問題 1 · 5)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-111.jpg",
+        "page": 111,
+        "slots": [
+          {
+            "x": 0.162,
+            "y": 0.1148,
+            "width": 0.75,
+            "section": 45,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.1389,
+            "width": 0.75,
+            "section": 45,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.163,
+            "width": 0.75,
+            "section": 45,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.1926,
+            "width": 0.75,
+            "section": 45,
+            "item": 3
+          },
+          {
+            "x": 0.162,
+            "y": 0.2556,
+            "width": 0.75,
+            "section": 46,
+            "item": 0
+          },
+          {
+            "x": 0.161,
+            "y": 0.2796,
+            "width": 0.75,
+            "section": 46,
+            "item": 1
+          },
+          {
+            "x": 0.161,
+            "y": 0.3037,
+            "width": 0.75,
+            "section": 46,
+            "item": 2
+          },
+          {
+            "x": 0.161,
+            "y": 0.3333,
+            "width": 0.75,
+            "section": 46,
+            "item": 3
+          },
+          {
+            "x": 0.164,
+            "y": 0.7481,
+            "width": 0.74,
+            "section": 47,
+            "item": 0
+          },
+          {
+            "x": 0.164,
+            "y": 0.7778,
+            "width": 0.74,
+            "section": 47,
+            "item": 1
+          },
+          {
+            "x": 0.164,
+            "y": 0.8037,
+            "width": 0.74,
+            "section": 47,
+            "item": 2
+          },
+          {
+            "x": 0.164,
+            "y": 0.8241,
+            "width": 0.74,
+            "section": 47,
+            "item": 3
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "39": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-115.jpg",
+        "page": 115,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.1852,
+            "width": 0.75,
+            "section": 21,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.2093,
+            "width": 0.75,
+            "section": 21,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.2333,
+            "width": 0.75,
+            "section": 21,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.263,
+            "width": 0.75,
+            "section": 21,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.35,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.3722,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.3963,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.5148,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.5389,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.5611,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.5926,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          },
+          {
+            "x": 0.162,
+            "y": 0.6556,
+            "width": 0.75,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.6796,
+            "width": 0.75,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.7037,
+            "width": 0.75,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.7296,
+            "width": 0.75,
+            "section": 24,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.4222,
+            "width": 0.74,
+            "section": 22,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-116.jpg",
+        "page": 116,
+        "slots": [
+          {
+            "x": 0.215,
+            "y": 0.1296,
+            "width": 0.728,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.213,
+            "y": 0.1537,
+            "width": 0.73,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.213,
+            "y": 0.1759,
+            "width": 0.73,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.213,
+            "y": 0.2056,
+            "width": 0.73,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.215,
+            "y": 0.2944,
+            "width": 0.728,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.213,
+            "y": 0.3167,
+            "width": 0.73,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.213,
+            "y": 0.3407,
+            "width": 0.73,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.213,
+            "y": 0.3704,
+            "width": 0.73,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.215,
+            "y": 0.4778,
+            "width": 0.728,
+            "section": 27,
+            "item": 0
+          },
+          {
+            "x": 0.212,
+            "y": 0.5056,
+            "width": 0.731,
+            "section": 27,
+            "item": 1
+          },
+          {
+            "x": 0.212,
+            "y": 0.5278,
+            "width": 0.731,
+            "section": 27,
+            "item": 2
+          },
+          {
+            "x": 0.212,
+            "y": 0.5574,
+            "width": 0.731,
+            "section": 27,
+            "item": 3
+          },
+          {
+            "x": 0.214,
+            "y": 0.6704,
+            "width": 0.729,
+            "section": 28,
+            "item": 0
+          },
+          {
+            "x": 0.212,
+            "y": 0.7167,
+            "width": 0.731,
+            "section": 28,
+            "item": 1
+          },
+          {
+            "x": 0.212,
+            "y": 0.763,
+            "width": 0.731,
+            "section": 28,
+            "item": 2
+          },
+          {
+            "x": 0.211,
+            "y": 0.813,
+            "width": 0.732,
+            "section": 28,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-118.jpg",
+        "page": 118,
+        "slots": [
+          {
+            "x": 0.21,
+            "y": 0.3426,
+            "width": 0.733,
+            "section": 43,
+            "item": 0
+          },
+          {
+            "x": 0.208,
+            "y": 0.3667,
+            "width": 0.735,
+            "section": 43,
+            "item": 1
+          },
+          {
+            "x": 0.208,
+            "y": 0.3907,
+            "width": 0.735,
+            "section": 43,
+            "item": 2
+          },
+          {
+            "x": 0.207,
+            "y": 0.4167,
+            "width": 0.736,
+            "section": 43,
+            "item": 3
+          },
+          {
+            "x": 0.209,
+            "y": 0.5537,
+            "width": 0.734,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.207,
+            "y": 0.6019,
+            "width": 0.736,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.207,
+            "y": 0.6481,
+            "width": 0.736,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.207,
+            "y": 0.6944,
+            "width": 0.736,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 0,
+            "prefix": "問題 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 1,
+            "prefix": "問題 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 2,
+            "prefix": "問題 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 3,
+            "prefix": "問題 5 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.1093,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.1093,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-119.jpg",
+        "page": 119,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "section": 46,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.2537,
+            "width": 0.75,
+            "section": 46,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "section": 46,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.3093,
+            "width": 0.75,
+            "section": 46,
+            "item": 3
+          },
+          {
+            "x": 0.164,
+            "y": 0.6148,
+            "width": 0.74,
+            "section": 47,
+            "item": 0
+          },
+          {
+            "x": 0.164,
+            "y": 0.6389,
+            "width": 0.74,
+            "section": 47,
+            "item": 1
+          },
+          {
+            "x": 0.164,
+            "y": 0.6611,
+            "width": 0.74,
+            "section": 47,
+            "item": 2
+          },
+          {
+            "x": 0.164,
+            "y": 0.6852,
+            "width": 0.74,
+            "section": 47,
+            "item": 3
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "40": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-123.jpg",
+        "page": 123,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.1852,
+            "width": 0.75,
+            "section": 21,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.2093,
+            "width": 0.75,
+            "section": 21,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.2333,
+            "width": 0.75,
+            "section": 21,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.263,
+            "width": 0.75,
+            "section": 21,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.35,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.3981,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.4444,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.4944,
+            "width": 0.75,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.161,
+            "y": 0.5852,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.6093,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.6333,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.663,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 24,
+            "item": 0,
+            "prefix": "練習B 4 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 24,
+            "item": 1,
+            "prefix": "練習B 4 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 24,
+            "item": 2,
+            "prefix": "練習B 4 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 24,
+            "item": 3,
+            "prefix": "練習B 4 · 4)  "
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-124.jpg",
+        "page": 124,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2407,
+            "width": 0.75,
+            "section": 25,
+            "item": 0,
+            "prefix": "練習B 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2407,
+            "width": 0.75,
+            "section": 25,
+            "item": 1,
+            "prefix": "練習B 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2407,
+            "width": 0.75,
+            "section": 25,
+            "item": 2,
+            "prefix": "練習B 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2407,
+            "width": 0.75,
+            "section": 25,
+            "item": 3,
+            "prefix": "練習B 5 · 4)  "
+          },
+          {
+            "x": 0.215,
+            "y": 0.3296,
+            "width": 0.728,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.214,
+            "y": 0.3741,
+            "width": 0.729,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.214,
+            "y": 0.4222,
+            "width": 0.729,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.214,
+            "y": 0.4722,
+            "width": 0.729,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 27,
+            "item": 0,
+            "prefix": "練習B 7 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 27,
+            "item": 1,
+            "prefix": "練習B 7 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 27,
+            "item": 2,
+            "prefix": "練習B 7 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 27,
+            "item": 3,
+            "prefix": "練習B 7 · 4)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-126.jpg",
+        "page": 126,
+        "slots": [
+          {
+            "x": 0.219,
+            "y": 0.3185,
+            "width": 0.724,
+            "section": 43,
+            "item": 0
+          },
+          {
+            "x": 0.217,
+            "y": 0.3648,
+            "width": 0.726,
+            "section": 43,
+            "item": 1
+          },
+          {
+            "x": 0.217,
+            "y": 0.3889,
+            "width": 0.726,
+            "section": 43,
+            "item": 2
+          },
+          {
+            "x": 0.217,
+            "y": 0.4185,
+            "width": 0.726,
+            "section": 43,
+            "item": 3
+          },
+          {
+            "x": 0.22,
+            "y": 0.5759,
+            "width": 0.723,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.218,
+            "y": 0.6241,
+            "width": 0.725,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.218,
+            "y": 0.6704,
+            "width": 0.725,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.218,
+            "y": 0.7222,
+            "width": 0.725,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "x": 0.22,
+            "y": 0.8333,
+            "width": 0.723,
+            "section": 45,
+            "item": 0
+          },
+          {
+            "x": 0.218,
+            "y": 0.8815,
+            "width": 0.725,
+            "section": 45,
+            "item": 1
+          },
+          {
+            "x": 0.218,
+            "y": 0.9315,
+            "width": 0.725,
+            "section": 45,
+            "item": 2
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.1796,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.1796,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.1796,
+            "width": 0.75,
+            "prefix": "問題 1 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.1796,
+            "width": 0.75,
+            "prefix": "問題 1 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-127.jpg",
+        "page": 127,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2685,
+            "width": 0.75,
+            "section": 46,
+            "item": 0,
+            "prefix": "問題 6 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2685,
+            "width": 0.75,
+            "section": 46,
+            "item": 1,
+            "prefix": "問題 6 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2685,
+            "width": 0.75,
+            "section": 46,
+            "item": 2,
+            "prefix": "問題 6 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2685,
+            "width": 0.75,
+            "section": 46,
+            "item": 3,
+            "prefix": "問題 6 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6741,
+            "width": 0.75,
+            "section": 47,
+            "item": 0,
+            "prefix": "問題 7 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6741,
+            "width": 0.75,
+            "section": 47,
+            "item": 1,
+            "prefix": "問題 7 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6741,
+            "width": 0.75,
+            "section": 47,
+            "item": 2,
+            "prefix": "問題 7 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6741,
+            "width": 0.75,
+            "section": 47,
+            "item": 3,
+            "prefix": "問題 7 · 4)  "
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "41": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-133.jpg",
+        "page": 133,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.4815,
+            "width": 0.75,
+            "section": 21,
+            "item": 0,
+            "prefix": "練習B 1 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4815,
+            "width": 0.75,
+            "section": 21,
+            "item": 1,
+            "prefix": "練習B 1 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4815,
+            "width": 0.75,
+            "section": 21,
+            "item": 2,
+            "prefix": "練習B 1 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4815,
+            "width": 0.75,
+            "section": 21,
+            "item": 3,
+            "prefix": "練習B 1 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5944,
+            "width": 0.75,
+            "section": 22,
+            "item": 0,
+            "prefix": "練習B 2 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5944,
+            "width": 0.75,
+            "section": 22,
+            "item": 1,
+            "prefix": "練習B 2 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5944,
+            "width": 0.75,
+            "section": 22,
+            "item": 2,
+            "prefix": "練習B 2 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5944,
+            "width": 0.75,
+            "section": 22,
+            "item": 3,
+            "prefix": "練習B 2 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7778,
+            "width": 0.75,
+            "section": 23,
+            "item": 0,
+            "prefix": "練習B 3 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7778,
+            "width": 0.75,
+            "section": 23,
+            "item": 1,
+            "prefix": "練習B 3 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7778,
+            "width": 0.75,
+            "section": 23,
+            "item": 2,
+            "prefix": "練習B 3 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7778,
+            "width": 0.75,
+            "section": 23,
+            "item": 3,
+            "prefix": "練習B 3 · 4)  "
+          },
+          {
+            "x": 0.17,
+            "y": 0.8667,
+            "width": 0.75,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.168,
+            "y": 0.8907,
+            "width": 0.75,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.168,
+            "y": 0.9148,
+            "width": 0.75,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.168,
+            "y": 0.9389,
+            "width": 0.75,
+            "section": 24,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-134.jpg",
+        "page": 134,
+        "slots": [
+          {
+            "x": 0.214,
+            "y": 0.1278,
+            "width": 0.729,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.211,
+            "y": 0.1519,
+            "width": 0.732,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.211,
+            "y": 0.1741,
+            "width": 0.732,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.211,
+            "y": 0.2037,
+            "width": 0.732,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.213,
+            "y": 0.2926,
+            "width": 0.73,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.21,
+            "y": 0.3148,
+            "width": 0.733,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.21,
+            "y": 0.3389,
+            "width": 0.733,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.21,
+            "y": 0.3685,
+            "width": 0.733,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.212,
+            "y": 0.4574,
+            "width": 0.731,
+            "section": 27,
+            "item": 0
+          },
+          {
+            "x": 0.209,
+            "y": 0.5037,
+            "width": 0.734,
+            "section": 27,
+            "item": 1
+          },
+          {
+            "x": 0.209,
+            "y": 0.5296,
+            "width": 0.734,
+            "section": 27,
+            "item": 2
+          },
+          {
+            "x": 0.209,
+            "y": 0.5741,
+            "width": 0.734,
+            "section": 27,
+            "item": 3
+          },
+          {
+            "x": 0.208,
+            "y": 0.6,
+            "width": 0.735,
+            "section": 27,
+            "item": 4
+          },
+          {
+            "x": 0.208,
+            "y": 0.6259,
+            "width": 0.735,
+            "section": 27,
+            "item": 5
+          },
+          {
+            "x": 0.21,
+            "y": 0.7407,
+            "width": 0.733,
+            "section": 28,
+            "item": 0
+          },
+          {
+            "x": 0.208,
+            "y": 0.763,
+            "width": 0.735,
+            "section": 28,
+            "item": 1
+          },
+          {
+            "x": 0.208,
+            "y": 0.787,
+            "width": 0.735,
+            "section": 28,
+            "item": 2
+          },
+          {
+            "x": 0.207,
+            "y": 0.8148,
+            "width": 0.736,
+            "section": 28,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-136.jpg",
+        "page": 136,
+        "slots": [
+          {
+            "x": 0.218,
+            "y": 0.3407,
+            "width": 0.725,
+            "section": 43,
+            "item": 0
+          },
+          {
+            "x": 0.216,
+            "y": 0.3648,
+            "width": 0.727,
+            "section": 43,
+            "item": 1
+          },
+          {
+            "x": 0.216,
+            "y": 0.3889,
+            "width": 0.727,
+            "section": 43,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.413,
+            "width": 0.728,
+            "section": 43,
+            "item": 3
+          },
+          {
+            "x": 0.215,
+            "y": 0.4426,
+            "width": 0.728,
+            "section": 43,
+            "item": 4
+          },
+          {
+            "x": 0.218,
+            "y": 0.5556,
+            "width": 0.725,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.6019,
+            "width": 0.728,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.6722,
+            "width": 0.728,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.7296,
+            "width": 0.728,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "x": 0.218,
+            "y": 0.85,
+            "width": 0.725,
+            "section": 45,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.8722,
+            "width": 0.728,
+            "section": 45,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.8963,
+            "width": 0.728,
+            "section": 45,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.9222,
+            "width": 0.728,
+            "section": 45,
+            "item": 3
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 5)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-137.jpg",
+        "page": 137,
+        "slots": [
+          {
+            "x": 0.163,
+            "y": 0.1389,
+            "width": 0.75,
+            "section": 46,
+            "item": 0
+          },
+          {
+            "x": 0.162,
+            "y": 0.2111,
+            "width": 0.75,
+            "section": 46,
+            "item": 1
+          },
+          {
+            "x": 0.162,
+            "y": 0.2796,
+            "width": 0.75,
+            "section": 46,
+            "item": 2
+          },
+          {
+            "x": 0.162,
+            "y": 0.3537,
+            "width": 0.75,
+            "section": 46,
+            "item": 3
+          },
+          {
+            "x": 0.164,
+            "y": 0.7093,
+            "width": 0.74,
+            "section": 47,
+            "item": 0
+          },
+          {
+            "x": 0.164,
+            "y": 0.7333,
+            "width": 0.74,
+            "section": 47,
+            "item": 1
+          },
+          {
+            "x": 0.164,
+            "y": 0.7556,
+            "width": 0.74,
+            "section": 47,
+            "item": 2
+          },
+          {
+            "x": 0.164,
+            "y": 0.7796,
+            "width": 0.74,
+            "section": 47,
+            "item": 3
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "42": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-141.jpg",
+        "page": 141,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.187,
+            "width": 0.75,
+            "section": 21,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.2093,
+            "width": 0.75,
+            "section": 21,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.2333,
+            "width": 0.75,
+            "section": 21,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.263,
+            "width": 0.75,
+            "section": 21,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.3278,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.35,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.3741,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.4037,
+            "width": 0.75,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.4907,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.5148,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.5389,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.5685,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.7037,
+            "width": 0.75,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.75,
+            "width": 0.75,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.7981,
+            "width": 0.75,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.8463,
+            "width": 0.75,
+            "section": 24,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-142.jpg",
+        "page": 142,
+        "slots": [
+          {
+            "x": 0.222,
+            "y": 0.1537,
+            "width": 0.721,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.221,
+            "y": 0.1759,
+            "width": 0.722,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.221,
+            "y": 0.2,
+            "width": 0.722,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.221,
+            "y": 0.2278,
+            "width": 0.722,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.6111,
+            "width": 0.75,
+            "section": 26,
+            "item": 0,
+            "prefix": "練習B 6 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6111,
+            "width": 0.75,
+            "section": 26,
+            "item": 1,
+            "prefix": "練習B 6 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6111,
+            "width": 0.75,
+            "section": 26,
+            "item": 2,
+            "prefix": "練習B 6 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6111,
+            "width": 0.75,
+            "section": 26,
+            "item": 3,
+            "prefix": "練習B 6 · 4)  "
+          },
+          {
+            "x": 0.223,
+            "y": 0.7167,
+            "width": 0.72,
+            "section": 27,
+            "item": 0
+          },
+          {
+            "x": 0.222,
+            "y": 0.7407,
+            "width": 0.721,
+            "section": 27,
+            "item": 1
+          },
+          {
+            "x": 0.222,
+            "y": 0.7648,
+            "width": 0.721,
+            "section": 27,
+            "item": 2
+          },
+          {
+            "x": 0.222,
+            "y": 0.7944,
+            "width": 0.721,
+            "section": 27,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-144.jpg",
+        "page": 144,
+        "slots": [
+          {
+            "x": 0.222,
+            "y": 0.437,
+            "width": 0.721,
+            "section": 43,
+            "item": 0
+          },
+          {
+            "x": 0.22,
+            "y": 0.4611,
+            "width": 0.723,
+            "section": 43,
+            "item": 1
+          },
+          {
+            "x": 0.22,
+            "y": 0.4833,
+            "width": 0.723,
+            "section": 43,
+            "item": 2
+          },
+          {
+            "x": 0.22,
+            "y": 0.5148,
+            "width": 0.723,
+            "section": 43,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 44,
+            "item": 0,
+            "prefix": "問題 4 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 44,
+            "item": 1,
+            "prefix": "問題 4 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 44,
+            "item": 2,
+            "prefix": "問題 4 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 44,
+            "item": 3,
+            "prefix": "問題 4 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 5)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2833,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2833,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2833,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2833,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2833,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-145.jpg",
+        "page": 145,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.213,
+            "width": 0.75,
+            "section": 45,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.2352,
+            "width": 0.75,
+            "section": 45,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.2593,
+            "width": 0.75,
+            "section": 45,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.2815,
+            "width": 0.75,
+            "section": 45,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.313,
+            "width": 0.75,
+            "section": 45,
+            "item": 4
+          },
+          {
+            "x": 0.16,
+            "y": 0.7944,
+            "width": 0.75,
+            "section": 46,
+            "item": 0,
+            "prefix": "問題 6 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7944,
+            "width": 0.75,
+            "section": 46,
+            "item": 1,
+            "prefix": "問題 6 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7944,
+            "width": 0.75,
+            "section": 46,
+            "item": 2,
+            "prefix": "問題 6 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7944,
+            "width": 0.75,
+            "section": 46,
+            "item": 3,
+            "prefix": "問題 6 · 4)  "
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 47,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "43": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-149.jpg",
+        "page": 149,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2815,
+            "width": 0.75,
+            "section": 21,
+            "item": 0,
+            "prefix": "練習B 1 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2815,
+            "width": 0.75,
+            "section": 21,
+            "item": 1,
+            "prefix": "練習B 1 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2815,
+            "width": 0.75,
+            "section": 21,
+            "item": 2,
+            "prefix": "練習B 1 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2815,
+            "width": 0.75,
+            "section": 21,
+            "item": 3,
+            "prefix": "練習B 1 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3981,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.4204,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.4444,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.4741,
+            "width": 0.75,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.5389,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.563,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.5852,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.6148,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.7037,
+            "width": 0.75,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.7259,
+            "width": 0.75,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.75,
+            "width": 0.75,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.7796,
+            "width": 0.75,
+            "section": 24,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-150.jpg",
+        "page": 150,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "section": 25,
+            "item": 0,
+            "prefix": "練習B 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "section": 25,
+            "item": 1,
+            "prefix": "練習B 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "section": 25,
+            "item": 2,
+            "prefix": "練習B 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "section": 25,
+            "item": 3,
+            "prefix": "練習B 5 · 4)  "
+          },
+          {
+            "x": 0.222,
+            "y": 0.363,
+            "width": 0.721,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.22,
+            "y": 0.387,
+            "width": 0.723,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.22,
+            "y": 0.4111,
+            "width": 0.723,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.22,
+            "y": 0.4407,
+            "width": 0.723,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.222,
+            "y": 0.5296,
+            "width": 0.721,
+            "section": 27,
+            "item": 0
+          },
+          {
+            "x": 0.22,
+            "y": 0.5519,
+            "width": 0.723,
+            "section": 27,
+            "item": 1
+          },
+          {
+            "x": 0.22,
+            "y": 0.5741,
+            "width": 0.723,
+            "section": 27,
+            "item": 2
+          },
+          {
+            "x": 0.22,
+            "y": 0.6056,
+            "width": 0.723,
+            "section": 27,
+            "item": 3
+          },
+          {
+            "x": 0.222,
+            "y": 0.7167,
+            "width": 0.721,
+            "section": 28,
+            "item": 0
+          },
+          {
+            "x": 0.22,
+            "y": 0.7407,
+            "width": 0.723,
+            "section": 28,
+            "item": 1
+          },
+          {
+            "x": 0.22,
+            "y": 0.7852,
+            "width": 0.723,
+            "section": 28,
+            "item": 2
+          },
+          {
+            "x": 0.22,
+            "y": 0.837,
+            "width": 0.723,
+            "section": 28,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-152.jpg",
+        "page": 152,
+        "slots": [
+          {
+            "x": 0.217,
+            "y": 0.3167,
+            "width": 0.726,
+            "section": 43,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.363,
+            "width": 0.728,
+            "section": 43,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.4111,
+            "width": 0.728,
+            "section": 43,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.4611,
+            "width": 0.728,
+            "section": 43,
+            "item": 3
+          },
+          {
+            "x": 0.216,
+            "y": 0.6222,
+            "width": 0.727,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.214,
+            "y": 0.6704,
+            "width": 0.729,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.214,
+            "y": 0.7167,
+            "width": 0.729,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.213,
+            "y": 0.7648,
+            "width": 0.73,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.1093,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.1093,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-153.jpg",
+        "page": 153,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2611,
+            "width": 0.75,
+            "section": 45,
+            "item": 0,
+            "prefix": "問題 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2611,
+            "width": 0.75,
+            "section": 45,
+            "item": 1,
+            "prefix": "問題 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2611,
+            "width": 0.75,
+            "section": 45,
+            "item": 2,
+            "prefix": "問題 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2611,
+            "width": 0.75,
+            "section": 45,
+            "item": 3,
+            "prefix": "問題 5 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8833,
+            "width": 0.75,
+            "section": 46,
+            "item": 0,
+            "prefix": "問題 6 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8833,
+            "width": 0.75,
+            "section": 46,
+            "item": 1,
+            "prefix": "問題 6 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8833,
+            "width": 0.75,
+            "section": 46,
+            "item": 2,
+            "prefix": "問題 6 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8833,
+            "width": 0.75,
+            "section": 46,
+            "item": 3,
+            "prefix": "問題 6 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8833,
+            "width": 0.75,
+            "section": 46,
+            "item": 4,
+            "prefix": "問題 6 · 5)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8833,
+            "width": 0.75,
+            "section": 46,
+            "item": 5,
+            "prefix": "問題 6 · 6)  "
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 47,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "44": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-157.jpg",
+        "page": 157,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.3056,
+            "width": 0.75,
+            "section": 21,
+            "item": 0,
+            "prefix": "練習B 1 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3056,
+            "width": 0.75,
+            "section": 21,
+            "item": 1,
+            "prefix": "練習B 1 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3056,
+            "width": 0.75,
+            "section": 21,
+            "item": 2,
+            "prefix": "練習B 1 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3056,
+            "width": 0.75,
+            "section": 21,
+            "item": 3,
+            "prefix": "練習B 1 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5278,
+            "width": 0.75,
+            "section": 22,
+            "item": 0,
+            "prefix": "練習B 2 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5278,
+            "width": 0.75,
+            "section": 22,
+            "item": 1,
+            "prefix": "練習B 2 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5278,
+            "width": 0.75,
+            "section": 22,
+            "item": 2,
+            "prefix": "練習B 2 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5278,
+            "width": 0.75,
+            "section": 22,
+            "item": 3,
+            "prefix": "練習B 2 · 4)  "
+          },
+          {
+            "x": 0.162,
+            "y": 0.587,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.6093,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.6333,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.663,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          },
+          {
+            "x": 0.162,
+            "y": 0.7519,
+            "width": 0.75,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.7741,
+            "width": 0.75,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.7981,
+            "width": 0.75,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.8278,
+            "width": 0.75,
+            "section": 24,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-158.jpg",
+        "page": 158,
+        "slots": [
+          {
+            "x": 0.219,
+            "y": 0.1778,
+            "width": 0.724,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.216,
+            "y": 0.2,
+            "width": 0.727,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.216,
+            "y": 0.2241,
+            "width": 0.727,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.216,
+            "y": 0.2537,
+            "width": 0.727,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.218,
+            "y": 0.3889,
+            "width": 0.725,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.216,
+            "y": 0.413,
+            "width": 0.727,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.4352,
+            "width": 0.728,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.4648,
+            "width": 0.728,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.7185,
+            "width": 0.75,
+            "section": 27,
+            "item": 0,
+            "prefix": "練習B 7 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7185,
+            "width": 0.75,
+            "section": 27,
+            "item": 1,
+            "prefix": "練習B 7 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7185,
+            "width": 0.75,
+            "section": 27,
+            "item": 2,
+            "prefix": "練習B 7 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7185,
+            "width": 0.75,
+            "section": 27,
+            "item": 3,
+            "prefix": "練習B 7 · 4)  "
+          },
+          {
+            "x": 0.164,
+            "y": 0.813,
+            "width": 0.74,
+            "section": 28,
+            "item": 0
+          },
+          {
+            "x": 0.164,
+            "y": 0.8407,
+            "width": 0.74,
+            "section": 28,
+            "item": 1
+          },
+          {
+            "x": 0.164,
+            "y": 0.8593,
+            "width": 0.74,
+            "section": 28,
+            "item": 2
+          },
+          {
+            "x": 0.164,
+            "y": 0.9056,
+            "width": 0.74,
+            "section": 28,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-160.jpg",
+        "page": 160,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.4981,
+            "width": 0.75,
+            "section": 43,
+            "item": 0,
+            "prefix": "問題 3 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4981,
+            "width": 0.75,
+            "section": 43,
+            "item": 1,
+            "prefix": "問題 3 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4981,
+            "width": 0.75,
+            "section": 43,
+            "item": 2,
+            "prefix": "問題 3 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4981,
+            "width": 0.75,
+            "section": 43,
+            "item": 3,
+            "prefix": "問題 3 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6389,
+            "width": 0.75,
+            "section": 44,
+            "item": 0,
+            "prefix": "問題 4 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6389,
+            "width": 0.75,
+            "section": 44,
+            "item": 1,
+            "prefix": "問題 4 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6389,
+            "width": 0.75,
+            "section": 44,
+            "item": 2,
+            "prefix": "問題 4 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.6389,
+            "width": 0.75,
+            "section": 44,
+            "item": 3,
+            "prefix": "問題 4 · 4)  "
+          },
+          {
+            "x": 0.222,
+            "y": 0.7667,
+            "width": 0.721,
+            "section": 45,
+            "item": 0
+          },
+          {
+            "x": 0.22,
+            "y": 0.7907,
+            "width": 0.723,
+            "section": 45,
+            "item": 1
+          },
+          {
+            "x": 0.22,
+            "y": 0.8148,
+            "width": 0.723,
+            "section": 45,
+            "item": 2
+          },
+          {
+            "x": 0.22,
+            "y": 0.8444,
+            "width": 0.723,
+            "section": 45,
+            "item": 3
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.1574,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.1574,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.1574,
+            "width": 0.75,
+            "prefix": "問題 1 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.237,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.237,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.237,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.237,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.237,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-161.jpg",
+        "page": 161,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2685,
+            "width": 0.75,
+            "section": 46,
+            "item": 0,
+            "prefix": "問題 6 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2685,
+            "width": 0.75,
+            "section": 46,
+            "item": 1,
+            "prefix": "問題 6 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2685,
+            "width": 0.75,
+            "section": 46,
+            "item": 2,
+            "prefix": "問題 6 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2685,
+            "width": 0.75,
+            "section": 46,
+            "item": 3,
+            "prefix": "問題 6 · 4)  "
+          },
+          {
+            "x": 0.164,
+            "y": 0.6111,
+            "width": 0.74,
+            "section": 47,
+            "item": 0
+          },
+          {
+            "x": 0.164,
+            "y": 0.6333,
+            "width": 0.74,
+            "section": 47,
+            "item": 1
+          },
+          {
+            "x": 0.164,
+            "y": 0.6574,
+            "width": 0.74,
+            "section": 47,
+            "item": 2
+          },
+          {
+            "x": 0.164,
+            "y": 0.6815,
+            "width": 0.74,
+            "section": 47,
+            "item": 3
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "45": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-165.jpg",
+        "page": 165,
+        "slots": [
+          {
+            "x": 0.161,
+            "y": 0.1889,
+            "width": 0.75,
+            "section": 21,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.2111,
+            "width": 0.75,
+            "section": 21,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.2556,
+            "width": 0.75,
+            "section": 21,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.3185,
+            "width": 0.75,
+            "section": 21,
+            "item": 3
+          },
+          {
+            "x": 0.161,
+            "y": 0.563,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.587,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.6333,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.687,
+            "width": 0.75,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.161,
+            "y": 0.8,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.8222,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.8685,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.9185,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-166.jpg",
+        "page": 166,
+        "slots": [
+          {
+            "x": 0.216,
+            "y": 0.1315,
+            "width": 0.727,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.1537,
+            "width": 0.728,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.2,
+            "width": 0.728,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.237,
+            "width": 0.728,
+            "section": 24,
+            "item": 3
+          },
+          {
+            "x": 0.217,
+            "y": 0.3185,
+            "width": 0.726,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.3426,
+            "width": 0.728,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.3667,
+            "width": 0.728,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.3963,
+            "width": 0.728,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.217,
+            "y": 0.5074,
+            "width": 0.726,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.5296,
+            "width": 0.728,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.5537,
+            "width": 0.728,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.5833,
+            "width": 0.728,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.217,
+            "y": 0.6722,
+            "width": 0.726,
+            "section": 27,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.6944,
+            "width": 0.728,
+            "section": 27,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.7426,
+            "width": 0.728,
+            "section": 27,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.7926,
+            "width": 0.728,
+            "section": 27,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-168.jpg",
+        "page": 168,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.5407,
+            "width": 0.75,
+            "section": 43,
+            "item": 0,
+            "prefix": "問題 3 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5407,
+            "width": 0.75,
+            "section": 43,
+            "item": 1,
+            "prefix": "問題 3 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5407,
+            "width": 0.75,
+            "section": 43,
+            "item": 2,
+            "prefix": "問題 3 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5407,
+            "width": 0.75,
+            "section": 43,
+            "item": 3,
+            "prefix": "問題 3 · 4)  "
+          },
+          {
+            "x": 0.222,
+            "y": 0.6463,
+            "width": 0.721,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.22,
+            "y": 0.6926,
+            "width": 0.723,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.219,
+            "y": 0.7407,
+            "width": 0.724,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.219,
+            "y": 0.7741,
+            "width": 0.724,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.1093,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.1093,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2093,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2093,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2093,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2093,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2093,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-169.jpg",
+        "page": 169,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2667,
+            "width": 0.75,
+            "section": 45,
+            "item": 0,
+            "prefix": "問題 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2667,
+            "width": 0.75,
+            "section": 45,
+            "item": 1,
+            "prefix": "問題 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2667,
+            "width": 0.75,
+            "section": 45,
+            "item": 2,
+            "prefix": "問題 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2667,
+            "width": 0.75,
+            "section": 45,
+            "item": 3,
+            "prefix": "問題 5 · 4)  "
+          },
+          {
+            "x": 0.161,
+            "y": 0.3296,
+            "width": 0.75,
+            "section": 46,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.3519,
+            "width": 0.75,
+            "section": 46,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.3759,
+            "width": 0.75,
+            "section": 46,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.4056,
+            "width": 0.75,
+            "section": 46,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.863,
+            "width": 0.75,
+            "section": 47,
+            "item": 0,
+            "prefix": "問題 7 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.863,
+            "width": 0.75,
+            "section": 47,
+            "item": 1,
+            "prefix": "問題 7 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.863,
+            "width": 0.75,
+            "section": 47,
+            "item": 2,
+            "prefix": "問題 7 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.863,
+            "width": 0.75,
+            "section": 47,
+            "item": 3,
+            "prefix": "問題 7 · 4)  "
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "46": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-175.jpg",
+        "page": 175,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2926,
+            "width": 0.75,
+            "section": 21,
+            "item": 0,
+            "prefix": "練習B 1 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2926,
+            "width": 0.75,
+            "section": 21,
+            "item": 1,
+            "prefix": "練習B 1 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2926,
+            "width": 0.75,
+            "section": 21,
+            "item": 2,
+            "prefix": "練習B 1 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2926,
+            "width": 0.75,
+            "section": 21,
+            "item": 3,
+            "prefix": "練習B 1 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.3759,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.3981,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.4222,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.4519,
+            "width": 0.75,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.5407,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.563,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.587,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.6167,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 24,
+            "item": 0,
+            "prefix": "練習B 4 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 24,
+            "item": 1,
+            "prefix": "練習B 4 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 24,
+            "item": 2,
+            "prefix": "練習B 4 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 24,
+            "item": 3,
+            "prefix": "練習B 4 · 4)  "
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-176.jpg",
+        "page": 176,
+        "slots": [
+          {
+            "x": 0.221,
+            "y": 0.1315,
+            "width": 0.722,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.218,
+            "y": 0.1537,
+            "width": 0.725,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.218,
+            "y": 0.1778,
+            "width": 0.725,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.218,
+            "y": 0.2074,
+            "width": 0.725,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.221,
+            "y": 0.3611,
+            "width": 0.722,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.219,
+            "y": 0.413,
+            "width": 0.724,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.219,
+            "y": 0.4352,
+            "width": 0.724,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.219,
+            "y": 0.4667,
+            "width": 0.724,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.222,
+            "y": 0.5778,
+            "width": 0.721,
+            "section": 27,
+            "item": 0
+          },
+          {
+            "x": 0.219,
+            "y": 0.6,
+            "width": 0.724,
+            "section": 27,
+            "item": 1
+          },
+          {
+            "x": 0.219,
+            "y": 0.6481,
+            "width": 0.724,
+            "section": 27,
+            "item": 2
+          },
+          {
+            "x": 0.219,
+            "y": 0.6833,
+            "width": 0.724,
+            "section": 27,
+            "item": 3
+          },
+          {
+            "x": 0.222,
+            "y": 0.7667,
+            "width": 0.721,
+            "section": 28,
+            "item": 0
+          },
+          {
+            "x": 0.219,
+            "y": 0.7889,
+            "width": 0.724,
+            "section": 28,
+            "item": 1
+          },
+          {
+            "x": 0.219,
+            "y": 0.813,
+            "width": 0.724,
+            "section": 28,
+            "item": 2
+          },
+          {
+            "x": 0.219,
+            "y": 0.8426,
+            "width": 0.724,
+            "section": 28,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-178.jpg",
+        "page": 178,
+        "slots": [
+          {
+            "x": 0.222,
+            "y": 0.3204,
+            "width": 0.721,
+            "section": 43,
+            "item": 0
+          },
+          {
+            "x": 0.22,
+            "y": 0.3667,
+            "width": 0.723,
+            "section": 43,
+            "item": 1
+          },
+          {
+            "x": 0.221,
+            "y": 0.413,
+            "width": 0.722,
+            "section": 43,
+            "item": 2
+          },
+          {
+            "x": 0.22,
+            "y": 0.4611,
+            "width": 0.723,
+            "section": 43,
+            "item": 3
+          },
+          {
+            "x": 0.223,
+            "y": 0.6241,
+            "width": 0.72,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.221,
+            "y": 0.6722,
+            "width": 0.722,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.221,
+            "y": 0.7204,
+            "width": 0.722,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.221,
+            "y": 0.7685,
+            "width": 0.722,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.113,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.113,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2111,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2111,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2111,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2111,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2111,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-179.jpg",
+        "page": 179,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.1944,
+            "width": 0.75,
+            "section": 45,
+            "item": 0,
+            "prefix": "問題 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.1944,
+            "width": 0.75,
+            "section": 45,
+            "item": 1,
+            "prefix": "問題 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.1944,
+            "width": 0.75,
+            "section": 45,
+            "item": 2,
+            "prefix": "問題 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.1944,
+            "width": 0.75,
+            "section": 45,
+            "item": 3,
+            "prefix": "問題 5 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8556,
+            "width": 0.75,
+            "section": 46,
+            "item": 0,
+            "prefix": "問題 6 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8556,
+            "width": 0.75,
+            "section": 46,
+            "item": 1,
+            "prefix": "問題 6 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8556,
+            "width": 0.75,
+            "section": 46,
+            "item": 2,
+            "prefix": "問題 6 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8556,
+            "width": 0.75,
+            "section": 46,
+            "item": 3,
+            "prefix": "問題 6 · 4)  "
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 47,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "47": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-183.jpg",
+        "page": 183,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2056,
+            "width": 0.75,
+            "section": 21,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.2519,
+            "width": 0.75,
+            "section": 21,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "section": 21,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.3093,
+            "width": 0.75,
+            "section": 21,
+            "item": 3
+          },
+          {
+            "x": 0.164,
+            "y": 0.3963,
+            "width": 0.74,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.164,
+            "y": 0.4204,
+            "width": 0.74,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.164,
+            "y": 0.45,
+            "width": 0.74,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.164,
+            "y": 0.4907,
+            "width": 0.74,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.163,
+            "y": 0.8667,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.162,
+            "y": 0.8907,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.162,
+            "y": 0.913,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.162,
+            "y": 0.937,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-184.jpg",
+        "page": 184,
+        "slots": [
+          {
+            "x": 0.164,
+            "y": 0.1574,
+            "width": 0.74,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.164,
+            "y": 0.1741,
+            "width": 0.74,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.164,
+            "y": 0.1981,
+            "width": 0.74,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.164,
+            "y": 0.2222,
+            "width": 0.74,
+            "section": 24,
+            "item": 3
+          },
+          {
+            "x": 0.217,
+            "y": 0.4796,
+            "width": 0.726,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.5037,
+            "width": 0.728,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.5278,
+            "width": 0.728,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.215,
+            "y": 0.5556,
+            "width": 0.728,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.18,
+            "y": 0.8074,
+            "width": 0.74,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.18,
+            "y": 0.8315,
+            "width": 0.74,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.18,
+            "y": 0.8556,
+            "width": 0.74,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.18,
+            "y": 0.8815,
+            "width": 0.74,
+            "section": 26,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-186.jpg",
+        "page": 186,
+        "slots": [
+          {
+            "x": 0.217,
+            "y": 0.387,
+            "width": 0.726,
+            "section": 43,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.4333,
+            "width": 0.728,
+            "section": 43,
+            "item": 1
+          },
+          {
+            "x": 0.215,
+            "y": 0.4833,
+            "width": 0.728,
+            "section": 43,
+            "item": 2
+          },
+          {
+            "x": 0.216,
+            "y": 0.6667,
+            "width": 0.727,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.214,
+            "y": 0.7389,
+            "width": 0.729,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.214,
+            "y": 0.813,
+            "width": 0.729,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.1111,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.1111,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2074,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-187.jpg",
+        "page": 187,
+        "slots": [
+          {
+            "x": 0.165,
+            "y": 0.187,
+            "width": 0.75,
+            "section": 45,
+            "item": 0
+          },
+          {
+            "x": 0.163,
+            "y": 0.2111,
+            "width": 0.75,
+            "section": 45,
+            "item": 1
+          },
+          {
+            "x": 0.163,
+            "y": 0.2352,
+            "width": 0.75,
+            "section": 45,
+            "item": 2
+          },
+          {
+            "x": 0.163,
+            "y": 0.2648,
+            "width": 0.75,
+            "section": 45,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.4111,
+            "width": 0.75,
+            "section": 46,
+            "item": 0,
+            "prefix": "問題 6 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4111,
+            "width": 0.75,
+            "section": 46,
+            "item": 1,
+            "prefix": "問題 6 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4111,
+            "width": 0.75,
+            "section": 46,
+            "item": 2,
+            "prefix": "問題 6 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4111,
+            "width": 0.75,
+            "section": 46,
+            "item": 3,
+            "prefix": "問題 6 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.75,
+            "width": 0.75,
+            "section": 47,
+            "item": 0,
+            "prefix": "問題 7 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.75,
+            "width": 0.75,
+            "section": 47,
+            "item": 1,
+            "prefix": "問題 7 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.75,
+            "width": 0.75,
+            "section": 47,
+            "item": 2,
+            "prefix": "問題 7 · 3)  "
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "48": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-191.jpg",
+        "page": 191,
+        "slots": [
+          {
+            "x": 0.162,
+            "y": 0.1889,
+            "width": 0.75,
+            "section": 21,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.213,
+            "width": 0.75,
+            "section": 21,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.2352,
+            "width": 0.75,
+            "section": 21,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.263,
+            "width": 0.75,
+            "section": 21,
+            "item": 3
+          },
+          {
+            "x": 0.162,
+            "y": 0.4944,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.5167,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.5407,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.5685,
+            "width": 0.75,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.161,
+            "y": 0.8463,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.16,
+            "y": 0.8704,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.16,
+            "y": 0.8944,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.16,
+            "y": 0.9222,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-192.jpg",
+        "page": 192,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.4037,
+            "width": 0.75,
+            "section": 24,
+            "item": 0,
+            "prefix": "練習B 4 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4037,
+            "width": 0.75,
+            "section": 24,
+            "item": 1,
+            "prefix": "練習B 4 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4037,
+            "width": 0.75,
+            "section": 24,
+            "item": 2,
+            "prefix": "練習B 4 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4037,
+            "width": 0.75,
+            "section": 24,
+            "item": 3,
+            "prefix": "練習B 4 · 4)  "
+          },
+          {
+            "x": 0.222,
+            "y": 0.5074,
+            "width": 0.721,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.221,
+            "y": 0.5537,
+            "width": 0.722,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.221,
+            "y": 0.5796,
+            "width": 0.722,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.221,
+            "y": 0.6019,
+            "width": 0.722,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.221,
+            "y": 0.65,
+            "width": 0.722,
+            "section": 25,
+            "item": 4
+          },
+          {
+            "x": 0.221,
+            "y": 0.6981,
+            "width": 0.722,
+            "section": 25,
+            "item": 5
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-194.jpg",
+        "page": 194,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 0,
+            "prefix": "問題 3 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 1,
+            "prefix": "問題 3 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 2,
+            "prefix": "問題 3 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 3,
+            "prefix": "問題 3 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 4,
+            "prefix": "問題 3 · 5)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 5,
+            "prefix": "問題 3 · 6)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 6,
+            "prefix": "問題 3 · 7)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 7,
+            "prefix": "問題 3 · 8)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 8,
+            "prefix": "問題 3 · 9)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 9,
+            "prefix": "問題 3 · 10)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.4019,
+            "width": 0.75,
+            "section": 43,
+            "item": 10,
+            "prefix": "問題 3 · 11)  "
+          },
+          {
+            "x": 0.218,
+            "y": 0.5537,
+            "width": 0.725,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.215,
+            "y": 0.5778,
+            "width": 0.728,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.216,
+            "y": 0.6241,
+            "width": 0.727,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.216,
+            "y": 0.6741,
+            "width": 0.727,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 0,
+            "prefix": "問題 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 1,
+            "prefix": "問題 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 2,
+            "prefix": "問題 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 3,
+            "prefix": "問題 5 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.1574,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.1574,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.1574,
+            "width": 0.75,
+            "prefix": "問題 1 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2352,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2352,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2352,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2352,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2352,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-195.jpg",
+        "page": 195,
+        "slots": [
+          {
+            "x": 0.164,
+            "y": 0.1889,
+            "width": 0.75,
+            "section": 46,
+            "item": 0
+          },
+          {
+            "x": 0.162,
+            "y": 0.2593,
+            "width": 0.75,
+            "section": 46,
+            "item": 1
+          },
+          {
+            "x": 0.162,
+            "y": 0.3074,
+            "width": 0.75,
+            "section": 46,
+            "item": 2
+          },
+          {
+            "x": 0.162,
+            "y": 0.3537,
+            "width": 0.75,
+            "section": 46,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.8407,
+            "width": 0.75,
+            "section": 47,
+            "item": 0,
+            "prefix": "問題 7 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8407,
+            "width": 0.75,
+            "section": 47,
+            "item": 1,
+            "prefix": "問題 7 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8407,
+            "width": 0.75,
+            "section": 47,
+            "item": 2,
+            "prefix": "問題 7 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8407,
+            "width": 0.75,
+            "section": 47,
+            "item": 3,
+            "prefix": "問題 7 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8407,
+            "width": 0.75,
+            "section": 47,
+            "item": 4,
+            "prefix": "問題 7 · 5)  "
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "49": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-199.jpg",
+        "page": 199,
+        "slots": [
+          {
+            "x": 0.162,
+            "y": 0.1852,
+            "width": 0.75,
+            "section": 21,
+            "item": 0
+          },
+          {
+            "x": 0.161,
+            "y": 0.2093,
+            "width": 0.75,
+            "section": 21,
+            "item": 1
+          },
+          {
+            "x": 0.161,
+            "y": 0.2333,
+            "width": 0.75,
+            "section": 21,
+            "item": 2
+          },
+          {
+            "x": 0.161,
+            "y": 0.2611,
+            "width": 0.75,
+            "section": 21,
+            "item": 3
+          },
+          {
+            "x": 0.163,
+            "y": 0.3741,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.161,
+            "y": 0.3963,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.161,
+            "y": 0.4204,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.161,
+            "y": 0.45,
+            "width": 0.75,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.163,
+            "y": 0.5611,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.162,
+            "y": 0.5852,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.162,
+            "y": 0.6093,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.162,
+            "y": 0.6389,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          },
+          {
+            "x": 0.164,
+            "y": 0.75,
+            "width": 0.75,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.162,
+            "y": 0.7741,
+            "width": 0.75,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.162,
+            "y": 0.8241,
+            "width": 0.75,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.162,
+            "y": 0.8704,
+            "width": 0.75,
+            "section": 24,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-200.jpg",
+        "page": 200,
+        "slots": [
+          {
+            "x": 0.22,
+            "y": 0.1556,
+            "width": 0.723,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.217,
+            "y": 0.1759,
+            "width": 0.726,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.217,
+            "y": 0.2,
+            "width": 0.726,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.217,
+            "y": 0.2222,
+            "width": 0.726,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.217,
+            "y": 0.2463,
+            "width": 0.726,
+            "section": 25,
+            "item": 4
+          },
+          {
+            "x": 0.217,
+            "y": 0.2759,
+            "width": 0.726,
+            "section": 25,
+            "item": 5
+          },
+          {
+            "x": 0.22,
+            "y": 0.4111,
+            "width": 0.723,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.217,
+            "y": 0.4333,
+            "width": 0.726,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.217,
+            "y": 0.4574,
+            "width": 0.726,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.217,
+            "y": 0.4815,
+            "width": 0.726,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.216,
+            "y": 0.5037,
+            "width": 0.727,
+            "section": 26,
+            "item": 4
+          },
+          {
+            "x": 0.216,
+            "y": 0.5333,
+            "width": 0.727,
+            "section": 26,
+            "item": 5
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 27,
+            "item": 0,
+            "prefix": "練習B 7 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 27,
+            "item": 1,
+            "prefix": "練習B 7 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 27,
+            "item": 2,
+            "prefix": "練習B 7 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 27,
+            "item": 3,
+            "prefix": "練習B 7 · 4)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-202.jpg",
+        "page": 202,
+        "slots": [
+          {
+            "x": 0.216,
+            "y": 0.387,
+            "width": 0.727,
+            "section": 43,
+            "item": 0
+          },
+          {
+            "x": 0.214,
+            "y": 0.4352,
+            "width": 0.729,
+            "section": 43,
+            "item": 1
+          },
+          {
+            "x": 0.214,
+            "y": 0.4815,
+            "width": 0.729,
+            "section": 43,
+            "item": 2
+          },
+          {
+            "x": 0.213,
+            "y": 0.5315,
+            "width": 0.73,
+            "section": 43,
+            "item": 3
+          },
+          {
+            "x": 0.215,
+            "y": 0.65,
+            "width": 0.728,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.213,
+            "y": 0.6963,
+            "width": 0.73,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.212,
+            "y": 0.7352,
+            "width": 0.731,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.212,
+            "y": 0.7907,
+            "width": 0.731,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2037,
+            "width": 0.75,
+            "prefix": "問題 1 · 5)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2796,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-203.jpg",
+        "page": 203,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.2185,
+            "width": 0.75,
+            "section": 45,
+            "item": 0,
+            "prefix": "問題 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2185,
+            "width": 0.75,
+            "section": 45,
+            "item": 1,
+            "prefix": "問題 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2185,
+            "width": 0.75,
+            "section": 45,
+            "item": 2,
+            "prefix": "問題 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.2185,
+            "width": 0.75,
+            "section": 45,
+            "item": 3,
+            "prefix": "問題 5 · 4)  "
+          },
+          {
+            "x": 0.163,
+            "y": 0.3037,
+            "width": 0.75,
+            "section": 46,
+            "item": 0
+          },
+          {
+            "x": 0.162,
+            "y": 0.3296,
+            "width": 0.75,
+            "section": 46,
+            "item": 1
+          },
+          {
+            "x": 0.162,
+            "y": 0.3537,
+            "width": 0.75,
+            "section": 46,
+            "item": 2
+          },
+          {
+            "x": 0.162,
+            "y": 0.3815,
+            "width": 0.75,
+            "section": 46,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.8426,
+            "width": 0.75,
+            "section": 47,
+            "item": 0,
+            "prefix": "問題 7 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8426,
+            "width": 0.75,
+            "section": 47,
+            "item": 1,
+            "prefix": "問題 7 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8426,
+            "width": 0.75,
+            "section": 47,
+            "item": 2,
+            "prefix": "問題 7 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8426,
+            "width": 0.75,
+            "section": 47,
+            "item": 3,
+            "prefix": "問題 7 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8426,
+            "width": 0.75,
+            "section": 47,
+            "item": 4,
+            "prefix": "問題 7 · 5)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.8426,
+            "width": 0.75,
+            "section": 47,
+            "item": 5,
+            "prefix": "問題 7 · 6)  "
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 48,
+            "item": 0
+          }
+        ]
+      }
+    ]
+  },
+  "50": {
+    "pages": [
+      {
+        "tab": "practice",
+        "image": "workbook-page-207.jpg",
+        "page": 207,
+        "slots": [
+          {
+            "x": 0.162,
+            "y": 0.163,
+            "width": 0.75,
+            "section": 21,
+            "item": 0
+          },
+          {
+            "x": 0.161,
+            "y": 0.187,
+            "width": 0.75,
+            "section": 21,
+            "item": 1
+          },
+          {
+            "x": 0.161,
+            "y": 0.2111,
+            "width": 0.75,
+            "section": 21,
+            "item": 2
+          },
+          {
+            "x": 0.161,
+            "y": 0.2389,
+            "width": 0.75,
+            "section": 21,
+            "item": 3
+          },
+          {
+            "x": 0.163,
+            "y": 0.4222,
+            "width": 0.75,
+            "section": 22,
+            "item": 0
+          },
+          {
+            "x": 0.161,
+            "y": 0.4463,
+            "width": 0.75,
+            "section": 22,
+            "item": 1
+          },
+          {
+            "x": 0.161,
+            "y": 0.4685,
+            "width": 0.75,
+            "section": 22,
+            "item": 2
+          },
+          {
+            "x": 0.161,
+            "y": 0.4981,
+            "width": 0.75,
+            "section": 22,
+            "item": 3
+          },
+          {
+            "x": 0.163,
+            "y": 0.587,
+            "width": 0.75,
+            "section": 23,
+            "item": 0
+          },
+          {
+            "x": 0.161,
+            "y": 0.6093,
+            "width": 0.75,
+            "section": 23,
+            "item": 1
+          },
+          {
+            "x": 0.161,
+            "y": 0.6333,
+            "width": 0.75,
+            "section": 23,
+            "item": 2
+          },
+          {
+            "x": 0.161,
+            "y": 0.6593,
+            "width": 0.75,
+            "section": 23,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "practice",
+        "image": "workbook-page-208.jpg",
+        "page": 208,
+        "slots": [
+          {
+            "x": 0.22,
+            "y": 0.1296,
+            "width": 0.723,
+            "section": 24,
+            "item": 0
+          },
+          {
+            "x": 0.218,
+            "y": 0.1574,
+            "width": 0.725,
+            "section": 24,
+            "item": 1
+          },
+          {
+            "x": 0.218,
+            "y": 0.1815,
+            "width": 0.725,
+            "section": 24,
+            "item": 2
+          },
+          {
+            "x": 0.217,
+            "y": 0.2074,
+            "width": 0.726,
+            "section": 24,
+            "item": 3
+          },
+          {
+            "x": 0.22,
+            "y": 0.2944,
+            "width": 0.723,
+            "section": 25,
+            "item": 0
+          },
+          {
+            "x": 0.218,
+            "y": 0.3278,
+            "width": 0.725,
+            "section": 25,
+            "item": 1
+          },
+          {
+            "x": 0.218,
+            "y": 0.387,
+            "width": 0.725,
+            "section": 25,
+            "item": 2
+          },
+          {
+            "x": 0.218,
+            "y": 0.4389,
+            "width": 0.725,
+            "section": 25,
+            "item": 3
+          },
+          {
+            "x": 0.22,
+            "y": 0.5056,
+            "width": 0.723,
+            "section": 26,
+            "item": 0
+          },
+          {
+            "x": 0.218,
+            "y": 0.5296,
+            "width": 0.725,
+            "section": 26,
+            "item": 1
+          },
+          {
+            "x": 0.218,
+            "y": 0.5537,
+            "width": 0.725,
+            "section": 26,
+            "item": 2
+          },
+          {
+            "x": 0.218,
+            "y": 0.5833,
+            "width": 0.725,
+            "section": 26,
+            "item": 3
+          },
+          {
+            "x": 0.22,
+            "y": 0.6704,
+            "width": 0.723,
+            "section": 27,
+            "item": 0
+          },
+          {
+            "x": 0.218,
+            "y": 0.6944,
+            "width": 0.725,
+            "section": 27,
+            "item": 1
+          },
+          {
+            "x": 0.218,
+            "y": 0.7185,
+            "width": 0.725,
+            "section": 27,
+            "item": 2
+          },
+          {
+            "x": 0.218,
+            "y": 0.7407,
+            "width": 0.725,
+            "section": 27,
+            "item": 3
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-210.jpg",
+        "page": 210,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.5185,
+            "width": 0.75,
+            "section": 43,
+            "item": 0,
+            "prefix": "問題 3 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5185,
+            "width": 0.75,
+            "section": 43,
+            "item": 1,
+            "prefix": "問題 3 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5185,
+            "width": 0.75,
+            "section": 43,
+            "item": 2,
+            "prefix": "問題 3 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.5185,
+            "width": 0.75,
+            "section": 43,
+            "item": 3,
+            "prefix": "問題 3 · 4)  "
+          },
+          {
+            "x": 0.215,
+            "y": 0.6019,
+            "width": 0.728,
+            "section": 44,
+            "item": 0
+          },
+          {
+            "x": 0.214,
+            "y": 0.6463,
+            "width": 0.729,
+            "section": 44,
+            "item": 1
+          },
+          {
+            "x": 0.214,
+            "y": 0.6722,
+            "width": 0.729,
+            "section": 44,
+            "item": 2
+          },
+          {
+            "x": 0.214,
+            "y": 0.7,
+            "width": 0.729,
+            "section": 44,
+            "item": 3
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 0,
+            "prefix": "問題 5 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 1,
+            "prefix": "問題 5 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 2,
+            "prefix": "問題 5 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 3,
+            "prefix": "問題 5 · 4)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.9333,
+            "width": 0.75,
+            "section": 45,
+            "item": 4,
+            "prefix": "問題 5 · 5)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.1796,
+            "width": 0.75,
+            "prefix": "問題 1 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.1796,
+            "width": 0.75,
+            "prefix": "問題 1 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.1796,
+            "width": 0.75,
+            "prefix": "問題 1 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 1,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.1796,
+            "width": 0.75,
+            "prefix": "問題 1 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 0,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 1)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 1,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 2)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 2,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 3)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 3,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 4)  "
+          },
+          {
+            "course": "mondai",
+            "section": 2,
+            "item": 4,
+            "x": 0.16,
+            "y": 0.2574,
+            "width": 0.75,
+            "prefix": "問題 2 · 5)  "
+          }
+        ]
+      },
+      {
+        "tab": "exercises",
+        "image": "workbook-page-211.jpg",
+        "page": 211,
+        "slots": [
+          {
+            "x": 0.16,
+            "y": 0.7389,
+            "width": 0.75,
+            "section": 46,
+            "item": 0,
+            "prefix": "問題 6 · 1)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7389,
+            "width": 0.75,
+            "section": 46,
+            "item": 1,
+            "prefix": "問題 6 · 2)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7389,
+            "width": 0.75,
+            "section": 46,
+            "item": 2,
+            "prefix": "問題 6 · 3)  "
+          },
+          {
+            "x": 0.16,
+            "y": 0.7389,
+            "width": 0.75,
+            "section": 46,
+            "item": 3,
+            "prefix": "問題 6 · 4)  "
+          },
+          {
+            "x": 0.154,
+            "y": 0.9333,
+            "width": 0.737,
+            "section": 47,
+            "item": 0
+          }
+        ]
+      }
+    ]
   }
 }

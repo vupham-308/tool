@@ -59,6 +59,43 @@ test('installed lessons 26–33 retain their textbook structure, assets and grad
   }
 });
 
+const practiceCounts = [
+  [39, 8, 32], [40, 7, 28], [41, 8, 34], [42, 7, 28], [43, 8, 32], [44, 8, 32],
+  [45, 7, 28], [46, 8, 32], [47, 6, 24], [48, 5, 22], [49, 7, 32], [50, 7, 28],
+];
+const practiceData = (id, file) => new URL(`../japanese/data/honsatsu/${id}/${file}`, import.meta.url);
+
+test('installed lessons 39–50 include the complete digital B and C practice', {
+  skip: !practiceCounts.every(([id]) => existsSync(practiceData(id, 'lesson.json'))),
+}, () => {
+  for (const [id, bCount, questionCount] of practiceCounts) {
+    const { sections, workbook } = JSON.parse(readFileSync(practiceData(id, 'lesson.json'), 'utf8'));
+    const practice = sections.filter((unit) => unit.tab === 'practice');
+    const b = practice.filter((unit) => unit.kind === 'task');
+    const c = practice.filter((unit) => unit.kind === 'roleplay');
+    assert.equal(b.length, bCount, String(id));
+    assert.equal(c.length, 3, String(id));
+    assert.equal(b.flatMap((unit) => unit.items).length, questionCount, String(id));
+    const pages = workbook.pages.filter((page) => page.tab === 'practice');
+    assert.equal(pages.length, 2, String(id));
+    assert.equal(pages.flatMap((page) => page.slots).length, questionCount, String(id));
+    for (const unit of b) {
+      const label = `${id}/${unit.slug}`;
+      assert.ok(unit.referenceSample && unit.example && unit.instructionJa && unit.instruction, label);
+      assert.equal(choiceCount(unit), 0, label);
+      assert.ok(unit.items.every((item) => (item.prompt || item.image) && !item.promptImage && item.answer[0]), label);
+    }
+    for (const unit of c) {
+      assert.equal(unit.variants.length, 3, `${id}/${unit.slug}`);
+      assert.ok(unit.variants.every((variant) => variant.turns.length >= 2));
+      assert.ok(unit.variants[0].image);
+    }
+    for (const file of honAssets(practice)) {
+      assert.ok(existsSync(practiceData(id, file)), `${id}/${file}`);
+    }
+  }
+});
+
 const sections = [
   { no: 3, slug: 'models', tab: 'models', kind: 'models' },
   { no: 11, slug: 'a1', tab: 'practice', kind: 'builder' },
@@ -119,10 +156,12 @@ test('Mondai 1 and 2 are separate top-level exercise entries with stable routes 
 
 test('media signing includes individual question and example images, with duplicates removed', () => {
   const files = honAssets([
-    { image: 'shared.jpg', exampleImage: 'ex.jpg', items: [{ image: 'q1.jpg' }, { image: 'q2.jpg' }] },
+    { image: 'shared.jpg', exampleImage: 'ex.jpg', sourceImages: ['next.jpg'],
+      items: [{ image: 'q1.jpg' }, { image: 'q2.jpg', promptImage: 'prompt.jpg' }] },
     { track: 'CD25', image: 'shared.jpg', items: [] },
+    { variants: [{ image: 'roleplay.jpg' }, { label: '1' }] },
   ]);
-  assert.deepEqual(files, ['shared.jpg', 'ex.jpg', 'q1.jpg', 'q2.jpg', 'CD25.mp3']);
+  assert.deepEqual(files, ['shared.jpg', 'ex.jpg', 'next.jpg', 'q1.jpg', 'q2.jpg', 'prompt.jpg', 'CD25.mp3', 'roleplay.jpg']);
 });
 
 test('changing an answer invalidates a grade, removes legacy completion flags and preserves other inputs', () => {

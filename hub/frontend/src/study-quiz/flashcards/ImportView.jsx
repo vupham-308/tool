@@ -166,7 +166,18 @@ const SEPARATORS = [
   ['custom', 'Ký tự khác…'],
 ];
 
-export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable, incoming, onIncomingUsed, kind = 'FLASHCARD', onBack, onCreateEmpty, forGroup }) {
+function quizFileType(file) {
+  if (/\.zip$/i.test(file.name) || ['application/zip', 'application/x-zip-compressed'].includes(file.type)) return 'zip';
+  if (/\.json$/i.test(file.name) || file.type === 'application/json') return 'json';
+  return null;
+}
+
+async function readQuizFile(file, type) {
+  if (type === 'zip') return readSetZip(file);
+  return { json: (await file.text()).replace(/^\uFEFF/, ''), files: new Map() };
+}
+
+export default function ImportView({ set, ctrl, commit, onTab, afterImport, editable, incoming, onIncomingUsed, kind = 'FLASHCARD', onBack, onCreateEmpty, forGroup, onAddToGroup }) {
   const quiz = kind === 'QUIZ';
   const [sep, setSep] = useState('auto');
   const [custom, setCustom] = useState('');   // separator typed by the user when sep = 'custom'
@@ -188,6 +199,8 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   const [imgFiles, setImgFiles] = useState(() => new Map());
   const [fileMsg, setFileMsg] = useState('');
   const [dropOver, setDropOver] = useState(false);
+  const [readingFiles, setReadingFiles] = useState(false);
+  const [batch, setBatch] = useState(null);
   const fileRef = useRef(null);
   const copyPrompt = async () => {
     try {
@@ -301,6 +314,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     reqId.current++;
     setParsed(null); setSource(null); setPaste(''); say(''); setQzMsg({ msg: '', err: false });
     setImgFiles(new Map()); setFileMsg('');
+    setBatch(null);
   };
 
   /** Switches between "Từ Quizlet" and "Dán thủ công" (clears what the other one had read). */
@@ -312,21 +326,22 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
   };
 
   const [creating, setCreating] = useState(false);
+  const busy = creating || readingFiles;
 
   /**
    * Uploads the pictures named in the JSON (chosen files / zip) or written as data: URLs, before the set is saved.
    * Returns the cards still valid (a picture-only question whose picture is missing is dropped) and the problems.
    */
-  const withImages = async () => {
-    const cards = parsed.cards;
+  const withImages = async (sourceCards = parsed.cards, files = imgFiles, onProgress = (done, total) => {
+    if (total) say('Đang tải ảnh lên… ' + done + '/' + total);
+  }) => {
+    const cards = sourceCards.map((c) => ({ ...c }));
     let problems = [];
     if (!canAddImages()) {
       // Plain USER: sets without pictures (a picture-only question is then dropped below)
       cards.forEach((c, i) => { if (c.img) { c.img = ''; problems.push('Câu ' + (i + 1) + ': bỏ ảnh (tài khoản chưa xác minh).'); } });
     } else if (cards.some(needsUpload)) {
-      problems = await resolveCardImages(cards, imgFiles, undefined, (done, total) => {
-        if (total) say('Đang tải ảnh lên… ' + done + '/' + total);
-      });
+      problems = await resolveCardImages(cards, files, undefined, onProgress);
     }
     const ok = cards.filter((c, i) => {
       const p = cardProblem(c, i);
@@ -336,6 +351,53 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
     return { cards: ok, problems };
   };
   const imageNote = (problems) => (problems.length ? ' Lưu ý: ' + problems.length + ' ảnh/câu lỗi: ' + problems.slice(0, 3).join(' ') + (problems.length > 3 ? '…' : '') : '');
+
+  const pendingBatch = batch?.filter((entry) => !entry.readError && !entry.setId) ?? [];
+  const batchReady = pendingBatch.length;
+  const hasBlankBatchName = pendingBatch.some((entry) => !entry.name.trim());
+  const groupPending = onAddToGroup && batch?.some((entry) => entry.setId && !entry.inGroup);
+  const createBatch = async () => {
+    if (busy || hasBlankBatchName || (!batchReady && !groupPending)) return;
+    setCreating(true);
+    const entries = [...batch];
+    let done = 0;
+    try {
+      for (const [index, entry] of entries.entries()) {
+        if (entry.readError || entry.setId) continue;
+        const name = entry.name.trim();
+        const progress = 'Đang nhập đề ' + (++done) + '/' + batchReady + ' · ' + name;
+        say(progress);
+        try {
+          const { cards, problems } = await withImages(entry.cards, entry.files, (uploaded, total) => {
+            if (total) say(progress + ' · Ảnh ' + uploaded + '/' + total);
+          });
+          if (!cards.length) throw new Error('Không còn câu hợp lệ nào. ' + (problems[0] || ''));
+          if (canAddImages() && problems.length) throw new Error('Chưa nhập được đầy đủ ảnh. ' + problems[0]);
+          const saved = await ctrl.createSet(name, cards, { kind: 'QUIZ', select: false });
+          entries[index] = {
+            fileName: entry.fileName, name: saved.name, skipped: entry.skipped, problems,
+            setId: saved.id, count: saved.cards.length,
+          };
+        } catch (e) {
+          entries[index] = { ...entry, createError: e.message };
+        }
+        setBatch([...entries]);
+      }
+
+      const created = entries.filter((entry) => entry.setId);
+      const pending = created.filter((entry) => !entry.inGroup);
+      if (onAddToGroup && pending.length) {
+        say('Đang thêm đề vào folder…');
+        await onAddToGroup(pending.map((entry) => entry.setId));
+        setBatch(entries.map((entry) => entry.setId ? { ...entry, inGroup: true } : entry));
+      }
+      say('Đã tạo ' + created.length + '/' + entries.length + ' đề Quiz.', created.length !== entries.length);
+    } catch (e) {
+      say('Đã tạo đề trong thư viện. Chưa thêm được vào folder. ' + e.message, true);
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const createSet = async () => {
     setCreating(true);
@@ -376,31 +438,59 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
    */
   const addFiles = async (list) => {
     const files = [...(list || [])];
-    if (!files.length) return;
-    const next = new Map(imgFiles);
-    let jsonText = null;
-    let pics = 0;
+    if (!files.length || busy) return;
+    setReadingFiles(true);
     try {
-      for (const f of files) {
-        if (/\.zip$/i.test(f.name) || f.type === 'application/zip' || f.type === 'application/x-zip-compressed') {
-          const z = await readSetZip(f);
-          jsonText = z.json;
-          for (const [k, b] of z.files) { next.set(k, b); pics++; }
-        } else if (/\.json$/i.test(f.name) || f.type === 'application/json') {
-          jsonText = (await f.text()).replace(/^\uFEFF/, '');
-        } else if (sniffImage(new Uint8Array(await f.slice(0, 16).arrayBuffer()))) {
-          next.set(normPath(f.webkitRelativePath || f.name), f);
+      const inputs = files.map((file) => ({ file, type: quizFileType(file) }));
+      const decks = inputs.filter(({ type }) => type);
+      if (decks.length > 1) {
+        say('Đang đọc ' + decks.length + ' tệp đề…');
+        const entries = [];
+        for (const { file, type } of decks) {
+          const fileName = file.name;
+          try {
+            const { json, files: images } = await readQuizFile(file, type);
+            const result = parseQuestionsJson(json);
+            if (!result.cards.length) throw new Error(result.error || 'Không có câu hợp lệ nào. ' + (result.skipped[0] || ''));
+            const name = result.name || fileName.replace(/\.(json|zip)$/i, '').trim().slice(0, 200) || 'Bộ câu hỏi mới';
+            entries.push({ fileName, name, cards: result.cards, files: images, skipped: result.skipped.length });
+          } catch (e) {
+            entries.push({ fileName, readError: e.message });
+          }
+        }
+        setBatch(entries);
+        setFileMsg(files.length > decks.length ? 'Ảnh chọn rời chỉ dùng khi nhập một đề. Khi nhập nhiều đề, hãy để ảnh trong ZIP của từng đề.' : '');
+        say('');
+        return;
+      }
+
+      if (batch && !decks.length) {
+        setFileMsg('Ảnh chọn rời chỉ dùng khi nhập một đề.');
+        return;
+      }
+      const next = new Map(imgFiles);
+      let jsonText = null;
+      let pics = 0;
+      for (const { file, type } of inputs) {
+        if (type) {
+          const deck = await readQuizFile(file, type);
+          jsonText = deck.json;
+          for (const [path, image] of deck.files) { next.set(path, image); pics++; }
+        } else if (sniffImage(new Uint8Array(await file.slice(0, 16).arrayBuffer()))) {
+          next.set(normPath(file.webkitRelativePath || file.name), file);
           pics++;
         }
       }
+      setBatch(null);
+      setImgFiles(next);
+      setFileMsg(next.size ? 'Đã chọn ' + next.size + ' ảnh' + (pics < next.size ? ' (thêm ' + pics + ')' : '') + '.' : '');
+      if (jsonText !== null) { setPaste(jsonText); run(jsonText, sep); }
+      else if (!pics) setFileMsg('Không có file .zip, .json hay ảnh (PNG, JPEG, WebP, GIF) nào trong các file đã chọn.');
     } catch (e) {
       setFileMsg(e.message);
-      return;
+    } finally {
+      setReadingFiles(false);
     }
-    setImgFiles(next);
-    setFileMsg(next.size ? 'Đã chọn ' + next.size + ' ảnh' + (pics < next.size ? ' (thêm ' + pics + ')' : '') + '.' : '');
-    if (jsonText !== null) { setPaste(jsonText); run(jsonText, sep); }
-    else if (!pics) setFileMsg('Không có file .zip, .json hay ảnh (PNG, JPEG, WebP, GIF) nào trong các file đã chọn.');
   };
 
   /** Pictures named in the JSON but not among the chosen files (data: URLs need no file). */
@@ -415,8 +505,8 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
       <div className="import-head">
         <h2>{quiz ? 'Thêm bộ câu hỏi' : 'Thêm bộ thẻ'}{forGroup && <span className="muted" style={{ fontWeight: 500 }}> vào folder “{forGroup.name}”</span>}</h2>
         <div className="actions">
-          <button className="btn" type="button" onClick={onCreateEmpty}>Tạo bộ trống</button>
-          <button className="btn" type="button" onClick={() => { reset(); onBack?.(); }}>Quay lại</button>
+          <button className="btn" type="button" disabled={busy} onClick={onCreateEmpty}>Tạo bộ trống</button>
+          <button className="btn" type="button" disabled={busy} onClick={() => { reset(); onBack?.(); }}>Quay lại</button>
         </div>
       </div>
 
@@ -464,6 +554,7 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
             <textarea
               id="pasteBox"
               rows={10}
+              disabled={quiz && (busy || !!batch)}
               placeholder={quiz
                 ? '[{ "question": "...", "choices": ["...", "..."], "answer": "..." }]'
                 : 'Deadline - Hạn chót hoàn thành công việc\nBudget - Ngân sách'}
@@ -516,10 +607,10 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
               </>
             )}
             </>)}
-            <button className="btn" type="button" onClick={() => parsePaste(paste)}>{quiz ? 'Đọc JSON' : 'Nhận diện nội dung dán'}</button>
+            <button className="btn" type="button" disabled={quiz && (busy || !!batch)} onClick={() => parsePaste(paste)}>{quiz ? 'Đọc JSON' : 'Nhận diện nội dung dán'}</button>
             {quiz && (<>
-              <button className="btn" type="button" onClick={() => fileRef.current?.click()}
-                title="File .zip (questions.json + ảnh), file .json, hoặc các ảnh mà JSON ghi tên">
+              <button className="btn" type="button" disabled={busy} onClick={() => fileRef.current?.click()}
+                title="Chọn một hoặc nhiều đề .zip / .json, hoặc ảnh kèm một đề">
                 Chọn file .zip / .json / ảnh
               </button>
               <input ref={fileRef} type="file" multiple hidden accept=".zip,.json,application/zip,application/json,image/png,image/jpeg,image/webp,image/gif"
@@ -532,9 +623,56 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
               onDragLeave={() => setDropOver(false)}
               onDrop={(e) => { e.preventDefault(); setDropOver(false); addFiles(e.dataTransfer.files); }}>
               Kéo thả file <b>.zip</b>, <b>.json</b> hoặc <b>ảnh</b> vào đây.
+              <span>Mỗi file đề được nhập thành một bộ riêng.</span>
               {fileMsg && <span> {fileMsg}</span>}
-              {imgFiles.size > 0 && <button type="button" className="linkish" onClick={() => { setImgFiles(new Map()); setFileMsg(''); }}>Bỏ các ảnh đã chọn</button>}
+              {!batch && imgFiles.size > 0 && <button type="button" className="linkish" disabled={busy} onClick={() => { setImgFiles(new Map()); setFileMsg(''); }}>Bỏ các ảnh đã chọn</button>}
             </div>
+          )}
+          {batch && (
+            <section className="panel preview">
+              <h3>Nhập nhiều đề Quiz</h3>
+              <ul className="quiz-import-list">
+                {batch.map((entry, index) => (
+                  <li key={index}>
+                    {entry.readError || entry.setId ? (
+                      <strong>{entry.name || entry.fileName}</strong>
+                    ) : (
+                      <input
+                        type="text"
+                        aria-label={'Tên đề cho tệp ' + entry.fileName}
+                        aria-invalid={!entry.name.trim() || undefined}
+                        placeholder="Tên đề"
+                        maxLength={200}
+                        value={entry.name}
+                        disabled={busy}
+                        onChange={(e) => {
+                          const name = e.target.value;
+                          setBatch((entries) => entries.map((item, i) => i === index ? { ...item, name } : item));
+                        }}
+                      />
+                    )}
+                    {!entry.readError && entry.name !== entry.fileName && <span className="muted">{entry.fileName}</span>}
+                    <span className={'status' + (entry.readError || entry.createError ? ' err' : '')}>
+                      {entry.readError || entry.createError || (entry.setId
+                        ? 'Đã tạo · ' + entry.count + ' câu'
+                        : entry.cards.length + ' câu' + (entry.files.size ? ' · ' + entry.files.size + ' ảnh trong ZIP' : ''))}
+                      {!!entry.skipped && ' · Bỏ qua ' + entry.skipped + ' câu'}
+                      {entry.problems && imageNote(entry.problems)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {hasBlankBatchName && <p className="status err">Nhập tên cho các đề còn để trống.</p>}
+              {status.msg && <p className={'status' + (status.err ? ' err' : '')} role="status">{status.msg}</p>}
+              <div className="actions">
+                {(batchReady > 0 || groupPending) && (
+                  <button className="btn primary" type="button" disabled={busy || hasBlankBatchName} onClick={createBatch}>
+                    {creating ? 'Đang nhập…' : batchReady ? 'Nhập ' + batchReady + ' đề Quiz' : 'Thử thêm vào folder'}
+                  </button>
+                )}
+                <button className="btn" type="button" disabled={busy} onClick={() => { setBatch(null); setFileMsg(''); say(''); }}>Đóng danh sách</button>
+              </div>
+            </section>
           )}
           {quiz && (<details className="json-help">
             <summary>Tạo câu hỏi bằng AI (ChatGPT, Gemini, Claude…)</summary>
@@ -571,14 +709,14 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
                 Thay cho <code>name</code> cũng nhận <code>title</code>; thay cho <code>questions</code> cũng nhận <code>cards</code>, <code>items</code>.
               </li>
             </ul>
-            <button className="btn sm" type="button" onClick={() => { setPaste(JSON_SAMPLE); run(JSON_SAMPLE, sep); }}>Thử với mẫu này</button>
+            <button className="btn sm" type="button" disabled={busy || !!batch} onClick={() => { setPaste(JSON_SAMPLE); run(JSON_SAMPLE, sep); }}>Thử với mẫu này</button>
           </details>)}
         </div>
       </div>}
 
-      {status.msg && <p className={'status' + (status.err ? ' err' : '')} role="status" style={{ margin: 0 }}>{status.msg}</p>}
+      {!batch && status.msg && <p className={'status' + (status.err ? ' err' : '')} role="status" style={{ margin: 0 }}>{status.msg}</p>}
 
-      {parsed && (
+      {!batch && parsed && (
         <div className="panel preview" ref={previewRef} style={{ marginTop: 18 }}>
           {parsed.warn && <p className="notice" style={{ margin: 0 }}>{parsed.warn}</p>}
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -587,10 +725,10 @@ export default function ImportView({ set, ctrl, commit, onTab, afterImport, edit
               <input type="text" id="newSetName" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </div>
             <div className="actions">
-              <button className="btn primary" type="button" disabled={creating} onClick={createSet}>
+              <button className="btn primary" type="button" disabled={busy} onClick={createSet}>
                 {creating ? 'Đang tạo…' : 'Tạo bộ ' + parsed.cards.length + (quiz ? ' câu' : ' thẻ')}
               </button>
-              {set && editable && !forGroup && <button className="btn" type="button" disabled={creating} onClick={appendToCurrent}>Thêm vào bộ “{shortName}”</button>}
+              {set && editable && !forGroup && <button className="btn" type="button" disabled={busy} onClick={appendToCurrent}>Thêm vào bộ “{shortName}”</button>}
             </div>
           </div>
           {withPictures > 0 && !canAddImages() && (

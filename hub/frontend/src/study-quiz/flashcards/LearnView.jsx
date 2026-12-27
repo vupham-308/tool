@@ -627,7 +627,6 @@ export default function LearnView({ set, commit, active, onTab, kind, onFlag, na
         <button className="btn" type="button" disabled={!canPrev(L)} onClick={goPrev} title="Câu trước (phím ←)">
           <span aria-hidden="true">←</span> Câu trước
         </button>
-        <span className="mono muted">{(L.order.indexOf(c.key) + 1) || ''}{L.order.indexOf(c.key) >= 0 ? ' / ' + L.order.length : ''}</span>
         {/* Answered: the way on (focused, so Enter goes on too); not answered: skip it for now */}
         <button ref={nextBtn} className={'btn' + (L.answered ? ' primary' : '')} type="button" disabled={!L.answered && L.queue.length < 2}
           onClick={goNext} title={L.answered ? 'Câu sau (phím → hoặc Enter)' : 'Bỏ qua, làm sau (phím →)'}>

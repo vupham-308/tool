@@ -301,13 +301,14 @@ export default function FlashcardsApp({ tab, onTab }) {
   const backFromSet = () => (fromGroup ? onTab('col/' + fromGroup.id) : toLibrary());
   const targetGroup = page === 'import' && importGroup
     ? ctrl.store.collections.find((x) => x.id === importGroup && x.kind === kind && x.role === 'OWNER') : null;
+  const addSetsToGroup = (group, ids) => ctrl.setCollectionSets(group, [...new Set([...group.setIds, ...ids])]);
   /** After creating a set from a group's "+ Thêm bộ mới": put it in that group. Returns the group (or null). */
   const addNewToGroup = async () => {
     const g = targetGroup;
     setImportGroup(null);
     if (!g || !ctrl.cur) return null;
     try {
-      await ctrl.setCollectionSets(g, [...g.setIds.filter((x) => x !== ctrl.cur.id), ctrl.cur.id]);
+      await addSetsToGroup(g, [ctrl.cur.id]);
       return g;
     } catch (e) {
       toast('Đã tạo bộ nhưng chưa thêm được vào folder: ' + e.message);
@@ -478,6 +479,7 @@ export default function FlashcardsApp({ tab, onTab }) {
             incoming={kind === 'FLASHCARD' ? quizlet : null}
             onIncomingUsed={clearQuizlet}
             forGroup={targetGroup}
+            onAddToGroup={targetGroup ? (ids) => addSetsToGroup(targetGroup, ids) : undefined}
             onBack={() => { const g = targetGroup; setImportGroup(null); if (g) onTab('col/' + g.id); else toLibrary(); }}
             onCreateEmpty={createEmpty}
             afterImport={async (msg) => {

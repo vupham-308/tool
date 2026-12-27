@@ -40,6 +40,15 @@ Nguồn người dùng đã cung cấp: `C:/Users/ptvvu/OneDrive/Máy tính/N4`.
 
 ## Định dạng dữ liệu
 
+### Bộ bài 37–50
+
+- Trang PDF đầu tiên của các bài 37 đến 50 lần lượt là 117, 125, 133, 141, 151, 159, 167, 175, 183, 193, 201, 209, 217, 225. Số trang in bằng số trang PDF trừ 21. Mỗi bài dùng hai trang B và hai trang 問題 cho bản xuất.
+- CD hội thoại dùng số `3 × (bài − 26) + 1` (CD34 đến CD73). Hai CD kế tiếp thuộc course `mondai`. Giữ mốc bắt đầu/kết thúc từ ghi âm gốc cho từng lượt Kaiwa và bật `publishTiming`.
+- Luyện B và Giao tiếp C bài 39–50 dùng đề bằng chữ có furigana. Luyện B có 86 mục với đáp án mẫu biên soạn theo đề. `referenceSample: true` giúp giao diện gọi đúng tên đáp án do ứng dụng biên soạn. C có 36 mục, mỗi mục gồm mẫu và hai biến thể theo gợi ý trong sách. `variant.image` giữ tranh riêng của tình huống được minh họa; `section.image` dùng cho tranh chung.
+- Một số phần Bài tập còn dùng trích đoạn đề gốc. `item.promptImage` là ảnh chữ đề theo từng câu, hiển thị ngay trên ô trả lời. `section.sourceImages` giữ phần nguồn bổ sung hoặc phần tiếp theo trên trang kế. Dùng `item.image` cho tranh riêng của câu và giữ sơ đồ dùng chung ở cấp section.
+- Bài 39 B2 có bốn câu; câu 4 bổ sung ở cuối danh sách. Bài 47 B6 dùng khóa section 26, bốn câu và vùng trả lời trên trang in 184. Các khóa và chỉ số cũ của Luyện B/C tiếp tục trỏ tới cùng câu.
+- Khi chuyển một câu từ trích đoạn sang văn bản, đối chiếu với PDF, giữ khóa section và chỉ số item, rồi cập nhật vùng xuất tương ứng. Chỉ bật đối chiếu tự động khi đã xác nhận được tham chiếu. Dùng `passage` khi đã nhập bài đọc để hỗ trợ tra nghĩa và phát âm. Các mẫu và biến thể C cần đối chiếu cả chữ lẫn người nói với trang nguồn.
+
 ### Bộ bài 26–33 và 35–36 đã nhập
 
 Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34. Riêng 26–33 có tổng 158 mục và 395 câu task riêng (không tính câu mondai và lượt luyện C), 135 ảnh cắt, 8 file hội thoại có timing từng dòng. Bài 35–36 bổ sung 39 mục và 108 câu task riêng. Giữ `publishTiming: true` trên các section 会話 này.
@@ -147,7 +156,7 @@ Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ l
 - Trong tab **Giáo trình → Bài tập**, **Bài 1 (CD26)** và **Bài 2 (CD27)** là hai mục riêng trên cùng thanh chọn với 問題3–8. Không gộp thành Nghe 1–2 và không lặp lại hai thẻ chọn Bài 1/Bài 2 bên dưới. `ListeningLesson` nhận `showSections={false}` khi tích hợp; tab Nghe giáo trình cũ giữ mặc định `showSections=true` cùng UI hiện có. Bố cục đề – câu trả lời – player và course/khóa lưu đáp án không đổi.
 - Khởi đầu bài ở `#hon-34-models`. Route cũ `overview` → `models`; `a1/a2/a3/a4` → `b1/b3/b5/b6`. Canonical hóa hash và vị trí đã nhớ, không làm mất đáp án.
 
-## Xuất bài làm theo trang sách (bài 26–33, 35–36)
+## Xuất bài làm theo trang sách (bài 26–33, 35–50)
 
 - Nút **Xuất bài làm** trong Luyện tập/Bài tập đọc các ô người học đã nhập/chọn từ đúng course và section, đồng bộ tài khoản trước khi chụp dữ liệu. Không dùng đáp án đúng, kết quả chấm, `_done`, câu ví dụ hoặc dữ liệu câu đã xóa để thay bài làm. Không ghi ngược dữ liệu khi xuất.
 - Phạm vi **Luyện B** gồm toàn bộ B của từng bài, giữ đúng **2 trang sách gốc**, không gồm Giao tiếp C. Khi đã làm ít nhất một câu B, vẫn giữ cả hai trang. Bài tập lấy các trang gốc có câu đã làm, kể cả 問題1/2 dùng dữ liệu course `mondai`. Nút xuất chỉ hiện khi lesson có `workbook.pages`, không hard-code số bài trong UI.

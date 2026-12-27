@@ -29,7 +29,9 @@ export function honAssets(sections) {
           s.exampleImage,
           s.track && `${s.track}.mp3`,
           ...(s.images || []),
-          ...(s.items || []).map((it) => it.image),
+          ...(s.sourceImages || []),
+          ...(s.variants || []).map((variant) => variant.image),
+          ...(s.items || []).flatMap((it) => [it.image, it.promptImage]),
         ])
         .filter(Boolean),
     ),

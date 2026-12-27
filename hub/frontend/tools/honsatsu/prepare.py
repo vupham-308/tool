@@ -102,7 +102,9 @@ def validate(lesson, out, assets=False):
             assert s['variants'], s['slug']
             for variant in s['variants']:
                 assert variant['turns'] and all(line['sp'] in ('A', 'B') and line['t'] for line in variant['turns']), s['slug']
-        images = [s.get('image'), s.get('exampleImage'), *s.get('images', []), *[it.get('image') for it in s['items']]]
+        images = [s.get('image'), s.get('exampleImage'), *s.get('images', []), *s.get('sourceImages', []),
+                  *(variant.get('image') for variant in s.get('variants', [])),
+                  *(it.get(key) for it in s['items'] for key in ('image', 'promptImage'))]
         for filename in [*images, f"{s['track']}.mp3" if s.get('track') else None]:
             if assets and filename:
                 assert (out / filename).is_file(), f'Missing asset: {filename}'

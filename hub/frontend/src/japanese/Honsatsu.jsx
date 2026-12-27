@@ -248,7 +248,7 @@ export default function Honsatsu() {
                 state={state}
                 update={update}
                 ruby={ruby}
-                image={lesson.files[active.image]}
+                files={lesson.files}
               />
             ) : (
               <Task
@@ -390,14 +390,14 @@ function Picture({ src, alt }) {
   );
 }
 
-function Roleplay({ unit, state, update, ruby, image }) {
+function Roleplay({ unit, state, update, ruby, files }) {
   const [variant, setVariant] = useState(0);
   const [role, setRole] = useState('B');
   const [revealed, setRevealed] = useState({});
   const dialogue = unit.variants[variant];
   return (
     <section className="panel">
-      <Picture src={image} alt="Tranh tình huống luyện hội thoại" />
+      <Picture src={files[dialogue.image || unit.image]} alt="Tranh tình huống luyện hội thoại" />
       <div className="hon-role-controls">
         <label>
           Tình huống
@@ -630,12 +630,18 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
     <section className="panel hon-task">
       {unit.passage && <ReadingPassage lesson={lesson} unit={unit} ruby={ruby} />}
       {unit.images?.length > 0 && <div className="hon-choice-pictures" aria-label="Các tranh lựa chọn">
-        {unit.images.map((name, i) => <div key={name}>
-          <b>{i + 1}</b>
-          <Picture src={lesson.files[name]} alt={`Tranh lựa chọn ${i + 1} · ${unit.label}`} />
-        </div>)}
+        {unit.images.map((name, i) => {
+          const label = unit.imageLabels?.[i] ?? i + 1;
+          return <div key={name}>
+            <b>{label}</b>
+            <Picture src={lesson.files[name]} alt={`Tranh lựa chọn ${label} · ${unit.label}`} />
+          </div>;
+        })}
       </div>}
       <Picture src={lesson.files[unit.image]} alt={`Hình ${unit.label} trong sách`} />
+      {unit.sourceImages?.map((name, i) => (
+        <Picture key={name} src={lesson.files[name]} alt={`Phần tiếp theo ${i + 1} · ${unit.label}`} />
+      ))}
       {unit.example && (
         <div className={'hon-example-box' + (unit.exampleImage ? ' has-picture' : '')}>
           <Picture src={lesson.files[unit.exampleImage]} alt={`Tranh ví dụ · ${unit.label}`} />
@@ -667,6 +673,9 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                   alt={it.imageAlt || `Tranh câu ${it.part || i + 1} · ${unit.label}`}
                 />
                 <div className="hon-question-content" ref={retrying ? retryQuestion : null}>
+                  {it.promptImage && (
+                    <Picture src={lesson.files[it.promptImage]} alt={`Đề câu ${i + 1} · ${unit.label}`} />
+                  )}
                   <div className="hon-task-head">
                     <b>{it.part || `${i + 1})`}</b>
                     <div className="hon-task-item-actions">
@@ -724,7 +733,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                   )}
                   {referenceAnswers.length > 0 && (
                     <p className="hon-correction">
-                      Đáp án trong sách{' '}
+                      {unit.referenceSample ? 'Đáp án mẫu' : 'Đáp án trong sách'}{' '}
                       <span lang="ja">
                         <Furi
                           text={referenceAnswers.map((m) => m.answer).join(' / ')}
@@ -800,7 +809,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
           !state.checked && (
             <span className="muted small">
               {filled(unit, state.picks)
-                ? 'Câu tự gõ sẽ hiện đáp án trong sách để đối chiếu.'
+                ? 'Kiểm tra để xem đáp án và tự đối chiếu.'
                 : 'Trả lời đủ các ô để kiểm tra.'}
             </span>
           )
