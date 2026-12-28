@@ -57,38 +57,13 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
   let active = -1;
   if (timed) for (let i = 0; i < script.length; i++) if (script[i].start <= t + 0.05) active = i;
 
-  // Smooth time while playing (timeupdate fires only ~4 times a second)
-  useEffect(() => {
-    if (!playing) return;
-    let id;
-    const tick = () => {
-      const a = audio.current;
-      if (!a) return;
-      const now = a.currentTime;
-      if (stopAt.current != null && now >= stopAt.current) {
-        a.pause();
-        stopAt.current = null;
-      } else if (pref.loop && timed) {
-        // Repeat one line: the one picked, else the one playing when "Lặp câu" was turned on
-        if (loopLine.current == null) loopLine.current = Math.max(0, script.findLastIndex((l) => l.start <= now + 0.05));
-        const l = script[loopLine.current];
-        if (now >= l.end) { repeatAfterGap(l.start); return; }
-        if (now < l.start - 0.3) a.currentTime = l.start;
-      }
-      setT(a.currentTime);
-      id = requestAnimationFrame(tick);
-    };
-    id = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(id);
-  }, [playing, pref.loop, script, timed]);
-
   const cancelGap = () => { clearTimeout(gapTimer.current); gapTimer.current = 0; setGap(false); };
   useEffect(() => () => clearTimeout(gapTimer.current), []);
   useEffect(() => { if (!pref.loop) cancelGap(); }, [pref.loop]);
 
   // End of the repeated line: stop, go back to its start, wait 1 s, play it again
   const LOOP_GAP_MS = 1000;
-  function repeatAfterGap(start) {
+  const repeatAfterGap = useCallback((start) => {
     const a = audio.current;
     if (!a || gapTimer.current) return;
     a.pause();
@@ -100,7 +75,40 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
       setGap(false);
       a.play().catch(() => {});
     }, LOOP_GAP_MS);
-  }
+  }, []);
+
+  const syncPlayback = useCallback((a, ended = false) => {
+    const now = a.currentTime;
+    if (!a.paused || ended) {
+      if (stopAt.current != null && (ended || now >= stopAt.current)) {
+        stopAt.current = null;
+        a.pause();
+      } else if (pref.loop && timed) {
+        loopLine.current ??= Math.max(0, script.findLastIndex((line) => line.start <= now + 0.05));
+        const line = script[loopLine.current];
+        if (line && (ended || now >= line.end)) {
+          repeatAfterGap(line.start);
+          return;
+        }
+        if (line && now < line.start - 0.3) a.currentTime = line.start;
+      }
+    }
+    setT(a.currentTime);
+  }, [pref.loop, timed, script, repeatAfterGap]);
+
+  // The media events also check playback bounds when background tabs suspend animation frames.
+  useEffect(() => {
+    if (!playing) return;
+    let id;
+    const tick = () => {
+      const a = audio.current;
+      if (!a || a.paused) return;
+      syncPlayback(a);
+      if (!a.paused) id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [playing, syncPlayback]);
 
   const seek = useCallback((sec, play = true) => {
     const a = audio.current;
@@ -255,12 +263,13 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
     <div className="player">
       <audio ref={audio} src={src} preload="metadata"
         onLoadedMetadata={(e) => { setDur(e.currentTarget.duration); e.currentTarget.playbackRate = pref.rate; e.currentTarget.volume = pref.volume; e.currentTarget.muted = pref.muted; }}
-        onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); setT(audio.current?.currentTime || 0); }}
-        onEnded={() => {
+        onPlay={(e) => { setPlaying(true); syncPlayback(e.currentTarget); }}
+        onPause={() => { setPlaying(false); setT(audio.current?.currentTime || 0); }}
+        onEnded={(e) => {
           setPlaying(false);
-          const l = pref.loop && timed && script[loopLine.current ?? script.length - 1];
-          if (l) { loopLine.current ??= script.length - 1; repeatAfterGap(l.start); }   // the repeated line is the last one
-        }} onTimeUpdate={(e) => !playing && setT(e.currentTarget.currentTime)} />
+          syncPlayback(e.currentTarget, true);
+        }}
+        onTimeUpdate={(e) => syncPlayback(e.currentTarget)} />
 
       <div className="controls">
         <button type="button" className="icon" onClick={() => step(-1)} title="Câu trước (←)" aria-label="Câu trước">
