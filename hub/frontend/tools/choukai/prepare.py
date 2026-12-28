@@ -315,7 +315,132 @@ def align_section(sec, words):
         l['end'] = round(starts[i + 1] - 0.15 if i + 1 < len(lines) else ends[i] + 0.4, 2)
 
 
-def step_align(lesson, out: Path, force: bool):
+PART_NUMBER = re.compile(r'(?:([1-9])\)|\(([1-9])\))')
+NUMBER_READINGS = ('いち', 'に', 'さん', 'よん し', 'ご', 'ろく', 'なな しち', 'はち', 'きゅう')
+# Some introductions say 「一番」 and then 「一」. These tracks have two isolated ones.
+NUMBER_ONSETS = {
+    ('CD23', 1): 5.87,
+    ('CD26', 1): 5.91,
+    ('CD59', 1): 5.66,
+    ('CD72', 1): 2.05,  # the telephone rings before the first reply
+}
+
+
+def speech_spans(mp3):
+    """Speech spans from 10 ms RMS frames. Join gaps inside a syllable, keep pauses between utterances."""
+    import numpy as np
+    from faster_whisper.audio import decode_audio
+
+    samples = decode_audio(str(mp3))
+    frames = samples[:len(samples) // 160 * 160].reshape(-1, 160)
+    if not len(frames):
+        return []
+    db = 20 * np.log10(np.sqrt((frames ** 2).mean(axis=1)) + 1e-8)
+    audible = db > max(-50, np.quantile(db, .85) - 31)
+    edges = np.flatnonzero(np.diff(np.r_[False, audible, False]))
+    spans = []
+    for start, end in zip(edges[::2], edges[1::2]):
+        if spans and start - spans[-1][1] < 13:
+            spans[-1] = (spans[-1][0], end)
+        else:
+            spans.append((start, end))
+    return [(float(start / 100), float(end / 100)) for start, end in spans if end - start >= 8]
+
+
+def numbered_boundaries(section, words, spans):
+    """Return the upcoming question's first line index and its shared playback boundary."""
+    import unicodedata
+
+    candidates = []
+    for j, (start, end) in enumerate(spans[:-1]):
+        before = start - (spans[j - 1][1] if j else 0)
+        following = spans[j + 1][0]
+        after = following - end
+        if .10 <= end - start <= .70 and before >= .90 and .85 <= after <= 2:
+            tokens = {
+                to_hira(unicodedata.normalize('NFKC', token).strip().strip('、。.,:()「」'))
+                for token, left, right in words if left <= end + .13 and right >= start - .13
+            }
+            candidates.append((start, following, before, after, tokens))
+
+    lines = section['script']
+    for i, (previous, line) in enumerate(zip(lines, lines[1:]), 1):
+        part = line.get('part') or ''
+        match = PART_NUMBER.fullmatch(part)
+        if not match or previous.get('part') == part:
+            continue
+        number = int(match[1] or match[2])
+        labels = {str(number), '一二三四五六七八九'[number - 1], *NUMBER_READINGS[number - 1].split()}
+        anchor = line['start']
+        onset = NUMBER_ONSETS.get((section['track'], i))
+        if onset is None:
+            ranked = []
+            for start, following, before, after, tokens in candidates:
+                if not max(anchor - 14, previous['start'] + .18) < start < min(anchor + 3, line['end'] - .15):
+                    continue
+                recognized = bool(tokens & labels)
+                if part.startswith('(') and (not recognized or before < 1.8):
+                    continue
+                offset = abs(following - anchor - .15)
+                if offset > 1.65 and not recognized and before < 1.95:
+                    continue
+                score = (4 if recognized else 0) + min(before, 2) * .4
+                score -= max(0, offset - .3) * .45 + abs(after - 1.10) * 2
+                if abs(start - anchor - .10) < .015:
+                    score += 5  # a previous run already moved this boundary to the marker
+                ranked.append((score, start))
+            if ranked:
+                onset = max(ranked)[1]
+        if onset is None:
+            yield i, None
+            continue
+        # Leave 100 ms for seeks and for the player's stop/loop check to run before the next syllable.
+        cut = round(onset - .10, 2)
+        yield i, cut if previous['start'] < cut < line['end'] else None
+
+
+def star_cue_times(samples):
+    """Detect the sustained 440 Hz cue that introduces the Mondai ★ statement."""
+    import numpy as np
+
+    size, hop, rate = 640, 160, 16000
+    if len(samples) < size:
+        return []
+    window = np.hanning(size)
+    frames = np.lib.stride_tricks.sliding_window_view(samples, size)[::hop]
+    tone = window * np.exp(-2j * np.pi * 440 * np.arange(size) / rate)
+    energy = (frames ** 2) @ window
+    strength = 2 * abs(frames @ tone) ** 2 / np.maximum(energy * window.sum(), 1e-10)
+    detected = (strength > .86) & (energy > window.sum() * 10 ** (-43 / 10))
+    edges = np.flatnonzero(np.diff(np.r_[False, detected, False]))
+    return [float((start * hop + size / 2) / rate) for start, end in zip(edges[::2], edges[1::2])
+            if end - start >= 14]
+
+
+def star_boundaries(section, audio):
+    """Assign each verified cue, in order, to its own ★ line."""
+    lines = section['script']
+    stars = [i for i, line in enumerate(lines) if line.get('sp') == '★']
+    if not stars:
+        return
+    from faster_whisper.audio import decode_audio
+
+    times = star_cue_times(decode_audio(str(audio)))
+    if len(times) != len(stars):
+        raise ValueError(f"{section['track']}: {len(times)} tones for {len(stars)} ★ statements")
+    for i, onset in zip(stars, times):
+        cut = round(onset - .10, 2)
+        previous_start = lines[i - 1]['start']
+        # The last response 「えーっ？」 was originally aligned to speech after the cue.
+        if section['track'] == 'CD66' and i == 18:
+            previous_start = 76.31
+            yield i - 1, previous_start
+        if not previous_start < cut < lines[i]['end'] or lines[i - 1].get('part') != lines[i].get('part'):
+            raise ValueError(f"{section['track']}: tone at {onset:.2f}s does not match ★ line {i}")
+        yield i, cut
+
+
+def step_align(lesson, out: Path, force: bool, *, numbered=False):
     todo = [s for s in lesson['sections'] if not s.get('noAudio') and (force or not all('start' in l for l in s['script']))]
     # Pha 1: Whisper nghe hết các track. Pha 2 mới nạp pykakasi: máy ít RAM trống thì nạp cả hai cùng lúc dễ hết bộ nhớ.
     holder = {}
@@ -335,6 +460,14 @@ def step_align(lesson, out: Path, force: bool):
     gc.collect()
     for sec in todo:
         align_section(sec, words[sec['track']])
+        if numbered:
+            audio = out / f"{sec['track']}.mp3"
+            spans = speech_spans(audio)
+            for i, cut in numbered_boundaries(sec, words[sec['track']], spans):
+                if cut is not None:
+                    sec['script'][i - 1]['end'] = sec['script'][i]['start'] = cut
+            for i, cut in star_boundaries(sec, audio):
+                sec['script'][i - 1]['end'] = sec['script'][i]['start'] = cut
 
 
 R2_PREFIX = 'library/japanese/choukai/'
@@ -618,7 +751,7 @@ def main():
     if 'images' in steps:
         step_images(ARGS.lesson, out, book, ARGS.force)
     if 'align' in steps:
-        step_align(lesson, out, ARGS.force)
+        step_align(lesson, out, ARGS.force, numbered=True)
         path.write_text(json.dumps(lesson, ensure_ascii=False, indent=1), 'utf-8')
     if 'words' in steps:
         step_words(lesson)

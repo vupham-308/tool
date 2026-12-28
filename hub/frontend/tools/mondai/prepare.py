@@ -100,7 +100,7 @@ def main():
     if 'images' in steps:
         step_images(args.lesson, out, book, args.force)
     if 'align' in steps:
-        ck.step_align(lesson, out, args.force)
+        ck.step_align(lesson, out, args.force, numbered=True)
         path.write_text(json.dumps(lesson, ensure_ascii=False, indent=1), 'utf-8')
     if 'words' in steps:
         step_words(lesson)

@@ -60,6 +60,8 @@ Furigana `{漢字|かな}` cho **mọi** chữ Hán. `start`/`end`, `w`, `words`
    python -I tools/mondai/prepare.py <bài> --steps words
    ```
    Align in "khớp x/y ký tự"; dưới ~70% thì xem lại chữ hoặc `--steps align --force --model medium`.
+   Mốc đầu mỗi câu nghe bao gồm tiếng đọc số thứ tự. Ví dụ 「に」 thuộc đầu câu 2, kể cả khi có tiếng chuông trước lời thoại. Để căn lại toàn bộ bài từ audio và cache đã có, chạy `python tools/choukai/retime_numbered.py --apply` trong `hub/frontend`. File `japanese/data/numbered-boundaries.sql` chỉ chỉnh thời điểm hai đầu mốc trong `jp_timing`.
+   Tiếng báo 440 Hz mở đầu câu ★. Mốc cuối lời thoại trước trùng mốc đầu câu ★ và nằm ngay trước tiếng báo. Dùng `python tools/choukai/retime_numbered.py --star-cues --apply` để sửa các bài đã nhập và tạo `japanese/data/star-cue-boundaries.sql`.
 4. Nghĩa từ: thêm từ trong `tools/mondai/vocab-todo.json` vào `tools/choukai/vocab-vi.json`, chạy lại `--steps words` tới khi rỗng.
 5. Xem `http://localhost:5170/japanese/#mon-<bài>-1` (launch config `hub`): phát từng câu, "Nghe đoạn này", câu trả lời mẫu, chấm ○×.
 6. Đẩy lên (chỉ khi người dùng bảo): `--steps upload` (R2 `library/japanese/mondai/`, khóa `R2_*` do người dùng cung cấp, Claude không tự nhập) rồi người dùng chạy `japanese/data/mondai.sql` trên VPS:
