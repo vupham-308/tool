@@ -3,14 +3,19 @@ const FAMILY = '"Noto Sans JP", "Yu Gothic UI", Meiryo, Arial, sans-serif';
 const font = (ctx, size) => { ctx.font = `${size}px ${FAMILY}`; };
 const singleLine = (text) => String(text).replace(/\r\n|[\n\r]/g, ' ／ ');
 
+const addsLine = (entry) => entry.mode !== 'overlay' && !entry.choice && !(entry.choiceAreas && !entry.text);
+
 export function bookPageGeometry(width, height, entries) {
   const margin = Math.round(width * .025);
   const lineHeight = Math.round(width * .031);
-  const sorted = entries.map((entry, order) => ({ ...entry, order, cut: Math.round(entry.y * height) }))
+  const sorted = entries.map((entry, order) => {
+    const end = entry.choice ? Math.min(1, entry.choice[1] + entry.choice[3] + .002) : entry.y;
+    return { ...entry, order, cut: Math.round(end * height) };
+  })
     .sort((a, b) => a.cut - b.cut || a.order - b.order);
   if (sorted.some((e) => !Number.isFinite(e.cut) || !Number.isFinite(e.x) || !Number.isFinite(e.width) || e.cut < 0 || e.cut > height || e.x < 0 || e.width <= 0 || e.x + e.width > 1.001))
     throw new Error('Vị trí câu trả lời trên trang sách chưa hợp lệ.');
-  return { width: width + margin * 2, height: height + sorted.filter((e) => e.mode !== 'overlay').length * lineHeight + margin * 2,
+  return { width: width + margin * 2, height: height + sorted.filter(addsLine).length * lineHeight + margin * 2,
     margin, lineHeight, entries: sorted };
 }
 
@@ -46,9 +51,18 @@ export async function renderWorkbook(snapshot, urls, { signal } = {}) {
             geometry.margin, geometry.margin + previous + added, source.width, entry.cut - previous);
           previous = entry.cut;
         }
-        if (entry.mode === 'overlay') {
+        if (entry.choice) {
+          const [x, y, w, h] = entry.choice;
+          ctx.beginPath();
+          ctx.ellipse(geometry.margin + (x + w / 2) * source.width,
+            geometry.margin + (y + h / 2) * source.height + added,
+            w * source.width / 2, h * source.height / 2, 0, 0, 2 * Math.PI);
+          ctx.strokeStyle = '#174d75';
+          ctx.lineWidth = Math.max(1, source.width * .0012);
+          ctx.stroke();
+        } else if (entry.mode === 'overlay') {
           text(entry, geometry.margin + entry.cut + added - 5);
-        } else {
+        } else if (addsLine(entry)) {
           const y = geometry.margin + entry.cut + added;
           const x = geometry.margin + entry.x * source.width, width = entry.width * source.width;
           ctx.strokeStyle = '#a5afb7'; ctx.lineWidth = .8;

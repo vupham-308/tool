@@ -64,6 +64,16 @@ test('page geometry preserves source width and adds exactly one line per inserti
   assert.throws(() => bookPageGeometry(1000, 1500, [{ y: 2, x: .2, width: .7 }]));
 });
 
+test('printed choice marks preserve the page height and handwritten alternatives have space', () => {
+  const slot = { x: .2, y: .4, width: .6, choiceAreas: [[.2, .35, .06, .02]] };
+  const empty = bookPageGeometry(600, 900, [{ ...slot, text: '' }]);
+  const marked = bookPageGeometry(600, 900, [{ ...slot, text: 'a', choice: slot.choiceAreas[0] }]);
+  const written = bookPageGeometry(600, 900, [{ ...slot, text: '別の答え' }]);
+  assert.equal(marked.height, empty.height);
+  assert.ok(marked.entries[0].cut > .37 * 900);
+  assert.equal(written.height, empty.height + written.lineHeight);
+});
+
 const localLesson = new URL('../japanese/data/honsatsu/26/lesson.json', import.meta.url);
 test('installed lesson 26 maps every B and Mondai answer to four original book pages; B alone stays on two pages', { skip: !existsSync(localLesson) }, () => {
   const data = JSON.parse(readFileSync(localLesson, 'utf8'));
@@ -95,7 +105,7 @@ test('viewed, checked, whitespace, stale indexes and retired completion markers 
   assert.throws(() => workbookSnapshot(lesson, saved, 'models', mondai));
 });
 
-for (const n of [26, 27, 28, 29, 30, 31, 32, 33, 35, 36]) {
+for (const n of Array.from({ length: 25 }, (_, i) => i + 26)) {
   const honPath = new URL(`../japanese/data/honsatsu/${n}/lesson.json`, import.meta.url);
   const monPath = new URL(`../japanese/data/mondai/${n}/lesson.json`, import.meta.url);
   test(`lesson ${n}: every saved field appears once, original B pages stay together, and empty previews cover both scopes`,

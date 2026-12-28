@@ -79,7 +79,7 @@ export default function WorkbookExport({ lesson, scope: initialScope, user, onCl
       <div className="hon-export-toolbar">
         <div>
           <h2 id="hon-export-title">Xuất bài làm · Bài {lesson.id}</h2>
-          <p className="muted small">Giữ nguyên bố cục trang sách, chỉ thêm một dòng đáp án đã nhập/chọn. Luyện B giữ {lesson.workbook.pages.filter((page) => page.tab === 'practice').length} trang gốc, không gồm Giao tiếp C.</p>
+          <p className="muted small">Đáp án đã nhập hoặc chọn sẽ điền vào chỗ trống có sẵn khi đã căn vị trí. Các câu còn lại có dòng trả lời riêng. Luyện B giữ {lesson.workbook.pages.filter((page) => page.tab === 'practice').length} trang gốc.</p>
         </div>
         <button className="btn small ghost" onClick={() => dialog.current.close()}>Đóng ×</button>
         <label>Phần xuất{' '}

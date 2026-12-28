@@ -1,3 +1,5 @@
+import { matchesReference } from './answers.js';
+
 // Build a read-only export from actual saved fields, never from grading results or answer keys.
 export const exportScopes = { practice: 'Luyện B', exercises: 'Bài tập', all: 'Luyện B và Bài tập' };
 const valueOf = (value) => typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
@@ -41,7 +43,12 @@ export function workbookSnapshot(lesson, saved, scope = 'all', mondai = null) {
       }
       const fields = slot.field != null ? [item.fields[slot.field]].filter(Boolean) : item.fields;
       if (!fields.some((f) => hasWrittenValue(f.value))) continue;
-      entries.push({ ...slot, text: fields.map((f) => f.value).join(' ／ ') });
+      const text = fields.map((f) => f.value).join(' ／ ');
+      const choiceIndex = slot.choiceLabels
+        ? slot.choiceLabels.findIndex((label) => matchesReference(text, label))
+        : fields[0].options.indexOf(text);
+      const choice = slot.choiceAreas?.[choiceIndex];
+      entries.push(choice ? { ...slot, text, choice } : { ...slot, text });
     }
     return { image: layout.image, page: layout.page, tab: layout.tab, entries };
   }).filter((page) => empty || page.entries.length || (page.tab === 'practice' && sections.some((s) => s.tab === 'practice')));
