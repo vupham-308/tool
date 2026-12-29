@@ -8,6 +8,7 @@ name: Deploy Japanese (Tieng Nhat) to Oracle VPS
 #
 # ALL environment variables come from GitHub (Settings > Secrets and variables > Actions), no .env file on the VPS:
 #   Secrets  (required): ORACLE_HOST, ORACLE_SSH_KEY, JAPANESE_DB_PASSWORD (= password of the "japanese" role in the shared PostgreSQL)
+#   Secret   (required): KAI_NIHONGO_DEPLOY_KEY, a read-only deploy key for vupham-308/kai-nihongo
 #   Secrets  (media):    the file-transfer R2 secrets (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) are reused;
 #                        JAPANESE_R2_ACCESS_KEY_ID / JAPANESE_R2_SECRET_ACCESS_KEY override them (e.g. a read-only token)
 #   Secrets  (optional): ORACLE_USER (default ubuntu), ORACLE_PORT (default 22)
@@ -44,9 +45,10 @@ jobs:
           ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
           ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
           JAPANESE_DB_PASSWORD: ${{ secrets.JAPANESE_DB_PASSWORD }}
+          KAI_NIHONGO_DEPLOY_KEY: ${{ secrets.KAI_NIHONGO_DEPLOY_KEY }}
         run: |
           missing=""
-          for k in ORACLE_HOST ORACLE_SSH_KEY JAPANESE_DB_PASSWORD; do
+          for k in ORACLE_HOST ORACLE_SSH_KEY JAPANESE_DB_PASSWORD KAI_NIHONGO_DEPLOY_KEY; do
             if [ -z "${!k:-}" ]; then missing="$missing $k"; fi
           done
           if [ -n "$missing" ]; then
@@ -57,17 +59,32 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
+      - name: Checkout Kai Nihongo v1.0.0
+        uses: actions/checkout@v4
+        with:
+          repository: vupham-308/kai-nihongo
+          ref: refs/tags/v1.0.0
+          ssh-key: ${{ secrets.KAI_NIHONGO_DEPLOY_KEY }}
+          persist-credentials: false
+          path: .ci/kai-nihongo
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
           cache: maven
-          cache-dependency-path: japanese/backend/pom.xml
+          cache-dependency-path: |
+            japanese/backend/pom.xml
+            .ci/kai-nihongo/pom.xml
+
+      - name: Install Kai Nihongo for the backend build
+        working-directory: .ci/kai-nihongo
+        run: mvn clean install -B --no-transfer-progress
 
       - name: Test & build backend (jar)
         working-directory: japanese/backend
-        run: mvn clean package -B --no-transfer-progress
+        run: mvn -Pkai-nihongo clean package -B --no-transfer-progress
 
       - name: Package release
         working-directory: japanese
