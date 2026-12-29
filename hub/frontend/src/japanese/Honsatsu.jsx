@@ -499,7 +499,7 @@ function ReadingPassage({ lesson, unit, ruby }) {
   };
   return (
     <div ref={box} className="hon-passage" lang="ja">
-      <ScriptText text={unit.passage} ruby={ruby} marks={unit.passageWords} onWord={openWord} />
+      <ScriptText sentences text={unit.passage} ruby={ruby} marks={unit.passageWords} onWord={openWord} />
       {card && <WordCard key={card.key} {...card} sentence={plain(unit.passage)}
         where={`${lesson.title} · ${unit.label}`} onClose={() => setCard(null)} />}
     </div>

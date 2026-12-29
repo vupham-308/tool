@@ -245,7 +245,7 @@ function Reading({ reading, files, words, ruby, setRuby, where, selecting, setSe
               ? <img key={k} className={'dk-img' + (b.side ? ' side' : '')} src={files[b.img]} alt={b.alt || 'Hình trong sách'} loading="lazy" />
               : null;
           }
-          const text = <ScriptText text={b.t} ruby={ruby} marks={b.w} onWord={onWord(k)} />;
+          const text = <ScriptText sentences text={b.t} ruby={ruby} marks={b.w} onWord={onWord(k)} />;
           if (b.src) return <p key={k} className="dk-src">{text}</p>;
           if (b.h) return <h3 key={k} className="dk-h">{text}</h3>;
           if (b.box) {

@@ -70,7 +70,7 @@ export async function renderWorkbook(snapshot, urls, { signal } = {}) {
   const pages = [];
   for (const page of snapshot.pages) {
     signal?.throwIfAborted();
-    const response = await fetch(urls[`honsatsu/${snapshot.lesson}/${page.image}`], { signal });
+    const response = await fetch(urls[`${snapshot.course || 'honsatsu'}/${snapshot.lesson}/${page.image}`], { signal });
     if (!response.ok) throw new Error(`Chưa tải được trang sách gốc. Hãy cập nhật dữ liệu bài ${snapshot.lesson} rồi thử lại.`);
     const source = await createImageBitmap(await response.blob());
     const canvas = document.createElement('canvas');

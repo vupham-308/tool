@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Choukai from './Choukai.jsx';
 import Dokkai from './Dokkai.jsx';
 import Honsatsu from './Honsatsu.jsx';
+import Bunkei from './Bunkei.jsx';
 import Vocabulary from './Vocabulary.jsx';
 import { vocabularyTarget } from './vocabulary.js';
 import { spotOf, studyHash } from './spot.js';
@@ -11,6 +12,7 @@ const KANA_PREF = 'jp-kana-input';
 
 const PARTS = [
   { id: 'honsatsu', name: 'Giáo trình', hash: '#hon-34-models', about: 'Honsatsu: học mẫu câu, hội thoại, luyện tập B/C và bài tập tổng hợp theo từng bài.' },
+  { id: 'bunkei', name: 'Sách bài tập', hash: '#work-26-1', about: 'Làm bài theo từng mục, đối chiếu đáp án và xuất bài làm theo trang sách.' },
   { id: 'vocabulary', name: 'Từ vựng', hash: '#vocab-26', about: 'Từ vựng theo từng bài trong sách Bản dịch và Giải thích Ngữ pháp, kèm cách đọc, chữ Hán, nghĩa tiếng Việt và phát âm.' },
   { id: 'choukai', name: 'Nghe hiểu', hash: '', about: 'Choukai Tasuku 25: nghe audio, script chạy theo từng câu, làm bài tập rồi chấm theo đáp án cuối sách.' },
   { id: 'dokkai', name: 'Đọc hiểu', hash: '#doc', about: '初級で読めるトピック25: đọc bài có furigana, bấm từ để xem nghĩa và lưu vào flashcard, làm câu hỏi rồi chấm.' },
@@ -21,6 +23,7 @@ function partOf() {
   const hash = studyHash(location.hash);
   if (hash !== location.hash) history.replaceState(null, '', hash);
   if (hash.startsWith('#vocab')) return 'vocabulary';
+  if (hash.startsWith('#work')) return 'bunkei';
   if (hash.startsWith('#hon')) return 'honsatsu';
   if (hash.startsWith('#doc')) return 'dokkai';
   return 'choukai';
@@ -69,6 +72,7 @@ export default function App() {
         </label>}
         <KanaInputMode.Provider value={kanaInput}>
           {part === 'honsatsu' ? <Honsatsu />
+            : part === 'bunkei' ? <Bunkei />
             : part === 'vocabulary' ? <Vocabulary />
             : part === 'dokkai' ? <Dokkai key="dokkai" />
             : <Choukai />}

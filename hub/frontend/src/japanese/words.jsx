@@ -1,6 +1,7 @@
 // Vocabulary in the script: words underlined (lesson.json: line "w" = [[start, end, lemma, reading], ...], positions in
 // the text without furigana; lesson "words" = { lemma: { r, pos, vi } }), a card with the meaning, saving to flashcards.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { sentenceEnds } from './sentences.js';
 import { createPortal } from 'react-dom';
 import { readAuth } from '../shared/auth.js';
 import { SUGGESTED, addToNewSet, addToSet, cardOf, editableSets, lastSet } from './deck.js';
@@ -24,8 +25,19 @@ function pieces(text) {
 }
 
 /** A script line: furigana (or not) + underlined words; clicking a word calls onWord(mark, element). */
-export function ScriptText({ text, ruby, marks, onWord }) {
+export function ScriptText({ text, ruby, marks, onWord, sentences = false }) {
   const ps = pieces(text);
+  if (!sentences) return renderPieces(ps, ruby, marks, onWord);
+  let i = 0;
+  return sentenceEnds(ps.map(p => p.text).join('')).map(end => {
+    const first = i;
+    while (i < ps.length && ps[i].s < end) i++;
+    const group = marks?.filter(([s]) => s >= ps[first]?.s && s < end);
+    return <span key={end} className="jp-reading-sentence">{renderPieces(ps.slice(first, i), ruby, group, onWord)}</span>;
+  });
+}
+
+function renderPieces(ps, ruby, marks, onWord) {
   const render = (p, k) => (p.ruby && ruby ? <ruby key={k}>{p.text}<rt>{p.ruby}</rt></ruby> : <span key={k}>{p.text}</span>);
   if (!marks?.length || !onWord) return <>{ps.map(render)}</>;
   const out = [];
