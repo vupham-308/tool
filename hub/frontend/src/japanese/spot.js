@@ -1,11 +1,15 @@
-// The last place the learner was on /japanese/: which part (Giáo trình, Nghe hiểu, Đọc hiểu, Nghe giáo trình) and, for each
-// part, the lesson + section hash. Opening the page without a hash goes back there; switching part tabs returns to
-// where that part was left.
+// Opening /japanese/ without a hash goes back to the last saved lesson and section.
 const KEY = 'jp-spot';
 
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 
-/** Remember `hash` (e.g. "#mon-33-2") as the current place in `part`. */
+/** Old textbook listening bookmarks now open the corresponding Honsatsu exercise. */
+export function studyHash(hash) {
+  const legacy = /^#mon(?:-(\d+)(?:-(\d+))?)?$/.exec(hash);
+  return legacy ? `#hon-${legacy[1] || '26'}-m${legacy[2] === '2' ? '2' : '1'}` : hash;
+}
+
+/** Remember `hash` (e.g. "#hon-33-m2") as the current place in `part`. */
 export function saveSpot(part, hash) {
   try { localStorage.setItem(KEY, JSON.stringify({ ...read(), part, [part]: hash })); } catch { /* ignore */ }
 }
@@ -13,5 +17,5 @@ export function saveSpot(part, hash) {
 /** The hash last saved for `part`, or for the last used part when `part` is left out. */
 export function spotOf(part) {
   const s = read();
-  return s[part || s.part] || '';
+  return studyHash(s[part || s.part] || '');
 }

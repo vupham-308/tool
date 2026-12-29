@@ -27,7 +27,7 @@ export const isText = (field) => field.type === 'text';
 export const shown = (answer) => (answer == null ? '—' : typeof answer === 'object' ? answer.show : answer);
 
 const comparisonText = (text) => toHiragana(text.normalize('NFKC'), { passRomaji: true })
-  .replace(/[,、\s]/gu, '').replace(/[。.!?]+$/u, '');
+  .replace(/\.{2,}|‥/gu, '').replace(/[,、\s]/gu, '').replace(/[。.!?]+$/u, '');
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Compare against a displayed reference without grading other phrasings. */

@@ -1,26 +1,30 @@
 import { useEffect, useState } from 'react';
-import Choukai, { BOOKS } from './Choukai.jsx';
+import Choukai from './Choukai.jsx';
 import Dokkai from './Dokkai.jsx';
 import Honsatsu from './Honsatsu.jsx';
 import Vocabulary from './Vocabulary.jsx';
 import { vocabularyTarget } from './vocabulary.js';
-import { spotOf } from './spot.js';
+import { spotOf, studyHash } from './spot.js';
 import { KanaInputMode } from './KanaAnswer.jsx';
 
 const KANA_PREF = 'jp-kana-input';
 
-// One part per book: the full textbook (#hon-34-models), listening (#26-1), reading (#doc-26-1),
-// and the textbook's listening exercises (#mon-26-1), shared with Honsatsu.
 const PARTS = [
   { id: 'honsatsu', name: 'Giáo trình', hash: '#hon-34-models', about: 'Honsatsu: học mẫu câu, hội thoại, luyện tập B/C và bài tập tổng hợp theo từng bài.' },
   { id: 'vocabulary', name: 'Từ vựng', hash: '#vocab-26', about: 'Từ vựng theo từng bài trong sách Bản dịch và Giải thích Ngữ pháp, kèm cách đọc, chữ Hán, nghĩa tiếng Việt và phát âm.' },
   { id: 'choukai', name: 'Nghe hiểu', hash: '', about: 'Choukai Tasuku 25: nghe audio, script chạy theo từng câu, làm bài tập rồi chấm theo đáp án cuối sách.' },
   { id: 'dokkai', name: 'Đọc hiểu', hash: '#doc', about: '初級で読めるトピック25: đọc bài có furigana, bấm từ để xem nghĩa và lưu vào flashcard, làm câu hỏi rồi chấm.' },
-  { id: 'mondai', name: 'Nghe giáo trình', hash: '#mon', about: 'Honsatsu, phần 問題: nghe câu hỏi và hội thoại của từng bài, script chạy theo từng câu, trả lời rồi chấm theo đáp án cuối sách.' },
 ];
 // Opened without a hash: go back to the last place (spot.js). Runs before the parts read the hash.
 if (!location.hash && spotOf()) history.replaceState(null, '', spotOf());
-const partOf = () => (location.hash.startsWith('#vocab') ? 'vocabulary' : location.hash.startsWith('#hon') ? 'honsatsu' : location.hash.startsWith('#doc') ? 'dokkai' : location.hash.startsWith('#mon') ? 'mondai' : 'choukai');
+function partOf() {
+  const hash = studyHash(location.hash);
+  if (hash !== location.hash) history.replaceState(null, '', hash);
+  if (hash.startsWith('#vocab')) return 'vocabulary';
+  if (hash.startsWith('#hon')) return 'honsatsu';
+  if (hash.startsWith('#doc')) return 'dokkai';
+  return 'choukai';
+}
 
 export default function App() {
   const [part, setPart] = useState(partOf);
@@ -67,8 +71,7 @@ export default function App() {
           {part === 'honsatsu' ? <Honsatsu />
             : part === 'vocabulary' ? <Vocabulary />
             : part === 'dokkai' ? <Dokkai key="dokkai" />
-            : part === 'mondai' ? <Choukai key="mondai" book={BOOKS.mondai} />
-            : <Choukai key="choukai" />}
+            : <Choukai />}
         </KanaInputMode.Provider>
       </main>
     </>

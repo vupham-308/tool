@@ -8,11 +8,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
-/** One press of "Kiểm tra": the answers handed in and the score. Kept as history (latest N per exercise per user). */
+/** The last check of one exercise for one user. */
 @Entity
 @Table(name = "jp_attempt",
-        indexes = @Index(name = "ix_attempt_user_ex", columnList = "user_id, course, lesson, section, created_at"))
+        indexes = @Index(name = "ix_attempt_user_ex", columnList = "user_id, course, lesson, section, created_at"),
+        uniqueConstraints = @UniqueConstraint(name = "uq_attempt_user_ex", columnNames = {"user_id", "course", "lesson", "section"}))
 public class Attempt {
 
     /** UUID v8: later ids sort after earlier ones. */

@@ -37,11 +37,11 @@ import com.kai.japanese.storage.LessonObjects;
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:jp;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.sql.init.mode=never",
         "app.storage.account-id=acc123",
         "app.storage.bucket=kai-files",
         "app.storage.access-key-id=AKTEST",
         "app.storage.secret-access-key=secret",
-        "app.limits.max-attempts-per-section=3",
 })
 @AutoConfigureMockMvc
 @DirtiesContext
@@ -189,6 +189,18 @@ class ApiIntegrationTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void reviewsTextWithoutChangingScore() throws Exception {
+        keys.save(new AnswerKey("honsatsu", "33", 21, json.writeValueAsString(List.of(
+                Map.of("text", List.of(true), "answer", List.of("{走れ|はしれ}。"))))));
+        JsonNode result = call(post("/api/grade/honsatsu/33/21"), YOU,
+                Map.of("picks", Map.of("0", Map.of("0", "はしろ"))), 200);
+        assertThat(result.at("/items/0/0/review/status").asText()).isEqualTo("INCORRECT");
+        assertThat(result.at("/items/0/0/right").isNull()).isTrue();
+        assertThat(result.path("all").asInt()).isZero();
+    }
+
+    @Test
     void gradesOnTheServerAndKeepsLatestAttempts() throws Exception {
         // 28/2: item 0 is an example; item 1 = option "b" + a text field (kanji or reading); item 2 = keywords
         keys.save(new AnswerKey("choukai", "28", 2, json.writeValueAsString(List.of(
@@ -219,14 +231,13 @@ class ApiIntegrationTest {
         assertThat(saved.get("ok").asInt()).isEqualTo(1);
         assertThat(saved.get("all").asInt()).isEqualTo(1);
 
-        // history: only record = true, at most 3 (test limit), newest first
+        // Only explicit checks replace the last saved result.
         for (int i = 0; i < 4; i++) {
             call(post(url), YOU, Map.of("picks", Map.of("1", Map.of("0", i % 2 == 0 ? "a" : "b")), "record", true), 200);
         }
         JsonNode list = call(get("/api/progress/choukai/28/2/attempts"), YOU, null, 200);
-        assertThat(list).hasSize(3);
+        assertThat(list).hasSize(1);
         assertThat(list.get(0).get("ok").asInt()).isEqualTo(1);
-        assertThat(list.get(1).get("ok").asInt()).isZero();
         assertThat(call(get("/api/progress/choukai/28/2/attempts"), AN, null, 200)).isEmpty();
         call(post("/api/progress/choukai/28/2/attempts"), YOU, Map.of("picks", Map.of(), "ok", 1, "all", 1), 405);
     }

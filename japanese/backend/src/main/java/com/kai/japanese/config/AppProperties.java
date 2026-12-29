@@ -32,6 +32,6 @@ public record AppProperties(Auth auth, Storage storage, Limits limits) {
     }
 
     /** Limits against abnormal data. */
-    public record Limits(int maxSignPaths, int maxPicksChars, int maxAttemptsPerSection) {
+    public record Limits(int maxSignPaths, int maxPicksChars) {
     }
 }

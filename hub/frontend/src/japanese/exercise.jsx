@@ -10,28 +10,25 @@ export const EMPTY = { picks: {}, checked: false };
 
 const when = (iso) => new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-/** The latest checks of this exercise (from the account). load(lessonId, no) = the course's attempts(). */
+/** The last check of this exercise from the account. */
 export function History({ load, lessonId, no, version, choiceTotal }) {
-  const [list, setList] = useState([]);
+  const [attempt, setAttempt] = useState(null);
   useEffect(() => {
     let live = true;
-    load(lessonId, no).then((l) => live && setList(l)).catch(() => {});
+    setAttempt(null);
+    load(lessonId, no).then(([latest]) => live && setAttempt(latest)).catch(() => {});
     return () => { live = false; };
   }, [load, lessonId, no, version]);
-  if (!list.length) return null;
+  if (!attempt) return null;
+  const scored = choiceTotal > 0 && attempt.all === choiceTotal;
   return (
     <div className="history">
-      <span className="muted small">Các lần kiểm tra</span>
+      <span className="muted small">Lần kiểm tra gần nhất</span>
       <ol>
-        {list.slice(0, 8).map((a) => {
-          const scored = choiceTotal > 0 && a.all === choiceTotal;
-          return (
-            <li key={a.id} className={scored && a.ok === a.all ? 'good' : ''} title={when(a.createdAt)}>
-              <b>{scored ? `${a.ok}/${a.all}` : 'Đã kiểm tra'}</b>{' '}
-              <time dateTime={a.createdAt}>{when(a.createdAt)}</time>
-            </li>
-          );
-        })}
+        <li className={scored && attempt.ok === attempt.all ? 'good' : ''}>
+          <b>{scored ? `${attempt.ok}/${attempt.all}` : 'Đã kiểm tra'}</b>{' '}
+          <time dateTime={attempt.createdAt}>{when(attempt.createdAt)}</time>
+        </li>
       </ol>
     </div>
   );

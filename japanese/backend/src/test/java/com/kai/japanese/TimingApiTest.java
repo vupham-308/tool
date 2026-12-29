@@ -27,6 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:jptiming;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1",
         "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.sql.init.mode=never",
 })
 @AutoConfigureMockMvc
 @DirtiesContext

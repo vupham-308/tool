@@ -196,6 +196,13 @@ def validate(lesson, out, assets=False):
             assert 0 <= slot['item'] < len(source['items'])
             item = source['items'][slot['item']]
             fields = item.get('fields') or source['fields']
+            if 'choiceAreas' in slot:
+                field = fields[slot.get('field', 0)]
+                assert 'field' in slot or len(fields) == 1, 'Choice position needs one answer field'
+                labels = slot.get('choiceLabels', field.get('options', []))
+                assert labels and len(slot['choiceAreas']) == len(labels), 'Missing workbook option position'
+                for x, y, width, height in slot['choiceAreas']:
+                    assert 0 <= x < x + width <= 1 and 0 <= y < y + height <= 1, 'Invalid workbook option position'
             for f in [slot['field']] if 'field' in slot else range(len(fields)):
                 assert 0 <= f < len(fields), 'Unknown workbook answer field'
                 key = (store, slot['section'], slot['item'], f)

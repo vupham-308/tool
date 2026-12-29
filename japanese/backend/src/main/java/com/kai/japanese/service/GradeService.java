@@ -26,7 +26,9 @@ import com.kai.japanese.repository.AnswerKeyRepository;
 public class GradeService {
 
     /** A null right value indicates a reference answer for a typed response. */
-    public record Mark(Boolean right, String answer) {
+    public record Mark(Boolean right, String answer,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            TextReviewer.Review review) {
     }
 
     /** items: one entry per item (null for examples), each one Mark per field (null = not graded). */
@@ -36,7 +38,10 @@ public class GradeService {
     private final AnswerKeyRepository keys;
     private final ObjectMapper json;
 
-    public GradeService(AnswerKeyRepository keys, ObjectMapper json) {
+    private final Optional<TextReviewer> reviewer;
+
+    public GradeService(AnswerKeyRepository keys, ObjectMapper json, Optional<TextReviewer> reviewer) {
+        this.reviewer = reviewer;
         this.keys = keys;
         this.json = json;
     }
@@ -44,16 +49,18 @@ public class GradeService {
     /** Empty when the exercise has no answers on the server (not imported yet). */
     @Transactional(readOnly = true)
     public Optional<Result> grade(String course, String lesson, int section, JsonNode picks) {
-        return keys.findById(new AnswerKey.Key(course, lesson, section)).map((k) -> grade(parse(k.getItems()), picks));
+        return keys.findById(new AnswerKey.Key(course, lesson, section)).map((k) -> grade(parse(k.getItems()), picks, null));
     }
 
     /** Like {@link #grade(String, String, int, JsonNode)}, 404 when there is nothing to grade with. */
     public Result gradeOrFail(String course, String lesson, int section, JsonNode picks) {
-        return grade(course, lesson, section, picks)
+        String profile = "honsatsu".equals(course) ? lesson + ":" + section : null;
+        return keys.findById(new AnswerKey.Key(course, lesson, section))
+                .map(k -> grade(parse(k.getItems()), picks, profile))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "This exercise has no answers on the server yet."));
     }
 
-    Result grade(JsonNode items, JsonNode picks) {
+    private Result grade(JsonNode items, JsonNode picks, String profile) {
         int ok = 0;
         int all = 0;
         List<List<Mark>> out = new ArrayList<>();
@@ -74,7 +81,13 @@ public class GradeService {
                     continue;
                 }
                 if (text.path(f).asBoolean(false)) {
-                    marks.add(new Mark(null, a.isObject() ? a.path("show").asText("") : a.asText()));
+                    String reference = a.isObject() ? a.path("show").asText("") : a.asText();
+                    JsonNode typed = at(pick, f);
+                    TextReviewer.Review review = null;
+                    if (profile != null && typed != null && typed.isTextual() && !typed.asText().isBlank()) {
+                        review = reviewer.map(engine -> engine.review(reference, typed.asText(), profile)).orElse(null);
+                    }
+                    marks.add(new Mark(null, reference, review));
                     continue;
                 }
                 JsonNode v = at(pick, f);
@@ -82,7 +95,7 @@ public class GradeService {
                 boolean right = a.isTextual() && a.asText().equals(value);
                 all++;
                 if (right) ok++;
-                marks.add(new Mark(right, a.asText()));
+                marks.add(new Mark(right, a.asText(), null));
             }
             out.add(Collections.unmodifiableList(marks));
         }

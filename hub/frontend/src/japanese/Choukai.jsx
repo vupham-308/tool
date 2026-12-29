@@ -15,16 +15,9 @@ import { choiceCount, choiceScore } from './answers.js';
 // prepare.py --steps upload) through presigned links from the japanese service: signing in is required.
 // Answers / scores: api.js (this browser first, then the account). Grading: the server (lesson.json on R2 has no answers
 // and no line times: those are in the japanese service's database).
-// #26-3 = lesson 26, section 3. The same page also plays the listening exercises of the main textbook (問題 of
-// Minna no Nihongo II Honsatsu): course "mondai", files under mondai/, hash #mon-26-1 (tools/mondai/prepare.py).
-export const BOOKS = {
-  choukai: { course: 'choukai', hash: '', source: 'Choukai Tasuku', tool: 'tools/choukai/prepare.py' },
-  mondai: { course: 'mondai', hash: 'mon', source: 'Honsatsu 問題', tool: 'tools/mondai/prepare.py' },
-};
-const fromHash = (book) => {
-  let h = location.hash.slice(1);
-  if (book.hash) h = h.startsWith(book.hash + '-') ? h.slice(book.hash.length + 1) : '';
-  const [l, s] = h.split('-');
+// #26-3 = lesson 26, section 3. Honsatsu embeds the shared ListeningLesson for course "mondai".
+const fromHash = () => {
+  const [l, s] = location.hash.slice(1).split('-');
   return { lesson: l || null, section: Number(s) || 1 };
 };
 
@@ -38,19 +31,21 @@ export function useUser() {
   return user;
 }
 
-export default function Choukai({ book = BOOKS.choukai }) {
-  const api = course(book.course);
-  const dir = book.course;
+export default function Choukai() {
+  const dir = 'choukai';
+  const api = course(dir);
   const user = useUser();
   const needSignIn = !import.meta.env.DEV && !user;
   const [index, setIndex] = useState(null);
   const [error, setError] = useState('');
-  const [pick, setPick] = useState(() => fromHash(book));
+  const [pick, setPick] = useState(fromHash);
   const [lesson, setLesson] = useState(null);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    const on = () => setPick(fromHash(book));
+    const on = () => {
+      if (!location.hash || /^#\d/.test(location.hash)) setPick(fromHash());
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -63,12 +58,12 @@ export default function Choukai({ book = BOOKS.choukai }) {
     setError('');
     mediaJson(`${dir}/index.json`).then(setIndex)
       .catch(() => setError(import.meta.env.DEV
-        ? `Chưa có dữ liệu bài nghe. Chạy ${book.tool} để tạo.`
+        ? 'Chưa có dữ liệu bài nghe. Chạy tools/choukai/prepare.py để tạo.'
         : 'Chưa tải được danh sách bài nghe. Thử tải lại trang.'));
   }, [needSignIn]);
 
   const lessonId = pick.lesson || index?.[0]?.id;
-  useEffect(() => { if (lessonId) saveSpot(book.course, `#${book.hash ? book.hash + '-' : ''}${lessonId}-${pick.section}`); }, [lessonId, pick.section]);
+  useEffect(() => { if (lessonId) saveSpot(dir, `#${lessonId}-${pick.section}`); }, [lessonId, pick.section]);
   useEffect(() => {
     if (!lessonId || needSignIn || !index) return;
     let live = true;
@@ -83,7 +78,7 @@ export default function Choukai({ book = BOOKS.choukai }) {
     return () => { live = false; };
   }, [lessonId, needSignIn, index, revision]);
 
-  const go = (l, s) => history.replaceState(null, '', `#${book.hash ? book.hash + '-' : ''}${l}-${s}`) || setPick({ lesson: l, section: s });
+  const go = (l, s) => history.replaceState(null, '', `#${l}-${s}`) || setPick({ lesson: l, section: s });
 
   if (needSignIn) {
     return <p className="note">Đăng nhập (nút ở góc trên bên phải) để nghe bài và lưu tiến độ học vào tài khoản.</p>;
@@ -108,7 +103,7 @@ export default function Choukai({ book = BOOKS.choukai }) {
           onSaved={() => setRevision((n) => n + 1)} />}
         <span className="muted small">{user ? 'Tiến độ được lưu vào tài khoản.' : 'Chưa đăng nhập: tiến độ chỉ lưu trên trình duyệt này.'}</span>
       </nav>
-      {lesson ? <ListeningLesson key={lesson.id} lesson={lesson} signedIn={!!user} api={api} source={book.source}
+      {lesson ? <ListeningLesson key={lesson.id} lesson={lesson} signedIn={!!user} api={api} source="Choukai Tasuku"
           admin={import.meta.env.DEV || user?.role === 'ADMIN'}
           onFixes={(no, lines) => setLesson((l) => ({ ...l, fixes: { ...l.fixes, [no]: lines } }))} section={pick.section} onSection={(s) => go(lesson.id, s)} />
         : <p className="muted">Đang tải bài…</p>}

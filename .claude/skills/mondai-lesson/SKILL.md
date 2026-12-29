@@ -1,13 +1,13 @@
 ---
 name: mondai-lesson
-description: Tạo hoặc sửa bài tập nghe 問題 của giáo trình chính Minna no Nihongo II (Honsatsu, bài 26–50) cho tab "Nghe giáo trình" của trang /japanese/ trong hub — đọc PDF scan Honsatsu để chép câu hỏi nghe (問題 1, có câu trả lời mẫu) và hội thoại ○× (問題 2) có furigana vào lesson.json, chuyển audio "Nghe Honsatsu", căn thời gian bằng Whisper, tách từ + nghĩa tiếng Việt, rồi đẩy lên R2 / nạp đáp án vào database. Dùng khi người dùng nhờ sửa script / đáp án bài nghe giáo trình, "Mondai", "Honsatsu nghe".
+description: Tạo hoặc sửa bài tập nghe 問題 của Minna no Nihongo II (Honsatsu, bài 26–50) trong Giáo trình → Bài tập của trang /japanese/ trong hub. Dùng khi người dùng nhờ sửa script, thời điểm hoặc đáp án bài nghe giáo trình, "Mondai", "Honsatsu nghe".
 ---
 
 # Bài tập nghe giáo trình (Honsatsu 問題) cho /japanese/
 
-Tab **"Nghe giáo trình"** (hash `#mon-<bài>-<mục>`), course `mondai`. Dùng chung trang Nghe hiểu (`src/japanese/Choukai.jsx`, `BOOKS.mondai`) và chấm bài (`exercise.jsx`, `answers.js`); định dạng `lesson.json` giống hệt Nghe hiểu (xem skill `choukai-lesson`).
+**Giáo trình → Bài tập → Bài 1 hoặc Bài 2** dùng course `mondai` và mở qua `#hon-<bài>-m<mục>`. Định dạng `lesson.json` và thành phần `ListeningLesson` dùng chung với Nghe hiểu (xem skill `choukai-lesson`).
 
-**Giáo trình trọn bài:** xem [honsatsu-lesson](../honsatsu-lesson/SKILL.md). Tab **Giáo trình** (`#hon-34-models`) đã có bài 34 đầy đủ. Phần 問題 1/2 nhúng lại `ListeningLesson` và dùng nguyên course `mondai` để chia sẻ bài làm, điểm và thời điểm; không nhập lặp vào course `honsatsu`. Trong tab Giáo trình, đưa Bài 1/CD26 và Bài 2/CD27 lên thanh chọn bài chung, ẩn hàng chọn bài trùng phía dưới; vẫn dùng chung bố cục nghe. Tab Nghe giáo trình cũ giữ nguyên hai thẻ chọn bài. **Chưa xóa tab Nghe giáo trình**; chỉ xóa sau khi migrate xong toàn bộ và người dùng yêu cầu. Skill này tiếp tục chỉ phụ trách hai mục nghe. CD25 là hội thoại 会話, nay được dùng trong giáo trình đầy đủ.
+Phần 問題 1/2 tải bài làm, điểm và thời điểm từ course `mondai`. Liên kết cũ `#mon-<bài>-<mục>` mở bài nghe tương ứng trong Giáo trình. Phần hội thoại 会話 thuộc quy trình giáo trình trọn bài. [Skill Honsatsu](../honsatsu-lesson/SKILL.md)
 
 | Đường dẫn (trong `hub/frontend/`) | Là gì |
 |---|---|
@@ -27,7 +27,7 @@ Thư mục sách `C:/Users/ptvvu/OneDrive/Máy tính/N4` (hỏi lại nếu khá
 
 ## lesson.json
 
-Khi nhúng vào Honsatsu, danh sách Bài 1–8 xếp dọc bên trái. Câu `question` được đưa lên cạnh tiêu đề nội dung và kèm chú thích tiếng Việt; truyền `showQuestion={false}` để không lặp lại khung đề bên dưới. Các nội dung phụ (tranh, legends, passage, từ vựng) vẫn giữ nếu có. Tab Nghe giáo trình cũ giữ `showQuestion=true` mặc định.
+Danh sách Bài 1–8 xếp dọc bên trái. Câu `question` được đưa lên tiêu đề nội dung kèm chú thích tiếng Việt. Honsatsu truyền `showQuestion={false}` để ẩn khung đề bị lặp.
 
 ```jsonc
 { "id": "26", "title": "第26課", "pages": { "mondai": [28, 28], "script": [297, 297] },
@@ -63,7 +63,7 @@ Furigana `{漢字|かな}` cho **mọi** chữ Hán. `start`/`end`, `w`, `words`
    Mốc đầu mỗi câu nghe bao gồm tiếng đọc số thứ tự. Ví dụ 「に」 thuộc đầu câu 2, kể cả khi có tiếng chuông trước lời thoại. Để căn lại toàn bộ bài từ audio và cache đã có, chạy `python tools/choukai/retime_numbered.py --apply` trong `hub/frontend`. File `japanese/data/numbered-boundaries.sql` chỉ chỉnh thời điểm hai đầu mốc trong `jp_timing`.
    Tiếng báo 440 Hz mở đầu câu ★. Mốc cuối lời thoại trước trùng mốc đầu câu ★ và nằm ngay trước tiếng báo. Dùng `python tools/choukai/retime_numbered.py --star-cues --apply` để sửa các bài đã nhập và tạo `japanese/data/star-cue-boundaries.sql`.
 4. Nghĩa từ: thêm từ trong `tools/mondai/vocab-todo.json` vào `tools/choukai/vocab-vi.json`, chạy lại `--steps words` tới khi rỗng.
-5. Xem `http://localhost:5170/japanese/#mon-<bài>-1` (launch config `hub`): phát từng câu, "Nghe đoạn này", câu trả lời mẫu, chấm ○×.
+5. Mở `http://localhost:5170/japanese/#hon-<bài>-m1` (launch config `hub`) để thử phát từng câu, câu trả lời mẫu và chấm ○× ở Bài 2.
 6. Đẩy lên (chỉ khi người dùng bảo): `--steps upload` (R2 `library/japanese/mondai/`, khóa `R2_*` do người dùng cung cấp, Claude không tự nhập) rồi người dùng chạy `japanese/data/mondai.sql` trên VPS:
    `docker exec -i postgres psql -U japanese -d japanese -v ON_ERROR_STOP=1 < mondai.sql`
 

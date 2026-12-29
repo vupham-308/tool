@@ -13,7 +13,7 @@ name: Deploy Japanese (Tieng Nhat) to Oracle VPS
 #   Secrets  (optional): ORACLE_USER (default ubuntu), ORACLE_PORT (default 22)
 #   Variables (optional): JAPANESE_APP_DIR, DB_HOST (default postgres), DB_PORT (default 5432), AUTH_JWKS_URL, AUTH_ISSUER, AUTH_PUBLIC_URL,
 #                         R2_BUCKET / R2_ENDPOINT (shared with file-transfer), JAPANESE_R2_BUCKET (override),
-#                         MAX_ATTEMPTS_PER_SECTION, JAPANESE_JAVA_OPTS
+#                         JAPANESE_JAVA_OPTS
 # Values are sent to the VPS base64-encoded (masked in logs), decoded only inside the deploy session, never written to the VPS disk.
 # One-time VPS setup: see japanese/README.md, section "Deploy".
 
@@ -97,14 +97,13 @@ jobs:
           R2_BUCKET: ${{ vars.JAPANESE_R2_BUCKET || vars.R2_BUCKET || secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.JAPANESE_R2_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.JAPANESE_R2_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
-          MAX_ATTEMPTS_PER_SECTION: ${{ vars.MAX_ATTEMPTS_PER_SECTION }}
           JAVA_OPTS: ${{ vars.JAPANESE_JAVA_OPTS }}
         run: |
           set -eu
           umask 077
           : > runtime.env
           for k in DB_PASSWORD DB_HOST DB_PORT AUTH_JWKS_URL AUTH_ISSUER AUTH_PUBLIC_URL R2_ACCOUNT_ID R2_ENDPOINT R2_BUCKET \
-                   R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY MAX_ATTEMPTS_PER_SECTION JAVA_OPTS; do
+                   R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY JAVA_OPTS; do
             v="${!k:-}"
             if [ -n "$v" ]; then printf '%s=%q\n' "$k" "$v" >> runtime.env; fi
           done

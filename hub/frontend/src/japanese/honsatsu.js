@@ -1,5 +1,7 @@
 // Content stays in japanese/data/honsatsu locally and on private R2 in production.
 // Numeric section ids are permanent API keys; slugs are readable navigation targets.
+import { studyHash } from './spot.js';
+
 export const HON_TABS = [
   { id: 'models', label: 'Mẫu câu' },
   { id: 'dialogue', label: 'Hội thoại' },
@@ -8,7 +10,7 @@ export const HON_TABS = [
 ];
 
 export function honRoute(hash, sections = []) {
-  const match = /^#hon-(\d+)-([a-z0-9]+)$/.exec(hash);
+  const match = /^#hon-(\d+)-([a-z0-9]+)$/.exec(studyHash(hash));
   const lesson = match?.[1] || '34';
   const legacy = { overview: 'models', a1: 'b1', a2: 'b3', a3: 'b5', a4: 'b6' };
   const target = match?.[2] || 'models';

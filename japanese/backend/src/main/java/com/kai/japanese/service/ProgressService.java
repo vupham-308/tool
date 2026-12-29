@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +22,7 @@ import com.kai.japanese.repository.AttemptRepository;
 import com.kai.japanese.util.UuidV8;
 
 /**
- * Each user's own progress: the answers of every exercise (one row each, newest save wins) and the history of checks.
+ * Each user's own progress and latest check for every exercise.
  * Grading happens here (GradeService): a checked save gets the server's score, not the one the browser sends
  * (the browser's is kept only for an exercise with no answers on the server yet).
  */
@@ -52,7 +51,6 @@ public class ProgressService {
     private final GradeService grades;
     private final Clock clock;
     private final int maxPicksChars;
-    private final int maxAttempts;
 
     public ProgressService(AnswerRepository answers, AttemptRepository attempts, ObjectMapper json, GradeService grades,
                            Clock clock, AppProperties props) {
@@ -62,7 +60,6 @@ public class ProgressService {
         this.grades = grades;
         this.clock = clock;
         this.maxPicksChars = props.limits().maxPicksChars();
-        this.maxAttempts = props.limits().maxAttemptsPerSection();
     }
 
     @Transactional(readOnly = true)
@@ -110,26 +107,21 @@ public class ProgressService {
         return picks == null || picks.isNull() ? json.createObjectNode() : picks;
     }
 
-    /** One press of "Kiểm tra", graded by the server: kept in the history (the oldest beyond the limit are deleted). */
+    /** Replace the latest check with the new server-graded result. */
     @Transactional
-    public AttemptView addAttempt(UUID user, String course, String lesson, int section, JsonNode picksNode, int ok, int all) {
+    public void addAttempt(UUID user, String course, String lesson, int section, JsonNode picksNode, int ok, int all) {
         checkExercise(course, lesson, section);
         String picks = picks(picksNode);
         checkScore(ok, all);
-        Attempt saved = attempts.save(new Attempt(UuidV8.next(), user, course, lesson, section, picks,
-                ok, all, clock.instant()));
-        List<Attempt> kept = attempts.findByUserIdAndCourseAndLessonAndSectionOrderByIdDesc(user, course, lesson, section,
-                PageRequest.of(0, maxAttempts + 50));
-        if (kept.size() > maxAttempts) attempts.deleteAllInBatch(kept.subList(maxAttempts, kept.size()));
-        return view(saved);
+        attempts.saveLatest(UuidV8.next(), user, course, lesson, section, picks, ok, all, clock.instant());
     }
 
-    /** History of one exercise, newest first. */
+    /** The existing array response contains at most the latest check. */
     @Transactional(readOnly = true)
     public List<AttemptView> attempts(UUID user, String course, String lesson, int section) {
         checkExercise(course, lesson, section);
-        return attempts.findByUserIdAndCourseAndLessonAndSectionOrderByIdDesc(user, course, lesson, section,
-                PageRequest.of(0, maxAttempts)).stream().map(this::view).toList();
+        return attempts.findFirstByUserIdAndCourseAndLessonAndSectionOrderByCreatedAtDescIdDesc(user, course, lesson, section)
+                .stream().map(this::view).toList();
     }
 
     // ---------- helpers ----------

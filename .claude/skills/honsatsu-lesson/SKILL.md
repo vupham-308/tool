@@ -8,7 +8,7 @@ description: Tạo hoặc sửa một bài giáo trình chính Minna no Nihongo 
 ## Phạm vi và các phần liên quan
 
 - Tab **Giáo trình**, course `honsatsu`, URL `#hon-34-models`.
-- Giữ tab **Nghe giáo trình** (`mondai`, `#mon-34-1`) hoạt động độc lập. 問題 1/2 trong giáo trình đầy đủ dùng lại **cùng dữ liệu, audio, đáp án, tiến độ và thời điểm của mondai**; không sao chép hoặc chuyển dữ liệu người học sang course mới.
+- 問題 1/2 nằm trong **Giáo trình → Bài tập** và tiếp tục dùng dữ liệu, audio, đáp án, tiến độ và thời điểm của course `mondai`.
 - Các sách nghe/đọc bổ trợ `choukai`, `dokkai` vẫn độc lập. Cùng số bài không có nghĩa là cùng bài tập.
 - Tab chính **Từ vựng** (`#vocab-26`…`#vocab-50`) lấy phần I của sách Ngữ pháp tiếng Việt, có nút loa theo từng dòng; xem [vocabulary-lesson](../vocabulary-lesson/SKILL.md). Chuyển sang tab này mở đúng số bài hiện tại, không đổi nội dung hay khóa lưu đáp án Honsatsu.
 - Đọc skill `mondai-lesson` khi sửa 問題 1/2; `choukai-lesson` giải thích các helper dùng chung về audio, align, words, R2 và SQL.
@@ -76,7 +76,8 @@ Cấu trúc theo từng bài trong sách, không ép số mục giống bài 34.
 - Khi bật chế độ gõ hiragana, dấu chấm và dấu phẩy dạng Latin được đổi sang `。` và `、`.
 - Gõ `-` sau kana để nhập dấu kéo dài âm `ー` trong cùng cụm. Ví dụ `mi-thingu` rồi → xác nhận `ミーティング`. Dấu trừ giữa các số giữ nguyên.
 - Kiểm tra ô tự gõ để hiện đáp án trong sách, chỉ tính điểm cho các ô chọn. Làm lại một câu hoặc cả bài mở lại các ô với đáp án đã nhập hoặc đã chọn. Khi làm lại một câu, giữ nguyên các câu khác và chỉ lưu câu đang sửa khi kiểm tra lại thành công.
-- Tick xanh chỉ báo ô tự gõ khớp đáp án tham khảo sau khi chuẩn hóa kana, furigana, khoảng trắng và dấu cuối câu. Các cách viết khác vẫn hiện đáp án để tự đối chiếu.
+- Tick xanh báo ô tự gõ khớp chữ sách hoặc cách đọc furigana sau khi chuẩn hóa kana và bỏ qua khoảng trắng, dấu phẩy, dấu ba chấm và dấu cuối câu. Các cách viết khác vẫn hiện đáp án để tự đối chiếu. Sửa cách đọc sai trong dữ liệu đáp án, giữ nguyên quy tắc so khớp kana.
+- Mỗi tài khoản giữ lần kiểm tra mới nhất cho mỗi mục. Tải lại kết quả để hiển thị không tạo lần kiểm tra mới.
 - Chạy `prepare.py 26-50 --steps spacing,validate` để sinh `promptDisplay` với khoảng cách theo cụm. Đây là cách trình bày, giữ `prompt` gốc để dùng khi xuất bài làm và giữ nguyên các chỉ số ô trả lời.
 - Đọc hiểu có `passageWords` và nghĩa từ đầy đủ; ghép furigana cho từ ghép thực sự, không ghép nhầm các từ liền nhau như 毎日＋運動, 今＋友達, 最近＋体. Kiểm tra cách đọc 非常袋 là ひじょうぶくろ.
 - CLI nhận khoảng bài, ví dụ `prepare.py 26-33 --steps validate,db`. Chuẩn bị/kiểm tra từng bài trước; SQL chung và upload toàn thư mục chỉ chạy một lần sau khi tất cả bài thành công. `--steps upload` vẫn đẩy cả cây honsatsu (gồm bài 34), không xóa file R2 dư.
@@ -115,7 +116,7 @@ Chỉ bài nghe câu hỏi mở có nút **Đánh dấu là đã hoàn thành**.
 Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ lưu khi người học nhập/chọn đáp án, localStorage trước rồi đồng bộ tài khoản. Giữ các khóa item/section hiện có và chấm bài theo đáp án như cũ.
 
 - Không tạo `picks._done`. `answerPicks` bỏ metadata này khi lưu/gửi; bản ghi legacy chỉ có `_done` được bỏ qua khi flush, không gửi record rỗng lên server.
-- Trạng thái đánh dấu thủ công dùng `completed` trong giao diện và được đồng bộ dưới khóa `_completed` trong dữ liệu tiến độ. Khóa này được tách khỏi các ô trả lời khi đọc, chấm hoặc xuất bài. Mondai đọc cùng trạng thái ở cả tab Giáo trình và Nghe giáo trình.
+- Trạng thái đánh dấu thủ công dùng `completed` trong giao diện và được đồng bộ dưới khóa `_completed` trong dữ liệu tiến độ. Khóa này được tách khỏi các ô trả lời khi đọc, chấm hoặc xuất bài.
 - Xóa nội dung một ô đã nhập vẫn phải đồng bộ, để đáp án cũ không tự xuất hiện lại. Không nhầm thao tác xóa đáp án với việc chưa từng làm bài.
 - Không tự xóa dữ liệu tài khoản đã tồn tại. Chỉ bỏ hiển thị tracking và ngừng ghi các marker mới.
 - `checked/ok/all/result` phục vụ chấm bài có đáp án, không dùng để suy ra phần trăm hoàn thành.
@@ -155,19 +156,19 @@ Tận dụng `course('honsatsu')` và `course('mondai')` của `api.js`: chỉ l
 
 ## UI nghe và tương thích khi migrate
 
-- Giữ nguyên tab **Nghe giáo trình** và route `#mon-…` đến khi người dùng yêu cầu xóa sau khi migrate hết; không tự xóa trong các lần nhập bài tiếp theo.
+- Liên kết cũ `#mon-<bài>-<mục>` mở bài nghe tương ứng ở `#hon-<bài>-m<mục>`.
 - 問題1/2 **lấy từ `mondai/<bài>/lesson.json`, CD26/CD27 của bộ Honsatsu** cho bài 34, cùng `course('mondai')`, đáp án và timing của course này. Không lấy bài nghe bổ trợ Choukai Tasuku dù số bài trùng nhau.
-- Trong tab **Giáo trình → Bài tập**, **Bài 1 (CD26)** và **Bài 2 (CD27)** là hai mục riêng trên cùng thanh chọn với 問題3–8. Không gộp thành Nghe 1–2 và không lặp lại hai thẻ chọn Bài 1/Bài 2 bên dưới. `ListeningLesson` nhận `showSections={false}` khi tích hợp; tab Nghe giáo trình cũ giữ mặc định `showSections=true` cùng UI hiện có. Bố cục đề – câu trả lời – player và course/khóa lưu đáp án không đổi.
+- Trong **Giáo trình → Bài tập**, **Bài 1 (CD26)** và **Bài 2 (CD27)** là hai mục riêng trên danh sách cùng với 問題3–8. `ListeningLesson` nhận `showSections={false}` để ẩn hàng chọn lặp lại bên dưới.
 - Khởi đầu bài ở `#hon-34-models`. Route cũ `overview` → `models`; `a1/a2/a3/a4` → `b1/b3/b5/b6`. Canonical hóa hash và vị trí đã nhớ, không làm mất đáp án.
 
-## Xuất bài làm theo trang sách (bài 26–33, 35–50)
+## Xuất bài làm theo trang sách (bài 26–50)
 
 - Nút **Xuất bài làm** trong Luyện tập/Bài tập đọc các ô người học đã nhập/chọn từ đúng course và section, đồng bộ tài khoản trước khi chụp dữ liệu. Không dùng đáp án đúng, kết quả chấm, `_done`, câu ví dụ hoặc dữ liệu câu đã xóa để thay bài làm. Không ghi ngược dữ liệu khi xuất.
 - Phạm vi **Luyện B** gồm toàn bộ B của từng bài, giữ đúng **2 trang sách gốc**, không gồm Giao tiếp C. Khi đã làm ít nhất một câu B, vẫn giữ cả hai trang. Bài tập lấy các trang gốc có câu đã làm, kể cả 問題1/2 dùng dữ liệu course `mondai`. Nút xuất chỉ hiện khi lesson có `workbook.pages`, không hard-code số bài trong UI.
-- Giữ nguyên chữ, tranh, furigana và bố cục sách. Ảnh trang gốc sạch được render với `annots=False`; chỉ chèn một dòng ô trả lời tại ranh giới đã rà soát, nới chiều cao trang tương ứng và thêm lề hẹp. Không dựng lại nội dung thành thẻ hoặc tự chia sang trang A4. Dòng có sẵn trong sách có thể nhận chữ trực tiếp bằng `mode: overlay`. Câu trả lời nhiều ô nối bằng `／`; câu dài thu vừa một dòng, không cắt mất nội dung.
+- Giữ nguyên chữ, tranh, furigana và bố cục sách. Ảnh trang gốc sạch được render với `annots=False`. Dùng `mode: overlay` cho ô, ngoặc và dòng kẻ có sẵn. Câu có nhiều chỗ trống ánh xạ từng `field` riêng. Dùng `choiceAreas` theo thứ tự lựa chọn để khoanh phương án trên trang in. Đo chiều rộng bằng font xuất thực tế. Đáp án vừa ô được điền tại chỗ. Các ô quá dài của cùng một câu dùng chung dòng trả lời sau ô cuối của câu, kèm số ô nếu câu có nhiều chỗ điền. Xuống dòng trong khung trả lời khi đáp án vượt cả chiều rộng của khung.
 - `tools/honsatsu/workbook.json` chỉ lưu vị trí theo tỉ lệ trang và liên kết section/item. `prepare.py` tự gắn metadata này vào lesson JSON mỗi lần chạy; không thêm nội dung sách/đáp án vào mã nguồn. Full-page assets khai báo ở `crops.json`: bốn ảnh `workbook-page-XX.jpg` cho mỗi bài (hai trang B, hai trang 問題), cần upload cùng JSON khi xuất bản. Validate kiểm tra mọi field được ánh xạ đúng một lần, đúng course, item và phạm vi.
 - Bảng chia động từ (27/31/33 問題3) ghi trực tiếp vào từng ô bảng bằng `mode: overlay` và `field` nếu có nhiều dạng. Không ghép hai dạng vào cùng một ô. Các dải tranh, sơ đồ bếp/phòng, lịch công tác dùng chung phải giữ nguyên; đặt dòng trả lời ngay sau toàn khối và ghi tiền tố số bài/số câu để phân biệt. Không cắt ngang tranh, bảng hoặc khung lịch chỉ để đặt đáp án sát chữ.
-- Bài 35 xuất trang in 79/80 (B), 82/83 (問題); bài 36 xuất 91/92 và 94/95. Bảng điều kiện bài 35 và bảng phương tiện bài 36 nhận đáp án trực tiếp từng ô; phạm vi Luyện B mỗi bài vẫn đúng hai trang.
+- Bài 34 xuất trang in 71/72 (B), 74/75 (問題); bài 35 xuất 79/80 và 82/83; bài 36 xuất 91/92 và 94/95. Phạm vi Luyện B mỗi bài vẫn đúng hai trang.
 - Preview, PDF và PNG dùng chung ảnh đã render. PDF giữ mỗi trang sách thành một trang với kích thước linh hoạt; nhiều PNG tải trong ZIP. Tạo file ngay trên trình duyệt, không upload bài làm lên R2. Kiểm tra đủ 28 câu B vẫn ra đúng hai trang, không cắt vào chữ/furigana/tranh, không làm mất câu trả lời và không thay đổi dữ liệu người học.
 - Khi phạm vi đang chọn chưa có đáp án, vẫn hiện preview các trang sách của phạm vi đó với ô trả lời trống và cho phép tải PDF/PNG. Không chặn preview bằng thông báo yêu cầu làm bài trước; số câu/ô có đáp án vẫn bằng 0.
 

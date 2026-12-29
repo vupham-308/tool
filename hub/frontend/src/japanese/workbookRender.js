@@ -1,22 +1,67 @@
-// Preserve the original book pages. Only insert one answer line at reviewed row boundaries.
+// Preserve original page content and insert answer space only where needed.
 const FAMILY = '"Noto Sans JP", "Yu Gothic UI", Meiryo, Arial, sans-serif';
 const font = (ctx, size) => { ctx.font = `${size}px ${FAMILY}`; };
 const singleLine = (text) => String(text).replace(/\r\n|[\n\r]/g, ' ／ ');
-
 const addsLine = (entry) => entry.mode !== 'overlay' && !entry.choice && !(entry.choiceAreas && !entry.text);
+const valueFor = (entry) => entry.text ? `${entry.prefix || ''}${singleLine(entry.text)}`.trim() : '';
+const insetFor = (entry, width) => entry.align === 'center' ? 2 : Math.min(8, width * .08);
+const answerFontSize = (width) => Math.round(width * .019);
 
-export function bookPageGeometry(width, height, entries) {
+function answerLines(value, available, measure) {
+  if (!measure || measure(value) <= available) return [value];
+  const lines = [];
+  let line = '';
+  for (const character of value) {
+    if (line && measure(line + character) > available) {
+      lines.push(line.trimEnd());
+      line = '';
+    }
+    if (line || character.trim()) line += character;
+  }
+  if (line) lines.push(line.trimEnd());
+  return lines;
+}
+
+export function bookPageGeometry(width, height, entries, measure) {
   const margin = Math.round(width * .025);
   const lineHeight = Math.round(width * .031);
-  const sorted = entries.map((entry, order) => {
+  const fontSize = answerFontSize(width);
+  const compactSize = Math.round(width * .0165);
+  const overflows = new Map();
+  const fitted = [];
+  for (const entry of entries) {
+    const slotWidth = entry.width * width;
+    const available = slotWidth - insetFor(entry, slotWidth) * 2;
+    const value = valueFor(entry);
+    if (measure && entry.mode === 'overlay' && !entry.choice && value && measure(value, fontSize) > available) {
+      if (measure(value, compactSize) <= available) {
+        fitted.push({ ...entry, fontSize: compactSize });
+        continue;
+      }
+      const key = `${entry.course || 'honsatsu'}:${entry.section}:${entry.item}`;
+      const y = entry.fallbackY ?? entry.y;
+      const group = overflows.get(key) ?? { y, answers: [] };
+      group.y = Math.max(group.y, y);
+      group.answers.push(entry.fallbackLabel ? `${entry.fallbackLabel} ${value}` : value);
+      overflows.set(key, group);
+    } else fitted.push(entry);
+  }
+  for (const group of overflows.values()) {
+    fitted.push({ y: group.y, x: .19, width: .73, text: group.answers.join(' ／ ') });
+  }
+  const sorted = fitted.map((entry, order) => {
     const end = entry.choice ? Math.min(1, entry.choice[1] + entry.choice[3] + .002) : entry.y;
-    return { ...entry, order, cut: Math.round(end * height) };
+    const slotWidth = entry.width * width;
+    const available = slotWidth - insetFor(entry, slotWidth) * 2;
+    const lines = addsLine(entry) ? answerLines(valueFor(entry), available, measure && ((value) => measure(value, fontSize))) : [];
+    return { ...entry, order, cut: Math.round(end * height), lines };
   })
     .sort((a, b) => a.cut - b.cut || a.order - b.order);
   if (sorted.some((e) => !Number.isFinite(e.cut) || !Number.isFinite(e.x) || !Number.isFinite(e.width) || e.cut < 0 || e.cut > height || e.x < 0 || e.width <= 0 || e.x + e.width > 1.001))
     throw new Error('Vị trí câu trả lời trên trang sách chưa hợp lệ.');
-  return { width: width + margin * 2, height: height + sorted.filter(addsLine).length * lineHeight + margin * 2,
-    margin, lineHeight, entries: sorted };
+  const extraHeight = sorted.reduce((height, entry) => height + entry.lines.length * lineHeight, 0);
+  return { width: width + margin * 2, height: height + extraHeight + margin * 2,
+    margin, lineHeight, fontSize, entries: sorted };
 }
 
 export async function renderWorkbook(snapshot, urls, { signal } = {}) {
@@ -30,19 +75,21 @@ export async function renderWorkbook(snapshot, urls, { signal } = {}) {
     const source = await createImageBitmap(await response.blob());
     const canvas = document.createElement('canvas');
     try {
-      const geometry = bookPageGeometry(source.width, source.height, page.entries);
-      canvas.width = geometry.width; canvas.height = geometry.height;
       const ctx = canvas.getContext('2d');
+      const measure = (value, size) => {
+        font(ctx, size);
+        return ctx.measureText(value).width;
+      };
+      const geometry = bookPageGeometry(source.width, source.height, page.entries, measure);
+      canvas.width = geometry.width; canvas.height = geometry.height;
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
       let previous = 0, added = 0;
-      const text = (entry, baseline) => {
+      const text = (entry, value, baseline) => {
         const x = geometry.margin + entry.x * source.width, width = entry.width * source.width;
-        const value = entry.text ? `${entry.prefix || ''}${singleLine(entry.text)}` : '';
-        font(ctx, Math.round(source.width * .019)); ctx.fillStyle = '#174d75'; ctx.textBaseline = 'alphabetic';
-        if (entry.align === 'center') {
-          const natural = Math.min(ctx.measureText(value).width, width);
-          ctx.fillText(value, x + (width - natural) / 2, baseline, width);
-        } else ctx.fillText(value, x + 8, baseline, width - 16);
+        font(ctx, entry.fontSize ?? geometry.fontSize);
+        ctx.fillStyle = '#174d75'; ctx.textBaseline = 'alphabetic';
+        const offset = entry.align === 'center' ? (width - ctx.measureText(value).width) / 2 : insetFor(entry, width);
+        ctx.fillText(value, x + offset, baseline);
       };
       for (const entry of geometry.entries) {
         signal?.throwIfAborted();
@@ -61,14 +108,15 @@ export async function renderWorkbook(snapshot, urls, { signal } = {}) {
           ctx.lineWidth = Math.max(1, source.width * .0012);
           ctx.stroke();
         } else if (entry.mode === 'overlay') {
-          text(entry, geometry.margin + entry.cut + added - 5);
-        } else if (addsLine(entry)) {
+          text(entry, valueFor(entry), geometry.margin + entry.cut + added - 5);
+        } else if (entry.lines.length) {
           const y = geometry.margin + entry.cut + added;
           const x = geometry.margin + entry.x * source.width, width = entry.width * source.width;
+          const boxHeight = geometry.lineHeight * entry.lines.length;
           ctx.strokeStyle = '#a5afb7'; ctx.lineWidth = .8;
-          ctx.strokeRect(x, y + 3, width, geometry.lineHeight - 6);
-          text(entry, y + geometry.lineHeight - 10);
-          added += geometry.lineHeight;
+          ctx.strokeRect(x, y + 3, width, boxHeight - 6);
+          entry.lines.forEach((line, index) => text(entry, line, y + (index + 1) * geometry.lineHeight - 10));
+          added += boxHeight;
         }
       }
       if (previous < source.height) ctx.drawImage(source, 0, previous, source.width, source.height - previous,

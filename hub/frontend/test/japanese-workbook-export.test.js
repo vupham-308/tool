@@ -74,6 +74,42 @@ test('printed choice marks preserve the page height and handwritten alternatives
   assert.equal(written.height, empty.height + written.lineHeight);
 });
 
+test('overflow shares one answer row after the whole question, while short fields stay inline', () => {
+  const sample = structuredClone(lesson);
+  const slots = sample.workbook.pages[0].slots;
+  Object.assign(slots[0], { mode: 'overlay', field: 0, width: .1 });
+  slots.push({ ...slots[0], field: 1, y: .23 });
+  const measure = (value) => Array.from(value).length * 20;
+  const snapshot = (first, second) => workbookSnapshot(sample,
+    { honsatsu: { 21: { picks: { 0: { 0: first, 1: second } } } } }, 'practice').pages[0].entries;
+  const long = 'お金を払わなくてもいい';
+  const fit = bookPageGeometry(1000, 1500, snapshot('よみます', long), measure);
+  assert.equal(fit.entries[0].text, 'よみます');
+  assert.equal(fit.entries[0].mode, 'overlay');
+  assert.deepEqual(fit.entries[1].lines, [`Ô 2 ${long}`]);
+  assert.equal(fit.height, 1550 + fit.lineHeight);
+
+  const compact = bookPageGeometry(1000, 1500, snapshot('よみました', ''), (value, size) => value.length * (size - .5));
+  assert.equal(compact.entries[0].mode, 'overlay');
+  assert.ok(compact.entries[0].fontSize < compact.fontSize);
+  assert.equal(compact.height, 1550);
+
+  const both = bookPageGeometry(1000, 1500, snapshot(long, long), measure);
+  assert.equal(both.entries.length, 1);
+  assert.equal(both.entries[0].cut, 345);
+  assert.deepEqual(both.entries[0].lines, [`Ô 1 ${long} ／ Ô 2 ${long}`]);
+
+  const partial = bookPageGeometry(1000, 1500, snapshot(long, ''), measure);
+  assert.equal(partial.entries[0].cut, 345);
+  assert.deepEqual(partial.entries[0].lines, [`Ô 1 ${long}`]);
+
+  const veryLong = 'あ'.repeat(80);
+  const wrapped = bookPageGeometry(1000, 1500, snapshot(veryLong, ''), measure);
+  assert.ok(wrapped.entries[0].lines.length > 1);
+  assert.equal(wrapped.entries[0].lines.join(''), `Ô 1 ${veryLong}`);
+  assert.equal(wrapped.height, 1550 + wrapped.entries[0].lines.length * wrapped.lineHeight);
+});
+
 const localLesson = new URL('../japanese/data/honsatsu/26/lesson.json', import.meta.url);
 test('installed lesson 26 maps every B and Mondai answer to four original book pages; B alone stays on two pages', { skip: !existsSync(localLesson) }, () => {
   const data = JSON.parse(readFileSync(localLesson, 'utf8'));

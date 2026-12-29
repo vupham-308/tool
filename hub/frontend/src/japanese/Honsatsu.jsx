@@ -587,7 +587,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
     if (spec.options)
       return (
         <div className="hon-options" role="group" aria-label={label}>
-          {spec.options.map((option) => (
+          {spec.options.map((option, index) => (
             <button
               type="button"
               key={option}
@@ -600,7 +600,7 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
               }
               onClick={() => choose(i, f, option)}
             >
-              <Furi text={option} ruby={ruby} />
+              <Furi text={spec.choices?.[index] ?? option} ruby={ruby} />
             </button>
           ))}
         </div>
@@ -668,8 +668,9 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
           const optionMarks = marks?.filter((m, f) => m && !isText(fields[f])) ?? [];
           const wrong = optionMarks.some((mark) => !mark.right);
           const referenceAnswers = marks?.filter((m, f) => m?.answer && (isText(fields[f]) || !m.right)) ?? [];
-          const textMarks = marks?.flatMap((m, f) => m?.answer && isText(fields[f]) ? [{ answer: m.answer, f }] : []) ?? [];
-          const referenceMatch = textMarks.length > 0 && !wrong && textMarks.every(({ answer, f }) =>
+          const textMarks = marks?.flatMap((m, f) => m?.answer && isText(fields[f]) ? [{ answer: m.answer, review: m.review, f }] : []) ?? [];
+          const referenceMatch = textMarks.length > 0 && !wrong && textMarks.every(({ answer, review, f }) =>
+            review?.status === 'EXACT' ||
             matchesReference(state.picks?.[i]?.[f], answer));
           const gradedFields = !unit.open && !it.example ? graded(it) : [];
           const canRetry = state.checked && gradedFields.some(Boolean);
@@ -751,6 +752,22 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                       </span>
                     </p>
                   )}
+                  {textMarks.map(({ review, f }) => {
+                    if (!review?.message) return null;
+                    const typed = String(state.picks?.[i]?.[f] ?? '');
+                    const { status, start, end } = review;
+                    const label = { ACCEPTED: 'Chấp nhận', PARTIAL: 'Đối chiếu mẫu', INCORRECT: 'Cần sửa' }[status];
+                    return (
+                      <div key={f} className="hon-correction">
+                        {textMarks.length > 1 && <strong>Ô {f + 1} · </strong>}
+                        {label && <strong>{label} · </strong>}
+                        {review.message}
+                        {status === 'INCORRECT' && start >= 0 && end > start && end <= typed.length && (
+                          <div lang="ja">{typed.slice(0, start)}<u className="bad-text">{typed.slice(start, end)}</u>{typed.slice(end)}</div>
+                        )}
+                      </div>
+                    );
+                  })}
                   {it.sample && (
                     <details>
                       <summary>Câu tham khảo · Tự đối chiếu</summary>

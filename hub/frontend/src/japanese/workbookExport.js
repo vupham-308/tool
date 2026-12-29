@@ -4,6 +4,7 @@ import { matchesReference } from './answers.js';
 export const exportScopes = { practice: 'Luyện B', exercises: 'Bài tập', all: 'Luyện B và Bài tập' };
 const valueOf = (value) => typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
 export const hasWrittenValue = (value) => valueOf(value).trim().length > 0;
+const slotItemKey = (slot) => `${slot.course || 'honsatsu'}:${slot.section}:${slot.item}`;
 
 export function workbookSnapshot(lesson, saved, scope = 'all', mondai = null) {
   if (!Object.hasOwn(exportScopes, scope)) throw new Error('Phạm vi xuất không hợp lệ.');
@@ -34,6 +35,11 @@ export function workbookSnapshot(lesson, saved, scope = 'all', mondai = null) {
   const empty = sections.length === 0;
   const pages = (lesson.workbook?.pages || []).filter((layout) => scope === 'all' || layout.tab === scope).map((layout) => {
     const entries = [];
+    const itemEnds = new Map();
+    for (const slot of layout.slots) {
+      const key = slotItemKey(slot);
+      itemEnds.set(key, Math.max(itemEnds.get(key) ?? 0, slot.y));
+    }
     for (const slot of layout.slots) {
       const section = sections.find((s) => s.key === `${slot.course || 'honsatsu'}:${slot.section}`);
       const item = section?.items.find((it) => it.index === slot.item);
@@ -48,7 +54,11 @@ export function workbookSnapshot(lesson, saved, scope = 'all', mondai = null) {
         ? slot.choiceLabels.findIndex((label) => matchesReference(text, label))
         : fields[0].options.indexOf(text);
       const choice = slot.choiceAreas?.[choiceIndex];
-      entries.push(choice ? { ...slot, text, choice } : { ...slot, text });
+      if (choice) entries.push({ ...slot, text, choice });
+      else if (slot.mode === 'overlay') {
+        entries.push({ ...slot, text, fallbackY: itemEnds.get(slotItemKey(slot)),
+          fallbackLabel: slot.field != null && item.fields.length > 1 ? `Ô ${slot.field + 1}` : '' });
+      } else entries.push({ ...slot, text });
     }
     return { image: layout.image, page: layout.page, tab: layout.tab, entries };
   }).filter((page) => empty || page.entries.length || (page.tab === 'practice' && sections.some((s) => s.tab === 'practice')));

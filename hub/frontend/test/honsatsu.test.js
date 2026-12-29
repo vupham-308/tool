@@ -113,7 +113,6 @@ test('removed pages redirect to retained sections, without exposing Overview or 
   assert.equal(route.tab, 'practice');
   assert.equal(route.unit.no, 21);
   assert.equal(honRoute('#hon-34-nope', sections).slug, 'models');
-  assert.equal(honRoute('#mon-34-1', sections).slug, 'models');
   assert.equal(honRoute('#hon-99-overview', sections).lesson, '99');
   assert.equal(honRoute('#hon-34-overview', sections).slug, 'models');
   assert.equal(honRoute('#hon-34-a1', sections).slug, 'b1');
@@ -125,6 +124,16 @@ test('removed pages redirect to retained sections, without exposing Overview or 
     honSections(sections).map((s) => s.no),
     [3, 21, 31, 1, 2, 48],
   );
+});
+
+test('old textbook listening links open the matching lesson and listening exercise', () => {
+  const first = honRoute('#mon-32-1', sections);
+  assert.equal(first.lesson, '32');
+  assert.equal(first.slug, 'm1');
+  const second = honRoute('#mon-50-2', sections);
+  assert.equal(second.lesson, '50');
+  assert.equal(second.slug, 'm2');
+  assert.equal(second.unit.course, 'mondai');
 });
 
 test('Mondai references retain a separate identity and read the existing progress', () => {
@@ -187,6 +196,14 @@ test('reference ticks accept kana, mixed kanji and kana, spaces, and listed vari
   assert.equal(matchesReference('いけ', '{行け|いけ}。'), true);
   assert.equal(matchesReference('駅で　まって。', '{駅|えき}で{待っ|まっ}て。'), true);
   assert.equal(matchesReference('ろんどん', 'ロンドン／ローマ'), true);
+  assert.equal(matchesReference('あしたはれる でしょうか。 ......ええ、にしのそらがあかいですから、 たぶん はれるでしょう。',
+    'あした{晴れる|はれる}でしょうか。ええ、{西|にし}の{空|そら}が{赤い|あかい}ですから、たぶん{晴れる|はれる}でしょう。'), true);
+  assert.equal(matchesReference('よるあそく ひとりで あるかない ほうが いいです。',
+    '{夜|よる}{遅く|おそく}{一人|ひとり}で{歩か|あるか}ないほうがいいです。'), false);
+  assert.equal(matchesReference('ええ、こむ かもしれませんから、かって おきます。',
+    'ええ、{込む|こむ}かもしれませんから、{買っ|かっ}ておきます。'), true);
+  assert.equal(matchesReference('ええ、バスのなかで きぶんが わるくなる かもしらませんから、のんでおくんです。',
+    'ええ、バスの{中|なか}で{気分|きぶん}が{悪く|わるく}なるかもしれませんから、{飲ん|のん}でおくんです。'), false);
   assert.equal(matchesReference('いかない', '{行け|いけ}。'), false);
   assert.equal(matchesReference(' ', '{行け|いけ}。'), false);
   assert.equal(matchesReference('ab', 'a+b'), false);

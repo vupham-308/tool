@@ -212,11 +212,17 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .jp-kana-field [data-kana-preview] {
   color: transparent; caret-color: var(--text); -webkit-text-fill-color: transparent;
 }
+.jp-kana-field [data-kana-preview-caret] { caret-color: transparent; }
 .jp-kana-preview {
   position: absolute; pointer-events: none; overflow: hidden; color: var(--text); overflow-wrap: break-word;
 }
 .jp-kana-preview.jp-kana-underline { color: transparent; }
-.jp-kana-preview > span { text-decoration: underline var(--text); text-underline-offset: .18em; }
+.jp-kana-segment { text-decoration: underline var(--text); text-underline-offset: .18em; }
+.jp-kana-caret { display: inline-block; position: relative; width: 0; }
+.jp-kana-caret::after {
+  content: ''; position: absolute; bottom: -.15em; left: 0; height: 1.12em;
+  border-inline-start: 1px solid var(--text);
+}
 .jp-kana-candidates {
   position: absolute; z-index: 6; top: calc(100% + 4px); left: 0;
   display: flex; width: max-content; max-width: calc(100vw - 16px); gap: 4px; padding: 4px;

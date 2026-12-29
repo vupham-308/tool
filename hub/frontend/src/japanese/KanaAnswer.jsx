@@ -143,6 +143,7 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
     <Field ref={inputRef} lang="ja" autoComplete="off" autoCapitalize="off" spellCheck={false}
       data-kana-answer=""
       data-kana-preview={preview ? '' : undefined}
+      data-kana-preview-caret={nativePreview ? '' : undefined}
       value={value} {...props} onChange={change}
       onScroll={(event) => {
         const layer = previewRef.current;
@@ -208,7 +209,8 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
       }} />
     {hasLayer && <span ref={previewRef} className={'jp-kana-preview' + (preview ? '' : ' jp-kana-underline')} aria-hidden="true">
       {nativePreview ? candidate.preview.before : value.slice(0, candidate.start)}
-      <span>{nativePreview ? hira : preview ? choice : value.slice(candidate.start, candidate.end)}</span>
+      <span className="jp-kana-segment">{nativePreview ? hira : preview ? choice : value.slice(candidate.start, candidate.end)}</span>
+      {nativePreview && <span className="jp-kana-caret" />}
       {nativePreview ? candidate.preview.after : value.slice(candidate.end)}
     </span>}
     {show && <span ref={menuRef} className="jp-kana-candidates" role="group" aria-label="Gợi ý kana">

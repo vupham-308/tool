@@ -8,7 +8,7 @@ Tab **Giáo trình** có bài mẫu **34**, mở `/japanese/#hon-34-models`: m�
 
 Các ô chọn được chấm đúng/sai. Ô tự gõ có đáp án sẽ hiện đáp án trong sách để đối chiếu sau khi bấm **Kiểm tra**. Trong Luyện tập và Bài tập của Giáo trình, có thể làm lại riêng một câu trong khi giữ các câu đã kiểm tra khác.
 
-`course=honsatsu` dùng API tiến độ/chấm/thời điểm hiện có; 問題1/2 dùng nguyên `course=mondai` nên hai tab chia sẻ cùng bài làm, điểm và thời điểm. Bài 1/CD26 và Bài 2/CD27 tách riêng trên thanh chọn bài chung; bỏ hàng chọn trùng bên dưới và giữ bố cục nghe từ tab cũ. **Giữ tab Nghe giáo trình đến khi migrate xong toàn bộ; chưa xóa trong bản thử bài 34.** Dữ liệu sách nằm ở `hub/frontend/japanese/data/honsatsu/` trên máy, R2 prefix `library/japanese/honsatsu/` ở bản thật; không nhúng nội dung sách vào bundle. Mã nguồn: `Honsatsu.jsx`, `honsatsu.js`, `honsatsu.css` trong `hub/frontend/src/japanese/`.
+Hai bài nghe 問題1/2 nằm trong **Giáo trình → Bài tập** và dùng bài làm, điểm, thời điểm của `course=mondai`. Liên kết cũ `#mon-<bài>-<mục>` mở bài nghe tương ứng. Dữ liệu sách nằm ở `hub/frontend/japanese/data/honsatsu/` trên máy và `library/japanese/honsatsu/` trên R2.
 
 Kaiwa CD25 xuất sẵn thời điểm từng dòng vào JSON R2 (`publishTiming`), hiện mốc bắt đầu–kết thúc trên player; bản admin sửa trong database được ưu tiên. Nhờ vậy hội thoại vẫn nhảy câu khi chưa có timing trong DB.
 
@@ -29,7 +29,7 @@ Dữ liệu JSON ở `hub/frontend/japanese/data/vocabulary/` (không commit), R
 
 ## Sửa nội dung trên web
 
-Tài khoản `ADMIN` có nút **Sửa nội dung đề** ở bài Giáo trình, Nghe hiểu, Đọc hiểu và Nghe giáo trình. Trong Từ vựng, nút **Sửa JSON từ vựng** mở danh sách mục từ theo hai trang nguồn. Thay đổi được lưu vào `lesson.json` đang dùng trên R2 qua backend Tiếng Nhật. Khóa R2 của backend cần quyền đọc và ghi.
+Tài khoản `ADMIN` có nút **Sửa nội dung đề** ở bài Giáo trình (kể cả bài nghe), Nghe hiểu và Đọc hiểu. Trong Từ vựng, nút **Sửa JSON từ vựng** mở danh sách mục từ theo hai trang nguồn. Thay đổi được lưu vào `lesson.json` đang dùng trên R2 qua backend Tiếng Nhật. Khóa R2 của backend cần quyền đọc và ghi.
 
 Giao diện sửa chữ đề, hướng dẫn, câu hỏi, đoạn đọc và lời thoại có sẵn. ID câu, dữ liệu chấm điểm và thời điểm audio nằm ngoài các trường có thể sửa. Khi sửa văn bản đã gắn từ tra cứu, vị trí từ tra cứu cũ của đoạn đó được bỏ để tránh trỏ sai sau khi chữ dịch chuyển.
 
@@ -72,7 +72,7 @@ Mọi đường dẫn trừ `/api/config` cần token của user-service (`Autho
 | `GET` | `/api/progress/{course}` | Mọi bài tập đã lưu của khoá (`choukai`): `[{ lesson, section, picks, checked, ok, all, at }]` |
 | `PUT` | `/api/progress/{course}/{lesson}/{section}` | Lưu đáp án `{ picks, checked, ok, all, at }`. `at` (ms) = lúc người dùng sửa: bản cũ hơn bản đang lưu bị bỏ qua (gửi trễ từ máy khác / hàng đợi offline). Đã kiểm tra thì server tự chấm lại, `ok`/`all` gửi lên chỉ dùng khi bài chưa có đáp án trên server |
 | `POST` | `/api/grade/{course}/{lesson}/{section}` | Chấm `{ picks, record }` → `{ ok, all, items }`; `items[i]` = `null` (câu ví dụ) hoặc mỗi ô một `{ right, answer }` (`null` = không chấm). `record: true` = một lần bấm **Kiểm tra**, thêm vào lịch sử. 404 nếu bài chưa có đáp án |
-| `GET` | `/api/progress/{course}/{lesson}/{section}/attempts` | Lịch sử, mới nhất trước (giữ tối đa `MAX_ATTEMPTS_PER_SECTION` lần) |
+| `GET` | `/api/progress/{course}/{lesson}/{section}/attempts` | Lần kiểm tra gần nhất của mỗi mục, trả về mảng có tối đa một phần tử |
 | `GET` | `/api/timing/{course}/{lesson}` | Thời điểm từng câu script: `[{ section, lines: { "3": [12.3, 15.8] }, at }]` |
 | `PUT` | `/api/timing/{course}/{lesson}/{section}` | **Chỉ ADMIN** (claim `role` của token): `{ "lines": { "0": [0, 4.2], … } }` thay toàn bộ thời điểm câu của mục |
 
@@ -100,7 +100,7 @@ nhập được đưa vào tài khoản. Đăng nhập tài khoản khác trên 
 
 ## Chạy trên máy
 
-Giáo trình Honsatsu hiện có bài **26–34** đầy đủ trên máy. Bài 26–33 dùng cùng UI của bài 34; số phần B/問題 giữ theo từng bài trong sách. Nghe 問題1/2 dùng lại course `mondai`, nên bài làm đã lưu vẫn dùng chung với tab Nghe giáo trình.
+Giáo trình Honsatsu có bài **26–50**. Hai bài nghe 問題1/2 dùng lại course `mondai`, nên bài làm đã lưu xuất hiện trong Giáo trình.
 
 Chuẩn bị dữ liệu từ `hub/frontend` (nội dung sách trong `japanese/data/` bị Git bỏ qua):
 

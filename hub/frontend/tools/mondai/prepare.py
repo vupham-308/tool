@@ -1,5 +1,5 @@
 """Chuẩn bị bài tập nghe của giáo trình chính (Minna no Nihongo II Honsatsu, phần 問題 cuối mỗi bài) cho /japanese/,
-tab "Nghe giáo trình" (course "mondai", hash #mon-26-1). Trang web dùng chung Choukai.jsx với Nghe hiểu.
+Giáo trình → Bài tập (course "mondai", hash #hon-26-m1). Giao diện nghe dùng chung ListeningLesson với Nghe hiểu.
 
 lesson.json (câu hỏi, script có furigana, đáp án) chép tay từ "問題のスクリプト、解答例" cuối sách (trang PDF 296–324).
 Định dạng giống tools/choukai (xem skill choukai-lesson); khác: track = "CD02"... (số trên loa trong sách), file nghe

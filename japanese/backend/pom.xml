@@ -59,6 +59,29 @@
         </dependency>
     </dependencies>
 
+    <profiles>
+        <profile>
+            <id>kai-nihongo</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.kai</groupId>
+                    <artifactId>kai-nihongo</artifactId>
+                    <version>1.0.0</version>
+                </dependency>
+            </dependencies>
+            <build><plugins><plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions><execution>
+                    <id>kai-source</id><phase>generate-sources</phase>
+                    <goals><goal>add-source</goal></goals>
+                    <configuration><sources><source>src/nihongo/java</source></sources></configuration>
+                </execution></executions>
+            </plugin></plugins></build>
+        </profile>
+    </profiles>
+
     <build>
         <finalName>japanese</finalName>
         <plugins>
