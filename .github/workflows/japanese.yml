@@ -78,12 +78,18 @@ jobs:
             japanese/backend/pom.xml
             .ci/kai-nihongo/pom.xml
 
+      - name: Prepare the pinned Sudachi dictionary for tests
+        shell: pwsh
+        run: ./.ci/kai-nihongo/tools/dictionary.ps1
+
       - name: Install Kai Nihongo for the backend build
         working-directory: .ci/kai-nihongo
         run: mvn clean install -B --no-transfer-progress
 
       - name: Test & build backend (jar)
         working-directory: japanese/backend
+        env:
+          KAI_DICTIONARY: ${{ github.workspace }}/.ci/kai-nihongo/dict/sudachi-dictionary-20261015/system_core.dic
         run: mvn -Pkai-nihongo clean package -B --no-transfer-progress
 
       - name: Package release
