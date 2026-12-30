@@ -756,14 +756,14 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                     if (!review?.message) return null;
                     const typed = String(state.picks?.[i]?.[f] ?? '');
                     const { status, start, end } = review;
-                    const label = { ACCEPTED: 'Chấp nhận', PARTIAL: 'Đối chiếu mẫu', INCORRECT: 'Cần sửa' }[status];
+                    const label = { ACCEPTED: 'Chấp nhận', PARTIAL: 'Đối chiếu mẫu', INCORRECT: 'Cần sửa', GRAMMAR_MISMATCH: 'Khác mẫu ngữ pháp', MEANING_CHANGED: 'Khác ý câu mẫu', UNKNOWN: 'Tự đối chiếu' }[status];
                     return (
                       <div key={f} className="hon-correction">
-                        {textMarks.length > 1 && <strong>Ô {f + 1} · </strong>}
+                        {fields.length > 1 && <strong>Ô {f + 1} · </strong>}
                         {label && <strong>{label} · </strong>}
                         {review.message}
-                        {status === 'INCORRECT' && start >= 0 && end > start && end <= typed.length && (
-                          <div lang="ja">{typed.slice(0, start)}<u className="bad-text">{typed.slice(start, end)}</u>{typed.slice(end)}</div>
+                        {start >= 0 && end > start && end <= typed.length && (
+                          <div lang="ja">{typed.slice(0, start)}<u className={status === 'INCORRECT' ? 'bad-text' : undefined} style={{ textDecorationThickness: '2px', textUnderlineOffset: '0.2em' }}>{typed.slice(start, end)}</u>{typed.slice(end)}</div>
                         )}
                       </div>
                     );

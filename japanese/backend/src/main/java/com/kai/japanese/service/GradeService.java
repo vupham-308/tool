@@ -2,8 +2,11 @@ package com.kai.japanese.service;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -39,28 +42,37 @@ public class GradeService {
     private final ObjectMapper json;
 
     private final Optional<TextReviewer> reviewer;
+    private final HonsatsuPrompts lessonPrompts;
+    private static final Pattern PARTICLES = Pattern.compile("(?:は|が|を|に|で|へ|と|の|も|から|まで|より)(?:／(?:は|が|を|に|で|へ|と|の|も|から|まで|より))*");
 
-    public GradeService(AnswerKeyRepository keys, ObjectMapper json, Optional<TextReviewer> reviewer) {
+    public GradeService(AnswerKeyRepository keys, ObjectMapper json, Optional<TextReviewer> reviewer,
+                        HonsatsuPrompts lessonPrompts) {
         this.reviewer = reviewer;
         this.keys = keys;
         this.json = json;
+        this.lessonPrompts = lessonPrompts;
     }
 
     /** Empty when the exercise has no answers on the server (not imported yet). */
     @Transactional(readOnly = true)
     public Optional<Result> grade(String course, String lesson, int section, JsonNode picks) {
-        return keys.findById(new AnswerKey.Key(course, lesson, section)).map((k) -> grade(parse(k.getItems()), picks, null));
+        return keys.findById(new AnswerKey.Key(course, lesson, section)).map((k) -> grade(parse(k.getItems()), picks, null, null));
     }
 
     /** Like {@link #grade(String, String, int, JsonNode)}, 404 when there is nothing to grade with. */
     public Result gradeOrFail(String course, String lesson, int section, JsonNode picks) {
         String profile = "honsatsu".equals(course) ? lesson + ":" + section : null;
         return keys.findById(new AnswerKey.Key(course, lesson, section))
-                .map(k -> grade(parse(k.getItems()), picks, profile))
+                .map(k -> {
+                    var items = parse(k.getItems());
+                    var prompts = profile != null && reviewer.map(TextReviewer::supportsContext).orElse(false)
+                            && hasTextPicks(items, picks) ? lessonPrompts.load(lesson, section) : null;
+                    return grade(items, picks, profile, prompts);
+                })
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "This exercise has no answers on the server yet."));
     }
 
-    private Result grade(JsonNode items, JsonNode picks, String profile) {
+    private Result grade(JsonNode items, JsonNode picks, String profile, JsonNode prompts) {
         int ok = 0;
         int all = 0;
         List<List<Mark>> out = new ArrayList<>();
@@ -73,6 +85,7 @@ public class GradeService {
             JsonNode answers = it.path("answer");
             JsonNode text = it.path("text");
             JsonNode pick = at(picks, i);
+            Map<Integer, TextReviewer.Review> particleReviews = reviewParticles(prompts, i, it, pick);
             List<Mark> marks = new ArrayList<>();
             for (int f = 0; f < answers.size(); f++) {
                 JsonNode a = answers.get(f);
@@ -81,11 +94,12 @@ public class GradeService {
                     continue;
                 }
                 if (text.path(f).asBoolean(false)) {
-                    String reference = a.isObject() ? a.path("show").asText("") : a.asText();
+                    String reference = referenceOf(a);
                     JsonNode typed = at(pick, f);
-                    TextReviewer.Review review = null;
-                    if (profile != null && typed != null && typed.isTextual() && !typed.asText().isBlank()) {
-                        review = reviewer.map(engine -> engine.review(reference, typed.asText(), profile)).orElse(null);
+                    TextReviewer.Review review = particleReviews.get(f);
+                    if (review == null && profile != null && typed != null && typed.isTextual() && !typed.asText().isBlank()) {
+                        var context = lessonPrompts.context(prompts, i, f);
+                        review = reviewer.map(engine -> engine.review(reference, typed.asText(), profile, context)).orElse(null);
                     }
                     marks.add(new Mark(null, reference, review));
                     continue;
@@ -100,6 +114,52 @@ public class GradeService {
             out.add(Collections.unmodifiableList(marks));
         }
         return new Result(ok, all, out);
+    }
+
+    private Map<Integer, TextReviewer.Review> reviewParticles(JsonNode prompts, int row, JsonNode item, JsonNode pick) {
+        if (prompts == null) return Map.of();
+        var answers = item.path("answer");
+        var parts = lessonPrompts.parts(prompts, row, answers.size());
+        if (parts.isEmpty()) return Map.of();
+        var references = particleReferences(item);
+        if (references.isEmpty()) return Map.of();
+        var typed = new ArrayList<String>();
+        for (int f = 0; f < answers.size(); f++) {
+            // An option ID is not the text shown in its blank, so skip mixed option rows.
+            if (!item.path("text").path(f).asBoolean(false)) return Map.of();
+            JsonNode value = at(pick, f);
+            typed.add(value != null && value.isTextual() ? value.asText() : "");
+        }
+        return reviewer.map(engine -> engine.reviewParticles(parts, references, typed)).orElse(Map.of());
+    }
+
+    private static boolean hasTextPicks(JsonNode items, JsonNode picks) {
+        for (int row = 0; row < items.size(); row++) {
+            var values = at(picks, row);
+            if (values == null) continue;
+            var flags = items.path(row).path("text");
+            for (int field=0; field<flags.size(); field++) {
+                if (!flags.path(field).asBoolean()) continue;
+                var typed = at(values, field);
+                if (typed != null && typed.isTextual() && !typed.asText().isBlank()) return true;
+            }
+        }
+        return false;
+    }
+
+    private static Map<Integer, String> particleReferences(JsonNode item) {
+        var references = new LinkedHashMap<Integer, String>();
+        var answers = item.path("answer");
+        for (int f = 0; f < answers.size(); f++) {
+            if (!item.path("text").path(f).asBoolean(false)) continue;
+            String reference = referenceOf(answers.get(f)).replaceAll("[\\s\\p{Z}]+", "");
+            if (PARTICLES.matcher(reference).matches()) references.put(f, reference);
+        }
+        return references;
+    }
+
+    private static String referenceOf(JsonNode answer) {
+        return answer.isObject() ? answer.path("show").asText("") : answer.asText("");
     }
 
     // ---------- helpers ----------

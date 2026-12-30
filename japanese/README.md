@@ -123,6 +123,12 @@ Giao diện: `hub/frontend` → `npm run dev`, mở `http://localhost:5170/japan
 
 ## Deploy
 
+### Góp ý trợ từ trong Giáo trình
+
+Backend có profile `kai-nihongo` đọc đề chữ trên R2 và ghép các ô đã nhập trước khi gọi Kai Nihongo. Bài chỉ có ảnh, đề thiếu dữ kiện hoặc R2 tạm thời không đọc được vẫn dùng phần đối chiếu đáp án hiện có. Góp ý từng ô hiển thị cùng kết quả kiểm tra. Điểm trắc nghiệm giữ cách tính hiện hành.
+
+Mã tích hợp này yêu cầu Kai Nihongo `2.0.0`. Khi phát hành, tạo tag `v2.0.0` trên repo `kai-nihongo` trước khi đẩy workflow backend lên `main`. Từ điển Sudachi trên VPS giữ nguyên.
+
 GitHub Actions [`.github/workflows/japanese.yml`](../.github/workflows/japanese.yml): chạy khi `japanese/` thay đổi (hoặc *Run workflow*),
 test + build jar, chép lên VPS vào `/home/ubuntu/app/japanese`, chạy `deploy/docker-compose.vps.yml`, lỗi thì quay về bản trước.
 
@@ -137,3 +143,5 @@ Một lần trước khi deploy:
    vào dòng `location ~ ^/(…)/api/`), rồi **hub**.
 
 Kiểm tra trên VPS: `curl -s http://127.0.0.1:8020/api/config` → `{"authUrl":"/user-service","media":true}`.
+
+Khi có ô chữ được nhập, backend lấy section một lần cho yêu cầu chấm. Kai nhận instructionJa, nhãn ô và prompt. Với hội thoại, có thể khai báo thêm items[].turns (tối đa 12 chuỗi, thứ tự từ cũ tới mới) và items[].referent (NEAR_REPORTER, NEAR_LISTENER, AWAY_FROM_BOTH hoặc UNSPECIFIED). Đề có dấu …… được phân tích trực tiếp trong các mẫu hỗ trợ. Trường review.start/end dùng chỉ số UTF-16 trên câu trả lời gốc. GRAMMAR_MISMATCH và MEANING_CHANGED là gợi ý để tự đối chiếu.

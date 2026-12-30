@@ -201,6 +201,79 @@ class ApiIntegrationTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void reviewsPromptAndPreviousTurns() throws Exception {
+        keys.save(new AnswerKey("honsatsu", "29", 97, """
+                [{"text":[true],"answer":["書ける"]},
+                 {"text":[true],"answer":["私は明日東京に行きます"]},
+                 {"text":[true],"answer":["私は明日東京に行きます"]},
+                 {"text":[true],"answer":["この箱を使った"]},
+                 {"text":[true],"answer":["何歳になったんですか"]}]
+                """));
+        var source = """
+                {"id":"29","sections":[{"no":97,"items":[
+                    {"fields":[{"label":"可能形"}],"prompt":"書きます"},
+                    {"turns":["私は明日東京に行きます。","あなたは？"]},
+                    {"turns":["私は今日大阪に行きます。","あなたは？"]},
+                    {"prompt":"「この箱を使いました」と伝えてください","referent":"NEAR_LISTENER"},
+                    {"prompt":"（　）。……12歳になりました。"}
+                ]}]}
+                """;
+        when(lessonObjects.read("library/japanese/honsatsu/29/lesson.json")).thenReturn(snapshot(source, "\"v1\""));
+        var result = call(post("/api/grade/honsatsu/29/97"), YOU, Map.of("picks", Map.of(
+                "0",Map.of("0","書かれる"), "1",Map.of("0","明日東京に行きます"),
+                "2",Map.of("0","明日東京に行きます"), "3",Map.of("0","その箱を使った"), "4",Map.of("0","いつになったんですか")), "record",false),200);
+        assertThat(result.at("/items/0/0/review/status").asText()).isEqualTo("GRAMMAR_MISMATCH");
+        assertThat(result.at("/items/1/0/review/status").asText()).isEqualTo("ACCEPTED");
+        assertThat(result.at("/items/2/0/review/status").asText()).isEqualTo("UNKNOWN");
+        assertThat(result.at("/items/3/0/review/status").asText()).isEqualTo("ACCEPTED");
+        assertThat(result.at("/items/4/0/review/status").asText()).isEqualTo("MEANING_CHANGED");
+        assertThat(result.at("/items/4/0/review/end").asInt()).isEqualTo(2);
+        assertThat(result.path("all").asInt()).isZero();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void reviewsEveryParticleInTheSentenceAndAcceptsAnAlternative() throws Exception {
+        keys.save(new AnswerKey("honsatsu", "27", 98, """
+                [{"text":[true,true],"answer":["で","に"]},
+                 {"text":[true,true],"answer":["に","で"]},
+                 {"text":[true],"answer":["で"]},
+                 {"text":[true,true],"answer":["から","が"]}]
+                """));
+        var source = """
+                {"id":"27","sections":[{"no":98,"items":[
+                  {"prompt":"{駅|えき}（　）{電車|でんしゃ}（　）{乗|の}ります。"},
+                  {"prompt":"朝は学校（　）行きます。午後は公園（　）遊びます。"},
+                  {"prompt":"","promptImage":"example.jpg"},
+                  {"prompt":"2{階|かい}（　）{山|やま}（　）{見|み}えます。"}
+                ]}]}
+                """;
+        var path = "library/japanese/honsatsu/27/lesson.json";
+        when(lessonObjects.read(path)).thenReturn(snapshot(source, "\"v1\""));
+        var request = Map.of("picks", Map.of(
+                "0", Map.of("0", "に", "1", "で"),
+                "1", Map.of("0", "へ", "1", "で"),
+                "2", Map.of("0", "で"),
+                "3", Map.of("0", "から", "1", "が")), "record", false);
+        JsonNode result = call(post("/api/grade/honsatsu/27/98"), YOU, request, 200);
+        assertThat(result.at("/items/0/0/review/status").asText()).isEqualTo("INCORRECT");
+        assertThat(result.at("/items/0/0/review/message").asText()).contains("nơi diễn ra hành động");
+        assertThat(result.at("/items/0/1/review/status").asText()).isEqualTo("INCORRECT");
+        assertThat(result.at("/items/0/1/review/message").asText()).contains("phương tiện bạn lên");
+        assertThat(result.at("/items/1/0/review/status").asText()).isEqualTo("ACCEPTED");
+        assertThat(result.at("/items/1/0/answer").asText()).isEqualTo("に");
+        assertThat(result.at("/items/1/1/review/status").asText()).isEqualTo("EXACT");
+        assertThat(result.at("/items/2/0/review/status").asText()).isEqualTo("EXACT");
+        assertThat(result.at("/items/2/0/review/message").asText()).isEmpty();
+        assertThat(result.at("/items/3/0/review/message").asText()).contains("vị trí quan sát");
+        assertThat(result.at("/items/3/1/review/message").asText()).contains("thứ nhìn thấy");
+        assertThat(result.path("all").asInt()).isZero();
+        verify(lessonObjects).read(path);
+        assertThat(call(get("/api/progress/honsatsu/27/98/attempts"), YOU, null, 200)).isEmpty();
+    }
+
+    @Test
     void gradesOnTheServerAndKeepsLatestAttempts() throws Exception {
         // 28/2: item 0 is an example; item 1 = option "b" + a text field (kanji or reading); item 2 = keywords
         keys.save(new AnswerKey("choukai", "28", 2, json.writeValueAsString(List.of(
