@@ -1,11 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { vocabularyLesson, vocabularyTarget } from '../src/japanese/vocabulary.js';
+import { vocabularyLesson } from '../src/japanese/vocabulary.js';
 
-test('vocabulary opens the active textbook/listening/reading lesson and accepts only lessons 26–50', () => {
-  for (const hash of ['#hon-35-b2', '#mon-35-1', '#doc-35-1', '#35-1']) assert.equal(vocabularyTarget(hash), '#vocab-35');
-  for (const hash of ['#hon-25-models', '#doc', '', '#hon-51-models']) assert.equal(vocabularyTarget(hash), '#vocab-26');
+test('vocabulary accepts only lessons 26–50', () => {
   assert.equal(vocabularyLesson('#vocab-50'), '50');
   for (const hash of ['#vocab-51', '#vocab-25', '#vocab-26-extra', '']) assert.equal(vocabularyLesson(hash), '26');
 });

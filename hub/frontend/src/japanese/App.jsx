@@ -4,8 +4,7 @@ import Dokkai from './Dokkai.jsx';
 import Honsatsu from './Honsatsu.jsx';
 import Bunkei from './Bunkei.jsx';
 import Vocabulary from './Vocabulary.jsx';
-import { vocabularyTarget } from './vocabulary.js';
-import { spotOf, studyHash } from './spot.js';
+import { saveSpot, spotOf, studyHash, tabSpot } from './spot.js';
 import { KanaInputMode } from './KanaAnswer.jsx';
 
 const KANA_PREF = 'jp-kana-input';
@@ -45,7 +44,9 @@ export default function App() {
   }, []);
   const go = (p) => {
     if (p.id === part) return;
-    history.replaceState(null, '', p.id === 'vocabulary' ? vocabularyTarget(location.hash) : spotOf(p.id) || p.hash || location.pathname + location.search);
+    const target = tabSpot(p.id, location.hash) || p.hash;
+    history.replaceState(null, '', target || location.pathname + location.search);
+    saveSpot(p.id, target);
     setPart(p.id);
   };
   const now = PARTS.find((p) => p.id === part);
