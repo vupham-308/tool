@@ -18,7 +18,11 @@
 .vocabulary-table td { border-top: 1px solid var(--line); white-space: pre-line; }
 .vocabulary-table td[lang="ja"] { font-family: var(--jp); }
 .vocabulary-table { touch-action: manipulation; }
-.vocabulary-table .vocabulary-selected td { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.vocabulary-table tbody tr.vocabulary-selected { --vocabulary-row-background: color-mix(in srgb, var(--accent) 11%, transparent); }
+@media (hover: hover) {
+  .vocabulary-table tbody tr:hover { --vocabulary-row-background: color-mix(in srgb, var(--accent) 16%, transparent); }
+}
+.vocabulary-table tbody td { background: var(--vocabulary-row-background, transparent); }
 .vocabulary-table tbody tr:last-child td:first-child { border-bottom-left-radius: 13px; }
 .vocabulary-table tbody tr:last-child td:last-child { border-bottom-right-radius: 13px; }
 .vocabulary-reading, .vocabulary-meaning { display: flex; align-items: center; gap: 10px; }
@@ -48,11 +52,10 @@
   .vocabulary-table tbody tr {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
     align-items: center; padding: 8px 12px; column-gap: 10px; border-top: 1px solid var(--line);
+    background: var(--vocabulary-row-background, transparent);
   }
-  .vocabulary-table td { padding: 0; border: 0; }
+  .vocabulary-table tbody td { padding: 0; border: 0; background: transparent; }
   .vocabulary-table td:last-child { grid-column: 1 / -1; }
-  .vocabulary-table .vocabulary-selected { background: color-mix(in srgb, var(--accent) 11%, transparent); }
-  .vocabulary-table .vocabulary-selected td { background: transparent; }
   .vocabulary-table tbody tr:last-child { border-radius: 0 0 13px 13px; }
   .vocabulary-speaker, .vocabulary-copy { width: 44px; height: 44px; }
 }
