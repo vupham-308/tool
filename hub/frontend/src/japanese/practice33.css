@@ -166,7 +166,22 @@
 .v33 .v33-tray button:not(.btn),.v33 .v33-listen[lang=ja] button:not(.btn){font-size:18px}
 .v33 .v33-input input{font:20px var(--jp);height:60px}
 .v33-rec {display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;margin:22px 0}
-.v33-rec audio{max-width:100%;height:42px}
+.v33-recording-player{width:min(100%,380px);display:grid;grid-template-columns:auto minmax(0,1fr);
+  gap:8px 14px;align-items:center;text-align:left;padding:10px 14px;border:1px solid var(--rim);
+  border-radius:18px;background:color-mix(in srgb,var(--sky) 8%,var(--surface));color:var(--text)}
+.v33-recording-player audio{display:none}
+.v33 .v33-recording-player .v33-replay-button:not(.btn){width:42px;height:42px;padding:0;border-radius:50%;
+  background:var(--sky);color:#14283b;border:0;box-shadow:none}
+.v33-replay-track .v33-bar{gap:8px;flex-wrap:wrap}
+.v33-replay-track b{font-size:13px}
+.v33-replay-track small{font-variant-numeric:tabular-nums}
+.v33-replay-track input{width:100%;display:block;margin:5px 0 2px;appearance:none;min-width:0;
+  height:5px;border-radius:5px;cursor:pointer;background:linear-gradient(to right,var(--sky) var(--recording-progress),
+  var(--rim) var(--recording-progress))}
+.v33-replay-track input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border:0;border-radius:50%;background:var(--sky)}
+.v33-replay-track input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--sky)}
+.v33-replay-track input:focus-visible{outline:2px solid var(--sky);outline-offset:4px}
+.v33-recording-player>[role=alert]{grid-column:2}
 .v33-rec [role=alert]{color:var(--bad)}
 .v33-bar.footer{margin:25px 0 0;border-top:1px solid var(--rim);padding-top:20px}
 .v33-result>svg{color:var(--amber);margin:12px}

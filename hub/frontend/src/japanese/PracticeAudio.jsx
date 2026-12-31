@@ -19,6 +19,7 @@ export function Icon({ name, size = 22 }) {
     star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
     close:'M6 6l12 12M18 6 6 18',check:'M4 13l5 5L20 6',next:'M4 12h16m-6-6 6 6-6 6',
     stop:'M5 5h14v14H5z',settings:'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',
+    triangle:'M8 5l12 7-12 7z',pause:'M9 5v14M15 5v14',
     slow:'M2 15q0-10 8-10t8 10H2 M5 15l-1 4 M15 15l1 4 M17 11q5-5 5 0 0 3-4 3 M7 6l3 5 3-5 M10 11v4',
   };
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={name==='stop'?'currentColor':'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
@@ -184,16 +185,61 @@ export function Listen({ w, ex, slow=false, label, big=false }) {
     <Icon name={slow?'slow':'play'} size={big?28:19}/>{label}</button>;
 }
 
+function recordingTime(seconds) {
+  const total=Math.floor(seconds||0);
+  return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
+}
+
+function RecordingPlayer({url}) {
+  const sound=useContext(Sound);
+  const player=useRef(null);
+  const [time,setTime]=useState(0);
+  const [duration,setDuration]=useState(0);
+  const [playing,setPlaying]=useState(false);
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{if(sound.playing)player.current?.pause();},[sound.playing]);
+  function toggle(){
+    const audio=player.current;
+    if(!audio.paused){audio.pause();return;}
+    audio.play().catch(()=>setFailed(true));
+  }
+  function updateDuration({currentTarget}){
+    if(Number.isFinite(currentTarget.duration))setDuration(currentTarget.duration);
+  }
+  function seek(event){
+    const position=event.target.valueAsNumber;
+    player.current.currentTime=position;
+    setTime(position);
+  }
+  return <div className="v33-recording-player">
+    <audio ref={player} src={url} preload="metadata"
+      onLoadedMetadata={updateDuration} onDurationChange={updateDuration}
+      onTimeUpdate={event=>setTime(event.currentTarget.currentTime)}
+      onPlay={()=>{setFailed(false);setPlaying(true);sound.stop();}}
+      onPause={()=>setPlaying(false)} onEnded={()=>setPlaying(false)} onError={()=>setFailed(true)}/>
+    <button type="button" className="v33-replay-button" onClick={toggle}
+      aria-label={playing?'Tạm dừng bản thu':'Nghe lại bản thu'}>
+      <Icon name={playing?'pause':'triangle'} size={19}/>
+    </button>
+    <div className="v33-replay-track">
+      <div className="v33-bar"><b>Bản thu của bạn</b><small>{recordingTime(time)} / {recordingTime(duration)}</small></div>
+      <input aria-label="Vị trí phát bản thu" aria-valuetext={recordingTime(time)} type="range"
+        min={0} max={duration||1} step={0.01} value={Math.min(time,duration)} disabled={!duration}
+        style={{'--recording-progress':(duration?Math.min(100,100*time/duration):0)+'%'}} onChange={seek}/>
+    </div>
+    {failed&&<small role="alert">Chưa phát được bản thu.</small>}
+  </div>;
+}
+
 export function Recorder({ onText, assess, onSelf, disabled, label='Bấm để nói' }) {
   const sound=useContext(Sound);
   const [phase,setPhase]=useState('idle');
   const [error,setError]=useState('');
   const [url,setUrl]=useState('');
-  const [pendingUpload,setPendingUpload]=useState(null);
   const job=useRef(null);
-  const player=useRef(null);
+  const service=useRef(sound.service);
+  service.current=sound.service;
   const waveform=useRef(null);
-  useEffect(()=>{if(sound.playing)player.current?.pause();},[sound.playing]);
   function release(x) {
     clearTimeout(x.timer);
     cancelAnimationFrame(x.frame);
@@ -216,8 +262,12 @@ export function Recorder({ onText, assess, onSelf, disabled, label='Bấm để 
   }
   async function recognize(blob,x,service){
     setPhase('waiting');
+    let playable=false;
     try {
       const audio=await prepareSpeechRecording(blob);
+      if(job.current!==x)return;
+      setUrl(URL.createObjectURL(audio.wave));
+      playable=true;
       if(!audio.audible)throw Error('Tín hiệu quá nhỏ. Hãy nói gần mic hơn rồi thử lại.');
       async function transcribe(body) {
         const options={method:'POST',body,headers:{'Content-Type':'audio/wav'},signal:x.abort.signal};
@@ -239,26 +289,18 @@ export function Recorder({ onText, assess, onSelf, disabled, label='Bấm để 
       }
       if(!text)throw Error('Chưa nghe rõ. Hãy thử lại gần mic hơn.');
       if(job.current===x){
-        setPendingUpload(null);
         onText(text,{pauses:audio.pauses});
       }
-    }catch(e){if(job.current===x)setError(e.message);}
+    }catch(e){if(job.current===x){
+      if(!playable)setUrl(URL.createObjectURL(blob));
+      setError(e.message);
+    }}
     finally{finish(x);}
-  }
-  function sendRecording(){
-    if(!pendingUpload||job.current||sound.service!=='server')return;
-    sound.stop();
-    player.current?.pause();
-    setError('');
-    const x={abort:new AbortController()};
-    job.current=x;
-    sound.setRecording(true);
-    recognize(pendingUpload,x,'server');
   }
   async function start(){
     if(job.current)return;
     sound.stop();
-    setError('');setUrl('');setPendingUpload(null);
+    setError('');setUrl('');
     const x={abort:new AbortController(),chunks:[]};
     job.current=x;
     sound.setRecording(true);
@@ -279,12 +321,11 @@ export function Recorder({ onText, assess, onSelf, disabled, label='Bấm để 
           finish(x);
           return;
         }
-        setUrl(URL.createObjectURL(blob));
-        if(sound.service==='local'){
-          recognize(blob,x,'local');
+        if(service.current){
+          recognize(blob,x,service.current);
         }else{
-          if(sound.service==='server')setPendingUpload(blob);
-          else setError('Chưa kết nối được bộ nhận diện. Bạn có thể nghe lại hoặc gõ câu.');
+          setUrl(URL.createObjectURL(blob));
+          setError('Chưa kết nối được bộ nhận diện. Bạn có thể nghe lại hoặc gõ câu.');
           finish(x);
         }
       };
@@ -323,16 +364,13 @@ export function Recorder({ onText, assess, onSelf, disabled, label='Bấm để 
   }
   return <div className="v33-rec">
     {!disabled&&<button type="button" className={'v33-mic '+phase} disabled={['opening','waiting'].includes(phase)}
+      title={phase==='idle'&&sound.service==='server'?'Bản thu tự gửi tới máy chủ Tiếng Nhật khi dừng mic':undefined}
       onClick={()=>phase==='recording'?job.current.recorder.stop():start()}>
       <Icon name={phase==='recording'?'stop':'mic'}/>
       {{idle:url?'Thu lại':label,opening:'Đang mở mic…',waiting:'Đang nhận dạng…',recording:'Dừng thu'}[phase]}
     </button>}
     {phase==='recording'&&<canvas className="v33-waveform" ref={waveform} width={240} height={36} aria-hidden="true"/>}
-    {url&&<audio controls ref={player} src={url} onPlay={sound.stop} aria-label="Nghe lại giọng của bạn"/>}
-    {pendingUpload&&!disabled&&phase==='idle'&&<div className="v33-center">
-      <p><small>Bản thu sẽ được gửi tới máy chủ Tiếng Nhật để nhận diện.</small></p>
-      <button className="v33-primary" type="button" onClick={sendRecording}>Gửi bản thu và chấm điểm</button>
-    </div>}
+    {url&&<RecordingPlayer key={url} url={url}/>}
     {error&&<p role="alert">{error}</p>}
     {onSelf&&url&&!disabled&&phase==='idle'&&(error||!sound.service)&&<button type="button" onClick={onSelf}>Xem mẫu để tự đối chiếu</button>}
   </div>;
