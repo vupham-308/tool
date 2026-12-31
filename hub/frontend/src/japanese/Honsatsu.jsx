@@ -10,6 +10,7 @@ import Player from './Player.jsx';
 import { withLineTiming } from './playerTiming.js';
 import InlineAnswer from './InlineAnswer.jsx';
 import KanaAnswer from './KanaAnswer.jsx';
+import { DictationProvider, DictationSettings } from './Dictation.jsx';
 import LessonEditor from './LessonEditor.jsx';
 import { answerEm, inlineParts } from './inlineAnswers.js';
 import { editPick, HON_TABS, honAssets, honRoute, honSections, honUnitNav, stateOf } from './honsatsu.js';
@@ -22,6 +23,10 @@ const readSaved = (id) => ({ honsatsu: hon.loadLesson(id), mondai: mon.loadLesso
 const WorkbookExport = lazy(() => import('./WorkbookExport.jsx'));
 
 export default function Honsatsu() {
+  return <DictationProvider><Textbook /></DictationProvider>;
+}
+
+function Textbook() {
   const user = useUser();
   const locked = !import.meta.env.DEV && !user;
   const [hash, setHash] = useState(location.hash);
@@ -177,6 +182,7 @@ export default function Honsatsu() {
           ))}
         </nav>
         <div className="hon-view-tools">
+        <DictationSettings />
         {lesson.workbook?.pages?.length > 0 && ['practice', 'exercises'].includes(route.tab) && <button className="btn small ghost" onClick={() => setExportOpen(true)}>Xuất bài làm</button>}
         <label className="check">
           <input type="checkbox" checked={ruby} onChange={(e) => setRuby(e.target.checked)} />
@@ -436,10 +442,23 @@ function Roleplay({ unit, state, update, ruby, files }) {
           <li key={`${variant}-${role}-${i}`}>
             <b>{line.sp}</b>
             <div>
-              {line.sp === role && !revealed[i] ? (
-                <button className="hon-reveal" onClick={() => setRevealed((r) => ({ ...r, [i]: true }))}>
-                  Đến lượt bạn · Nói rồi bấm xem câu mẫu
-                </button>
+              {line.sp === role ? (
+                <>
+                  <div className="hon-turn-answer">
+                    <KanaAnswer
+                      className="answer"
+                      aria-label={`Lượt ${i + 1}, vai ${role}`}
+                      placeholder="Nói hoặc gõ câu trả lời"
+                      value={state.picks?.[variant]?.[i + 1] || ''}
+                      onValue={(value) => update((st) => editPick(st, variant, i + 1, value))}
+                    />
+                  </div>
+                  <button type="button" className="hon-reveal" aria-expanded={!!revealed[i]}
+                    onClick={() => setRevealed((r) => ({ ...r, [i]: !r[i] }))}>
+                    {revealed[i] ? 'Ẩn câu mẫu' : 'Xem câu mẫu'}
+                  </button>
+                  {revealed[i] && <span lang="ja"><Furi text={line.t} ruby={ruby} /></span>}
+                </>
               ) : (
                 <span lang="ja">
                   <Furi text={line.t} ruby={ruby} />
@@ -454,15 +473,16 @@ function Roleplay({ unit, state, update, ruby, files }) {
           </li>
         ))}
       </ol>
-      <label className="hon-writing">
-        Ghi lại hội thoại hoặc cách trả lời của bạn
+      <div className="hon-writing">
+        <span id="hon-roleplay-writing">Ghi lại hội thoại hoặc cách trả lời của bạn</span>
         <KanaAnswer
+          aria-labelledby="hon-roleplay-writing"
           as="textarea"
           rows={4}
           value={state.picks?.[variant]?.[0] || ''}
           onValue={(value) => update((st) => editPick(st, variant, 0, value))}
         />
-      </label>
+      </div>
       <p className="muted small">
         Tự đối chiếu: dùng đúng mẫu câu, phản hồi đúng tình huống và nói được cả lượt của mình. Phần này không
         chấm tự động.

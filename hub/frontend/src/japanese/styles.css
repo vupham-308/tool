@@ -208,6 +208,21 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .jp-kana-field { display: block; position: relative; min-width: 0; }
 .field > .jp-kana-field { flex: 1 1 200px; }
 .jp-kana-field > .answer { width: 100%; }
+.jp-dictated-answer { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.field > .jp-dictated-answer { flex: 1 1 200px; }
+.jp-dictated-answer > .jp-kana-field { flex: 1 1 0; min-width: 0; }
+.jp-answer-mic {
+  flex: none; display: grid; place-items: center; width: 40px; min-height: 40px;
+  color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+}
+.jp-answer-mic svg { width: 20px; height: 20px; }
+.jp-answer-mic[data-recording] { color: var(--accent-text, var(--text)); border-color: var(--accent); }
+.jp-answer-mic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.jp-answer-mic:disabled { cursor: wait; }
+.jp-dictation-error { flex: 1 1 100%; color: var(--text); font-size: .8rem; }
+.jp-dictation-settings { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.jp-dictation-settings select { max-width: 100%; }
+
 .jp-kana-field > [data-kana-answer] { word-spacing: .24em; }
 .jp-kana-field [data-kana-preview] {
   color: transparent; caret-color: var(--text); -webkit-text-fill-color: transparent;

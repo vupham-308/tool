@@ -78,6 +78,24 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void speechRequiresAuthenticationAndValidForm() throws Exception {
+        call(post("/api/transcribe?form=kanji").contentType("audio/wav").content(new byte[44]), null, null, 401);
+        call(post("/api/transcribe?form=unknown").contentType("audio/wav").content(new byte[44]), YOU, null, 400);
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_ASR_FIXTURE", matches = ".+")
+    void transcribesJapaneseInTheRequestedForm() throws Exception {
+        byte[] audio = java.nio.file.Files.readAllBytes(java.nio.file.Path.of(System.getenv("KAI_ASR_FIXTURE")));
+        var kanji = call(post("/api/transcribe?form=kanji").contentType("audio/wav").content(audio), YOU, null, 200);
+        var kana = call(post("/api/transcribe?form=kana").contentType("audio/wav").content(audio), YOU, null, 200);
+        assertThat(kanji.path("text").asText()).contains("コンビニ").contains("行");
+        assertThat(kana.path("text").asText()).contains("コンビニ").contains("いきます").doesNotMatch(".*\\p{IsHan}.*");
+        call(post("/api/transcribe?form=kana").contentType("audio/wav").content(new byte[44]), YOU, null, 400);
+        call(post("/api/transcribe?form=kana").contentType("audio/wav").content(new byte[970_001]), YOU, null, 413);
+    }
+
+    @Test
     void signsLibraryLinks() throws Exception {
         JsonNode urls = call(post("/api/library/sign"), YOU,
                 Map.of("paths", List.of("choukai/index.json", "choukai/26/A-01.mp3")), 200).get("urls");

@@ -19,6 +19,7 @@ services:
     command: ["sh", "-c", "exec java $$JAVA_OPTS -jar /app/app.jar"]
     volumes:
       - ./backend/japanese.jar:/app/app.jar:ro
+      - ./asr:/app/asr:ro
       - type: bind
         source: ../dict/system_core.dic
         target: /app/dict/system_core.dic
@@ -31,6 +32,7 @@ services:
     environment:
       PORT: 8080
       KAI_DICTIONARY: /app/dict/system_core.dic
+      KAI_ASR_DIRECTORY: /app/asr
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_PASSWORD: ${DB_PASSWORD:?Set the JAPANESE_DB_PASSWORD secret on GitHub}
@@ -44,7 +46,7 @@ services:
       R2_BUCKET: ${R2_BUCKET:-}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
-      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -Djava.io.tmpdir=/tmp}
+      JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=65 -Djava.io.tmpdir=/tmp}
     mem_limit: 768m
 
 

@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { toKana, toKatakana } from 'wanakana';
+import { AnswerMic, useDictation } from './Dictation.jsx';
 
 export const KanaInputMode = createContext(true);
 
@@ -25,6 +26,7 @@ function convert(text, composingTail) {
 
 export default function KanaAnswer({ as: Field = 'input', value, onValue, ...props }) {
   const enabled = useContext(KanaInputMode);
+  const dictation = useDictation();
   const inputRef = useRef(null);
   const menuRef = useRef(null);
   const previewRef = useRef(null);
@@ -139,7 +141,7 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
     update(input, text.slice(0, start) + replacement + text.slice(end), start + replacement.length);
   }
 
-  return <span className="jp-kana-field">
+  const field = <span className="jp-kana-field">
     <Field ref={inputRef} lang="ja" autoComplete="off" autoCapitalize="off" spellCheck={false}
       data-kana-answer=""
       data-kana-preview={preview ? '' : undefined}
@@ -221,5 +223,14 @@ export default function KanaAnswer({ as: Field = 'input', value, onValue, ...pro
         </button>
       ))}
     </span>}
+  </span>;
+  if (!dictation || props.readOnly) return field;
+  return <span className="jp-dictated-answer">
+    {field}
+    <AnswerMic value={value} disabled={props.disabled} label={props['aria-label']} onTranscript={(text) => {
+      setCandidate(null);
+      onValue(text);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }} />
   </span>;
 }

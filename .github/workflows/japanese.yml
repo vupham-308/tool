@@ -59,11 +59,11 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
-      - name: Checkout Kai Nihongo v2.0.0
+      - name: Checkout Kai Nihongo v2.1.0
         uses: actions/checkout@v4
         with:
           repository: vupham-308/kai-nihongo
-          ref: refs/tags/v2.0.0
+          ref: refs/tags/v2.1.0
           ssh-key: ${{ secrets.KAI_NIHONGO_DEPLOY_KEY }}
           persist-credentials: false
           path: .ci/kai-nihongo
@@ -92,12 +92,18 @@ jobs:
           KAI_DICTIONARY: ${{ github.workspace }}/.ci/kai-nihongo/dict/sudachi-dictionary-20261015/system_core.dic
         run: mvn -Pkai-nihongo clean package -B --no-transfer-progress
 
+      - name: Prepare Japanese TinyASR for the ARM64 VPS
+        shell: pwsh
+        run: ./.ci/kai-nihongo/tools/tinyasr.ps1 -Platform linux-arm64
+
       - name: Package release
         working-directory: japanese
         run: |
           set -eu
-          rm -rf release && mkdir -p release/backend
+          rm -rf release && mkdir -p release/backend release/asr
           cp backend/target/japanese.jar release/backend/
+          install -m 0755 ../.ci/kai-nihongo/dict/tinyasr/hermes-asr release/asr/
+          install -m 0644 ../.ci/kai-nihongo/dict/tinyasr/{ja.tzf,silero_vad.onnx,LICENSE,NOTICE} release/asr/
           cp deploy/docker-compose.vps.yml release/docker-compose.yml
           cp deploy/deploy-runtime.sh release/
           echo "${GITHUB_SHA::7} $(date -u +%Y-%m-%dT%H:%MZ)" > release/VERSION

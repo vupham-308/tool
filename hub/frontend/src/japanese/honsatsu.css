@@ -333,6 +333,10 @@
   justify-items: start;
   gap: 8px;
 }
+.hon-turn-answer {
+  width: 100%;
+  min-width: 0;
+}
 .hon-reveal {
   background: var(--accent-soft);
   border: 1px dashed var(--line-strong);

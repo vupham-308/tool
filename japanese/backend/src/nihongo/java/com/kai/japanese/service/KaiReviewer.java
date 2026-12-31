@@ -58,5 +58,7 @@ final class KaiReviewer implements TextReviewer, AutoCloseable {
         return new Review(result.status().name(), result.message(), result.suggestion(), result.start(), result.end());
     }
 
+    String kana(String text) { return engine.toKanaKeepingKatakana(text); }
+
     public void close() throws IOException { engine.close(); }
 }

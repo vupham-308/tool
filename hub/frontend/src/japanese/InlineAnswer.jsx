@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import KanaAnswer from './KanaAnswer.jsx';
+import { useDictation } from './Dictation.jsx';
 
 /** Measure the actual typed glyphs, including Japanese IME text, and cap growth at the sentence width. */
 export default function InlineAnswer({ value, minEm, label, disabled, onChange }) {
   const measureRef = useRef(null);
+  const micWidth = useDictation() && !disabled ? 44 : 0;
   const [typedWidth, setTypedWidth] = useState(0);
   useLayoutEffect(() => {
     const el = measureRef.current;
@@ -14,7 +16,7 @@ export default function InlineAnswer({ value, minEm, label, disabled, onChange }
     return () => observer.disconnect();
   }, [value]);
   return (
-    <span className="hon-inline-answer" style={{ width: `calc(max(${minEm}em, ${typedWidth}px) + 24px)` }}>
+    <span className="hon-inline-answer" style={{ width: `calc(max(${minEm}em, ${typedWidth}px) + ${24 + micWidth}px)` }}>
       <span ref={measureRef} className="hon-answer-measure" aria-hidden="true">
         {value || '\u200b'}
       </span>
