@@ -56,6 +56,7 @@ export function useSound(volume, prefs) {
   const [status,setStatus] = useState('');
   const pending = useRef(null);
   const [playing,setPlaying] = useState('');
+  const [finishedPlayback,setFinishedPlayback]=useState(null);
   const [recording,setRecording] = useState(false);
   const [service,setService] = useState('');
   const tiles = useRef([]);
@@ -113,6 +114,7 @@ export function useSound(volume, prefs) {
       sound.volume=volume/100;
       sound.onended=()=>{
         if(audio.current!==sound)return;
+        if(w)setFinishedPlayback({key});
         setPlaying('');
         audio.current=null;
         onTileDone?.();
@@ -168,14 +170,14 @@ export function useSound(volume, prefs) {
     tiles.current.push({text,result,pause});
     if (tiles.current.length===1) playNextTile();
   }
-  function feedback(ok,answer) {
+  function feedback(ok,answer,{alwaysRead=false}={}) {
     stop();
     signal(ok);
-    if(ok&&answer&&prefs.auto!==false&&volume) {
+    if(answer&&volume&&(alwaysRead||(ok&&prefs.auto!==false))) {
       timer.current=setTimeout(()=>read(answer),prefs.chime===false?0:420);
     }
   }
-  return {stop,play,playTile,feedback,status,playing,recording,setRecording,service,auto:prefs.auto!==false};
+  return {stop,play,playTile,feedback,status,playing,finishedPlayback,recording,setRecording,service,auto:prefs.auto!==false};
 }
 export function Listen({ w, ex, slow=false, label, big=false }) {
   const sound=useContext(Sound);

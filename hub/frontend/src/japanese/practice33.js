@@ -54,7 +54,7 @@ const previousLessonChoices = [
   {word:'戻します',ruby:'戻{もど}します',meaning:'Đặt lại chỗ cũ'},
   {word:'続けます',ruby:'続{つづ}けます',meaning:'Tiếp tục'},
 ];
-const guidedVersion=2;
+const guidedVersion=3;
 export const isStudyCard = type => ['intro','example'].includes(type);
 export const alternateGuidedExample = (id,e,course=lesson33) => course.routes[id-1].find(index=>index!==e);
 
@@ -70,13 +70,13 @@ export function guidedSession(course=lesson33) {
     const previous=index>0?[review(batch[index-1],w.id-1)]:[];
       return [
         card(w,'intro'),card(w,'meaning'),card(w,'translate'),
-        ...previous,card(w,'example'),
-        ...(index%3===1?[card(w,'example',{e:alternative})]:[]),
-        card(w,index%2===0?'read':'order'),
+        ...previous,card(w,'exampleRead'),
+        ...(index%3===1?[card(w,'exampleRead',{e:alternative})]:[]),
+        ...(index%2===1&&index%3!==1?[card(w,'order',{e:alternative})]:[]),
       ];
     });
     const mixed=batch.filter((_,index)=>index%2===0)
-      .map((w,index)=>card(w,index%2===0?'listen':'order',{through:batch.at(-1).id,e:routeExamples[w.id-1][1]}));
+      .map(w=>card(w,'listenOrder',{through:batch.at(-1).id,e:routeExamples[w.id-1][1]}));
     const size=Math.ceil(batch.length/Math.ceil(batch.length/5));
     const pairs=course===lesson33?[card(batch[0],'match'),card(batch[5],'match')]:
       batch.filter((_,i)=>i%size===0).map((word,i)=>card(word,'match',{pairIds:batch.slice(i*size,(i+1)*size).map(w=>w.id)}));
@@ -85,13 +85,50 @@ export function guidedSession(course=lesson33) {
   return {mode:'learn',items,pos:0,ok:0,misses:[],guidedVersion};
 }
 
-const reviewTypes=['context','listen','read','order'];
+const reviewTypes=['context','listenOrder','read','order'];
+const sentenceTypes=new Set([...reviewTypes,'example','exampleRead','listen','fill','repeat','respond','role','dictate']);
+const sentenceOf=(q,course)=>course.words[q.id-1]?.examples[q.e]?.ja;
 export function resolveGuidedReview(run,stats,course=lesson33) {
+  if(run.graded)return run;
+  const before=run.items.slice(0,run.pos);
+  const answered=new Set(before.flatMap((q,index)=>
+    sentenceTypes.has(q.type)&&run.history?.[index]?.ok?[sentenceOf(q,course)]:[]));
+  const visits=new Map();
+  for(const q of before){
+    if(!sentenceTypes.has(q.type))continue;
+    const sentence=sentenceOf(q,course);
+    visits.set(sentence,(visits.get(sentence)??0)+1);
+  }
+  const seenCount=q=>visits.get(sentenceOf(q,course))??0;
+  function chooseExample(q) {
+    const bank=course.words[q.id-1]?.examples??[];
+    const indices=new Set([q.e,...(course.routes[q.id-1]??[]),...bank.keys()]);
+    const candidates=[...indices].filter(e=>bank[e]&&!answered.has(bank[e].ja));
+    return candidates.find(e=>seenCount({...q,e})===0)??candidates.find(e=>seenCount({...q,e})===1);
+  }
+  const remaining=run.items.slice(run.pos);
+  while(remaining.length){
+    const q=remaining[0];
+    if(!q.through||!sentenceTypes.has(q.type)||q.adaptive)break;
+    const alternative=chooseExample(q);
+    if(alternative!==undefined){
+      if(alternative!==q.e)remaining[0]={...q,e:alternative};
+      break;
+    }
+    remaining.shift();
+  }
+  if(remaining.length!==run.items.length-run.pos||remaining[0]!==run.items[run.pos]){
+    run={...run,items:[...before,...remaining]};
+  }
   const slot=run.items[run.pos];
   if(!slot?.adaptive)return run;
   const seen=run.items.slice(0,run.pos);
   const lastSeen=new Map(seen.map((item,index)=>[item.id,index]));
   const types=seen.slice(-5).map(item=>item.type);
+  const reviewCounts=new Map();
+  for(const q of seen){
+    if(q.stage===slot.stage&&(q.review||q.retry))reviewCounts.set(q.id,(reviewCounts.get(q.id)??0)+1);
+  }
   const candidates=[];
   for(const [id,last] of lastSeen){
     if(id>slot.through)continue;
@@ -102,14 +139,21 @@ export function resolveGuidedReview(run,stats,course=lesson33) {
       const interval=state?.wrong?3:[3,5,9,12][Math.min(state?.step??0,3)];
       if(gap<interval||type===recent.type)continue;
       const urgency=(state?.wrong?12:0)+(state?.due<=Date.now()?4:0)-2*(state?.step??0);
-      const e=alternateGuidedExample(id,recent.e,course)??recent.e;
-      const priority=urgency+Math.min(gap-interval,14)-(types.includes(type)?4:0);
+      const preferred=alternateGuidedExample(id,recent.e,course)??recent.e;
+      const e=chooseExample({id,e:preferred});
+      if(e===undefined)continue;
+      const priority=urgency+Math.min(gap-interval,14)-(types.includes(type)?4:0)-
+        seenCount({id,e})*12-(reviewCounts.get(id)??0)*7;
       candidates.push({id,type,e,priority});
     }
   }
   const best=candidates.sort((a,b)=>b.priority-a.priority)[0];
+  const fallback=chooseExample(slot);
+  if(!best&&fallback===undefined){
+    return resolveGuidedReview({...run,items:run.items.filter((_,index)=>index!==run.pos)},stats,course);
+  }
   const {adaptive,...review}=slot;
-  const next=best?{...review,id:best.id,type:best.type,e:best.e}:review;
+  const next=best?{...review,id:best.id,type:best.type,e:best.e}:{...review,e:fallback};
   return {...run,items:run.items.map((item,index)=>index===run.pos?{...next,review:true}:item)};
 }
 export const groups = [
@@ -137,14 +181,15 @@ export function optionAudio(q,value,course=lesson33) {
   const word=words.find(w=>w.word===value);
   return {word};
 }
-export const speakTypes = ['read', 'repeat', 'respond', 'role', 'listen'];
-export const listenTypes = ['hear', 'listen', 'dictate', 'repeat', 'story'];
+export const speakTypes = ['read', 'repeat', 'respond', 'role', 'listen', 'exampleRead'];
+export const listenTypes = ['hear', 'listen', 'dictate', 'repeat', 'story', 'listenOrder'];
 export const labels = {
   learn: 'Học từ mới', listen: 'Luyện nghe', speak: 'Luyện nói', write: 'Luyện viết', match: 'Ghép cặp',
   review: 'Ôn tập', exam: 'Kiểm tra', focus: 'Luyện riêng', story: 'Hội thoại', sentence: 'Đọc theo câu',
 };
 export const prompts = {
   intro: 'Làm quen với từ mới', example: 'Xem cách dùng trong câu', meaning: 'Chọn nghĩa đúng', translate: 'Chọn từ tiếng Nhật',
+  exampleRead: 'Đọc câu ví dụ', listenOrder: 'Nghe và ghép câu',
   context: 'Câu này có nghĩa gì?', listen: 'Nghe và nhắc lại câu tiếng Nhật', hear: 'Bạn nghe thấy từ nào?',
   fill: 'Chọn phần còn thiếu', order: 'Ghép câu tiếng Nhật', dictate: 'Gõ lại câu bạn nghe được',
   read: 'Đọc theo câu mẫu', repeat: 'Nghe rồi nhắc lại', respond: 'Nói câu này bằng tiếng Nhật',
@@ -204,13 +249,19 @@ export function updateSavedRun(run,course=lesson33) {
   const pos = run.pos + Number(Boolean(hasLegacyGrade));
   if(run.mode==='learn' && items[pos]?.stage!==undefined && run.guidedVersion!==guidedVersion){
     const start=pos+Number(Boolean(run.graded));
-    const stage=items[pos].stage;
-    const kept=items.slice(0,start);
-    const completed=new Set(kept.filter(q=>q.stage===stage).map(q=>q.type+':'+q.id));
-    const remaining=guidedSession(course).items.filter(q=>q.stage>stage||
-      (q.stage===stage&&!completed.has(q.type+':'+q.id)));
-    items=[...kept,...remaining];
-    run={...run,guidedVersion};
+    if(run.guidedVersion===2){
+      items=items.map((q,index)=>index<start?q:q.type==='example'?{...q,type:'exampleRead'}:
+        q.type==='listen'?{...q,type:'listenOrder'}:q);
+      run={...run,guidedVersion};
+    }else{
+      const stage=items[pos].stage;
+      const kept=items.slice(0,start);
+      const completed=new Set(kept.filter(q=>q.stage===stage).map(q=>q.type+':'+q.id));
+      const remaining=guidedSession(course).items.filter(q=>q.stage>stage||
+        (q.stage===stage&&!completed.has(q.type+':'+q.id)));
+      items=[...kept,...remaining];
+      run={...run,guidedVersion};
+    }
   }
   if(items[pos]?.stage!==undefined){
     // Keep completed questions and any graded answer at their original positions.

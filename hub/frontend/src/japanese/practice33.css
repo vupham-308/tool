@@ -109,6 +109,12 @@
 }
 .v33 .v33-keyword:hover,.v33 .v33-keyword:focus-visible{background:color-mix(in srgb,var(--sky) 18%,transparent)}
 .v33 .v33-keyword:not(:disabled):is(:hover,:active){transform:none}
+.v33-gloss-line{display:inline-flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0}
+.v33-center .v33-gloss-line,.v33-word .v33-gloss-line{align-items:center}
+.v33-gloss{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 10px;max-width:100%;
+  padding:7px 10px;border:1px solid var(--rim);border-radius:10px;background:color-mix(in srgb,var(--sky) 12%,var(--surface));
+  color:var(--text);font-size:14px;line-height:1.5;text-align:left}
+.v33 .v33-gloss button{display:grid;place-items:center;min-width:24px;min-height:24px;padding:0;border:0;background:transparent;color:inherit}
 .v33 .v33-tap-hint{text-align:center;margin:4px 0 10px}
 .v33 .v33-save[aria-pressed=true] svg{fill:var(--amber)}
 .v33 .v33-dots button:not(.btn){width:40px;padding:0}

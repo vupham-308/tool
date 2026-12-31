@@ -6,6 +6,7 @@ import { assessHeadword, assessSpeech, defaultSpeechLevel, levels, speechPhrases
 import KanaAnswer from './KanaAnswer.jsx';
 import { useVocabularyProgress } from './useVocabularyProgress.js';
 import fox from './practice33-art.svg';
+import vocabularyMarks from './practice-word-marks.json';
 import './practice33.css';
 
 const skills = {meaning:'Nghĩa', listen:'Nghe', speak:'Nói', write:'Viết'};
@@ -29,27 +30,52 @@ function Ruby({text,enabled}) {
     return <ruby key={i}>{base}<rt>{reading}</rt></ruby>;
   });
 }
-function Japanese({ ex, ruby }) {
+function Japanese({ex,ruby,word}) {
   const sound=useContext(Sound);
-  const start = ex.ja.indexOf(ex.target);
-  const end=start+ex.target.length;
-  let pos=0;
-  const before=[], highlighted=[], after=[];
-  for(const [,kanji,kana,char] of ex.ruby.matchAll(/([一-龯々]+)\{([^}]+)\}|(.)/gu)){
-    const text=kanji||char;
-    const group=pos+text.length<=start?before:pos>=end?after:highlighted;
-    group.push(ruby&&kana?<ruby key={pos}>{text}<rt>{kana}</rt></ruby>:text);
-    pos+=text.length;
+  const [selection,setSelection]=useState(null);
+  const selected=selection?.sentence===ex.ja?selection:null;
+  const boundaries=[0];
+  for(const [,kanji,char] of ex.ruby.matchAll(/([一-龯々]+)\{[^}]+\}|(.)/gu)){
+    boundaries.push(boundaries.at(-1)+(kanji||char).length);
   }
-  return <span className="v33-ja" lang="ja">{before}
-    {highlighted.length>0&&<button type="button" className="v33-keyword v33-link"
-      disabled={sound.recording} aria-label={'Nghe cách đọc '+ex.target} onClick={()=>sound.playTile(ex.target)}>
-      {highlighted}
-    </button>}{after}</span>;
+  const targetStart=ex.ja.indexOf(ex.target);
+  const start=boundaries.filter(offset=>offset<=targetStart).at(-1);
+  const end=boundaries.find(offset=>offset>=targetStart+ex.target.length);
+  const known=(vocabularyMarks[ex.ja]??[]).filter(([from,to])=>boundaries.includes(from)&&boundaries.includes(to));
+  const compound=known.some(([from,to])=>from<=start&&to>=end&&(from<start||to>end));
+  const marks=compound?known:known.filter(([from,to])=>targetStart<0||to<=start||from>=end);
+  if(targetStart>=0&&!compound)marks.push([start,end,word?.meaning]);
+  marks.sort(([a],[b])=>a-b);
+  const pieces=[];
+  let offset=0;
+  for(const [from,to,meaning] of marks){
+    if(from<offset)continue;
+    if(from>offset)pieces.push(<Ruby key={offset} text={rubySlice(ex.ruby,offset,from-offset)} enabled={ruby}/>);
+    const surface=ex.ja.slice(from,to), annotated=rubySlice(ex.ruby,from,to-from);
+    const reading=annotated.replace(/[一-龯々]+\{([^}]+)\}/gu,'$1');
+    const expanded=selected?.from===from;
+    pieces.push(<button key={'word-'+from} type="button" className="v33-keyword v33-link"
+      disabled={sound.recording} aria-label={'Nghe và xem nghĩa '+surface} aria-expanded={expanded}
+      onClick={()=>{
+        setSelection({sentence:ex.ja,from,surface,reading,meaning});
+        sound.stop();
+        sound.playTile(surface);
+      }}><Ruby text={annotated} enabled={ruby}/></button>);
+    offset=to;
+  }
+  if(offset<ex.ja.length)pieces.push(<Ruby key={offset} text={rubySlice(ex.ruby,offset,ex.ja.length-offset)} enabled={ruby}/>);
+  return <span className="v33-gloss-line" onKeyDown={event=>{if(event.key==='Escape')setSelection(null);}}>
+    <span className="v33-ja" lang="ja">{pieces}</span>
+    {selected?.meaning&&<span className="v33-gloss" role="status">
+      <b lang="ja">{selected.surface}{selected.reading!==selected.surface?'（'+selected.reading+'）':''}</b>
+      <span>{selected.meaning}</span>
+      <button type="button" className="v33-link" aria-label="Đóng nghĩa" onClick={()=>setSelection(null)}><Icon name="close" size={15}/></button>
+    </span>}
+  </span>;
 }
 
 function ExampleTapHint() {
-  return <p className="v33-tap-hint"><small>Bấm vào từ gạch chân để nghe cách đọc.</small></p>;
+  return <p className="v33-tap-hint"><small>Bấm vào từ gạch chân để nghe và xem nghĩa.</small></p>;
 }
 
 function Examples({w,prefs,change,star,stars,compact=false,initial=0}) {
@@ -59,7 +85,7 @@ function Examples({w,prefs,change,star,stars,compact=false,initial=0}) {
   const example=(ex,i)=>{
     const key=w.id+'-'+i;
     return <div className="v33-sentence" key={i}>
-      <div><Japanese ex={ex} ruby={prefs.ruby}/>{prefs.vi&&<p>{ex.vi}</p>}</div>
+      <div><Japanese ex={ex} ruby={prefs.ruby} word={w}/>{prefs.vi&&<p>{ex.vi}</p>}</div>
       <div className="v33-row">
         <Listen w={w} ex={ex}/><Listen w={w} ex={ex} slow label="Chậm"/>
         <button type="button" className="v33-save" aria-label="Lưu câu" aria-pressed={stars.includes(key)} onClick={()=>star(key)}><Icon name="star" size={19}/></button>
@@ -145,7 +171,7 @@ function Comparison({assessment,w,e,attempts,pauses}) {
   </div>;
 }
 
-function PhrasePractice({e,threshold,done,ruby,vocabulary}) {
+function PhrasePractice({e,threshold,done,ruby,vocabulary,w}) {
   const sound=useContext(Sound);
   const panel=useRef(null);
   useEffect(()=>{ panel.current?.scrollIntoView({block:'nearest'}); },[]);
@@ -168,7 +194,7 @@ function PhrasePractice({e,threshold,done,ruby,vocabulary}) {
       {feedback&&<p role="status">{feedback.ok?'Đã đạt cụm này.':feedback.caution||'Thử đọc lại cụm này.'} · {feedback.score}%</p>}
       {feedback?.ok&&<button onClick={()=>{sound.stop();setIndex(index+1);setFeedback(null);}}>
         {index+1===phrases.length?'Chuẩn bị ghép cả câu':'Cụm tiếp theo'}</button>}
-    </div>:<div className="v33-center"><Japanese ex={e} ruby={ruby}/><p>{e.vi}</p>
+    </div>:<div className="v33-center"><Japanese ex={e} ruby={ruby} word={w}/><p>{e.vi}</p>
       <button type="button" onClick={listen}>Nghe cả câu theo cụm</button></div>}
     <div className="v33-bar"><button type="button" disabled={sound.recording} onClick={done}>Quay lại đọc cả câu</button></div>
   </div>;
@@ -211,27 +237,36 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
   const [manualCoach,setManualCoach]=useState(false);
   const speech=speakTypes.includes(type);
   const listening=listenTypes.includes(type);
+  const listenOrder=type==='listenOrder';
+  const ordering=type==='order'||listenOrder;
+  const example=type==='example'||type==='exampleRead';
   const cue=q.cue?course.words[q.cue-1]:w;
   const ex=q.cue?cue.examples[q.c]:type==='hear'?null:e;
   const checked=reviewing||result!==null;
   const [showPairs]=useState(type==='match'&&!checked);
   const active=sound.playing;
+  const previousPlayback=useRef(sound.finishedPlayback);
+  const [heardWhole,setHeardWhole]=useState(false);
+  useEffect(()=>{
+    const completed=sound.finishedPlayback;
+    if(completed!==previousPlayback.current&&completed?.key===w.id+'-'+e.clip)setHeardWhole(true);
+  },[sound.finishedPlayback,w,e]);
   useEffect(()=>{if(active===cue.id+'-'+(ex?.clip||0))setHeard(true);},[active,cue,ex]);
   const isText=typing||type==='dictate';
   const intro=isStudyCard(type);
-  const choice=!intro&&!speech&&!isText&&!['match','order'].includes(type);
+  const choice=!intro&&!speech&&!isText&&type!=='match'&&!ordering;
   // A question is keyed by its position. Don't replay when its controls re-render.
   useEffect(()=>{
     if(checked||prefs.auto===false)return;
     const handle=setTimeout(()=>{
       if(type==='intro'||type==='meaning')sound.play(w);
-      else if(listening||q.cue||['read','context','example'].includes(type))sound.play(cue,ex);
+      else if(listening||q.cue||example||['read','context'].includes(type))sound.play(cue,ex);
     },60);
     return ()=>clearTimeout(handle);
   },[checked]);
   function submit(ok,extra={}) {
     if(checked)return;
-    if(type!=='match'&&type!=='order')sound.feedback(ok,choice?optionAudio(q,extra.picked,course):null);
+    if(type!=='match'&&!ordering)sound.feedback(ok,choice?optionAudio(q,extra.picked,course):null);
     const response={ok,typing,help:help||!!run.attempts,...extra};
     setResult(response);
     score(response);
@@ -242,13 +277,16 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
     submit(value===correct,{picked:value,layout:{options,annotations}});
   }
   function append(i) {
-    const indices=[...order,i];
-    setOrder(indices);
-    if(indices.length===parts.length){
-      const correct=matches(indices.map(j=>e.parts[j]).join(''),e);
-      sound.playTile(e.parts[i],correct);
-      submit(correct,{order:indices,layout:{parts}});
-    } else sound.playTile(e.parts[i]);
+    if(checked||order.includes(i))return;
+    setOrder([...order,i]);
+    sound.stop();
+    sound.playTile(e.parts[i]);
+  }
+  function gradeOrder() {
+    if(checked||order.length!==parts.length)return;
+    const correct=matches(order.map(i=>e.parts[i]).join(''),e);
+    sound.feedback(correct,{word:w,ex:e},{alwaysRead:true});
+    submit(correct,{order,layout:{parts}});
   }
   const chunk=i=><Ruby text={rubySlice(e.ruby,e.parts.slice(0,i).join('').length,e.parts[i].length)} enabled={prefs.ruby}/>;
   const blank=e.ja.indexOf(e.target);
@@ -269,10 +307,10 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
   }
   const reveal=()=>{setHint(!hint);setHelp(true);};
   const feedback=(result||reviewing)&&!intro;
-  const sentence=['context','listen','fill','story','dictate','order'].includes(type)||speech;
+  const sentence=['context','listen','fill','story','dictate'].includes(type)||speech||ordering;
   return <>
     <div className="v33-question">
-      <div className="v33-caption"><div className="v33-eyebrow">{q.retry||q.review?'Ôn lại':'Chặng '+(q.stage+1)} · {type==='match'?batch.length+' cặp':type==='intro'?'Thẻ từ':type==='example'?'Ví dụ':skills[skill(type)]}</div>
+      <div className="v33-caption"><div className="v33-eyebrow">{q.retry||q.review?'Ôn lại':'Chặng '+(q.stage+1)} · {type==='match'?batch.length+' cặp':type==='intro'?'Thẻ từ':example?'Ví dụ':skills[skill(type)]}</div>
         <Furigana {...{prefs,change}}/></div>
       <h2>{prompts[type]}</h2>
       {type==='intro'&&(q.through?<div className="v33-center">
@@ -280,8 +318,8 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
         <h3>{w.meaning}</h3><p>{w.note}</p>
       </div>:<Examples {...{w,prefs,change,stars,star}} compact initial={q.e}/>)}
       {type==='intro'&&!reviewing&&<HeadwordPractice word={w} threshold={threshold} vocabulary={course.words}/>}
-      {type==='example'&&<div className="v33-center">
-        <Japanese ex={e} ruby={prefs.ruby}/><p>{e.vi}</p>
+      {example&&<div className="v33-center">
+        <Japanese ex={e} ruby={prefs.ruby} word={w}/><p>{e.vi}</p>
         <ExampleTapHint/>
         <div className="v33-listen"><Listen w={w} ex={e} label="Nghe mẫu"/><Listen w={w} ex={e} slow label="Nghe chậm"/>
           <button aria-label="Lưu câu" aria-pressed={stars.includes(w.id+'-'+q.e)} onClick={()=>star(w.id+'-'+q.e)}><Icon name="star" size={19}/></button>
@@ -291,32 +329,34 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
       {['meaning','translate'].includes(type)&&<div className="v33-word">
         <b lang={type==='translate'?'vi':'ja'}>{type==='translate'?w.meaning:<Ruby text={w.ruby} enabled={prefs.ruby}/>}</b>
         {type!=='translate'&&<Listen w={w}/>}</div>}
-      {type==='context'&&<><div className="v33-word"><Japanese ex={e} ruby={prefs.ruby}/><Listen w={w} ex={e}/></div>
+      {type==='context'&&<><div className="v33-word"><Japanese ex={e} ruby={prefs.ruby} word={w}/><Listen w={w} ex={e}/></div>
         <ExampleTapHint/></>}
       {q.cue&&<p>{dialogues[run.g][3]}</p>}
       {(listening||q.cue)&&<div className="v33-listen">
         <Listen w={cue} ex={ex} big label={heard?'Nghe lại':'Nghe mẫu'}/>
         <Listen w={cue} ex={ex} slow label="Nghe chậm"/>
-        {!checked&&<button onClick={reveal}>{hint?'Ẩn chữ':'Xem gợi ý'}</button>}
+        {!checked&&!listenOrder&&<button onClick={reveal}>{hint?'Ẩn chữ':'Xem gợi ý'}</button>}
       </div>}
-      {hint&&!checked&&(listening||q.cue)&&<div className="v33-center">{ex?<Japanese ex={ex} ruby={prefs.ruby}/>:w.reading}</div>}
+      {hint&&!checked&&(listening||q.cue)&&<div className="v33-center">{ex?<Japanese ex={ex} ruby={prefs.ruby} word={cue}/>:w.reading}</div>}
       {type==='fill'&&<div className="v33-center"><div lang="ja" className="v33-ja">
         <Ruby text={rubySlice(e.ruby,0,blank)} enabled={prefs.ruby}/> ＿＿＿ <Ruby text={rubySlice(e.ruby,blank+e.target.length,e.ja.length)} enabled={prefs.ruby}/>
       </div><p>{e.vi}</p></div>}
-      {type==='order'&&<>
-        <p className="v33-translation">{e.vi}</p>
-        <div className="v33-tray" lang="ja">{order.length?order.map(i=><button key={i} disabled={checked} onClick={()=>setOrder(order.filter(j=>j!==i))}><span>{chunk(i)}</span> ×</button>):'Chọn các cụm từ bên dưới'}</div>
-        <div className="v33-listen" lang="ja">{parts.map(i=><button key={i} disabled={checked||order.includes(i)} onClick={()=>append(i)}><span>{chunk(i)}</span></button>)}</div>
+      {ordering&&<>
+        {!listenOrder&&<p className="v33-translation">{e.vi}</p>}
+        {listenOrder&&!heardWhole&&!checked?<p className="v33-center">Nghe hết câu để mở các cụm cần sắp xếp.</p>:<>
+          <div className="v33-tray" lang="ja">{order.length?order.map(i=><button key={i} disabled={checked} onClick={()=>setOrder(order.filter(j=>j!==i))}><span>{chunk(i)}</span> ×</button>):'Chọn các cụm từ theo đúng thứ tự'}</div>
+          <div className="v33-listen" lang="ja">{parts.map(i=><button key={i} disabled={checked||order.includes(i)} onClick={()=>append(i)}><span>{chunk(i)}</span></button>)}</div>
+        </>}
       </>}
       {choice&&<div className="v33-options">{options.map((opt,i)=><button key={opt} aria-pressed={picked===opt}
         className={checked&&opt===correct?'right':checked&&opt===picked?'wrong':''}
         disabled={checked} onClick={()=>choose(opt)}><span>{i+1}</span><span><Ruby text={annotations[opt]} enabled={prefs.ruby}/></span>
         {checked&&(opt===correct||opt===picked)&&<Icon name={opt===correct?'check':'close'} size={18}/>}</button>)}</div>}
       {speech&&<>
-        {type==='read'&&<div className="v33-center"><Japanese ex={e} ruby={prefs.ruby}/><p>{e.vi}</p>
+        {type==='read'&&<div className="v33-center"><Japanese ex={e} ruby={prefs.ruby} word={w}/><p>{e.vi}</p>
           <div className="v33-listen"><Listen w={w} ex={e} label="Nghe mẫu"/><Listen w={w} ex={e} slow label="Nghe chậm"/></div></div>}
         {['respond','role'].includes(type)&&<p className="v33-translation">{e.vi}</p>}
-        {!typing&&!reviewing&&<Recorder assess={assess} onText={recognize}
+        {!typing&&!reviewing&&<Recorder assess={assess} onText={recognize} label={example?'Đọc câu ví dụ':undefined}
           onSelf={()=>setResult({self:true})} disabled={checked||phrasePractice}/>}
         {!checked&&!sound.recording&&!phrasePractice&&<div className="v33-listen">
           {!typing&&<button onClick={()=>{sound.stop();setManualCoach(true);}}>Luyện từng cụm</button>}
@@ -327,16 +367,16 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
         <KanaAnswer value={picked} onValue={setPicked} disabled={checked} aria-label="Nhập câu tiếng Nhật" placeholder="Nhập câu tiếng Nhật…"/></form>}
     </div>
     {comparison?<div>
-      {type==='listen'&&<div className="v33-center"><Japanese ex={e} ruby={prefs.ruby}/>{result.ok&&<p>{e.vi}</p>}</div>}
+      {type==='listen'&&<div className="v33-center"><Japanese ex={e} ruby={prefs.ruby} word={w}/>{result.ok&&<p>{e.vi}</p>}</div>}
       <Comparison assessment={comparison} w={w} e={e} attempts={run.attempts} pauses={result.pauses}/>
     </div>:feedback&&<div role="status" className={'v33-feedback '+(result?.ok?'good':!result||result.skipped||result.self?'':'bad')}>
       <b>{!result?'Đáp án mẫu':result.skipped?'Đã bỏ qua':result.self?'Đối chiếu với câu mẫu':result.ok?(speech&&!typing?'Câu nhận dạng khớp với mẫu!':'Chính xác!'):speech&&!typing?'Máy nghe khác câu mẫu':type==='match'?'Đã ghép đủ, hãy ôn lại các cặp nhầm':'Cùng xem lại nhé'}</b>
       {type!=='match'&&<div className="v33-sentence"><div>
-        {sentence?<><Japanese ex={e} ruby={prefs.ruby}/><p>{e.vi}</p></>:<p><Ruby text={w.ruby} enabled={prefs.ruby}/> · {w.meaning}</p>}
+        {sentence?<><Japanese ex={e} ruby={prefs.ruby} word={w}/><p>{e.vi}</p></>:<p><Ruby text={w.ruby} enabled={prefs.ruby}/> · {w.meaning}</p>}
         {!result?.ok&&<p>{w.note}</p>}</div>
         <Listen w={w} ex={sentence?e:null}/></div>}
     </div>}
-    {phrasePractice&&<PhrasePractice {...{e,threshold}} vocabulary={course.words} ruby={prefs.ruby}
+    {phrasePractice&&<PhrasePractice {...{e,threshold,w}} vocabulary={course.words} ruby={prefs.ruby}
       done={()=>{setCoached(true);setManualCoach(false);retrySentence();}}/>}
     <div className="v33-bar footer">
       <div className="v33-row">
@@ -347,6 +387,7 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
         <button className="v33-primary" onClick={retrySentence}>{typing?'Gõ lại':'Nói lại'}</button>
       </div>)
         :intro||checked?<button className="v33-primary" onClick={next} disabled={sound.recording}>{last&&!reviewing?'Xem kết quả':'Tiếp tục'} <Icon name="next"/></button>
+        :ordering?<button className="v33-primary" onClick={gradeOrder} disabled={order.length!==parts.length}>Tiếp tục <Icon name="next"/></button>
         :isText&&<button className="v33-primary" type="submit" form="v33-answer" disabled={!picked.trim()}>Gửi câu</button>}
     </div>
   </>;
@@ -479,7 +520,7 @@ export default function Practice33({toolbar,table,volume,setVolume,account,lesso
     if(graded)history[pos]=graded;
     const next=resolveGuidedReview({...run,history,pos:pos+1,graded:null,attempts:0},stats,course);
     const remaining={...runs,[runKey]:next};
-    const done=next.pos>=items.length;
+    const done=next.pos>=next.items.length;
     if(done){
       delete remaining[runKey];
       setSummary(next);
@@ -598,7 +639,7 @@ export default function Practice33({toolbar,table,volume,setVolume,account,lesso
       {!mode&&tab==='saved'&&<><div className="v33-bar"><h2>Câu đã lưu · {stars.length}</h2><Furigana {...{prefs,change}}/></div>
         {!saved.length&&<p>Nhấn ngôi sao cạnh câu ví dụ để lưu lại ở đây.</p>}
         {saved.map(({w,i})=><div className="v33-sentence" key={w.id+'-'+i}>
-          <div><Japanese ex={w.examples[i]} ruby={prefs.ruby}/><p>{w.examples[i].vi}</p></div>
+          <div><Japanese ex={w.examples[i]} ruby={prefs.ruby} word={w}/><p>{w.examples[i].vi}</p></div>
           <div className="v33-row"><Listen w={w} ex={w.examples[i]}/><button onClick={()=>open(w)}>Xem từ</button>
             <button aria-label="Bỏ lưu" onClick={()=>star(w.id+'-'+i)}><Icon name="close"/></button></div></div>)}</>}
       {detail&&<dialog className="v33-modal" ref={dialog} aria-label={'Ví dụ '+detail.word}

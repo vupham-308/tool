@@ -78,7 +78,7 @@ test('guided session introduces all words in five ordered stages and uses linked
     for(const word of words.slice(stage*10,stage*10+10)){
       const index=questions.findIndex(q=>q.type==='intro'&&q.id===word.id);
       assert.deepEqual(questions.slice(index,index+3).map(q=>q.type),['intro','meaning','translate']);
-      assert.ok(questions.slice(index+3,index+6).some(q=>q.type==='example'&&q.id===word.id));
+      assert.ok(questions.slice(index+3,index+6).some(q=>q.type==='exampleRead'&&q.id===word.id));
     }
   }
   assert.deepEqual(items.filter(q=>q.type==='intro').map(q=>q.id),words.map(w=>w.id));
@@ -92,6 +92,21 @@ test('guided session introduces all words in five ordered stages and uses linked
     if(['meaning','translate','context'].includes(q.type))assert.equal(options.length,4);
   }
   assert.equal(stage,4);
+});
+test('guided review skips completed sentences and keeps grades during format migration',()=>{
+  const card=(type,e)=>({type,id:1,e,stage:0,through:1});
+  const legacy={mode:'learn',guidedVersion:2,items:[card('example',0),card('listen',1),card('example',1)],
+    pos:0,graded:{ok:true}};
+  const migrated=updateSavedRun(legacy);
+  assert.deepEqual(migrated.items.map(q=>q.type),['example','listenOrder','exampleRead']);
+  assert.deepEqual(migrated.graded,legacy.graded);
+  const items=[card('exampleRead',0),card('listenOrder',1),card('context',0),card('match',0)];
+  const resumed=resolveGuidedReview({items,pos:2,history:{0:{ok:true},1:{ok:true}}},{});
+  assert.equal(resumed.items[resumed.pos].type,'context');
+  assert.equal(resumed.items[resumed.pos].e,2);
+  const repeated=Array.from({length:5},(_,e)=>[card('context',e),card('listenOrder',e)]).flat();
+  const capped=resolveGuidedReview({items:[...repeated,card('read',0),card('match',0)],pos:10},{});
+  assert.equal(capped.items[capped.pos].type,'match');
 });
 test('adaptive review favors a missed skill and persists its chosen exercise',()=>{
   let run=guidedSession();
