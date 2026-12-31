@@ -136,7 +136,6 @@ export function useSound(volume, prefs) {
           url=URL.createObjectURL(audio);
           controller.signal.addEventListener('abort',()=>URL.revokeObjectURL(url),{once:true});
           if(controller.signal.aborted)return;
-          controller.ready=true;
         } catch {
           if(!controller.signal.aborted){
             pending.current=null;
@@ -175,8 +174,7 @@ export function useSound(volume, prefs) {
       timer.current=setTimeout(()=>read(answer),prefs.chime===false?0:420);
     }
   }
-  const isBusy = () => Boolean(tiles.current.length || timer.current || audio.current || notes.current.size || (pending.current && !pending.current.ready));
-  return {stop,play,playTile,feedback,isBusy,status,playing,recording,setRecording,service,auto:prefs.auto!==false};
+  return {stop,play,playTile,feedback,status,playing,recording,setRecording,service,auto:prefs.auto!==false};
 }
 export function Listen({ w, ex, slow=false, label, big=false }) {
   const sound=useContext(Sound);
@@ -186,7 +184,7 @@ export function Listen({ w, ex, slow=false, label, big=false }) {
     <Icon name={slow?'slow':'play'} size={big?28:19}/>{label}</button>;
 }
 
-export function Recorder({ onText, assess, onSelf, disabled, onReplay }) {
+export function Recorder({ onText, assess, onSelf, disabled, label='Bấm để nói' }) {
   const sound=useContext(Sound);
   const [phase,setPhase]=useState('idle');
   const [error,setError]=useState('');
@@ -327,10 +325,10 @@ export function Recorder({ onText, assess, onSelf, disabled, onReplay }) {
     {!disabled&&<button type="button" className={'v33-mic '+phase} disabled={['opening','waiting'].includes(phase)}
       onClick={()=>phase==='recording'?job.current.recorder.stop():start()}>
       <Icon name={phase==='recording'?'stop':'mic'}/>
-      {{idle:url?'Thu lại':'Bấm để nói',opening:'Đang mở mic…',waiting:'Đang nhận dạng…',recording:'Dừng thu'}[phase]}
+      {{idle:url?'Thu lại':label,opening:'Đang mở mic…',waiting:'Đang nhận dạng…',recording:'Dừng thu'}[phase]}
     </button>}
     {phase==='recording'&&<canvas className="v33-waveform" ref={waveform} width={240} height={36} aria-hidden="true"/>}
-    {url&&<audio controls ref={player} src={url} onPlay={()=>{sound.stop();onReplay();}} aria-label="Nghe lại giọng của bạn"/>}
+    {url&&<audio controls ref={player} src={url} onPlay={sound.stop} aria-label="Nghe lại giọng của bạn"/>}
     {pendingUpload&&!disabled&&phase==='idle'&&<div className="v33-center">
       <p><small>Bản thu sẽ được gửi tới máy chủ Tiếng Nhật để nhận diện.</small></p>
       <button className="v33-primary" type="button" onClick={sendRecording}>Gửi bản thu và chấm điểm</button>

@@ -109,6 +109,19 @@ function longVowel(prev,sound){
   return sound==='ー'||(index>=0&&['あ','い','う','えい','おう'][index].includes(sound)&&!!sound);
 }
 
+export function assessHeadword(text,word,threshold=defaultSpeechLevel,vocabulary=words){
+  const alternatives=value=>value.split(/[、,，/／]/u).map(part=>normalize(part.replace(/[~～－]/gu,''))).filter(Boolean);
+  const heard=normalize(text);
+  const kanaReadings=alternatives(word.reading);
+  const written=/[^~～－][~～－][^~～－]/u.test(word.word)?[]:alternatives(word.word);
+  const results=kanaReadings.map(reading=>{
+    const transcript=written.includes(heard)?reading:heard;
+    return assessSpeech(transcript,{ja:reading,kana:reading,ruby:reading,target:reading,parts:[reading]},
+      threshold,vocabulary);
+  });
+  return results.sort((a,b)=>Number(b.ok)-Number(a.ok)||b.score-a.score)[0];
+}
+
 export function assessSpeech(text,e,threshold=defaultSpeechLevel,vocabulary=words){
   const units=model(e);
   let value=normalize(text);

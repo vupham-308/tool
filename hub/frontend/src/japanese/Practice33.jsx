@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { Sound, useSound, Icon, Listen, Recorder } from './PracticeAudio.jsx';
 import { guidedSession, resolveGuidedReview, isStudyCard, alternateGuidedExample, lesson33, pairWords, prompts, dialogues, listenTypes, speakTypes,
   skill, due, record, exercise, matches, shuffle, rubySlice, optionAudio, updateSavedRun } from './practice33.js';
-import { assessSpeech, defaultSpeechLevel, levels, speechPhrases } from './speech33.js';
+import { assessHeadword, assessSpeech, defaultSpeechLevel, levels, speechPhrases } from './speech33.js';
 import KanaAnswer from './KanaAnswer.jsx';
 import { useVocabularyProgress } from './useVocabularyProgress.js';
 import fox from './practice33-art.svg';
@@ -164,13 +164,33 @@ function PhrasePractice({e,threshold,done,ruby,vocabulary}) {
       <div className="v33-ja" lang="ja"><Ruby text={phrase.ruby} enabled={ruby}/></div>
       <p lang="ja">{phrase.kana}</p>
       <div className="v33-listen"><button type="button" disabled={sound.recording} onClick={()=>sound.playTile(phrase.ja)}>Nghe cụm mẫu</button></div>
-      <Recorder key={index} assess={assess} onText={text=>setFeedback(assess(text))} onReplay={()=>{}} disabled={!!feedback?.ok}/>
+      <Recorder key={index} assess={assess} onText={text=>setFeedback(assess(text))} disabled={!!feedback?.ok}/>
       {feedback&&<p role="status">{feedback.ok?'Đã đạt cụm này.':feedback.caution||'Thử đọc lại cụm này.'} · {feedback.score}%</p>}
       {feedback?.ok&&<button onClick={()=>{sound.stop();setIndex(index+1);setFeedback(null);}}>
         {index+1===phrases.length?'Chuẩn bị ghép cả câu':'Cụm tiếp theo'}</button>}
     </div>:<div className="v33-center"><Japanese ex={e} ruby={ruby}/><p>{e.vi}</p>
       <button type="button" onClick={listen}>Nghe cả câu theo cụm</button></div>}
     <div className="v33-bar"><button type="button" disabled={sound.recording} onClick={done}>Quay lại đọc cả câu</button></div>
+  </div>;
+}
+
+function HeadwordPractice({word,threshold,vocabulary}) {
+  const sound=useContext(Sound);
+  const [attempt,setAttempt]=useState(null);
+  const assess=text=>assessHeadword(text,word,threshold,vocabulary);
+  function recognize(text) {
+    const result=assess(text);
+    if(!result)return;
+    setAttempt({text,result});
+    sound.feedback(result.ok);
+  }
+  return <div className="v33-center">
+    <Recorder label="Đọc lại từ này" assess={assess} onText={recognize}/>
+    {attempt&&<div role="status" className={'v33-feedback '+(attempt.result.ok?'good':'near')}>
+      <b>{attempt.result.label} · {attempt.result.score}%</b>
+      <p>Máy nghe được <span lang="ja">{attempt.text}</span></p>
+      {!attempt.result.ok&&<p>{attempt.result.caution||'Nghe lại từ mẫu rồi thử đọc lại nhé.'}</p>}
+    </div>}
   </div>;
 }
 
@@ -186,7 +206,6 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
   const [result,setResult]=useState(run.graded||null);
   const [typing,setTyping]=useState(run.graded?.typing||false);
   const [heard,setHeard]=useState(false);
-  const [paused,setPaused]=useState(false);
   const threshold=prefs.threshold??defaultSpeechLevel;
   const [coached,setCoached]=useState(false);
   const [manualCoach,setManualCoach]=useState(false);
@@ -241,30 +260,18 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
   const phrasePractice=!reviewing&&!typing&&speech&&(manualCoach||(!coached&&comparison&&!result.ok&&run.attempts>=autoCoach));
   const assess=text=>assessSpeech(text,e,threshold,course.words);
   function retrySentence(){
-    sound.stop();setResult(null);setPicked('');setPaused(false);setHelp(true);
+    sound.stop();setResult(null);setPicked('');setHelp(true);
   }
   function recognize(text,{pauses=0}={}){
     if(!text)return;
     const assessment=assess(text);
     submit(assessment.ok,{picked:text,threshold,pauses,near:!assessment.ok&&assessment.score>=threshold-10});
   }
-  useEffect(()=>{
-    if(reviewing||paused||!result?.ok)return;
-    const started=Date.now();
-    let timer;
-    function advanceWhenReady() {
-      if(sound.isBusy() && Date.now()-started < 15000) {
-        timer=setTimeout(advanceWhenReady,100);
-      } else next();
-    }
-    timer=setTimeout(advanceWhenReady,comparison?2200:850);
-    return ()=>clearTimeout(timer);
-  },[result?.ok,reviewing,run.graded,paused]);
   const reveal=()=>{setHint(!hint);setHelp(true);};
   const feedback=(result||reviewing)&&!intro;
   const sentence=['context','listen','fill','story','dictate','order'].includes(type)||speech;
   return <>
-    <div className="v33-question" onClickCapture={()=>{if(comparison)setPaused(true);}}>
+    <div className="v33-question">
       <div className="v33-caption"><div className="v33-eyebrow">{q.retry||q.review?'Ôn lại':'Chặng '+(q.stage+1)} · {type==='match'?batch.length+' cặp':type==='intro'?'Thẻ từ':type==='example'?'Ví dụ':skills[skill(type)]}</div>
         <Furigana {...{prefs,change}}/></div>
       <h2>{prompts[type]}</h2>
@@ -272,6 +279,7 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
         <div className="v33-word"><b lang="ja"><Ruby text={w.ruby} enabled={prefs.ruby}/></b><Listen big w={w}/></div>
         <h3>{w.meaning}</h3><p>{w.note}</p>
       </div>:<Examples {...{w,prefs,change,stars,star}} compact initial={q.e}/>)}
+      {type==='intro'&&!reviewing&&<HeadwordPractice word={w} threshold={threshold} vocabulary={course.words}/>}
       {type==='example'&&<div className="v33-center">
         <Japanese ex={e} ruby={prefs.ruby}/><p>{e.vi}</p>
         <ExampleTapHint/>
@@ -308,7 +316,7 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
         {type==='read'&&<div className="v33-center"><Japanese ex={e} ruby={prefs.ruby}/><p>{e.vi}</p>
           <div className="v33-listen"><Listen w={w} ex={e} label="Nghe mẫu"/><Listen w={w} ex={e} slow label="Nghe chậm"/></div></div>}
         {['respond','role'].includes(type)&&<p className="v33-translation">{e.vi}</p>}
-        {!typing&&!reviewing&&<Recorder assess={assess} onText={recognize} onReplay={()=>setPaused(true)}
+        {!typing&&!reviewing&&<Recorder assess={assess} onText={recognize}
           onSelf={()=>setResult({self:true})} disabled={checked||phrasePractice}/>}
         {!checked&&!sound.recording&&!phrasePractice&&<div className="v33-listen">
           {!typing&&<button onClick={()=>{sound.stop();setManualCoach(true);}}>Luyện từng cụm</button>}
@@ -318,7 +326,7 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
       {isText&&<form id="v33-answer" className="v33-input" onSubmit={event=>{event.preventDefault();if(picked.trim())submit(matches(picked,e),{picked});}}>
         <KanaAnswer value={picked} onValue={setPicked} disabled={checked} aria-label="Nhập câu tiếng Nhật" placeholder="Nhập câu tiếng Nhật…"/></form>}
     </div>
-    {comparison?<div onClickCapture={()=>setPaused(true)}>
+    {comparison?<div>
       {type==='listen'&&<div className="v33-center"><Japanese ex={e} ruby={prefs.ruby}/>{result.ok&&<p>{e.vi}</p>}</div>}
       <Comparison assessment={comparison} w={w} e={e} attempts={run.attempts} pauses={result.pauses}/>
     </div>:feedback&&<div role="status" className={'v33-feedback '+(result?.ok?'good':!result||result.skipped||result.self?'':'bad')}>
@@ -338,7 +346,7 @@ function Question({course,run,finish,score,back,reviewing,prefs,change,stars,sta
         {!typing&&<button onClick={()=>setManualCoach(true)}>Luyện từng cụm</button>}
         <button className="v33-primary" onClick={retrySentence}>{typing?'Gõ lại':'Nói lại'}</button>
       </div>)
-        :intro||checked?<button className="v33-primary" onClick={next}>{last&&!reviewing?'Xem kết quả':'Tiếp tục'} <Icon name="next"/></button>
+        :intro||checked?<button className="v33-primary" onClick={next} disabled={sound.recording}>{last&&!reviewing?'Xem kết quả':'Tiếp tục'} <Icon name="next"/></button>
         :isText&&<button className="v33-primary" type="submit" form="v33-answer" disabled={!picked.trim()}>Gửi câu</button>}
     </div>
   </>;

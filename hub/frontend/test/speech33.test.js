@@ -1,10 +1,19 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {words,normalize,matches} from '../src/japanese/practice33.js';
-import {assessSpeech, speechPhrases} from '../src/japanese/speech33.js';
+import {assessHeadword, assessSpeech, speechPhrases} from '../src/japanese/speech33.js';
 import {analyzeSpeechSamples} from '../src/japanese/speechAudio.js';
 
 const example=words[4].examples[3];
+test('word cards assess only the headword and allow alternate readings',()=>{
+  const word=words.find(w=>w.word==='騒ぎます');
+  assert.equal(assessHeadword('さわぎます。',word).score,100);
+  assert.equal(assessHeadword('騒ぎます',word).score,100);
+  assert.equal(assessHeadword('にげます',word).ok,false);
+  assert.equal(assessHeadword('さわがないでください',word).ok,false);
+  const counter={word:'～本',reading:'ほん、ぽん、ぼん'};
+  assert.equal(assessHeadword('ぽん',counter).score,100);
+});
 test('speech aligns every sentence and keeps the focus word',()=>{
   for(const w of words)for(const e of w.examples){
     const r=assessSpeech(e.ja,e,95);
