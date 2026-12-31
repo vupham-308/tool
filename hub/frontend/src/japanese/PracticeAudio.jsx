@@ -233,7 +233,7 @@ function RecordingPlayer({url}) {
   </div>;
 }
 
-export function Recorder({ onText, assess, onSelf, disabled, label='Bấm để nói' }) {
+export function Recorder({ onText, assess, onSelf, disabled, shortPhrase=false, label='Bấm để nói' }) {
   const sound=useContext(Sound);
   const [phase,setPhase]=useState('idle');
   const [error,setError]=useState('');
@@ -271,15 +271,19 @@ export function Recorder({ onText, assess, onSelf, disabled, label='Bấm để 
       setUrl(URL.createObjectURL(audio.wave));
       playable=true;
       if(!audio.audible)throw Error('Tín hiệu quá nhỏ. Hãy nói gần mic hơn rồi thử lại.');
-      async function transcribe(body) {
+      async function transcribe(body,form='kana') {
         const options={method:'POST',body,headers:{'Content-Type':'audio/wav'},signal:x.abort.signal};
-        const response=service==='local'?await fetch('local-speech',options):await authFetch('api/transcribe?form=kana',options);
+        const response=service==='local'?await fetch('local-speech',options):await authFetch('api/transcribe?form='+form,options);
         if(response.status===401)throw Error('Hãy đăng nhập lại để chấm bản thu.');
         if(response.status===429)throw Error('Bộ nhận diện đang bận. Thử lại sau vài giây.');
         if(!response.ok)throw Error('Chưa nhận dạng được bản thu. Hãy thử lại.');
         return (await response.json()).text?.trim()||'';
       }
       let text=await transcribe(audio.wave);
+      if(service==='server'&&shortPhrase&&assess&&!assess(text).ok&&!x.abort.signal.aborted){
+        const alternative=await transcribe(audio.wave,'hiragana').catch(()=> '');
+        if(alternative&&(assess(alternative).ok||assess(alternative).score>assess(text).score))text=alternative;
+      }
       if(audio.clips.length&&assess&&!assess(text).ok){
         const chunks=[];
         for(const clip of audio.clips){

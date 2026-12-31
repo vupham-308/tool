@@ -32,6 +32,9 @@ final class KaiSpeechTranscriber implements SpeechTranscriber {
     public String transcribe(byte[] wav, Form form) {
         if (!worker.tryAcquire()) throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "Máy chủ đang nhận dạng. Thử lại sau vài giây.");
         try {
+            if (form == Form.HIRAGANA) {
+                return asr.transcribe(new ByteArrayInputStream(wav), TinyAsr.Script.HIRAGANA);
+            }
             String result = asr.transcribe(new ByteArrayInputStream(wav), TinyAsr.Script.JAPANESE);
             if (result.isBlank() || form == Form.KANJI) return result;
             String kana = reviewer.kana(result);

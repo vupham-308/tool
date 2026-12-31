@@ -25,6 +25,7 @@ public class SpeechController {
         var output = switch (form) {
             case "kana" -> SpeechTranscriber.Form.KANA;
             case "kanji" -> SpeechTranscriber.Form.KANJI;
+            case "hiragana" -> SpeechTranscriber.Form.HIRAGANA;
             default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Chọn kiểu chữ Kana hoặc Kanji + kana.");
         };
         var engine = speech.orElseThrow(() ->

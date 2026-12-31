@@ -178,25 +178,42 @@ function PhrasePractice({e,threshold,done,ruby,vocabulary,w}) {
   const phrases=speechPhrases(e);
   const [index,setIndex]=useState(0);
   const [feedback,setFeedback]=useState(null);
+  const [misses,setMisses]=useState(0);
   const phrase=phrases[index];
+  const shortPhrase=!!phrase&&Array.from(phrase.kana.replace(/[、。！？\s]/gu,'')).length<=7;
   const assess=text=>assessSpeech(text,phrase,threshold,vocabulary);
+  function checkPhrase(text){
+    const result=assess(text);
+    setFeedback({text,result});
+    if(!result.ok)setMisses(count=>count+1);
+  }
+  function nextPhrase(){
+    sound.stop();
+    setIndex(index+1);
+    setFeedback(null);
+    setMisses(0);
+  }
   const listen=()=>{
     sound.stop();
     for(const part of phrases)sound.playTile(part.ja,undefined,700);
   };
   return <div className="v33-feedback" ref={panel}>
-    <div className="v33-bar"><b>Luyện từng cụm</b><small>{Math.min(index+1,phrases.length)}/{phrases.length} cụm</small></div>
+    <div className="v33-bar"><b>Luyện từng cụm · {Math.min(index+1,phrases.length)}/{phrases.length}</b>
+      <button type="button" disabled={sound.recording} onClick={done}>Quay lại đọc cả câu</button></div>
     {phrase?<div className="v33-center">
       <div className="v33-ja" lang="ja"><Ruby text={phrase.ruby} enabled={ruby}/></div>
       <p lang="ja">{phrase.kana}</p>
       <div className="v33-listen"><button type="button" disabled={sound.recording} onClick={()=>sound.playTile(phrase.ja)}>Nghe cụm mẫu</button></div>
-      <Recorder key={index} assess={assess} onText={text=>setFeedback(assess(text))} disabled={!!feedback?.ok}/>
-      {feedback&&<p role="status">{feedback.ok?'Đã đạt cụm này.':feedback.caution||'Thử đọc lại cụm này.'} · {feedback.score}%</p>}
-      {feedback?.ok&&<button onClick={()=>{sound.stop();setIndex(index+1);setFeedback(null);}}>
-        {index+1===phrases.length?'Chuẩn bị ghép cả câu':'Cụm tiếp theo'}</button>}
+      <Recorder key={index} assess={assess} onText={checkPhrase} shortPhrase={shortPhrase} disabled={!!feedback?.result.ok}/>
+      {feedback&&<div role="status">
+        <p>{feedback.result.ok?'Đã đạt cụm này.':shortPhrase?'Máy chưa nhận ra cụm ngắn này.':
+          feedback.result.caution||'Thử đọc lại cụm này.'}</p>
+        <small>Máy nghe được <span lang="ja">{feedback.text}</span></small>
+      </div>}
+      {(feedback?.result.ok||misses>=2)&&<button onClick={nextPhrase} disabled={sound.recording}>
+        {index+1===phrases.length?'Chuẩn bị ghép cả câu':feedback?.result.ok?'Cụm tiếp theo':'Tập cụm tiếp theo'}</button>}
     </div>:<div className="v33-center"><Japanese ex={e} ruby={ruby} word={w}/><p>{e.vi}</p>
       <button type="button" onClick={listen}>Nghe cả câu theo cụm</button></div>}
-    <div className="v33-bar"><button type="button" disabled={sound.recording} onClick={done}>Quay lại đọc cả câu</button></div>
   </div>;
 }
 
