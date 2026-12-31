@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { authFetch } from '../shared/auth.js';
 import { prepareSpeechRecording } from './speechAudio.js';
 import { clipPath } from './practice33.js';
 import { synthesizeAlpha } from './alpha.js';
@@ -78,8 +79,13 @@ export function useSound(volume, prefs) {
     const abort = new AbortController();
     (async()=>{
       try {
-        if (import.meta.env.DEV && (await (await fetch('local-speech',{signal:abort.signal})).json()).text==='ready') {
-          setService('local');
+        const options={signal:abort.signal};
+        if (import.meta.env.DEV) {
+          const response=await fetch('local-speech',options);
+          if(response.ok&&(await response.json()).text==='ready')setService('local');
+        } else {
+          const response=await fetch('api/config',options);
+          if(response.ok&&(await response.json()).speech===true)setService('server');
         }
       } catch { /* recording and playback still work */ }
     })();
@@ -185,6 +191,7 @@ export function Recorder({ onText, assess, onSelf, disabled, onReplay }) {
   const [phase,setPhase]=useState('idle');
   const [error,setError]=useState('');
   const [url,setUrl]=useState('');
+  const [pendingUpload,setPendingUpload]=useState(null);
   const job=useRef(null);
   const player=useRef(null);
   const waveform=useRef(null);
@@ -202,55 +209,86 @@ export function Recorder({ onText, assess, onSelf, disabled, onReplay }) {
     job.current=null;
     if(x){release(x);x.abort.abort();sound.setRecording(false);}
   },[]);
+  function finish(x){
+    release(x);
+    if(job.current!==x)return;
+    job.current=null;
+    sound.setRecording(false);
+    setPhase('idle');
+  }
+  async function recognize(blob,x,service){
+    setPhase('waiting');
+    try {
+      const audio=await prepareSpeechRecording(blob);
+      if(!audio.audible)throw Error('Tín hiệu quá nhỏ. Hãy nói gần mic hơn rồi thử lại.');
+      async function transcribe(body) {
+        const options={method:'POST',body,headers:{'Content-Type':'audio/wav'},signal:x.abort.signal};
+        const response=service==='local'?await fetch('local-speech',options):await authFetch('api/transcribe?form=kana',options);
+        if(response.status===401)throw Error('Hãy đăng nhập lại để chấm bản thu.');
+        if(response.status===429)throw Error('Bộ nhận diện đang bận. Thử lại sau vài giây.');
+        if(!response.ok)throw Error('Chưa nhận dạng được bản thu. Hãy thử lại.');
+        return (await response.json()).text?.trim()||'';
+      }
+      let text=await transcribe(audio.wave);
+      if(audio.clips.length&&assess&&!assess(text).ok){
+        const chunks=[];
+        for(const clip of audio.clips){
+          if(x.abort.signal.aborted)return;
+          chunks.push(await transcribe(clip).catch(()=> ''));
+        }
+        const joined=chunks.join(' ').trim();
+        if(joined&&(assess(joined).ok||assess(joined).score>assess(text).score))text=joined;
+      }
+      if(!text)throw Error('Chưa nghe rõ. Hãy thử lại gần mic hơn.');
+      if(job.current===x){
+        setPendingUpload(null);
+        onText(text,{pauses:audio.pauses});
+      }
+    }catch(e){if(job.current===x)setError(e.message);}
+    finally{finish(x);}
+  }
+  function sendRecording(){
+    if(!pendingUpload||job.current||sound.service!=='server')return;
+    sound.stop();
+    player.current?.pause();
+    setError('');
+    const x={abort:new AbortController()};
+    job.current=x;
+    sound.setRecording(true);
+    recognize(pendingUpload,x,'server');
+  }
   async function start(){
     if(job.current)return;
     sound.stop();
-    setError('');setUrl('');
+    setError('');setUrl('');setPendingUpload(null);
     const x={abort:new AbortController(),chunks:[]};
     job.current=x;
     sound.setRecording(true);
     setPhase('opening');
-    const finish=()=>{
-      release(x);
-      if(job.current!==x)return;
-      job.current=null;
-      sound.setRecording(false);
-      setPhase('idle');
-    };
     try {
       if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('unsupported');
       x.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
       if(job.current!==x){release(x);return;}
       const recorder=x.recorder=new MediaRecorder(x.stream);
       recorder.ondataavailable=ev=>{if(ev.data.size)x.chunks.push(ev.data);};
-      recorder.onerror=()=>{if(job.current===x){setError('Thu âm bị gián đoạn. Thử lại nhé.');finish();}};
-      recorder.onstop=async()=>{
+      recorder.onerror=()=>{if(job.current===x){setError('Thu âm bị gián đoạn. Thử lại nhé.');finish(x);}};
+      recorder.onstop=()=>{
         release(x);
         if(job.current!==x)return;
-        setPhase('waiting');
-        try {
-          const blob=new Blob(x.chunks,{type:recorder.mimeType});
-          if(!blob.size)throw Error('Chưa thu được âm thanh.');
-          setUrl(URL.createObjectURL(blob));
-          if(!sound.service)return;
-          const audio=await prepareSpeechRecording(blob);
-          if(!audio.audible)throw Error('Tín hiệu quá nhỏ. Hãy nói gần mic hơn rồi thử lại.');
-          async function transcribe(body) {
-            const result=await fetch('local-speech',{method:'POST',body,headers:{'Content-Type':'audio/wav'},signal:x.abort.signal});
-            if(!result.ok)throw Error(result.status===429?'Máy đang bận. Thử lại sau vài giây.':'Không nhận dạng được. Bạn có thể nghe lại và tự đối chiếu.');
-            return (await result.json()).text?.trim()||'';
-          }
-          let text=await transcribe(audio.wave);
-          if(audio.clips.length&&assess&&!assess(text).ok){
-            const chunks=[];
-            for(const clip of audio.clips)chunks.push(await transcribe(clip).catch(()=> ''));
-            const joined=chunks.join(' ').trim();
-            if(joined&&(assess(joined).ok||assess(joined).score>assess(text).score))text=joined;
-          }
-          if(!text)throw Error('Chưa nghe rõ. Hãy thử lại gần mic hơn.');
-          if(job.current===x)onText(text,{pauses:audio.pauses});
-        }catch(e){if(job.current===x)setError(e.message);}
-        finally{finish();}
+        const blob=new Blob(x.chunks,{type:recorder.mimeType});
+        if(!blob.size){
+          setError('Chưa thu được âm thanh.');
+          finish(x);
+          return;
+        }
+        setUrl(URL.createObjectURL(blob));
+        if(sound.service==='local'){
+          recognize(blob,x,'local');
+        }else{
+          if(sound.service==='server')setPendingUpload(blob);
+          else setError('Chưa kết nối được bộ nhận diện. Bạn có thể nghe lại hoặc gõ câu.');
+          finish(x);
+        }
       };
       recorder.start();
       setPhase('recording');
@@ -282,7 +320,7 @@ export function Recorder({ onText, assess, onSelf, disabled, onReplay }) {
       } catch { /* A recording can still be submitted without a waveform. */ }
     } catch(e) {
       if(job.current===x)setError(e.message==='unsupported'?'Mic cần HTTPS hoặc localhost và trình duyệt hỗ trợ ghi âm.':'Không mở được mic. Hãy kiểm tra quyền micro rồi thử lại.');
-      finish();
+      finish(x);
     }
   }
   return <div className="v33-rec">
@@ -293,6 +331,10 @@ export function Recorder({ onText, assess, onSelf, disabled, onReplay }) {
     </button>}
     {phase==='recording'&&<canvas className="v33-waveform" ref={waveform} width={240} height={36} aria-hidden="true"/>}
     {url&&<audio controls ref={player} src={url} onPlay={()=>{sound.stop();onReplay();}} aria-label="Nghe lại giọng của bạn"/>}
+    {pendingUpload&&!disabled&&phase==='idle'&&<div className="v33-center">
+      <p><small>Bản thu sẽ được gửi tới máy chủ Tiếng Nhật để nhận diện.</small></p>
+      <button className="v33-primary" type="button" onClick={sendRecording}>Gửi bản thu và chấm điểm</button>
+    </div>}
     {error&&<p role="alert">{error}</p>}
     {onSelf&&url&&!disabled&&phase==='idle'&&(error||!sound.service)&&<button type="button" onClick={onSelf}>Xem mẫu để tự đối chiếu</button>}
   </div>;
