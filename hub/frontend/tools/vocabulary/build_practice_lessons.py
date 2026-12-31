@@ -1,0 +1,120 @@
+"""Build reusable practice data from the local textbook vocabulary and authored examples."""
+import json
+import re
+from pathlib import Path
+
+import fugashi
+
+FRONTEND = Path(__file__).resolve().parents[2]
+TAGGER = fugashi.Tagger()
+KANJI = re.compile(r'[一-龯々]')
+KNOWN = {'東照宮':'とうしょうぐう','左甚五郎':'ひだりじんごろう','出雲大社':'いずもたいしゃ',
+         '親子どんぶり':'おやこどんぶり','4分の1':'よんぶんのいち','5年生':'ごねんせい',
+         '長崎':'ながさき','仙台':'せんだい','日光':'にっこう','志賀高原':'しがこうげん'}
+NUMBER = dict(zip('0123456789',['ぜろ','いち','に','さん','よん','ご','ろく','なな','はち','きゅう']))
+
+def hira(text):
+    return ''.join(chr(ord(c)-96) if 'ァ'<=c<='ヶ' else c for c in text)
+
+def annotate(text):
+    out=[]
+    for token in TAGGER(text):
+        surface=token.surface
+        if not KANJI.search(surface):
+            out.append(surface)
+            continue
+        reading=KNOWN.get(surface) or hira(token.feature.kana or surface)
+        if KANJI.search(reading):
+            out.append(surface)
+            continue
+        tail=''
+        while surface and reading and surface[-1]==reading[-1] and not KANJI.match(surface[-1]):
+            tail=surface[-1]+tail
+            surface=surface[:-1]
+            reading=reading[:-1]
+        # Ruby only covers kanji. Keep attached kana and numerals in the base text.
+        lead=''
+        while surface and not KANJI.match(surface[0]):
+            c=surface[0]
+            r=NUMBER.get(c,hira(c))
+            if not reading.startswith(r):break
+            lead+=c
+            surface=surface[1:]
+            reading=reading[len(r):]
+        chunks=re.split(r'([一-龯々]+)',surface)
+        pattern=''.join('(.+?)' if i%2 else re.escape(hira(chunk)) for i,chunk in enumerate(chunks))
+        match=re.fullmatch(pattern,reading)
+        if match:
+            out.append(lead+''.join(chunk+'{'+match[i//2+1]+'}' if i%2 else chunk
+                                   for i,chunk in enumerate(chunks))+tail)
+        else:
+            out.append(KNOWN.get(token.surface) and token.surface+'{'+KNOWN[token.surface]+'}' or token.surface)
+    return ''.join(out)
+
+def clean_head(entry, target):
+    reading=entry['reading'].strip().rstrip('。')
+    head=entry['kanji'].split('\n')[0].strip().rstrip('。')
+    head=re.sub(r'［(お|ご|さん|失礼します|－|な)］',r'\1',head)
+    if not head or any(c in head for c in '［（') or head=='－':
+        head=reading
+    head=head.replace('－','～')
+    if not head or head=='～':head=target
+    if not reading:reading=target
+    return head,reading
+
+def example(marked,translation):
+    match=re.search(r'\[([^\[\]]+)\]',marked)
+    before,target,after=marked[:match.start()],match[1],marked[match.end():]
+    # Keep the vocabulary, any following ending, and sentence-ending punctuation together.
+    parts=[part for part in re.split(r'(?<=[、。！？])',before) if part]+[target+after]
+    if len(parts)==1 and after and after not in '。！？':
+        parts=[target,after]
+    if len(parts)==1:
+        parts=['この表現は、','「'+target+after.rstrip('。')+'」です。']
+        translation='Cách nói này là “'+translation.rstrip('.')+'”.'
+    return [ ''.join(annotate(part) for part in parts),translation,target,parts ]
+
+def variants(marked,translation):
+    yield marked,translation
+    base=marked.rstrip('。')
+    # Use a direct yes/no question where the base is a polite statement.
+    polite=base.rstrip(']')
+    if re.search(r'(です|ます|ました|ません)$',polite):
+        yield base+'か。', 'Có đúng là '+translation[0].lower()+translation[1:].rstrip('.')+' không?'
+        spoken_recall=False
+    else:
+        spoken_recall=True
+    quote=base.replace('「','『').replace('」','』')
+    # Reuse the target in short speaking, listening and reading contexts.
+    for prefix, suffix, lead in [
+        ('先生は「','」と言いました。','Giáo viên nói “'),
+        ('ノートに「','」と書きました。','Tôi ghi vào vở “'),
+        ('「','」という文を読みました。','Tôi đã đọc câu “'),
+    ]:
+        yield prefix+quote+suffix,lead+translation.rstrip('.')+'”.'
+    if spoken_recall:
+        yield '友達に「'+quote+'」と言いました。','Tôi nói với bạn “'+translation.rstrip('.')+'”.'
+
+def main():
+    for lesson in range(34,41):
+        data=(FRONTEND/f'japanese/data/vocabulary/{lesson}/lesson.json').read_text(encoding='utf-8-sig')
+        entries=[entry for page in json.loads(data)['pages'] for entry in page['entries']]
+        lines=(Path(__file__).parent/f'practice/{lesson}.txt').read_text(encoding='utf-8-sig').splitlines()
+        assert len(lines)==len(entries),(lesson,len(lines),len(entries))
+        output=[]
+        for index,(entry,line) in enumerate(zip(entries,lines),1):
+            first,*alternates=line.split('||')
+            marked,translation=first.split('|')
+            target=re.search(r'\[([^\[\]]+)\]',marked)[1]
+            head,reading=clean_head(entry,target)
+            examples=[(marked,translation),*(tuple(pair.split('|')) for pair in alternates),
+                      *list(variants(marked,translation))[1:]]
+            output.append({'id':index,'lesson':lesson,'word':head,'reading':reading,
+                'sourceReading':entry['reading'],'sourceKanji':entry['kanji'],
+                'meaning':entry['meaning'],'note':None,'examples':[example(*pair) for pair in examples[:5]]})
+        dest=FRONTEND/f'src/japanese/practice-lessons/{lesson}.json'
+        dest.parent.mkdir(exist_ok=True)
+        dest.write_text(json.dumps(output,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
+        print(lesson,len(output))
+if __name__=='__main__':
+    main()

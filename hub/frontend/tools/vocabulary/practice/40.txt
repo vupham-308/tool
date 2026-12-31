@@ -1,0 +1,62 @@
+箱の中の卵を[数えます]。|Tôi đếm số trứng trong hộp.
+この荷物の重さを[量ります]。|Tôi cân kiện hành lý này.||机の長さを[測りました]。|Tôi đã đo chiều dài cái bàn.
+出かける前に住所を[確かめます]。|Tôi kiểm tra lại địa chỉ trước khi ra ngoài.
+二つの答えが[合いました]。|Hai đáp án đã khớp nhau.
+電車は七時に[出発します]。|Tàu khởi hành lúc bảy giờ.
+飛行機は午後に[到着します]。|Máy bay đến vào buổi chiều.
+お酒を飲みすぎて[酔いました]。|Tôi say vì uống quá nhiều rượu.
+準備をすれば、きっと[うまくいきます]。|Nếu chuẩn bị thì chắc chắn mọi việc sẽ suôn sẻ.
+この問題は次の試験に[出ます]。|Câu hỏi này sẽ xuất hiện trong kỳ thi tới.
+進学について先生に[相談します]。|Tôi hỏi ý kiến giáo viên về việc học lên.
+この操作には許可が[必要]です。|Thao tác này cần sự cho phép.
+朝、[天気予報]を見てから出かけます。|Buổi sáng tôi xem dự báo thời tiết rồi mới ra ngoài.
+会社の[忘年会]は来週です。|Tiệc tất niên của công ty diễn ra tuần sau.
+一月に友達と[新年会]を開きます。|Tháng một tôi tổ chức tiệc đầu năm với bạn.
+結婚式のあとで[二次会]に行きました。|Sau lễ cưới, tôi đi dự tiệc tăng hai.
+娘のピアノの[発表会]に行きました。|Tôi đến xem buổi biểu diễn piano của con gái.
+来月、この町で水泳の[大会]があります。|Tháng sau có giải bơi ở thị trấn này.
+兄は春の[マラソン]に参加します。|Anh tôi tham gia cuộc chạy marathon mùa xuân.
+友達が作文[コンテスト]で賞を取りました。|Bạn tôi đoạt giải trong cuộc thi viết văn.
+封筒の[表]に住所を書きます。|Tôi viết địa chỉ lên mặt trước phong bì.
+紙の[裏]に答えを書いてください。|Hãy viết đáp án ở mặt sau tờ giấy.
+名前に[間違い]がないか確かめます。|Tôi kiểm tra xem tên có sai không.
+この机には小さな[傷]があります。|Chiếc bàn có một vết xước nhỏ.
+黒い[ズボン]を探しています。|Tôi đang tìm quần dài màu đen.
+電車で[お年寄り]に席を譲りました。|Tôi nhường chỗ cho người lớn tuổi trên tàu.
+机の[長さ]を測ります。|Tôi đo chiều dài của bàn.
+荷物の[重さ]を確かめます。|Tôi kiểm tra trọng lượng hành lý.
+この建物の[高さ]を調べました。|Tôi đã tìm hiểu chiều cao của tòa nhà.
+箱の[大きさ]を測ってください。|Hãy đo kích thước của hộp.
+私たちは朝の[便]で出発します。|Chúng tôi đi chuyến bay buổi sáng.
+りんごを四[個]買いました。|Tôi đã mua bốn quả táo.
+水を二[本]持ってきてください。|Hãy mang đến hai chai nước.||鉛筆を三[本]買いました。|Tôi mua ba cây bút chì.
+お茶を一[杯]お願いします。|Cho tôi một tách trà.||水を三[杯]飲みました。|Tôi uống ba cốc nước.
+この箱の高さは十[センチ]です。|Chiếc hộp cao mười xăng-ti-mét.
+この板の厚さは五[ミリ]です。|Tấm ván này dày năm mi-li-mét.
+砂糖を五十[グラム]量ります。|Tôi cân 50 gam đường.
+十八歳[以上]の人が参加できます。|Người từ 18 tuổi trở lên có thể tham gia.
+この広場は自転車で時速十キロ[以下]で走ってください。|Trong quảng trường này, hãy đạp xe với tốc độ tối đa 10 km/giờ.
+夏休みに[長崎]を旅行しました。|Tôi đi du lịch Nagasaki vào kỳ nghỉ hè.
+新幹線で[仙台]に到着しました。|Tôi đến Sendai bằng tàu Shinkansen.
+私の予約は[JL]便です。|Tôi đặt chỗ trên chuyến bay mã JL.
+仙台の[七夕祭り]は有名です。|Lễ hội Tanabata ở Sendai rất nổi tiếng.
+日光で[東照宮]へ行きました。|Tôi đến thăm đền Tōshōgū ở Nikkō.
+この日程で[どうでしょうか]。|Lịch này có được không ạ?
+明日の[テスト]のために勉強します。|Tôi học cho bài kiểm tra ngày mai.
+試験の[成績]がよくなりました。|Kết quả thi đã khá hơn.
+[ところで]、明日は何時に集合しますか。|À này, ngày mai mấy giờ tập trung?
+田中先生は午後こちらへ[いらっしゃいます]。|Chiều nay thầy Tanaka sẽ đến đây.
+子どもの[様子]を見に行きました。|Tôi đi xem tình hình của đứa trẻ.
+町で起きた[事件]をニュースで知りました。|Tôi biết về vụ việc xảy ra trong thị trấn qua bản tin.
+兄は[オートバイ]で会社に通います。|Anh tôi đi làm bằng xe máy.
+警察は[爆弾]の可能性を調べています。|Cảnh sát đang điều tra khả năng có bom.
+トラックに荷物を[積みます]。|Tôi chất hàng lên xe tải.
+バスの[運転手]に駅の場所を聞きました。|Tôi hỏi bác tài xe buýt vị trí nhà ga.
+駅から[離れた]場所に宿を取りました。|Tôi đặt chỗ nghỉ ở nơi xa nhà ga.
+[急に]雨が降り始めました。|Trời đột nhiên bắt đầu mưa.
+二人で重い机を[動かしました]。|Hai người cùng di chuyển chiếc bàn nặng.
+発表のために[一生懸命]練習しました。|Tôi luyện tập hết sức cho phần trình bày.
+警察は[犯人]を探しています。|Cảnh sát đang truy tìm thủ phạm.
+入口の前に若い[男]が立っていました。|Có một người đàn ông trẻ đứng trước lối vào.
+探していた本をやっと[手に入れました]。|Cuối cùng tôi đã có được cuốn sách mình tìm.
+祖父からもらった時計を[今でも]使っています。|Đến giờ tôi vẫn dùng chiếc đồng hồ ông cho.

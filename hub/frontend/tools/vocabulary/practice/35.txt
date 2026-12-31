@@ -1,0 +1,55 @@
+春になると、桜が[咲きます]。|Đến mùa xuân, hoa anh đào nở.
+秋になると、葉の色が[変わります]。|Đến mùa thu màu lá thay đổi.
+道が分からなくて[困りました]。|Tôi lúng túng vì không biết đường.
+大切な言葉には印を[付けます]。|Tôi đánh dấu những từ quan trọng.
+薬を飲んで、風邪が[治りました]。|Tôi uống thuốc rồi khỏi cảm.||壊れた自転車が[直りました]。|Chiếc xe đạp bị hỏng đã được sửa xong.
+右のボタンを[クリックして]ください。|Hãy nhấp nút bên phải.
+ここに名前を[入力します]。|Tôi nhập tên vào đây.
+[正しい]番号を選んでください。|Hãy chọn số đúng.
+橋の[向こう]に銀行があります。|Có ngân hàng ở bên kia cầu.
+夏休みに小さな[島]へ行きました。|Tôi đến một hòn đảo nhỏ vào kỳ nghỉ hè.
+船が[港]に着きました。|Tàu đã cập cảng.
+[近所]に新しい店ができました。|Gần nhà có một cửa hàng mới mở.
+[屋上]から町がよく見えます。|Từ tầng thượng có thể thấy rõ thị trấn.
+兄は[海外]で働いています。|Anh tôi đang làm việc ở nước ngoài.
+日曜日に[山登り]をします。|Chủ nhật tôi đi leo núi.
+日本の[歴史]を勉強しています。|Tôi đang học lịch sử Nhật Bản.
+日本語を話す[機会]が増えました。|Tôi có nhiều cơ hội nói tiếng Nhật hơn.
+ここで撮影するには[許可]が要ります。|Quay chụp ở đây cần giấy phép.
+正しい答えに[丸]を付けてください。|Hãy khoanh tròn đáp án đúng.
+この漢字に[ふりがな]を付けてください。|Hãy thêm furigana cho chữ Hán này.
+このホテルは[設備]が新しいです。|Trang thiết bị ở khách sạn này còn mới.
+機械を止めるには[レバー]を引きます。|Kéo cần gạt để dừng máy.
+名前のあとでエンター[キー]を押します。|Sau khi nhập tên, nhấn phím Enter.
+朝起きてすぐ[カーテン]を開けます。|Vừa thức dậy tôi mở rèm cửa.
+箱を[ひも]でしばります。|Tôi buộc cái hộp bằng dây.
+[炊飯器]で毎朝ご飯を炊きます。|Tôi nấu cơm bằng nồi cơm điện mỗi sáng.
+秋は木の[葉]が赤くなります。|Vào mùa thu lá cây chuyển đỏ.
+[昔]、ここに小さな学校がありました。|Ngày xưa ở đây có một ngôi trường nhỏ.
+[もっと]ゆっくり話してください。|Xin hãy nói chậm hơn nữa.
+今日は[これで終わりましょう]。|Hôm nay chúng ta kết thúc ở đây nhé.
+週末に[箱根]の温泉に行きます。|Cuối tuần tôi đi suối nước nóng ở Hakone.
+秋に[日光]へ旅行しました。|Tôi đi du lịch Nikkō vào mùa thu.
+[アフリカ]の動物について調べました。|Tôi tìm hiểu về động vật ở châu Phi.
+雨の日は[マンガミュージアム]に行きましょう。|Ngày mưa chúng ta đi bảo tàng manga nhé.
+友達が[みんなの学校]で日本語を教えています。|Bạn tôi dạy tiếng Nhật ở trường Minna no Gakkō.
+駅のそばの[大黒ずし]で昼ご飯を食べました。|Tôi ăn trưa ở quán Daikoku Zushi cạnh ga.
+母は[IMCパソコン教室]に通っています。|Mẹ tôi đang học ở lớp máy tính IMC.
+図書館で「[母の味]」という本を借りました。|Tôi mượn cuốn sách tên Hương vị của mẹ tại thư viện.
+きのう美容院の[はる]で髪を切りました。|Hôm qua tôi cắt tóc ở tiệm Haru.
+歯が痛いので[佐藤歯科]へ行きます。|Tôi đến nha khoa Satō vì đau răng.
+土曜日は[毎日クッキング]で料理を習います。|Thứ bảy tôi học nấu ăn tại Mainichi Cooking.
+雨ですか。[それなら]、バスで行きましょう。|Trời mưa à? Nếu vậy thì đi xe buýt nhé.
+京都まで[夜行バス]で行きます。|Tôi đi xe buýt đêm đến Kyoto.
+「いつ来ますか」「[さあ]、分かりません」|“Khi nào anh ấy đến?” “À, tôi cũng không biết.”
+切符は駅前の[旅行社]で買いました。|Tôi mua vé ở công ty du lịch trước ga.
+旅行の[詳しい]予定を聞きました。|Tôi đã hỏi lịch trình chi tiết của chuyến đi.||使い方は説明書に[詳しく]書いてあります。|Cách sử dụng được ghi chi tiết trong sách hướng dẫn.
+冬休みに家族と[スキー場]へ行きます。|Kỳ nghỉ đông tôi đi khu trượt tuyết cùng gia đình.
+寒い時期に[草津]の温泉へ行きたいです。|Tôi muốn đến suối nước nóng Kusatsu vào mùa lạnh.
+友達は[志賀高原]でスキーをしました。|Bạn tôi đã trượt tuyết ở Shiga Kōgen.
+このはんこには[朱]のインクを使います。|Con dấu này dùng mực đỏ son.
+いろいろな人と[交わる]のは楽しいです。|Giao lưu với nhiều người rất vui.
+祖母から日本の[ことわざ]を教わりました。|Tôi học một câu tục ngữ Nhật từ bà.
+この話は試験と[関係]がありますか。|Chuyện này có liên quan đến kỳ thi không?
+クラスのみんなと[仲よくして]います。|Tôi hòa thuận với mọi người trong lớp.
+ここでは予約が[必要]です。|Ở đây cần đặt chỗ trước.

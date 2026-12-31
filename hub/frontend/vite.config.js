@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { localSpeech } from './tools/vocabulary/localSpeech.js';
+import { localAlpha } from './tools/vocabulary/localAlpha.js';
 
 // The whole toolbox UI: one build, several static pages. nginx serves the files; every API call goes through the gateway.
 //   /                home page              index.html                src/home/
@@ -41,7 +43,7 @@ const api = gateway
     };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), localSpeech(process.env.KAI_ASR_DIRECTORY), localAlpha()],
   // Relative paths: works at the domain root and under a sub-path
   base: './',
   build: {

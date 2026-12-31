@@ -1,0 +1,51 @@
+先生の質問に[答えました]。|Tôi trả lời câu hỏi của giáo viên.
+強い風で庭の木が[倒れました]。|Cây trong vườn đổ vì gió mạnh.
+駅へ行く時はこの道を[通ります]。|Tôi đi qua đường này khi đến ga.
+水がないと、魚は[死にます]。|Không có nước thì cá sẽ chết.
+急な音に[びっくりしました]。|Tôi giật mình vì tiếng động bất ngờ.
+試合に負けて[がっかりしました]。|Tôi thất vọng vì thua trận.
+無事だと聞いて[安心しました]。|Tôi yên tâm khi nghe tin mọi người an toàn.
+昨日、妹と[けんかしました]。|Hôm qua tôi cãi nhau với em gái.
+二人は去年[離婚しました]。|Hai người đã ly hôn năm ngoái.
+最近、運動しないので少し[太りました]。|Gần đây vì không vận động nên tôi tăng cân một chút.
+毎日歩いて、少し[やせました]。|Tôi đi bộ mỗi ngày và đã giảm cân một chút.
+この機械の使い方は[複雑]です。|Cách sử dụng máy này phức tạp.
+ここに荷物を置くと[邪魔]になります。|Để hành lý ở đây sẽ vướng lối.
+このパンは[硬い]です。|Bánh mì này cứng.
+この枕は[軟らかい]です。|Chiếc gối này mềm.
+この靴は[汚い]ので、洗います。|Vì đôi giày này bẩn nên tôi sẽ giặt.
+会えて[うれしい]です。|Tôi vui vì được gặp bạn.
+そのニュースを聞いて[悲しい]気持ちになりました。|Nghe tin đó, tôi thấy buồn.
+みんなの前で間違えて[恥ずかしかった]です。|Tôi thấy ngượng vì mắc lỗi trước mọi người.
+[首相]がテレビで話しました。|Thủ tướng đã phát biểu trên truyền hình.
+夜中に大きな[地震]がありました。|Đêm khuya có một trận động đất lớn.
+海の近くでは[津波]に注意してください。|Ở gần biển hãy đề phòng sóng thần.
+[台風]で電車が止まりました。|Do bão, tàu điện ngừng chạy.
+[雷]が鳴ったので家に戻りました。|Tôi về nhà vì nghe tiếng sấm.
+近所で[火事]がありました。|Có một vụ cháy ở gần nhà.
+駅の前で[事故]がありました。|Có một vụ tai nạn trước ga.
+友達と山へ[ハイキング]に行きます。|Tôi đi bộ đường dài trên núi cùng bạn.
+姉は先週[お見合い]をしました。|Tuần trước chị tôi đi xem mắt.
+このカメラは[操作]が簡単です。|Máy ảnh này dễ thao tác.
+試験の[会場]は駅の近くです。|Địa điểm thi nằm gần ga.
+電気[代]をコンビニで払いました。|Tôi trả tiền điện ở cửa hàng tiện lợi.||旅行のバス[代]はいくらですか。|Tiền xe buýt cho chuyến đi là bao nhiêu?
+駅前の花[屋]で花を買いました。|Tôi mua hoa ở tiệm hoa trước ga.
+鍵をホテルの[フロント]に預けました。|Tôi gửi chìa khóa ở quầy lễ tân khách sạn.
+私たちの部屋は二〇三[号室]です。|Phòng của chúng tôi là phòng 203.
+風呂に入る前に[タオル]を用意します。|Tôi chuẩn bị khăn trước khi tắm.
+[せっけん]でよく手を洗ってください。|Hãy rửa tay kỹ bằng xà phòng.
+会場には[大勢]の人が集まりました。|Nhiều người đã tập trung tại địa điểm tổ chức.
+会議はここまでです。[お疲れさまでした]。|Cuộc họp kết thúc tại đây. Cảm ơn mọi người đã vất vả.
+明日の午後、そちらへ[伺います]。|Chiều mai tôi sẽ đến chỗ quý vị.
+駅へ行く[途中で]、友達に会いました。|Tôi gặp bạn trên đường đến ga.
+荷物が[トラック]で運ばれました。|Hành lý được chở bằng xe tải.
+暗い廊下で壁に[ぶつかりました]。|Tôi va vào tường ở hành lang tối.
+この映画は[大人]も楽しめます。|Người lớn cũng có thể thưởng thức phim này.
+雨が降りました。[しかし]、試合は続きました。|Trời đã mưa. Tuy vậy, trận đấu vẫn tiếp tục.
+この薬は飲みやすいです。[また]、値段も安いです。|Thuốc này dễ uống. Hơn nữa, giá cũng rẻ.
+祖父は仕事の時は[洋服]を着ます。|Ông tôi mặc đồ kiểu Tây khi đi làm.
+生活の一部が[西洋化しました]。|Một phần đời sống đã Tây phương hóa.
+この靴は私の足に[合います]。|Đôi giày này vừa chân tôi.||この服の色は靴によく[合います]。|Màu áo này rất hợp với giày.
+[今では]この町にもコンビニがたくさんあります。|Ngày nay ở thị trấn này cũng có nhiều cửa hàng tiện lợi.
+娘は着物を着て[成人式]に出ました。|Con gái tôi mặc kimono dự lễ trưởng thành.
+夏祭りで[伝統的]な踊りを見ました。|Tôi xem điệu múa truyền thống ở lễ hội mùa hè.

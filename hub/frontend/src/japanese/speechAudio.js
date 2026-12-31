@@ -15,7 +15,7 @@ export function encodeWave(samples) {
   return new Blob([bytes], { type: 'audio/wav' });
 }
 
-export async function recordingToWave(recording) {
+async function decodeRecording(recording) {
   const decoder = new AudioContext();
   try {
     const decoded = await decoder.decodeAudioData(await recording.arrayBuffer());
@@ -25,8 +25,45 @@ export async function recordingToWave(recording) {
     source.buffer = decoded;
     source.connect(convert.destination);
     source.start();
-    return encodeWave((await convert.startRendering()).getChannelData(0));
+    return (await convert.startRendering()).getChannelData(0);
   } finally {
     await decoder.close();
   }
+}
+
+export async function recordingToWave(recording) {
+  return encodeWave(await decodeRecording(recording));
+}
+
+export function analyzeSpeechSamples(samples) {
+  const frame=320;
+  const levels=[];
+  for(let start=0;start+frame<=samples.length;start+=frame){
+    let square=0;
+    for(let i=start;i<start+frame;i++)square+=samples[i]**2;
+    levels.push(Math.sqrt(square/frame));
+  }
+  const noise=[...levels].sort((a,b)=>a-b)[Math.floor(levels.length*.2)]??0;
+  const gate=Math.max(.003,Math.min(.025,noise*3));
+  const voice=levels.flatMap((level,index)=>level>=gate?[index]:[]);
+  const regions=[];
+  for(const index of voice){
+    const last=regions.at(-1);
+    if(last&&index-last.end<28)last.end=index;
+    else regions.push({start:index,end:index});
+  }
+  const parts=regions.filter(({start,end})=>end-start>=6);
+  const breaths=parts.slice(1).map((part,index)=>(part.start-parts[index].end)*.02);
+  return {
+    audible:voice.length>=8,
+    pauses:breaths.filter(seconds=>seconds>=.6).length,
+    clips:parts.length>1&&parts.length<=5?parts.map(({start,end})=>encodeWave(
+      samples.subarray(Math.max(0,start-6)*frame,Math.min(samples.length,(end+7)*frame)),
+    )):[],
+  };
+}
+
+export async function prepareSpeechRecording(recording) {
+  const samples=await decodeRecording(recording);
+  return {...analyzeSpeechSamples(samples),wave:encodeWave(samples)};
 }

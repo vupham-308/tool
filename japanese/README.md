@@ -27,6 +27,16 @@ Tab **Từ vựng** trình bày phần I của sách *Bản dịch và Giải th
 
 Dữ liệu JSON ở `hub/frontend/japanese/data/vocabulary/` (không commit), R2 `library/japanese/vocabulary/`. Từ `hub/frontend`, chạy `python -B -X utf8 tools/vocabulary/prepare.py 26-50 --steps validate` để kiểm tra dữ liệu. Khi xuất bản, dùng `--steps upload` để đẩy JSON lên R2. [Skill từ vựng](../.claude/skills/vocabulary-lesson/SKILL.md)
 
+### Bài 33–40 · Học và ôn từ
+
+Mỗi bài có năm chặng học, bảng tra cứu và tiến độ theo tài khoản. Khi mất mạng, trình duyệt lưu tiến độ cục bộ rồi gửi lại. API GET và PUT tại `/japanese/api/vocab-progress/<bài>` lưu trạng thái có phiên bản trong PostgreSQL. Âm lượng lưu riêng trên từng thiết bị.
+
+Bài 33 dùng dữ liệu luyện đóng gói cùng frontend. Bản phát hành Bài 34–40 đọc `vocabulary/<bài>/practice-v1.json` qua API ký link R2. Dữ liệu luyện nằm ở `hub/frontend/src/japanese/practice-lessons/`. Thư mục `tools/vocabulary/practice/` chứa câu biên soạn, dùng với `build_practice_lessons.py` để tái tạo JSON từ bảng từ vựng cục bộ.
+
+Bài luyện dùng giọng Kokoro jf_alpha. Audio Bài 33 có clip làm sẵn trong `hub/frontend/public/jp33/`. Các câu chưa có clip được đọc qua POST `/japanese/api/alpha`. Backend xác thực người dùng rồi chuyển câu Nhật sang tiến trình Alpha nội bộ. Workflow phát hành backend lấy tệp model trong `library/japanese/vocabulary/models/alpha-v1/` trên R2.
+
+Vite chạy bộ tạo giọng cục bộ từ `tmp/jp33`. Có thể đặt `KAI_ALPHA_DIRECTORY` và `KAI_ALPHA_PYTHON`. Để thử thu mic trực tiếp trên máy, đặt `KAI_ASR_DIRECTORY` trỏ đến thư mục TinyASR và chạy Vite qua loopback; ở môi trường thiếu cầu nối nhận diện, phần luyện hỗ trợ gõ câu thay mic.
+
 ## Sửa nội dung trên web
 
 Tài khoản `ADMIN` có nút **Sửa nội dung đề** ở bài Giáo trình (kể cả bài nghe), Nghe hiểu và Đọc hiểu. Trong Từ vựng, nút **Sửa JSON từ vựng** mở danh sách mục từ theo hai trang nguồn. Thay đổi được lưu vào `lesson.json` đang dùng trên R2 qua backend Tiếng Nhật. Khóa R2 của backend cần quyền đọc và ghi.

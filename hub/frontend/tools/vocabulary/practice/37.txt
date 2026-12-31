@@ -1,0 +1,62 @@
+先生が私の作文を[褒めました]。|Thầy giáo khen bài văn của tôi.
+母が弟を[しかりました]。|Mẹ đã mắng em trai.
+友達を映画に[誘いました]。|Tôi rủ bạn đi xem phim.
+先生を発表会に[招待します]。|Tôi mời giáo viên đến buổi trình diễn.
+妹に買い物を[頼みました]。|Tôi nhờ em gái đi mua đồ.
+先生は廊下で走った学生に[注意しました]。|Giáo viên nhắc nhở học sinh chạy ở hành lang.
+電車で財布を[とられました]。|Tôi bị lấy mất ví trên tàu.
+混んだ電車で足を[踏まれました]。|Tôi bị giẫm vào chân trên tàu đông.
+弟がおもちゃを[壊しました]。|Em trai làm hỏng món đồ chơi.
+ペンで机を[汚しました]。|Tôi làm bẩn bàn bằng bút.
+来週、この部屋で会議を[行います]。|Tuần sau sẽ tổ chức cuộc họp ở phòng này.
+この会社は車を海外に[輸出します]。|Công ty này xuất khẩu ô tô ra nước ngoài.
+日本は多くの石油を[輸入します]。|Nhật Bản nhập khẩu nhiều dầu mỏ.
+この手紙を日本語に[翻訳しました]。|Tôi đã dịch lá thư này sang tiếng Nhật.
+この機械は日本で[発明されました]。|Cỗ máy này được phát minh ở Nhật.
+研究者が新しい星を[発見しました]。|Các nhà nghiên cứu đã phát hiện một ngôi sao mới.
+この地方では[米]を作っています。|Vùng này trồng lúa.
+パンは[麦]から作られます。|Bánh mì được làm từ lúa mì.
+その国には[石油]がたくさんあります。|Nước đó có nhiều dầu mỏ.
+米はこのお菓子の[原料]です。|Gạo là nguyên liệu của món bánh này.
+時間がない時は[インスタントラーメン]を作ります。|Khi không có thời gian tôi nấu mì ăn liền.
+明日は恋人と[デート]です。|Ngày mai tôi có hẹn với người yêu.
+[泥棒]が窓から入りました。|Kẻ trộm đã vào qua cửa sổ.
+交番で[警官]に道を聞きました。|Tôi hỏi đường một cảnh sát ở đồn.
+この映画は[世界中]で見られています。|Bộ phim này được xem trên khắp thế giới.
+国[中]の人がそのニュースを知っています。|Người dân khắp nước đều biết tin đó.
+二十[世紀]にこの橋が造られました。|Cây cầu này được xây vào thế kỷ 20.
+その歌は[何語]で歌われていますか。|Bài hát đó được hát bằng tiếng gì?
+外に[だれか]いますか。|Có ai ở ngoài không?
+試験に合格したんですか。[よかったですね]。|Bạn đã đỗ kỳ thi à? Tốt quá nhỉ.
+テレビで[オリンピック]を見ました。|Tôi xem Olympic trên truyền hình.
+友達は[ワールドカップ]を楽しみにしています。|Bạn tôi mong chờ World Cup.
+奈良の[東大寺]を訪ねました。|Tôi đến thăm chùa Tōdai-ji ở Nara.
+奈良で大きな[大仏]を見ました。|Tôi thấy một tượng Phật lớn ở Nara.
+この建物は[江戸時代]に建てられました。|Tòa nhà được xây vào thời Edo.
+来年、[ポルトガル]へ旅行します。|Năm sau tôi sẽ đi du lịch Bồ Đào Nha.
+[サウジアラビア]から石油が輸入されます。|Dầu mỏ được nhập từ Ả Rập Xê Út.
+父は若いころ[ロシア]で働いていました。|Hồi trẻ bố tôi từng làm việc ở Nga.
+[皆様]、ご出席ありがとうございます。|Xin cảm ơn quý vị đã đến dự.
+火事で古い家が[焼けました]。|Ngôi nhà cũ đã cháy trong vụ hỏa hoạn.
+京都に引っ越し、[その後]、日本語を習い始めました。|Tôi chuyển đến Kyoto rồi bắt đầu học tiếng Nhật.
+このお寺は[世界遺産]です。|Ngôi chùa này là di sản thế giới.
+これは日本の有名なお寺[の一つ]です。|Đây là một trong những ngôi chùa nổi tiếng của Nhật.
+建物の屋根は[金色]です。|Mái tòa nhà có màu vàng kim.
+これは写真ではなく、[本物]です。|Đây là đồ thật, không phải ảnh.
+この指輪は[金]でできています。|Chiếc nhẫn này làm bằng vàng.
+米を五[キロ]買いました。|Tôi mua năm ký gạo.||駅まで二[キロ]歩きました。|Tôi đi bộ hai kilômét đến ga.
+山の上から[美しい]景色が見えます。|Từ đỉnh núi có thể thấy phong cảnh đẹp.
+ホテルの入口は[豪華]です。|Lối vào của khách sạn rất lộng lẫy.
+美術館で木の[彫刻]を見ました。|Tôi xem một tác phẩm điêu khắc gỗ tại bảo tàng.
+この村には古い[言い伝え]があります。|Ngôi làng này có một truyền thuyết xưa.
+子どもは夜九時に[眠りました]。|Đứa trẻ đã ngủ lúc chín giờ tối.
+木に自分の名前を[彫りました]。|Tôi khắc tên mình lên gỗ.
+仕事の[仲間]と旅行に行きます。|Tôi đi du lịch với đồng nghiệp.
+行きたかったです。[しかし]、時間がありませんでした。|Tôi muốn đi, nhưng không có thời gian.
+先に図書館へ行って、[そのあと]、買い物をします。|Tôi đến thư viện trước rồi đi mua đồ.
+学生たちは[一生懸命]練習しました。|Các học sinh đã luyện tập hết sức.
+庭で小さな[ねずみ]を見ました。|Tôi thấy một con chuột nhỏ trong vườn.
+この池には魚が[一匹もいません]。|Trong ao này không có lấy một con cá.
+日光の[東照宮]を見学しました。|Tôi tham quan đền Tōshōgū ở Nikkō.
+東照宮で[眠り猫]の彫刻を見ました。|Tôi xem tác phẩm điêu khắc Mèo Ngủ tại đền Tōshōgū.
+[左甚五郎]は有名な職人として知られています。|Hidari Jingorō được biết đến là một nghệ nhân nổi tiếng.

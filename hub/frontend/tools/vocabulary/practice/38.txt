@@ -1,0 +1,57 @@
+来週の大会に[参加します]。|Tôi sẽ tham gia cuộc thi tuần sau.
+庭で野菜を[育てています]。|Tôi đang trồng rau trong vườn.
+みんなで机を隣の部屋に[運びました]。|Mọi người cùng chuyển bàn sang phòng bên.
+父はけがで[入院しました]。|Bố tôi nhập viện vì bị thương.
+祖母は昨日[退院しました]。|Bà tôi đã xuất viện hôm qua.
+寒いので暖房を[入れます]。|Trời lạnh nên tôi bật máy sưởi.
+帰る前に電源を[切って]ください。|Hãy tắt nguồn trước khi về.||家を出る前に冷房を[切ります]。|Tôi tắt điều hòa trước khi ra khỏi nhà.
+出かける時は鍵を[掛けます]。|Tôi khóa cửa khi đi ra ngoài.
+友達にうそを[つきました]。|Tôi đã nói dối bạn.||子どもにうそを[つかないで]ください。|Xin đừng nói dối trẻ em.
+朝の散歩は[気持ちがいい]です。|Đi dạo buổi sáng thật dễ chịu.
+バスに酔って[気持ちが悪い]です。|Tôi say xe buýt nên thấy buồn nôn.
+駅前に[大きな]本屋があります。|Có tiệm sách lớn trước ga.
+庭に[小さな]花が咲きました。|Một bông hoa nhỏ đã nở trong vườn.
+友達の[赤ちゃん]はよく笑います。|Em bé của bạn tôi hay cười.
+娘は来年[小学校]に入ります。|Con gái tôi sẽ vào tiểu học năm sau.
+弟は駅の近くの[中学校]に通っています。|Em trai tôi học ở trường cấp hai gần ga.
+[駅前]でバスを待っています。|Tôi đang đợi xe buýt trước ga.
+夕方、[海岸]を歩きました。|Tôi đi dọc bờ biển vào chiều tối.
+兄は自動車の[工場]で働いています。|Anh tôi làm việc tại nhà máy ô tô.
+その[村]には小さな学校があります。|Trong làng đó có một trường nhỏ.
+名前は[かな]で書いてください。|Hãy viết tên bằng chữ kana.
+この[指輪]は母からもらいました。|Tôi nhận chiếc nhẫn này từ mẹ.
+パソコンの[電源]を切ってください。|Hãy tắt nguồn máy tính.
+早く寝る[習慣]をつけたいです。|Tôi muốn tập thói quen ngủ sớm.
+毎日歩くのは[健康]にいいです。|Đi bộ mỗi ngày tốt cho sức khỏe.
+これは日本[製]の時計です。|Đây là đồng hồ sản xuất tại Nhật.
+[おととし]、妹が結婚しました。|Năm kia em gái tôi kết hôn.
+[あ、いけない]。財布を忘れました。|Ôi chết, tôi quên ví rồi.
+お疲れさまです。[お先に失礼します]。|Mọi người vất vả rồi. Tôi xin phép về trước.
+広島で[原爆ドーム]を見学しました。|Tôi tham quan Vòm bom nguyên tử ở Hiroshima.
+友達と[出雲大社]にお参りしました。|Tôi cùng bạn đến lễ ở đền Izumo Taisha.
+友達は[チェンマイ]に住んでいます。|Bạn tôi sống ở Chiang Mai.
+この書類を[回覧]してください。|Hãy chuyền văn bản này cho mọi người cùng đọc.
+先生は今、[研究室]にいます。|Bây giờ giáo viên đang ở phòng nghiên cứu.
+使った道具は[きちんと]戻してください。|Hãy cất gọn dụng cụ về chỗ cũ sau khi dùng.
+試験の前にノートを[整理します]。|Tôi sắp xếp lại vở ghi trước kỳ thi.
+この機械を使う[方法]を教えてください。|Hãy chỉ tôi cách dùng máy này.
+「桜」[という]店で昼ご飯を食べました。|Tôi ăn trưa ở một quán tên Sakura.
+図書館で本を二[冊]借りました。|Tôi mượn hai cuốn sách ở thư viện.
+この書類には[はんこ]が必要です。|Văn bản này cần con dấu.
+こちらにはんこを[押して]ください。|Hãy đóng dấu vào đây.
+隣の家の子どもは[双子]です。|Hai đứa trẻ nhà bên là sinh đôi.
+あの[姉妹]は同じ学校に通っています。|Hai chị em đó học cùng trường.
+娘は小学校の[5年生]です。|Con gái tôi học lớp 5 tiểu học.
+この二人は声がよく[似ています]。|Hai người này có giọng rất giống nhau.
+兄と私は[性格]が違います。|Anh tôi và tôi có tính cách khác nhau.
+妹は[おとなしい]子どもでした。|Em gái tôi hồi nhỏ là đứa trẻ trầm tính.
+教室のみんなは新しい学生に[優しい]です。|Mọi người trong lớp tử tế với học sinh mới.
+友達が留守の間、猫の[世話をします]。|Tôi chăm mèo trong thời gian bạn đi vắng.
+家族と話していると、すぐ[時間がたちます]。|Nói chuyện với gia đình thì thời gian trôi rất nhanh.
+私は祖母の料理が[大好き]です。|Tôi rất thích món ăn bà nấu.
+テストで九十[点]を取りました。|Tôi được 90 điểm trong bài kiểm tra.
+姉は[気が強い]ですが、親切です。|Chị tôi tính mạnh mẽ nhưng tốt bụng.
+兄とよく[けんかしました]。|Tôi từng hay cãi nhau với anh trai.
+この絵には[不思議]なところがあります。|Bức tranh này có điểm kỳ lạ.
+この講座は[年齢]に関係なく参加できます。|Có thể tham gia khóa học này ở mọi độ tuổi.
+予約の[しかた]が分かりません。|Tôi không biết cách đặt chỗ.
