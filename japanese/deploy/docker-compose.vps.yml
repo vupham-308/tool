@@ -10,6 +10,25 @@
 #             DB_PASSWORD = password of the "japanese" role.
 #   media: Cloudflare R2, the file-transfer bucket, folder library/japanese/ (a read-only token is enough)
 services:
+  alpha:
+    image: python:3.11-bookworm
+    restart: unless-stopped
+    user: "65534:65534"
+    working_dir: /tmp
+    command: ["sh", "-ec", "pip install --disable-pip-version-check --no-cache-dir --target /tmp/alpha-deps -r /app/requirements.txt && PYTHONPATH=/tmp/alpha-deps exec python -B /app/server.py /app/models"]
+    volumes:
+      - ./alpha:/app:ro
+    environment:
+      ALPHA_THREADS: 2
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      start_period: 180s
+      retries: 8
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
   japanese:
     image: eclipse-temurin:21-jre
     container_name: japanese
@@ -29,10 +48,14 @@ services:
     ports:
       - "127.0.0.1:8020:8080"
     networks: [default, shared]
+    depends_on:
+      alpha:
+        condition: service_healthy
     environment:
       PORT: 8080
       KAI_DICTIONARY: /app/dict/system_core.dic
       KAI_ASR_DIRECTORY: /app/asr
+      KAI_ALPHA_URL: http://alpha:8090/render
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: ${DB_PORT:-5432}
       DB_PASSWORD: ${DB_PASSWORD:?Set the JAPANESE_DB_PASSWORD secret on GitHub}

@@ -23,6 +23,7 @@ on:
     branches: [ "main" ]
     paths:
       - "japanese/**"
+      - "hub/frontend/tools/vocabulary/alpha.py"
       - "!japanese/**/*.md"
       - ".github/workflows/japanese.yml"
   workflow_dispatch:
@@ -96,6 +97,24 @@ jobs:
         shell: pwsh
         run: ./.ci/kai-nihongo/tools/tinyasr.ps1 -Platform linux-arm64
 
+      - name: Download private Alpha model from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.JAPANESE_R2_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.JAPANESE_R2_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID || vars.R2_ACCOUNT_ID }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT || secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.JAPANESE_R2_BUCKET || vars.R2_BUCKET || secrets.R2_BUCKET }}
+        run: |
+          set -eu
+          endpoint="${R2_ENDPOINT:-https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com}"
+          mkdir -p "$RUNNER_TEMP/alpha-models"
+          for file in kokoro-v1.0.onnx voices-v1.0.bin; do
+            aws --endpoint-url "$endpoint" s3 cp --only-show-errors \
+              "s3://$R2_BUCKET/library/japanese/vocabulary/models/alpha-v1/$file" "$RUNNER_TEMP/alpha-models/$file"
+            test -s "$RUNNER_TEMP/alpha-models/$file"
+          done
+
       - name: Package release
         working-directory: japanese
         run: |
@@ -106,6 +125,9 @@ jobs:
           install -m 0644 ../.ci/kai-nihongo/dict/tinyasr/{ja.tzf,silero_vad.onnx,LICENSE,NOTICE} release/asr/
           cp deploy/docker-compose.vps.yml release/docker-compose.yml
           cp deploy/deploy-runtime.sh release/
+          mkdir -p release/alpha/models
+          cp alpha/{requirements.txt,server.py} ../hub/frontend/tools/vocabulary/alpha.py release/alpha/
+          cp "$RUNNER_TEMP"/alpha-models/* release/alpha/models/
           echo "${GITHUB_SHA::7} $(date -u +%Y-%m-%dT%H:%MZ)" > release/VERSION
           tar czf "$GITHUB_WORKSPACE/japanese-release.tgz" -C release .
           ls -lh "$GITHUB_WORKSPACE/japanese-release.tgz"

@@ -78,6 +78,56 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void vocabularyProgressImportsResumesAndRejectsStaleWrites() throws Exception {
+        String path = "/api/vocab-progress/33";
+        String learner = UUID.randomUUID().toString();
+        call(get(path), null, null, 401);
+        assertThat(call(get(path), learner, null, 200).path("revision").asLong()).isZero();
+        var state = Map.of("runs", Map.of("guided", Map.of("pos", 1, "items", List.of(
+                Map.of("id", 2, "type", "read"), Map.of("id", 1, "type", "context", "retry", true)))),
+                "stats", Map.of(), "days", Map.of(), "prefs", Map.of("ruby", false),
+                "stars", List.of("1-0"), "guidedDone", false);
+        var first = Map.of("revision", 0, "schemaVersion", 1, "state", state);
+        assertThat(call(put(path), learner, first, 200).path("revision").asLong()).isEqualTo(1);
+        assertThat(call(put(path), learner, first, 200).path("revision").asLong()).isEqualTo(1);
+        assertThat(call(get(path), learner, null, 200).path("state")).isEqualTo(json.valueToTree(state));
+        assertThat(call(get(path), AN, null, 200).path("state").isNull()).isTrue();
+
+        var changed = new java.util.HashMap<>(state);
+        changed.put("stars", List.of("2-1"));
+        var second = Map.of("revision", 1, "schemaVersion", 1, "state", changed);
+        assertThat(call(put(path), learner, second, 200).path("revision").asLong()).isEqualTo(2);
+        assertThat(call(put(path), learner, first, 409).path("state")).isEqualTo(json.valueToTree(changed));
+        call(put(path), learner, Map.of("revision", 2, "schemaVersion", 1, "state", List.of()), 400);
+        assertThat(call(get("/api/vocab-progress/34"), learner, null, 200).path("state").isNull()).isTrue();
+        assertThat(call(put("/api/vocab-progress/40"), learner, first, 200).path("revision").asLong()).isEqualTo(1);
+        assertThat(call(get(path), learner, null, 200).path("revision").asLong()).isEqualTo(2);
+        call(get("/api/vocab-progress/41"), learner, null, 404);
+    }
+
+    @Test
+    void onlyOneDeviceCanCreateTheVocabularySnapshot() throws Exception {
+        String path = "/api/vocab-progress/33";
+        String learner = UUID.randomUUID().toString();
+        try (var workers = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            java.util.function.Function<String, java.util.concurrent.Future<Integer>> save = star -> workers.submit(() -> {
+                start.await();
+                var state = Map.of("runs", Map.of(), "stats", Map.of(), "days", Map.of(),
+                        "prefs", Map.of(), "stars", List.of(star), "guidedDone", false);
+                var request = put(path).with(jwt().jwt(j -> j.subject(learner)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("revision", 0, "schemaVersion", 1, "state", state)));
+                return mvc.perform(request).andReturn().getResponse().getStatus();
+            });
+            var first = save.apply("1-0");
+            var second = save.apply("2-0");
+            start.countDown();
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(200, 409);
+        }
+    }
+
+    @Test
     void speechRequiresAuthenticationAndValidForm() throws Exception {
         call(post("/api/transcribe?form=kanji").contentType("audio/wav").content(new byte[44]), null, null, 401);
         call(post("/api/transcribe?form=unknown").contentType("audio/wav").content(new byte[44]), YOU, null, 400);

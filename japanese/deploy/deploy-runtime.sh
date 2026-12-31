@@ -47,7 +47,7 @@ echo "== Pull image =="
 compose pull --quiet
 
 echo "== Recreate the backend with the new release =="
-compose up -d --force-recreate --remove-orphans japanese
+compose up -d --force-recreate --remove-orphans
 
 echo "== Health check =="
 ok=""
