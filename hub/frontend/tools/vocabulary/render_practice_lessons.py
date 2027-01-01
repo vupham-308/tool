@@ -33,6 +33,8 @@ for lesson in lessons:
         reading=re.sub(r'[～－～、].*$', '', word['reading']).strip()
         if not reading:
             reading=word['reading'].strip('～－')
+        if word['word']=='浦島太郎':
+            reading=word['word']
         sentences=[reading]
         for ruby, *_ in word['examples']:
             for written,spoken in [('方{かた}','かた'),('土{ど}','ど'),('四{よっ}日{か}','よっか')]:

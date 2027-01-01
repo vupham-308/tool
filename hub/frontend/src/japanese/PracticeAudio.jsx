@@ -4,6 +4,8 @@ import { prepareSpeechRecording } from './speechAudio.js';
 import { clipPath } from './practice33.js';
 import { synthesizeAlpha } from './alpha.js';
 
+const bundledAudioLessons = new Set([26, 27, 28, 29, 30, 31, 32, 33, 41, 45, 48]);
+
 export const Sound = createContext(null);
 export function Icon({ name, size = 22 }) {
   const paths = {
@@ -128,7 +130,7 @@ export function useSound(volume, prefs) {
     }
     {
       let url;
-      if (w && !w.lesson) url = clipPath(w,ex);
+      if (w && bundledAudioLessons.has(w.lesson ?? 33)) url = clipPath(w,ex);
       else {
         const controller = new AbortController();
         pending.current=controller;
