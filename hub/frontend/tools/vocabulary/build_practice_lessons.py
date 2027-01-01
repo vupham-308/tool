@@ -1,6 +1,7 @@
 """Build reusable practice data from the local textbook vocabulary and authored examples."""
 import json
 import re
+import sys
 from pathlib import Path
 
 import fugashi
@@ -95,8 +96,18 @@ def variants(marked,translation):
     if spoken_recall:
         yield '友達に「'+quote+'」と言いました。','Tôi nói với bạn “'+translation.rstrip('.')+'”.'
 
+def authored_example(marked, translation):
+    prefix, tail = marked.split('[', 1)
+    target, suffix = tail.split(']', 1)
+    assert target and '[' not in suffix and ']' not in suffix
+    parts = [part for part in re.split(r'(?<=[、。！？])', prefix) if part]
+    parts.extend(part for part in re.split(r'(?<=[、。！？])', target + suffix) if part)
+    return [''.join(annotate(part) for part in parts), translation, target, parts]
+
+LESSON_MEANINGS = {48: {8:'bìa hồ sơ, kẹp tài liệu', 14:'trước thời điểm đó', 16:'tận hưởng, thưởng thức'}}
+
 def main():
-    for lesson in range(34,41):
+    for lesson in map(int, sys.argv[1:] or range(34,41)):
         data=(FRONTEND/f'japanese/data/vocabulary/{lesson}/lesson.json').read_text(encoding='utf-8-sig')
         entries=[entry for page in json.loads(data)['pages'] for entry in page['entries']]
         lines=(Path(__file__).parent/f'practice/{lesson}.txt').read_text(encoding='utf-8-sig').splitlines()
@@ -107,11 +118,16 @@ def main():
             marked,translation=first.split('|')
             target=re.search(r'\[([^\[\]]+)\]',marked)[1]
             head,reading=clean_head(entry,target)
-            examples=[(marked,translation),*(tuple(pair.split('|')) for pair in alternates),
-                      *list(variants(marked,translation))[1:]]
+            examples=[(marked,translation),*(tuple(pair.split('|')) for pair in alternates)]
+            if len(examples)>=5:
+                rendered=[authored_example(*pair) for pair in examples]
+            else:
+                assert 34<=lesson<=40, (lesson,index,'Need five authored examples')
+                examples.extend(list(variants(marked,translation))[1:])
+                rendered=[example(*pair) for pair in examples[:5]]
             output.append({'id':index,'lesson':lesson,'word':head,'reading':reading,
                 'sourceReading':entry['reading'],'sourceKanji':entry['kanji'],
-                'meaning':entry['meaning'],'note':None,'examples':[example(*pair) for pair in examples[:5]]})
+                'meaning':LESSON_MEANINGS.get(lesson,{}).get(index,entry['meaning']),'note':None,'examples':rendered})
         dest=FRONTEND/f'src/japanese/practice-lessons/{lesson}.json'
         dest.parent.mkdir(exist_ok=True)
         dest.write_text(json.dumps(output,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')

@@ -9,12 +9,13 @@ import lameenc
 
 FRONTEND=Path(__file__).resolve().parents[2]
 model_dir=Path(sys.argv[1]).resolve()
+lessons=list(map(int,sys.argv[2:])) or range(34,41)
 sys.argv=[sys.argv[0],str(model_dir)]
 spec=importlib.util.spec_from_file_location('local_alpha',Path(__file__).with_name('alpha.py'))
 alpha=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(alpha)
 
-for lesson in range(34,41):
+for lesson in lessons:
     words=json.loads((FRONTEND/f'src/japanese/practice-lessons/{lesson}.json').read_text('utf8'))
     for word in words:
         reading=re.sub(r'[～－～、].*$', '', word['reading']).strip()

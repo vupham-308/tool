@@ -1,0 +1,10 @@
+医者が患者を[診ます]。|Bác sĩ khám cho bệnh nhân.
+鍵を[探します]。|Tôi tìm chìa khóa.
+授業に[遅れます]。|Tôi đến lớp muộn.
+電車に[間に合います]。|Tôi kịp chuyến tàu.
+宿題を[やります]。|Tôi làm bài tập.
+道で財布を[拾います]。|Tôi nhặt ví trên đường.
+家族に[連絡します]。|Tôi liên lạc với gia đình.
+朝は[気分がいい]です。|Buổi sáng tôi thấy khỏe.
+今日は[気分が悪い]です。|Hôm nay tôi thấy mệt.
+明日は[運動会]です。|Mai là hội thao.
