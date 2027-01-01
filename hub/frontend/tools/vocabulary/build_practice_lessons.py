@@ -114,7 +114,10 @@ def authored_example(marked, translation):
                     break
     return [''.join(annotate(part) for part in parts), translation, target, parts]
 
-LESSON_MEANINGS = {48: {8:'bìa hồ sơ, kẹp tài liệu', 14:'trước thời điểm đó', 16:'tận hưởng, thưởng thức'}}
+LESSON_MEANINGS = {
+    45: {11:'số gọi cứu hỏa hoặc cấp cứu ở Nhật', 23:'tỉnh giấc, thức giấc', 28:'dù vậy, mặc dù thế'},
+    48: {8:'bìa hồ sơ, kẹp tài liệu', 14:'trước thời điểm đó', 16:'tận hưởng, thưởng thức'},
+}
 
 def main():
     for lesson in map(int, sys.argv[1:] or range(34,41)):
