@@ -203,7 +203,9 @@ export function shuffle(list) {
   }
   return a;
 }
-export const normalize = text => toHiragana(text.normalize('NFKC').replace(/[\s。、「」,.!！?？]/g, ''), { passRomaji: true });
+export const normalize = text => toHiragana(text.normalize('NFKC')
+  .replace(/(?<!\d)(110|119)番/gu, (_, number) => number==='110'?'ひゃくとおばん':'ひゃくじゅうきゅうばん')
+  .replace(/[\s。、「」,.!！?？]/g, ''), { passRomaji: true });
 export function matches(text, e) {
   // Accept kana, kanji and mixed input. Preserve small っ and long vowels.
   const readings = new Map([...e.ruby.matchAll(/([一-龯々]+)\{(.+?)\}/g)].map(([, a, b]) => [a, b]));
