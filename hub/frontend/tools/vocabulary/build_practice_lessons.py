@@ -102,6 +102,16 @@ def authored_example(marked, translation):
     assert target and '[' not in suffix and ']' not in suffix
     parts = [part for part in re.split(r'(?<=[、。！？])', prefix) if part]
     parts.extend(part for part in re.split(r'(?<=[、。！？])', target + suffix) if part)
+    if len(parts)==1:
+        sentence=parts[0]
+        offset=0
+        for token in TAGGER(sentence):
+            offset+=len(token.surface)
+            if offset>=len(target) and token.feature.pos1=='助詞' and token.surface not in ('の','と'):
+                tail=sentence[offset:]
+                if re.search(r'[ぁ-ヿ一-龯々]',tail):
+                    parts=[sentence[:offset],tail]
+                    break
     return [''.join(annotate(part) for part in parts), translation, target, parts]
 
 LESSON_MEANINGS = {48: {8:'bìa hồ sơ, kẹp tài liệu', 14:'trước thời điểm đó', 16:'tận hưởng, thưởng thức'}}

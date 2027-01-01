@@ -14,6 +14,7 @@ for(const [lesson,count,data] of [[45,28,lesson45],[48,22,lesson48]]){
       assert.equal(w.lesson,lesson);
       assert.equal(new Set(w.examples.map(e=>e.ja)).size,5);
       for(const e of w.examples){
+        assert.ok(e.parts.length>=2,e.ja);
         assert.equal(e.parts.join(''),e.ja);
         assert.equal(e.ja.split(e.target).length,2,e.ja);
         assert.ok(e.vi && matches(e.ja,e));
