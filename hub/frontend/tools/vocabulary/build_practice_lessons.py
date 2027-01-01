@@ -119,12 +119,15 @@ def authored_example(marked, translation, reading=''):
     if target=='方' and reading=='かた':
         ruby=ruby.replace('方{ほう}','方{かた}')
     ruby=ruby.replace('四{よん}日{か}','四{よっ}日{か}')
+    ruby=ruby.replace('非常{ひじょう}袋{ふくろ}','非常{ひじょう}袋{ぶくろ}')
     return [ruby, translation, target, parts]
 
 LESSON_MEANINGS = {
     28: {9:'đáng khen, giỏi', 16:'được yêu thích, được ưa chuộng', 51:'nhà thi đấu, nhà tập thể thao'},
     29: {13:'nhầm, làm sai', 18:'dọn dẹp', 22:'kính, thủy tinh', 32:'chuyến tàu điện vừa chạy',
          41:'ôi, may quá (thể hiện sự an tâm)', 48:'đổ, ngã'},
+    30: {6:'đưa về chỗ cũ, trả lại', 30:'ao, hồ', 37:'túi đựng vật dụng khẩn cấp',
+         40:'đèn pin', 41:'như là…, chẳng hạn như…', 43:'một… nọ', 46:'khó chịu, không thích'},
     45: {11:'số gọi cứu hỏa hoặc cấp cứu ở Nhật', 23:'tỉnh giấc, thức giấc', 28:'dù vậy, mặc dù thế'},
     48: {8:'bìa hồ sơ, kẹp tài liệu', 14:'trước thời điểm đó', 16:'tận hưởng, thưởng thức'},
 }

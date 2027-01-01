@@ -5,13 +5,14 @@ import lesson26 from '../src/japanese/practice-lessons/26.json' with {type:'json
 import lesson27 from '../src/japanese/practice-lessons/27.json' with {type:'json'};
 import lesson28 from '../src/japanese/practice-lessons/28.json' with {type:'json'};
 import lesson29 from '../src/japanese/practice-lessons/29.json' with {type:'json'};
+import lesson30 from '../src/japanese/practice-lessons/30.json' with {type:'json'};
 import lesson45 from '../src/japanese/practice-lessons/45.json' with {type:'json'};
 import lesson48 from '../src/japanese/practice-lessons/48.json' with {type:'json'};
 import {preparePracticeCourse} from '../src/japanese/practiceCourse.js';
 import {clipPath,exercise,guidedSession,matches} from '../src/japanese/practice33.js';
 import {assessSpeech} from '../src/japanese/speech33.js';
 
-for(const [lesson,count,data] of [[26,47,lesson26],[27,44,lesson27],[28,54,lesson28],[29,52,lesson29],[45,28,lesson45],[48,22,lesson48]]){
+for(const [lesson,count,data] of [[26,47,lesson26],[27,44,lesson27],[28,54,lesson28],[29,52,lesson29],[30,48,lesson30],[45,28,lesson45],[48,22,lesson48]]){
   const course=preparePracticeCourse(lesson,data);
   test(`Lesson ${lesson} preserves the textbook slots and contains five distinct validated examples per slot`,()=>{
     assert.deepEqual(course.words.map(w=>w.id),Array.from({length:count},(_,i)=>i+1));
