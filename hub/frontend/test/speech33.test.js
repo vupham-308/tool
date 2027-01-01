@@ -2,7 +2,18 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {words,normalize,matches} from '../src/japanese/practice33.js';
 import {assessHeadword, assessSpeech, speechPhrases} from '../src/japanese/speech33.js';
-import {analyzeSpeechSamples} from '../src/japanese/speechAudio.js';
+import {analyzeSpeechSamples,boostQuietSpeech} from '../src/japanese/speechAudio.js';
+
+test('quiet speech gain leaves steady noise and already loud signals alone',()=>{
+  const samples=Float32Array.from({length:16000},(_,i)=>Math.sin(i*.3)*(i>=4000&&i<11200?.005:.0003));
+  const quiet=boostQuietSpeech(samples);
+  assert.notEqual(quiet,samples);
+  assert.equal(analyzeSpeechSamples(quiet).audible,true);
+  const noise=Float32Array.from(samples,(_,i)=>Math.sin(i*.3)*.002);
+  assert.equal(boostQuietSpeech(noise),noise);
+  const loud=Float32Array.from(samples,value=>value*160);
+  assert.equal(boostQuietSpeech(loud),loud);
+});
 
 const example=words[4].examples[3];
 test('word cards assess only the headword and allow alternate readings',()=>{

@@ -65,5 +65,27 @@ export function analyzeSpeechSamples(samples) {
 
 export async function prepareSpeechRecording(recording) {
   const samples=await decodeRecording(recording);
-  return {...analyzeSpeechSamples(samples),wave:encodeWave(samples)};
+  const boosted=boostQuietSpeech(samples);
+  return {...analyzeSpeechSamples(boosted),wave:encodeWave(boosted)};
+}
+
+// Apply gain only when several frames rise above the room noise. Keep headroom for bursts.
+export function boostQuietSpeech(samples) {
+  const levels=[];
+  let peak=0;
+  for(let start=0;start+320<=samples.length;start+=320){
+    let sum=0;
+    for(let i=start;i<start+320;i++){
+      peak=Math.max(peak,Math.abs(samples[i]));
+      sum+=samples[i]**2;
+    }
+    levels.push(Math.sqrt(sum/320));
+  }
+  if(!levels.length||!peak||peak>=.45)return samples;
+  levels.sort((a,b)=>a-b);
+  const floor=levels[Math.floor(levels.length*.2)];
+  const voice=levels[Math.floor(levels.length*.85)];
+  if(voice<.001||voice<floor*4||levels.filter(level=>level>=Math.max(.001,floor*4)).length<8)return samples;
+  const gain=Math.min(6,.032/voice,.85/peak);
+  return gain>1.2?samples.map(value=>value*gain):samples;
 }

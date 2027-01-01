@@ -181,7 +181,10 @@ function PhrasePractice({e,threshold,done,ruby,vocabulary,w}) {
   const [misses,setMisses]=useState(0);
   const phrase=phrases[index];
   const shortPhrase=!!phrase&&Array.from(phrase.kana.replace(/[、。！？\s]/gu,'')).length<=7;
-  const assess=text=>assessSpeech(text,phrase,threshold,vocabulary);
+  const assess=text=>{
+    const result=assessSpeech(text,phrase,threshold,vocabulary);
+    return shortPhrase?{...result,ok:result.ok&&result.score===100}:result;
+  };
   function checkPhrase(text){
     const result=assess(text);
     setFeedback({text,result});

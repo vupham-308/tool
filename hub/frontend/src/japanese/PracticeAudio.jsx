@@ -280,11 +280,10 @@ export function Recorder({ onText, assess, onSelf, disabled, shortPhrase=false, 
         return (await response.json()).text?.trim()||'';
       }
       let text=await transcribe(audio.wave);
-      if(service==='server'&&shortPhrase&&assess&&!assess(text).ok&&!x.abort.signal.aborted){
-        const alternative=await transcribe(audio.wave,'hiragana').catch(()=> '');
-        if(alternative&&(assess(alternative).ok||assess(alternative).score>assess(text).score))text=alternative;
+      if(service==='server'&&shortPhrase&&!text&&!x.abort.signal.aborted){
+        text=await transcribe(audio.wave,'hiragana').catch(()=> '');
       }
-      if(audio.clips.length&&assess&&!assess(text).ok){
+      if(!shortPhrase&&audio.clips.length&&assess&&!assess(text).ok){
         const chunks=[];
         for(const clip of audio.clips){
           if(x.abort.signal.aborted)return;
