@@ -5,6 +5,7 @@ import lesson45 from '../src/japanese/practice-lessons/45.json' with {type:'json
 import lesson48 from '../src/japanese/practice-lessons/48.json' with {type:'json'};
 import {preparePracticeCourse} from '../src/japanese/practiceCourse.js';
 import {clipPath,exercise,guidedSession,matches} from '../src/japanese/practice33.js';
+import {assessSpeech} from '../src/japanese/speech33.js';
 
 for(const [lesson,count,data] of [[45,28,lesson45],[48,22,lesson48]]){
   const course=preparePracticeCourse(lesson,data);
@@ -51,4 +52,7 @@ test('Japanese emergency numbers accept their usual printed form in authored kan
   assert.ok(matches('事件を目撃したら110番に電話します。',words[9].examples[0]));
   assert.ok(matches('火事を見つけたら１１９番に電話してください。',words[10].examples[0]));
   assert.equal(matches('火事を見つけたら110番に電話してください。',words[10].examples[0]),false);
+  assert.ok(assessSpeech('じけんをもくげきしたら100とおばんにでんわします。',words[9].examples[0]).ok);
+  assert.ok(assessSpeech('かじをみつけたら119ばんにでんわしてください。',words[10].examples[0]).ok);
+  assert.equal(assessSpeech('かじをみつけたら110ばんにでんわしてください。',words[10].examples[0]).ok,false);
 });

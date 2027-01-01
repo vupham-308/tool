@@ -5,6 +5,9 @@ export const defaultSpeechLevel=70;
 const kana = ruby => normalize(ruby.replace(/[一-龯々]+\{(.+?)\}/g,'$1'));
 const mora = text => text.match(/.[ゃゅょぁぃぅぇぉゎ]?/gu) || [];
 const particles = {は:'わ',へ:'え',を:'お'};
+const asrText = text => text.normalize('NFKC')
+  .replace(/(?<!\d)(?:100|百)とおばん/gu,'ひゃくとおばん')
+  .replace(/(?<!\d)(110|119)ばん/gu, (_, number) => number==='110'?'ひゃくとおばん':'ひゃくじゅうきゅうばん');
 
 function model(e) {
   const start=e.ja.indexOf(e.target);
@@ -111,7 +114,7 @@ function longVowel(prev,sound){
 
 export function assessHeadword(text,word,threshold=defaultSpeechLevel,vocabulary=words){
   const alternatives=value=>value.split(/[、,，/／]/u).map(part=>normalize(part.replace(/[~～－]/gu,''))).filter(Boolean);
-  const heard=normalize(text);
+  const heard=normalize(asrText(text));
   const kanaReadings=alternatives(word.reading);
   const written=/[^~～－][~～－][^~～－]/u.test(word.word)?[]:alternatives(word.word);
   const results=kanaReadings.map(reading=>{
@@ -123,6 +126,7 @@ export function assessHeadword(text,word,threshold=defaultSpeechLevel,vocabulary
 }
 
 export function assessSpeech(text,e,threshold=defaultSpeechLevel,vocabulary=words){
+  text=asrText(text);
   const units=model(e);
   let value=normalize(text);
   const readings=[...e.ruby.matchAll(/([一-龯々]+)\{(.+?)\}/g)];
@@ -133,7 +137,11 @@ export function assessSpeech(text,e,threshold=defaultSpeechLevel,vocabulary=word
   const ratio=group=>1-group.reduce((sum,p)=>sum+p.penalty,0)/Math.max(1,group.length);
   const score=Math.round(100*(rest.length?0.6*ratio(focus)+0.4*ratio(rest):ratio(focus)));
   const spoken=focus.map(p=>p.heard).join('');
-  const other=spoken!==focus.map(p=>p.text).join('')&&targetsFor(vocabulary).has(spoken);
+  const expectedFocus=focus.map(p=>p.text).join('');
+  const emergencyNumbers=['ひゃくとおばん','ひゃくじゅうきゅうばん'];
+  const anotherNumber=emergencyNumbers.includes(expectedFocus) && !cleaned.includes(expectedFocus) &&
+    emergencyNumbers.some(number=>number!==expectedFocus && cleaned.includes(number));
+  const other=anotherNumber || spoken!==expectedFocus&&targetsFor(vocabulary).has(spoken);
   const lengthChange=pairs.some((p,i)=>p.diff&&([p.text,p.heard].some(s=>s==='っ'||s==='ー')||
     (!p.text||!p.heard)&&longVowel(pairs[i-1]?.text,p.text||p.heard)));
   const caution=other?'Máy nghe thành một từ khác trong bài.':lengthChange?'Kiểm tra lại trường âm hoặc âm ngắt っ.':'';
