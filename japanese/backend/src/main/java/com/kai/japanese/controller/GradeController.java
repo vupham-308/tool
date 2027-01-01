@@ -1,5 +1,6 @@
 package com.kai.japanese.controller;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kai.japanese.exception.ApiException;
 import com.kai.japanese.service.GradeService;
+import com.kai.japanese.service.GradeService.Mark;
 import com.kai.japanese.service.GradeService.Result;
 import com.kai.japanese.service.ProgressService;
 
@@ -28,6 +30,9 @@ public class GradeController {
     public record GradeRequest(JsonNode picks, boolean record) {
     }
 
+    public record WorkbookItemRequest(JsonNode picks) {
+    }
+
     private final GradeService grades;
     private final ProgressService progress;
 
@@ -39,15 +44,27 @@ public class GradeController {
     @PostMapping("/api/grade/{course}/{lesson}/{section}")
     public Result grade(@AuthenticationPrincipal Jwt jwt, @PathVariable String course, @PathVariable String lesson,
                         @PathVariable int section, @RequestBody GradeRequest req) {
-        UUID user;
-        try {
-            user = UUID.fromString(jwt.getSubject());
-        } catch (RuntimeException e) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid session, please sign in again.");
-        }
-        JsonNode picks = progress.checkedPicks(course, lesson, section, req == null ? null : req.picks());
+        UUID user = userId(jwt);
+        JsonNode picks = progress.checkedPicks(course, lesson, section, req.picks());
         Result r = grades.gradeOrFail(course, lesson, section, picks);
         if (req.record()) progress.addAttempt(user, course, lesson, section, picks, r.ok(), r.all());
         return r;
+    }
+
+    @PostMapping("/api/grade/bunkei/{lesson}/{section}/items/{label}")
+    public List<Mark> gradeWorkbookItem(@AuthenticationPrincipal Jwt jwt, @PathVariable String lesson,
+                                       @PathVariable int section, @PathVariable String label,
+                                       @RequestBody WorkbookItemRequest req) {
+        userId(jwt);
+        JsonNode picks = progress.checkedPicks("bunkei", lesson, section, req.picks());
+        return grades.gradeWorkbookItem(lesson, section, label, picks);
+    }
+
+    private static UUID userId(Jwt jwt) {
+        try {
+            return UUID.fromString(jwt.getSubject());
+        } catch (RuntimeException e) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid session, please sign in again.");
+        }
     }
 }

@@ -204,7 +204,6 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .vol-btn[aria-pressed="true"] { color: var(--muted); }
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; cursor: pointer; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
-.jp-kana-switch { justify-self: end; }
 .jp-kana-field { display: block; position: relative; min-width: 0; }
 .field > .jp-kana-field { flex: 1 1 200px; }
 .jp-kana-field > .answer { width: 100%; }
@@ -383,7 +382,21 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
 .tbtn:hover { border-color: var(--accent); }
 
 /* ---------- parts: Nghe hiểu | Đọc hiểu ---------- */
-.parts { display: flex; width: fit-content; gap: 4px; padding: 4px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 99px; background: var(--sunken); }
+.jp-study-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+.parts { display: flex; width: fit-content; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 99px; background: var(--sunken); }
+.jp-study-settings { position: relative; flex: none; }
+.jp-study-settings > summary { display: grid; place-items: center; list-style: none; width: 44px; height: 44px; padding: 0; }
+.jp-study-settings > summary::-webkit-details-marker { display: none; }
+.jp-study-settings[open] > summary { border-color: var(--accent); background: var(--surface); }
+.jp-settings-panel {
+  position: absolute; z-index: 15; inset-inline-end: 0; top: calc(100% + 8px);
+  width: min(290px, calc(100vw - 32px)); padding: 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-md);
+  background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .18);
+}
+.jp-settings-panel, .jp-settings-items { display: grid; gap: 8px; }
+.jp-settings-items:empty { display: none; }
+.jp-settings-panel .check { min-height: 40px; padding-inline: 4px; }
 .part-tab { font: inherit; font-weight: 600; font-size: 14.5px; color: var(--muted); background: none; border: 0; border-radius: 99px; padding: 7px 18px; cursor: pointer; }
 .part-tab:hover { color: var(--text); }
 .part-tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
@@ -414,7 +427,6 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
   .dk-read { position: static; max-height: none; }
 }
 .dk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dk-bar .check { margin-right: auto; }
 .dk-hint { margin: 0; }
 .dk-text {
   position: relative; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; min-height: 200px;
@@ -454,17 +466,20 @@ html[data-theme="dark"] .dk-img { filter: brightness(.92); }
 .dk-box p { margin: 0; white-space: pre-line; }
 .dk-label { position: absolute; top: -12px; left: 10px; padding: 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--surface); line-height: 1.6; }
 
+@media (max-width: 680px) {
+  .jp-study-nav { align-items: start; margin-bottom: 2px; }
+  .parts {
+    width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    border-radius: var(--r-md);
+  }
+  .part-tab { grid-column: span 2; min-height: 44px; padding: 6px; line-height: 1.25; border-radius: 8px; }
+  .part-tab:nth-child(n+4) { grid-column: span 3; }
+}
 @media (max-width: 600px) {
   .wrap, .ck { grid-template-columns: minmax(0, 1fr); }
   .wrap { gap: 12px; }
   .wrap > .tb-head { gap: 10px; }
   .wrap > .tb-head .tb-tile { width: 44px; border-radius: 10px; }
-  .parts {
-    width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
-    margin-bottom: 2px; border-radius: var(--r-md);
-  }
-  .part-tab { grid-column: span 2; min-height: 44px; padding: 6px; line-height: 1.25; border-radius: 8px; }
-  .part-tab:nth-child(n+4) { grid-column: span 3; }
   .lesson-pick { max-width: 100%; min-width: 0; }
   .lesson-select { min-width: 0; max-width: 100%; flex: 1 1 auto; }
   .lesson-step { width: 44px; flex: 0 0 44px; }

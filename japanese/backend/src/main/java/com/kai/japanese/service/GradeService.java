@@ -1,12 +1,12 @@
 package com.kai.japanese.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -28,7 +28,7 @@ import com.kai.japanese.repository.AnswerKeyRepository;
 @Service
 public class GradeService {
 
-    /** A null right value indicates a reference answer for a typed response. */
+    /** A null right value indicates an unscored field. The review gives the reason when available. */
     public record Mark(Boolean right, String answer,
             @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
             TextReviewer.Review review) {
@@ -44,7 +44,6 @@ public class GradeService {
     private final Optional<TextReviewer> reviewer;
     private final HonsatsuPrompts lessonPrompts;
     private final WorkbookGrader workbook;
-    private static final Pattern PARTICLES = Pattern.compile("(?:は|が|を|に|で|へ|と|の|も|から|まで|より)(?:／(?:は|が|を|に|で|へ|と|の|も|から|まで|より))*");
 
     public GradeService(AnswerKeyRepository keys, ObjectMapper json, Optional<TextReviewer> reviewer,
                         HonsatsuPrompts lessonPrompts, WorkbookGrader workbook) {
@@ -53,6 +52,10 @@ public class GradeService {
         this.json = json;
         this.lessonPrompts = lessonPrompts;
         this.workbook = workbook;
+    }
+
+    public List<Mark> gradeWorkbookItem(String lesson, int section, String label, JsonNode picks) {
+        return workbook.gradeItem(lesson, section, label, picks);
     }
 
     /** Empty when the exercise has no answers on the server (not imported yet). */
@@ -133,7 +136,8 @@ public class GradeService {
             JsonNode value = at(pick, f);
             typed.add(value != null && value.isTextual() ? value.asText() : "");
         }
-        return reviewer.map(engine -> engine.reviewParticles(parts, references, typed)).orElse(Map.of());
+        var context = lessonPrompts.context(prompts, row, references.keySet().iterator().next());
+        return reviewer.map(engine -> engine.reviewParticles(parts, references, typed, context)).orElse(Map.of());
     }
 
     private static boolean hasTextPicks(JsonNode items, JsonNode picks) {
@@ -156,7 +160,8 @@ public class GradeService {
         for (int f = 0; f < answers.size(); f++) {
             if (!item.path("text").path(f).asBoolean(false)) continue;
             String reference = referenceOf(answers.get(f)).replaceAll("[\\s\\p{Z}]+", "");
-            if (PARTICLES.matcher(reference).matches()) references.put(f, reference);
+            if (Arrays.stream(reference.split("／", -1)).allMatch(p -> TextReviewer.PARTICLE.matcher(p).matches()))
+                references.put(f, reference);
         }
         return references;
     }

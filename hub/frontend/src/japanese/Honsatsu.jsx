@@ -6,12 +6,14 @@ import { Furi, kana, plain } from './furigana.jsx';
 import { History } from './exercise.jsx';
 import { canSpeak, ScriptText, speak, WordCard } from './words.jsx';
 import { saveSpot } from './spot.js';
+import { reviewLabel } from './gradeFeedback.js';
 import Player from './Player.jsx';
 import { withLineTiming } from './playerTiming.js';
 import InlineAnswer from './InlineAnswer.jsx';
 import KanaAnswer from './KanaAnswer.jsx';
 import { DictationProvider, DictationSettings } from './Dictation.jsx';
 import LessonEditor from './LessonEditor.jsx';
+import { SettingsExport, SettingsItems } from './StudySettings.jsx';
 import { answerEm, inlineParts } from './inlineAnswers.js';
 import { editPick, HON_TABS, honAssets, honRoute, honSections, honUnitNav, stateOf } from './honsatsu.js';
 import './honsatsu.css';
@@ -181,15 +183,15 @@ function Textbook() {
             </button>
           ))}
         </nav>
-        <div className="hon-view-tools">
-        <DictationSettings />
-        {lesson.workbook?.pages?.length > 0 && ['practice', 'exercises'].includes(route.tab) && <button className="btn small ghost" onClick={() => setExportOpen(true)}>Xuất bài làm</button>}
-        <label className="check">
-          <input type="checkbox" checked={ruby} onChange={(e) => setRuby(e.target.checked)} />
-          Furigana
-        </label>
-        </div>
       </div>
+      <SettingsItems>
+        <label className="check">
+          <input type="checkbox" checked={ruby} onChange={(e) => setRuby(e.target.checked)} /> Furigana
+        </label>
+        <DictationSettings />
+        {lesson.workbook?.pages?.length > 0 && ['practice', 'exercises'].includes(route.tab) &&
+          <SettingsExport onClick={() => setExportOpen(true)} />}
+      </SettingsItems>
       {exportOpen && lesson.workbook?.pages?.length > 0 && <Suspense fallback={<p role="status">Đang mở bản xuất…</p>}>
         <WorkbookExport key={`${id}-${user?.id || 'local'}`} lesson={lesson} scope={route.tab} user={user} onClose={() => setExportOpen(false)} />
       </Suspense>}
@@ -764,15 +766,17 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                     </p>
                   )}
                   {textMarks.map(({ review, f }) => {
-                    if (!review?.message) return null;
+                    if (!review || (!review.message && !review.explanation && !reviewLabel(review))) return null;
                     const typed = String(state.picks?.[i]?.[f] ?? '');
                     const { status, start, end } = review;
-                    const label = { ACCEPTED: 'Chấp nhận', PARTIAL: 'Đối chiếu mẫu', INCORRECT: 'Cần sửa', GRAMMAR_MISMATCH: 'Khác mẫu ngữ pháp', MEANING_CHANGED: 'Khác ý câu mẫu', UNKNOWN: 'Tự đối chiếu' }[status];
+                    const label = reviewLabel(review);
                     return (
                       <div key={f} className="hon-correction">
                         {fields.length > 1 && <strong>Ô {f + 1} · </strong>}
-                        {label && <strong>{label} · </strong>}
+                        {label && <strong>{label}{review.message && ' · '}</strong>}
                         {review.message}
+                        {review.explanation && review.explanation !== review.message && <span> {review.explanation}</span>}
+                        {review.suggestion && review.explanation && <div lang="ja">{review.suggestion}</div>}
                         {start >= 0 && end > start && end <= typed.length && (
                           <div lang="ja">{typed.slice(0, start)}<u className={status === 'INCORRECT' ? 'bad-text' : undefined} style={{ textDecorationThickness: '2px', textUnderlineOffset: '0.2em' }}>{typed.slice(start, end)}</u>{typed.slice(end)}</div>
                         )}

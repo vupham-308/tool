@@ -1,3 +1,36 @@
+import { workbookScore } from './gradeFeedback.js';
+
+export function rowAnswers(item, picks) {
+  return Array.from({ length: item.fields || 1 }, (_, field) => picks?.[item.label]?.[field] ?? '');
+}
+
+function hasAnswers(values) {
+  return values.every(value => typeof value === 'string' && value.trim());
+}
+
+export function checkedMarks(item, picks, checks) {
+  const values = rowAnswers(item, picks);
+  const check = checks?.[item.label];
+  return hasAnswers(values) && JSON.stringify(values) === JSON.stringify(check?.values) && check.marks?.length
+    ? check.marks : null;
+}
+
+export function checksFromResult(items, picks, result) {
+  return Object.fromEntries(items.flatMap((item, index) => {
+    const values = rowAnswers(item, picks);
+    const marks = result?.items?.[index];
+    return hasAnswers(values) && marks?.length ? [[item.label, { values, marks }]] : [];
+  }));
+}
+
+export function completedWorkbookResult(items, picks, checks) {
+  const marks = items.map(item => checkedMarks(item, picks, checks));
+  if (!marks.length || marks.some(row => row === null)) return null;
+  const result = { items: marks };
+  const { ok, all } = workbookScore(result, {});
+  return { ...result, ok, all };
+}
+
 export function routeFor(hash) {
   const m = /^#work-(2[6-9]|[34]\d|50|r[1-4])(?:-(\d+))?$/.exec(hash);
   return { id: m?.[1] || '26', no: Number(m?.[2]) || 1 };

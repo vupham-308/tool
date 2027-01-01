@@ -49,15 +49,8 @@ final class HonsatsuPrompts {
         if (unit == null) return TextReviewer.Context.EMPTY;
         var item = unit.path("items").path(row);
         var fields = item.has("fields") ? item.path("fields") : unit.path("fields");
-        var turns = new java.util.ArrayList<String>();
-        for (var turn : item.path("turns")) {
-            if (!turn.isTextual() || turn.asText().length()>1024 || turns.size()>=12) return TextReviewer.Context.EMPTY;
-            turns.add(turn.asText());
-        }
         String instruction = fields.path(field).path("label").asText("") + " " + unit.path("instructionJa").asText("");
-        String prompt = item.path("prompt").asText("");
-        if (instruction.length()>1024 || prompt.length()>2048) return TextReviewer.Context.EMPTY;
-        return new TextReviewer.Context(instruction,prompt,List.copyOf(turns),item.path("referent").asText("UNSPECIFIED"));
+        return TextReviewer.Context.fromPrompt(item, instruction, item.path("prompt").asText(""));
     }
 
     List<String> parts(JsonNode prompts, int row, int fields) {

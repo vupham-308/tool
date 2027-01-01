@@ -8,6 +8,7 @@ import { course, media, mediaJson } from './api.js';
 import { saveSpot } from './spot.js';
 import LessonEditor from './LessonEditor.jsx';
 import { choiceCount, choiceScore } from './answers.js';
+import { SettingsItems } from './StudySettings.jsx';
 
 // Đọc hiểu (Minna no Nihongo II, 初級で読めるトピック25). Files: dokkai/index.json + dokkai/<id>/lesson.json and the
 // pictures cut from the book (made by tools/dokkai/prepare.py into japanese/data/dokkai/). Same service as Nghe hiểu:
@@ -221,9 +222,11 @@ function Reading({ reading, files, words, ruby, setRuby, where, selecting, setSe
 
   return (
     <div className={'dk-left' + (wordsOpen ? ' words-open' : '')}>
+    <SettingsItems>
+      <label className="check"><input type="checkbox" checked={ruby} onChange={(e) => setRuby(e.target.checked)} /> Furigana</label>
+    </SettingsItems>
     <section className="panel dk-read" aria-label="Bài đọc">
       <div className="dk-bar">
-        <label className="check"><input type="checkbox" checked={ruby} onChange={(e) => setRuby(e.target.checked)} /> Furigana</label>
         <button type="button" className={'btn small' + (selecting ? '' : ' ghost')} aria-pressed={selecting}
           onClick={() => setSelecting(!selecting)} title="Bấm vào các từ trong bài để chọn, rồi lưu cả loạt vào flashcard">
           {selecting ? 'Xong chọn từ' : 'Chọn từ'}

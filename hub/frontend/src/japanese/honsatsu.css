@@ -386,7 +386,6 @@
 }
 .hon-choice-pictures > div { min-width: 0; text-align: center; }
 .hon-task .hon-choice-pictures .hon-picture img { max-height: 220px; }
-.hon-view-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .hon-export-dialog {
   position: fixed; inset: 0; margin: auto;
   width: min(1100px, calc(100vw - 32px)); max-width: calc(100vw - 32px);

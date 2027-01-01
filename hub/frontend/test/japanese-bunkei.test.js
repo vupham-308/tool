@@ -1,13 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { routeFor, snapshotOf } from '../src/japanese/bunkei.js';
+import { checksFromResult, completedWorkbookResult, routeFor, snapshotOf } from '../src/japanese/bunkei.js';
 import { sentenceEnds } from '../src/japanese/sentences.js';
 
 test('sentence hover keeps examples in quotes and ruby offsets together', () => {
   const a = '予報で「満開です。」とか、「咲くでしょう。」とか、発表します。';
   assert.deepEqual(sentenceEnds(a+'次です！？'), [a.length,a.length+5]);
   assert.deepEqual(sentenceEnds('春です。夏です。'),[4,8]);
+});
+
+test('only completes after every filled row has been checked with its current answers', () => {
+  const items = [{label: 'a', fields: 2}, {label: '2', fields: 1}];
+  const picks = {a: {0: 'は', 1: 'へ'}, 2: {0: '回答'}};
+  const oneRow = [{right: null, review: {status: 'UNKNOWN'}}, {right: false}];
+  const checks = {a: {values: ['は', 'へ'], marks: oneRow}};
+  assert.equal(completedWorkbookResult(items, picks, checks), null);
+  checks['2'] = {values: ['回答'], marks: [{right: null, answer: '例'}]};
+  assert.deepEqual(completedWorkbookResult(items, picks, checks),
+    {items: [oneRow, checks['2'].marks], ok: 0, all: 1});
+  assert.equal(completedWorkbookResult(items, {...picks, a: {0: 'が', 1: 'へ'}}, checks), null);
+  assert.equal(completedWorkbookResult(items, {...picks, a: {0: 'は', 1: '　'}}, checks), null);
+  assert.equal(completedWorkbookResult([], {}, {}), null);
+  assert.deepEqual(checksFromResult(items, picks, {items: [oneRow, checks['2'].marks]}), checks);
 });
 
 test('export uses only answered pages, preserving blank positions and section scope', () => {

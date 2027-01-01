@@ -28,11 +28,7 @@ final class KaiReviewer implements TextReviewer, AutoCloseable {
     @Override
     public Review review(String reference, String typed, String profile, Context context) {
         try {
-            ReportedSpeech.Referent referent;
-            try { referent = ReportedSpeech.Referent.valueOf(context.referent()); }
-            catch (IllegalArgumentException ignored) { referent = ReportedSpeech.Referent.UNSPECIFIED; }
-            var exercise = new ExerciseContext(context.instruction(),context.prompt(),context.turns(),referent);
-            var r = engine.gradeExercise(reference, typed, profile, exercise);
+            var r = engine.gradeExercise(reference, typed, profile, exerciseContext(context));
             return view(r);
         } catch (RuntimeException ex) {
             LoggerFactory.getLogger(KaiReviewer.class).warn("Review unavailable for {} ({})", profile, ex.getClass().getSimpleName());
@@ -44,14 +40,30 @@ final class KaiReviewer implements TextReviewer, AutoCloseable {
 
     @Override
     public Map<Integer, Review> reviewParticles(List<String> parts, Map<Integer, String> references, List<String> typed) {
+        return reviewParticles(parts, references, typed, Context.EMPTY);
+    }
+
+    @Override
+    public Map<Integer, Review> reviewParticles(List<String> parts, Map<Integer, String> references, List<String> typed, Context context) {
         try {
             var reviews = new HashMap<Integer, Review>();
-            engine.gradeParticleFields(parts, references, typed).forEach((field, result) -> reviews.put(field, view(result)));
+            engine.gradeParticleFieldsDetailed(parts, references, typed, exerciseContext(context)).forEach((field, details) -> {
+                var result = details.result();
+                reviews.put(field, new Review(result.status().name(), result.message(), result.suggestion(), result.start(),
+                        result.end(), details.ruleId(), details.explanation(), details.evidence(), details.source()));
+            });
             return reviews;
         } catch (RuntimeException ex) {
             LoggerFactory.getLogger(KaiReviewer.class).warn("Particle review unavailable ({})", ex.getClass().getSimpleName());
             return Map.of();
         }
+    }
+
+    private static ExerciseContext exerciseContext(Context context) {
+        ReportedSpeech.Referent referent;
+        try { referent = ReportedSpeech.Referent.valueOf(context.referent()); }
+        catch (IllegalArgumentException ignored) { referent = ReportedSpeech.Referent.UNSPECIFIED; }
+        return new ExerciseContext(context.instruction(), context.prompt(), context.turns(), referent);
     }
 
     private static Review view(KaiNihongo.Result result) {

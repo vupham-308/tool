@@ -62,6 +62,21 @@ export async function editLesson(course, id, draft) {
   return data;
 }
 
+async function postGrade(path, data, missingMessage) {
+  const resp = await authFetch(path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  });
+  if (!resp.ok) {
+    const msg = await resp.json().then((j) => j?.message).catch(() => '');
+    throw new Error((resp.status === 404 && missingMessage) || msg || `Không chấm được (lỗi ${resp.status}).`);
+  }
+  return resp.json();
+}
+
+export function gradeWorkbookItem(lesson, section, label, picks) {
+  return postGrade(`api/grade/bunkei/${encodeURIComponent(lesson)}/${section}/items/${encodeURIComponent(label)}`, { picks });
+}
+
 const read = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
 
@@ -221,14 +236,8 @@ function makeCourse(COURSE) {
    */
   async function grade(lesson, sec, picks, record) {
     if (DEV && COURSE !== 'bunkei') return gradeLocal(sec, picks);
-    const resp = await authFetch(`api/grade/${COURSE}/${lesson}/${sec.no}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks: answerPicks(picks), record }),
-    });
-    if (!resp.ok) {
-      const msg = await resp.json().then((j) => j.message).catch(() => '');
-      throw new Error(resp.status === 404 ? 'Bài này chưa có đáp án trên máy chủ.' : msg || `Không chấm được (lỗi ${resp.status}).`);
-    }
-    return resp.json();
+    return postGrade(`api/grade/${COURSE}/${lesson}/${sec.no}`, { picks: answerPicks(picks), record },
+      'Bài này chưa có đáp án trên máy chủ.');
   }
 
   /** History of one exercise, newest first: [{ id, ok, all, createdAt }]. */

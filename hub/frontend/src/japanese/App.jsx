@@ -6,6 +6,7 @@ import Bunkei from './Bunkei.jsx';
 import Vocabulary from './Vocabulary.jsx';
 import { saveSpot, spotOf, studyHash, tabSpot } from './spot.js';
 import { KanaInputMode } from './KanaAnswer.jsx';
+import { StudySettings } from './StudySettings.jsx';
 
 const KANA_PREF = 'jp-kana-input';
 
@@ -70,22 +71,21 @@ export default function App() {
             <p>Minna no Nihongo II. {now.about}</p>
           </div>
         </header>
-        <div className="parts" role="tablist" aria-label="Phần học">
-          {PARTS.map((p) => (
-            <button key={p.id} type="button" role="tab" className="part-tab" aria-selected={p.id === part} onClick={() => go(p)}>{p.name}</button>
-          ))}
-        </div>
-        {part !== 'vocabulary' && <label className="check jp-kana-switch">
-          <input type="checkbox" checked={kanaInput} onChange={(e) => changeKanaInput(e.target.checked)} />
-          Gõ romaji thành hiragana
-        </label>}
-        <KanaInputMode.Provider value={kanaInput}>
-          {part === 'honsatsu' ? <Honsatsu />
-            : part === 'bunkei' ? <Bunkei />
-            : part === 'vocabulary' ? <Vocabulary />
-            : part === 'dokkai' ? <Dokkai key="dokkai" />
-            : <Choukai />}
-        </KanaInputMode.Provider>
+        <StudySettings part={part} kanaInput={kanaInput} changeKanaInput={changeKanaInput} tabs={
+          <div className="parts" role="tablist" aria-label="Phần học">
+            {PARTS.map((p) => (
+              <button key={p.id} type="button" role="tab" className="part-tab" aria-selected={p.id === part} onClick={() => go(p)}>{p.name}</button>
+            ))}
+          </div>
+        }>
+          <KanaInputMode.Provider value={kanaInput}>
+            {part === 'honsatsu' ? <Honsatsu />
+              : part === 'bunkei' ? <Bunkei />
+              : part === 'vocabulary' ? <Vocabulary />
+              : part === 'dokkai' ? <Dokkai key="dokkai" />
+              : <Choukai />}
+          </KanaInputMode.Provider>
+        </StudySettings>
       </main>
     </>
   );

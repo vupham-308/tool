@@ -260,6 +260,43 @@ class ApiIntegrationTest {
 
     @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void keepsUncertainWorkbookFieldsOutOfTheScore() throws Exception {
+        var source = """
+                {"sections":[{"no":1,"blocks":[{"items":[
+                    {"label":"1","fields":4,"text":"朝は駅（　）行きます。学校（　）遊びます。図書館（　）勉強します。机（　）白いです。"}
+                ]}],"solutions":[{"label":"1","text":"に、で、で、が"}]}]}
+                """;
+        when(lessonObjects.read("library/japanese/bunkei/30/lesson.json")).thenReturn(snapshot(source, "\"v1\""));
+        var picks = Map.of("0", "へ", "1", "で", "2", "へ", "3", "は");
+        var result = call(post("/api/grade/bunkei/30/1"), YOU, Map.of("picks", Map.of("1", picks)), 200);
+        assertThat(result.path("ok").asInt()).isEqualTo(2);
+        assertThat(result.path("all").asInt()).isEqualTo(3);
+        var marks = result.at("/items/0");
+        assertThat(marks.at("/0/review/status").asText()).isEqualTo("ACCEPTED");
+        assertThat(marks.at("/1/review/status").asText()).isEqualTo("EXACT");
+        assertThat(marks.at("/2/right").asBoolean()).isFalse();
+        assertThat(marks.at("/3/review/status").asText()).isEqualTo("UNKNOWN");
+        assertThat(marks.at("/3/right").isNull()).isTrue();
+        assertThat(call(post("/api/grade/bunkei/30/1/items/1"), YOU, Map.of("picks", picks), 200)).isEqualTo(marks);
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void workbookWithoutKaiStillGradesChoicesAndReportsWhenParticlesAreUnavailable() throws Exception {
+        var fixture = """
+                {"sections":[{"no":1,"blocks":[{"items":[
+                  {"label":"a","fields":1,"text":"雨（　）降ります。"},
+                  {"label":"b","fields":1,"text":"〔赤、青〕"}
+                ]}],"solutions":[{"label":"a","text":"が"},{"label":"b","text":"赤"}]}]}
+                """;
+        when(lessonObjects.read("library/japanese/bunkei/30/lesson.json")).thenReturn(snapshot(fixture, "\"v1\""));
+        call(post("/api/grade/bunkei/30/1/items/a"), YOU, Map.of("picks", Map.of("0", "が")), 503);
+        var marks = call(post("/api/grade/bunkei/30/1/items/b"), YOU, Map.of("picks", Map.of("0", "赤")), 200);
+        assertThat(marks.at("/0/right").asBoolean()).isTrue();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
     void scoresWorkbookParticlesAndChoicesButLeavesWritingForComparison() throws Exception {
         var source = """
                 {"id":"30","sections":[{"no":1,"blocks":[{"items":[
@@ -279,13 +316,110 @@ class ApiIntegrationTest {
                 "1", Map.of("0", "へ", "1", "で"), "2", Map.of("0", "青"),
                 "3", Map.of("0", "日本語を話します。"), "4", Map.of("0", "とか", "1", "と"))), 200);
         assertThat(result.path("ok").asInt()).isEqualTo(3);
-        assertThat(result.path("all").asInt()).isEqualTo(5);
+        assertThat(result.path("all").asInt()).isEqualTo(4);
         assertThat(result.at("/items/0/0/review/status").asText()).isEqualTo("ACCEPTED");
         assertThat(result.at("/items/0/0/right").asBoolean()).isTrue();
         assertThat(result.at("/items/1/0/right").asBoolean()).isFalse();
         assertThat(result.at("/items/2/0/right").isNull()).isTrue();
         assertThat(result.at("/items/3/0/right").asBoolean()).isTrue();
-        assertThat(result.at("/items/3/1/right").asBoolean()).isFalse();
+        assertThat(result.at("/items/3/1/right").isNull()).isTrue();
+
+        String item = "/api/grade/bunkei/30/1/items/1";
+        var rowRequest = Map.of("picks", Map.of("0", "へ", "1", "で"));
+        call(post(item), null, rowRequest, 401);
+        call(post(item), YOU, Map.of("picks", List.of("へ", "で")), 400);
+        call(post(item), YOU, Map.of("picks", Map.of("2", "に")), 400);
+        call(post(item), YOU, Map.of("picks", Map.of("0", List.of("へ"))), 400);
+        var row = call(post(item), YOU, rowRequest, 200);
+        assertThat(row).isEqualTo(result.at("/items/0"));
+        assertThat(row.at("/0/review/message").asText()).isNotBlank();
+        call(post("/api/grade/bunkei/30/1/items/99"), YOU, rowRequest, 404);
+        var attempts = call(get("/api/progress/bunkei/30/1/attempts"), YOU, null, 200);
+        assertThat(attempts.size()).isZero();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_BROWSER_BASE", matches = ".+")
+    void workbookBrowserUsesTheSameBackendForBothChecks(@org.junit.jupiter.api.io.TempDir java.nio.file.Path work) throws Exception {
+        String fixture = """
+                {"id":"30","title":"Bài 30","sections":[{"no":1,"blocks":[{"page":1,"items":[
+                {"label":"1","fields":2,"text":"雪（　）降ったら、駅（　）行きます。"},
+                {"label":"2","fields":1,"text":"机（　）白いです。"},
+                {"label":"3","fields":1,"text":"正しい色を選びます。〔赤、青〕"}
+                ]}],"solutions":[{"label":"1","text":"が、に"},{"label":"2","text":"が"},{"label":"3","text":"赤"}]}]}
+                """;
+        when(lessonObjects.read("library/japanese/bunkei/30/lesson.json")).thenReturn(snapshot(fixture, "\"v1\""));
+        var source = java.nio.file.Files.writeString(work.resolve("lesson.json"), fixture);
+        var bridge = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        bridge.createContext("/api/grade/bunkei/30/1", exchange -> {
+            try (exchange) {
+                var request = post(exchange.getRequestURI().getPath()).contentType(MediaType.APPLICATION_JSON)
+                        .with(jwt().jwt(j -> j.subject(YOU).claim("role", "USER")))
+                        .content(exchange.getRequestBody().readAllBytes());
+                var response = mvc.perform(request).andReturn().getResponse();
+                byte[] bytes = response.getContentAsByteArray();
+                exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+                exchange.sendResponseHeaders(response.getStatus(), bytes.length);
+                exchange.getResponseBody().write(bytes);
+            } catch (Exception failure) {
+                throw new java.io.IOException("Local workbook test bridge failed", failure);
+            }
+        });
+        bridge.start();
+        try {
+            var log = work.resolve("browser.log");
+            var command = new ProcessBuilder("python", "../../hub/frontend/test/workbook-browser.py", source.toString(),
+                    System.getenv("KAI_BROWSER_BASE"), "http://127.0.0.1:" + bridge.getAddress().getPort())
+                    .redirectErrorStream(true).redirectOutput(log.toFile());
+            command.environment().put("PYTHONIOENCODING", "utf-8");
+            var test = command.start();
+            try {
+                assertThat(test.waitFor(90, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                assertThat(test.exitValue()).as(java.nio.file.Files.readString(log)).isZero();
+            } finally {
+                if (test.isAlive()) test.destroyForcibly();
+            }
+        } finally {
+            bridge.stop(0);
+        }
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void explainsConditionalInBothCoursesUsingTrustedPrompt() throws Exception {
+        String prompt = "雪（　）降ったら、駅（　）行きます。";
+        var workbook = """
+                {"sections":[{"no":1,"blocks":[{"items":[{"label":"a","fields":2,"text":"%s"}]}],
+                "solutions":[{"label":"a","text":"が、に"}]}]}
+                """.formatted(prompt);
+        when(lessonObjects.read("library/japanese/bunkei/30/lesson.json")).thenReturn(snapshot(workbook, "\"v1\""));
+        var honsatsu = """
+                {"id":"30","sections":[{"no":1,"items":[{"prompt":"%s"}]}]}
+                """.formatted(prompt);
+        when(lessonObjects.read("library/japanese/honsatsu/30/lesson.json")).thenReturn(snapshot(honsatsu, "\"v1\""));
+        keys.save(new AnswerKey("honsatsu", "30", 1, """
+                [{"text":[true,true],"answer":["が","に"]}]
+                """));
+
+        var picks = Map.of("0", "は", "1", "へ");
+        var item = call(post("/api/grade/bunkei/30/1/items/a"), YOU, Map.of("picks", picks), 200);
+        var section = call(post("/api/grade/bunkei/30/1"), YOU, Map.of("picks", Map.of("a", picks)), 200);
+        assertThat(section.at("/items/0")).isEqualTo(item);
+        assertThat(section.path("ok").asInt()).isEqualTo(1);
+        assertThat(section.path("all").asInt()).isEqualTo(1);
+        assertThat(item.at("/0/right").isNull()).isTrue();
+        assertThat(item.at("/0/review/status").asText()).isEqualTo("CONTEXT_DEPENDENT");
+        assertThat(item.at("/0/review/ruleId").asText()).isEqualTo("conditional.subject");
+        assertThat(item.at("/0/review/evidence/subject").asText()).isEqualTo("雪");
+        assertThat(item.at("/0/review/explanation").asText()).contains("降る");
+        assertThat(item.at("/1/review/status").asText()).isEqualTo("ACCEPTED");
+        var incomplete = call(post("/api/grade/bunkei/30/1/items/a"), YOU, Map.of("picks", Map.of("0", "が")), 200);
+        assertThat(incomplete.at("/1/review/status").asText()).isEqualTo("UNANSWERED");
+        assertThat(incomplete.at("/1/right").asBoolean()).isFalse();
+        var textbook = call(post("/api/grade/honsatsu/30/1"), YOU, Map.of("picks", Map.of("0", picks)), 200);
+        assertThat(textbook.at("/items/0/0/review")).isEqualTo(item.at("/0/review"));
+        assertThat(textbook.path("all").asInt()).isZero();
     }
 
     @Test

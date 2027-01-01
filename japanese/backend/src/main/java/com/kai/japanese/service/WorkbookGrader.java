@@ -25,8 +25,6 @@ import com.kai.japanese.storage.LessonObjects;
 final class WorkbookGrader {
     private static final Pattern LESSON = Pattern.compile("2[6-9]|[34][0-9]|50|r[1-4]");
     private static final Pattern GAP = Pattern.compile("〔([^〕]+)〕|（　）");
-    private static final Pattern PARTICLE = Pattern.compile(
-            "(?:は|が|を|に|で|へ|と|の|も|から|まで|より|とか|や|か|だけ|しか|など|ほど|くらい|ぐらい|ずつ)");
     private static final Pattern RUBY = Pattern.compile("\\{([^{}|]+)\\|[^{}|]+}");
 
     private final LessonObjects objects;
@@ -40,11 +38,29 @@ final class WorkbookGrader {
     }
 
     Result grade(String lesson, int section, JsonNode picks) {
+        return grade(loadSection(lesson, section), picks);
+    }
+
+    List<Mark> gradeItem(String lesson, int section, String label, JsonNode picks) {
+        JsonNode unit = loadSection(lesson, section);
+        for (var block : unit.path("blocks")) {
+            for (var item : block.path("items")) {
+                if (label.equals(item.path("label").asText())) {
+                    validateFields(picks, item.path("fields").asInt(1));
+                    String reference = solutions(unit).getOrDefault(label, "");
+                    return gradeItem(block, item, reference, picks);
+                }
+            }
+        }
+        throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy câu trong Sách bài tập.");
+    }
+
+    private JsonNode loadSection(String lesson, int section) {
         if (!LESSON.matcher(lesson).matches()) throw new ApiException(HttpStatus.BAD_REQUEST, "Bài không hợp lệ.");
         var snapshot = objects.read(LibraryService.PREFIX + "bunkei/" + lesson + "/lesson.json");
         try {
             for (JsonNode unit : json.readTree(snapshot.body()).path("sections")) {
-                if (unit.path("no").asInt() == section) return grade(unit, picks);
+                if (unit.path("no").asInt() == section) return unit;
             }
         } catch (IOException e) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "Không đọc được dữ liệu Sách bài tập.");
@@ -52,9 +68,14 @@ final class WorkbookGrader {
         throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy mục trong Sách bài tập.");
     }
 
-    Result grade(JsonNode section, JsonNode picks) {
+    private static Map<String, String> solutions(JsonNode section) {
         var solutions = new HashMap<String, String>();
         for (var row : section.path("solutions")) solutions.put(row.path("label").asText(), row.path("text").asText());
+        return solutions;
+    }
+
+    Result grade(JsonNode section, JsonNode picks) {
+        var solutions = solutions(section);
         var items = new ArrayList<List<Mark>>();
         int ok = 0;
         int all = 0;
@@ -105,18 +126,18 @@ final class WorkbookGrader {
         var particles = new LinkedHashMap<Integer, String>();
         var typed = new ArrayList<String>();
         for (int f = 0; f < count; f++) {
-            typed.add(picks.path(Integer.toString(f)).asText("").strip());
+            typed.add(picks.path(Integer.toString(f)).asText(""));
             String answer = answers[f].replaceFirst("^「+", "").strip();
             boolean hasOptions = f < choices.size() && !choices.get(f).isEmpty();
             if (!hasOptions && parts.size() == count + 1 && !block.hasNonNull("table")
-                    && Arrays.stream(answer.split("／")).allMatch(p -> PARTICLE.matcher(p.strip()).matches())) {
+                    && Arrays.stream(answer.split("／", -1)).allMatch(p -> TextReviewer.PARTICLE.matcher(p.strip()).matches())) {
                 particles.put(f, answer);
             }
         }
         var particleReviews = Map.<Integer, TextReviewer.Review>of();
         if (particles.keySet().stream().anyMatch(f -> !typed.get(f).isBlank())) {
             var engine = reviewer.orElseThrow(WorkbookGrader::unavailable);
-            particleReviews = engine.reviewParticles(parts, particles, typed);
+            particleReviews = engine.reviewParticles(parts, particles, typed, TextReviewer.Context.fromPrompt(item, "", prompt));
         }
 
         var marks = new ArrayList<Mark>();
@@ -129,18 +150,33 @@ final class WorkbookGrader {
                                 .map(WorkbookGrader::optionText).anyMatch(option::equals)).toList();
                 marks.add(new Mark(expected.isEmpty() ? null : expected.contains(optionText(input)), answer, null));
             } else if (particles.containsKey(f)) {
-                var review = particleReviews.get(f);
-                if (review == null && !input.isBlank()) {
-                    review = reviewer.orElseThrow(WorkbookGrader::unavailable)
-                            .review(particles.get(f), input, null);
-                    if (review == null) throw unavailable();
-                }
-                marks.add(new Mark(review != null && List.of("EXACT", "ACCEPTED").contains(review.status()), particles.get(f), review));
+                var review = input.isBlank()
+                        ? new TextReviewer.Review("UNANSWERED", "", "", -1, -1)
+                        : particleReviews.get(f);
+                if (review == null) throw unavailable();
+                marks.add(new Mark(particleScore(review), particles.get(f), review));
             } else {
                 marks.add(new Mark(null, answer, null));
             }
         }
         return marks;
+    }
+
+    private static Boolean particleScore(TextReviewer.Review review) {
+        return switch (review.status()) {
+            case "EXACT", "ACCEPTED" -> true;
+            case "UNANSWERED" -> false;
+            case "INCORRECT" -> review.message().isBlank() ? null : Boolean.FALSE;
+            default -> null;
+        };
+    }
+
+    private static void validateFields(JsonNode picks, int count) {
+        for (var entry : picks.properties()) {
+            if (!entry.getValue().isTextual() || !entry.getKey().matches("0|[1-9][0-9]{0,8}")
+                    || Integer.parseInt(entry.getKey()) >= count)
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Ô trả lời không hợp lệ.");
+        }
     }
 
     private static String[] referenceFields(String reference, int count) {
