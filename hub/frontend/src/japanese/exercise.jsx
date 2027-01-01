@@ -66,7 +66,6 @@ export function Answers({ sec, state, setState, onCheck, grading, gradeError, pl
                 {state.completed ? '✓ Đã hoàn thành · Bỏ đánh dấu' : 'Đánh dấu là đã hoàn thành'}
               </button>
             )}
-            <span className="muted small">Câu hỏi mở: tự viết câu trả lời (được lưu lại), không chấm điểm.</span>
           </>
         ) : !checked ? (
           <>

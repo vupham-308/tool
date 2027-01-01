@@ -1,3 +1,4 @@
+import { canSpeak, speak } from './alpha.js';
 // Vocabulary in the script: words underlined (lesson.json: line "w" = [[start, end, lemma, reading], ...], positions in
 // the text without furigana; lesson "words" = { lemma: { r, pos, vi } }), a card with the meaning, saving to flashcards.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -61,113 +62,7 @@ function renderPieces(ps, ruby, marks, onWord) {
 
 /* ---------------- speaking ---------------- */
 
-export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
-
-// Japanese voices on this device: ones on the device first (Chrome's "Google 日本語" goes over the network and
-// sometimes stays silent), then online ones. Chrome fills the list late: read it again when it changes.
-let voices = null;
-function jaVoices() {
-  if (voices) return voices;
-  const all = window.speechSynthesis.getVoices().filter((v) => v.lang?.replace('_', '-').startsWith('ja'));
-  if (!all.length) return [];
-  return (voices = [...all.filter((v) => v.localService), ...all.filter((v) => !v.localService)]);
-}
-if (canSpeak()) window.speechSynthesis.addEventListener?.('voiceschanged', () => { voices = null; });
-
-// Words wait in a queue and are read one after another, each to its end: clicking fast never cuts one off.
-// Nothing calls speechSynthesis.cancel() (Chrome often swallows what is spoken right after it).
-const queue = [];
-let current = null;   // the utterance being read: Chrome drops one that is garbage-collected before it ends
-let watchdog = 0;
-const MAX_QUEUE = 20;
-
-// Keeping the sound output awake. Before the lesson audio has played, the speakers / headset are asleep and a short
-// word is over before they wake up (heard nothing; after play + pause it works). A near-silent tone from the page
-// keeps the output open while words are read, and a little after.
-let ctx = null;
-let hum = null;
-let sleepTimer = 0;
-const WAKE_MS = 350;   // the first word waits this long for the output to wake
-function wake() {
-  clearTimeout(sleepTimer);
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return 0;
-  if (!ctx) ctx = new AC();
-  let wait = ctx.state === 'running' && hum ? 0 : WAKE_MS;
-  if (ctx.state !== 'running') ctx.resume().catch(() => {});
-  if (!hum) {
-    const gain = ctx.createGain();
-    gain.gain.value = 0.0005;   // far below hearing, but not digital silence (some devices sleep on silence)
-    hum = ctx.createOscillator();
-    hum.frequency.value = 30;
-    hum.connect(gain).connect(ctx.destination);
-    hum.start();
-  }
-  return wait;
-}
-function sleepSoon() {
-  clearTimeout(sleepTimer);
-  sleepTimer = setTimeout(() => {
-    if (current || queue.length) return;
-    hum?.stop(); hum = null;
-    ctx?.suspend().catch(() => {});
-  }, 8000);
-}
-
-let waking = false;
-function next() {
-  if (current || waking) return;
-  if (!queue.length) { sleepSoon(); return; }
-  const wait = wake();
-  // Chrome fills the voice list a moment after the page opens: give it a little time on the first word
-  const noVoices = !window.speechSynthesis.getVoices().length;
-  const delay = Math.max(wait, noVoices ? 500 : 0);
-  if (!delay) { read(queue.shift(), 0); return; }
-  waking = true;
-  setTimeout(() => { waking = false; if (!current && queue.length) read(queue.shift(), 0); }, delay);
-}
-
-function read(entry, n) {
-  const { text, volume } = entry;
-  const syn = window.speechSynthesis;
-  const list = jaVoices();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ja-JP';
-  u.rate = 0.9;
-  u.volume = volume;
-  if (list[n]) u.voice = list[n];
-  let started = false;
-  const done = (retry) => {
-    if (current !== u) return;
-    clearTimeout(watchdog);
-    current = null;
-    // this voice failed: try the next Japanese voice (past the end = the browser's default), else the next word
-    if (retry && n < list.length) setTimeout(() => read(entry, n + 1), 80); else setTimeout(next, 60);
-  };
-  u.onstart = () => {
-    started = true;
-    clearTimeout(watchdog);
-    // Chrome sometimes never fires "end": give up on it well after the word must have finished
-    watchdog = setTimeout(() => done(false), 1500 + text.length * 400);
-  };
-  u.onend = () => done(false);
-  u.onerror = (e) => done(e.error !== 'interrupted' && e.error !== 'canceled');
-  current = u;
-  if (syn.paused) syn.resume();
-  syn.speak(u);
-  // Never started (seen with online voices, or a stuck engine): try another voice
-  watchdog = setTimeout(() => { if (!started) { syn.cancel(); done(true); } }, 2500);
-}
-
-/** Reads a Japanese word aloud with the browser's voice, after any words still waiting (no speech support: nothing). */
-export function speak(text, volume = 1) {
-  if (!canSpeak() || !text) return;
-  const level = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1;
-  if (level === 0) return;
-  if (queue.length >= MAX_QUEUE) return;
-  queue.push({ text, volume: level });
-  next();
-}
+export { canSpeak, speak };
 
 /* ---------------- word card ---------------- */
 

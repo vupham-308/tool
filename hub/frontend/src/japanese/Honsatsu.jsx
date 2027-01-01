@@ -361,19 +361,10 @@ function Dialogue({ lesson, unit, user, ruby, onFixes }) {
       <section className="panel listen" aria-label="Hội thoại và audio">
         <Player
           key={unit.track}
-          src={lesson.files[`${unit.track}.mp3`]}
           script={script}
           concealedSpeakers={role ? [role] : []}
           where={`${lesson.title} · 会話`}
           words={lesson.words}
-          onSaveTiming={
-            import.meta.env.DEV || user?.role === 'ADMIN'
-              ? async (lines) => {
-                  await hon.saveTiming(lesson.id, unit.no, lines);
-                  onFixes(lines);
-                }
-              : null
-          }
         />
       </section>
     </div>
@@ -466,7 +457,7 @@ function Roleplay({ unit, state, update, ruby, files }) {
               )}
               {line.sp !== role && canSpeak() && (
                 <button className="btn small ghost" onClick={() => speak(kana(line.t))}>
-                  Đọc bằng giọng máy
+                  Đọc bằng giọng Alpha
                 </button>
               )}
             </div>
@@ -881,7 +872,7 @@ function MondaiUnit({ id, no, unit, ruby, user }) {
       const sections = data.sections.filter((s) => s.no === 1 || s.no === 2);
       if (sections.length !== 2) throw new Error('Chưa có đủ hai bài nghe.');
       const names = [
-        ...new Set(sections.flatMap((s) => [!s.noAudio && `${s.track}.mp3`, s.image]).filter(Boolean)),
+        ...new Set(sections.map((s) => s.image).filter(Boolean)),
       ];
       const urls = await media(names.map((n) => `mondai/${id}/${n}`));
       if (live)

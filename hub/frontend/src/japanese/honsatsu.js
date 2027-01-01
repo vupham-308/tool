@@ -29,7 +29,6 @@ export function honAssets(sections) {
         .flatMap((s) => [
           s.image,
           s.exampleImage,
-          s.track && `${s.track}.mp3`,
           ...(s.images || []),
           ...(s.sourceImages || []),
           ...(s.variants || []).map((variant) => variant.image),

@@ -170,7 +170,7 @@ test('media signing includes individual question and example images, with duplic
     { track: 'CD25', image: 'shared.jpg', items: [] },
     { variants: [{ image: 'roleplay.jpg' }, { label: '1' }] },
   ]);
-  assert.deepEqual(files, ['shared.jpg', 'ex.jpg', 'next.jpg', 'q1.jpg', 'q2.jpg', 'prompt.jpg', 'CD25.mp3', 'roleplay.jpg']);
+  assert.deepEqual(files, ['shared.jpg', 'ex.jpg', 'next.jpg', 'q1.jpg', 'q2.jpg', 'prompt.jpg', 'roleplay.jpg']);
 });
 
 test('changing an answer invalidates a grade, removes legacy completion flags and preserves other inputs', () => {

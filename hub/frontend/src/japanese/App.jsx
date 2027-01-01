@@ -30,6 +30,7 @@ function partOf() {
 
 export default function App() {
   const [part, setPart] = useState(partOf);
+  const [audioError, setAudioError] = useState(false);
   const [kanaInput, setKanaInput] = useState(() => {
     try { return localStorage.getItem(KANA_PREF) !== 'off'; } catch { return true; }
   });
@@ -41,6 +42,11 @@ export default function App() {
     const on = () => setPart(partOf());
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
+  }, []);
+  useEffect(() => {
+    const onError = () => setAudioError(true);
+    window.addEventListener('jp-alpha-error', onError);
+    return () => window.removeEventListener('jp-alpha-error', onError);
   }, []);
   const go = (p) => {
     if (p.id === part) return;
@@ -55,6 +61,8 @@ export default function App() {
     <>
       <tb-topbar current="jp" home="../" auth-url="/user-service" />
       <main className="tb-page wrap">
+        {audioError && <div className="note" role="alert">Chưa phát được giọng Alpha. <button type="button" className="btn small ghost"
+          onClick={() => setAudioError(false)}>Đóng</button></div>}
         <header className="tb-head">
           <div className="tb-tile"><tb-art name="jp" /></div>
           <div>

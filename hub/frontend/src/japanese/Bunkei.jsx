@@ -37,15 +37,56 @@ function Choices({ options, value, label, ruby, change }) {
   </span>;
 }
 
-function Passage({ text, picks, update, ruby }) {
+function RowCheck({ label, values, reference, ruby, grade }) {
+  const [check, setCheck] = useState(null);
+  const current = JSON.stringify(values);
+  if (check && check.answers !== current) setCheck(null);
+  const marks = check?.answers === current ? check.marks : null;
+  const title = 'Kiểm tra câu ' + label;
+  async function submit() {
+    const request = { answers: current, busy: true };
+    setCheck(request);
+    try {
+      const marks = await grade(label);
+      setCheck(previous => previous === request ? { answers: current, marks } : previous);
+    } catch (error) {
+      setCheck(previous => previous === request ? { answers: current, error: error.message } : previous);
+    }
+  }
+  return <>
+    <button type="button" className="bk-row-check" title={title} aria-label={title}
+      disabled={check?.busy || values.some(v => !v.trim())} onClick={submit}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m5 12 4 4L19 6" />
+      </svg>
+    </button>
+    <span className="bk-row-feedback" role="status">
+      {check?.busy && 'Đang chấm…'}
+      {check?.error && <span lang="vi">{check.error}</span>}
+      {marks && <>
+        <span lang="vi">Đáp án trong sách </span><span lang="ja"><ScriptText text={reference} ruby={ruby} /></span>
+        <FieldMarks marks={marks} ruby={ruby} />
+      </>}
+    </span>
+  </>;
+}
+
+function Passage({ text, picks, update, ruby, solutions, grade }) {
   const ends = sentenceEnds(text);
   return <div className="hon-passage bk-passage" lang="ja">
     {ends.map((end, i) => {
       const parts = text.slice(ends[i-1] || 0, end).split(/\[([a-z])\]/);
       return <span key={end} className="jp-reading-sentence">
-        {parts.map((part, j) => j % 2 === 0 ? <ScriptText key={j} text={part} ruby={ruby} /> :
-          <InlineAnswer key={part} value={picks?.[part]?.[0] || ''} minEm={5}
-            label={'Ô ' + part} onChange={v => update(part, 0, v)} />)}
+        {parts.map((part, j) => {
+          if (j % 2 === 0) return <ScriptText key={j} text={part} ruby={ruby} />;
+          const value = picks?.[part]?.[0] ?? '';
+          const reference = solutions.get(part);
+          return <span key={part}>
+            <InlineAnswer value={value} minEm={5} label={'Ô ' + part} onChange={v => update(part, 0, v)} />
+            {reference && <RowCheck label={part} values={[value]} reference={reference} ruby={ruby} grade={grade} />}
+          </span>;
+        })}
       </span>;
     })}
   </div>;
@@ -117,6 +158,8 @@ export default function Bunkei() {
   const [ruby, setRuby] = useState(true);
   const [preview, setPreview] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [grading, setGrading] = useState(null);
+  const [sectionChecks, setSectionChecks] = useState({});
   useEffect(() => {
     const changed = () => setHash(location.hash);
     window.addEventListener('hashchange', changed);
@@ -157,7 +200,15 @@ export default function Bunkei() {
   if (book?.lesson.id !== id) return <p>Đang mở sách…</p>;
   const { lesson, list, urls } = book;
   const section = lesson.sections[no-1] || lesson.sections[0];
+  const illustratedBlocks = section.blocks.filter(block => block.illustration);
+  const sharedIllustration = illustratedBlocks.length === 1 ? illustratedBlocks[0].illustration : null;
+  const solutions = new Map(section.solutions?.map(({ label, text }) => [label, text]));
+  const rowIndexes = new Map(section.blocks.flatMap(block => block.items.map(item => item.label))
+    .map((label, index) => [label, index]));
   const n = section.no, state = saved[n] || {};
+  const sectionKey = id + '-' + n;
+  const check = sectionChecks[sectionKey];
+  const result = check?.at === state.at ? check?.result : null;
   const first = section.blocks[0].items[0];
   const mode = section.blocks[0].table ? ['表を完成させてください。','Điền các ô còn trống trong bảng theo thứ tự từ trái sang phải.']
     : first.options || first.text?.includes('〔') ? ['正しい答えを選んでください。','Chọn đáp án cho từng vị trí trong câu.']
@@ -172,9 +223,33 @@ export default function Bunkei() {
     go(id,next);
     document.querySelector('.bk-controls')?.scrollIntoView({ block:'start' });
   };
-  const toggle = () => {
+  const gradeRow = async label => {
+    const picks = store.loadLesson(id)[n]?.picks ?? {};
+    const result = await store.grade(id, section, { [label]: picks[label] ?? {} }, false);
+    return result.items[rowIndexes.get(label)];
+  };
+  const toggle = async () => {
     const current = store.loadLesson(id)[n] || {};
-    store.saveSection(id,n,{ ...current, completed: !current.completed });
+    if (current.completed && current.checked) {
+      store.saveSection(id, n, { picks: current.picks, completed: false });
+      return;
+    }
+    setGrading(sectionKey);
+    setSectionChecks(previous => ({ ...previous, [sectionKey]: null }));
+    try {
+      const result = await store.grade(id, section, current.picks ?? {}, false);
+      if (store.loadLesson(id)[n]?.at !== current.at) {
+        setSectionChecks(previous => ({ ...previous, [sectionKey]: { error: 'Đáp án đã thay đổi. Hãy kiểm tra lại.' } }));
+        return;
+      }
+      store.saveSection(id, n, { picks: current.picks, completed: true, checked: true, ok: result.ok, all: result.all });
+      const at = store.loadLesson(id)[n]?.at;
+      setSectionChecks(previous => ({ ...previous, [sectionKey]: { at, result } }));
+    } catch (error) {
+      setSectionChecks(previous => ({ ...previous, [sectionKey]: { error: error.message } }));
+    } finally {
+      setGrading(null);
+    }
   };
   return <div className="hon bk">
     <div className="bk-controls">
@@ -189,50 +264,66 @@ export default function Bunkei() {
     <div className="hon-workspace hon-workspace-practice">
       <nav className="hon-unit-nav" aria-label="Danh sách bài tập">
         {lesson.sections.map(s => <button key={s.no} aria-current={n===s.no?'step':undefined} data-checked={saved[s.no]?.completed?'':undefined} onClick={() => go(id,s.no)}>
-          <span>問題 {s.no}</span><small>Trang {s.blocks.map(b=>b.page).join('–')}{saved[s.no]?.completed && ' · Đã đối chiếu'}</small>
+          <span>問題 {s.no}</span><small>Trang {s.blocks.map(b=>b.page).join('–')}{saved[s.no]?.completed &&
+            (saved[s.no].checked ? ' · Đã kiểm tra' : ' · Đã đối chiếu')}</small>
         </button>)}
       </nav>
       <div key={id+'-'+n} data-kana-answer-group="" className="hon-unit-content">
-        <h3 lang="ja">{mode[0]}</h3>
-        <p className="muted">{mode[1]}</p>
-        {section.blocks.map(block => {
-          const picture = block.illustration;
-          return <section className="bk-block" key={block.page}>
-            {picture && <Illustration src={urls[path(id, picture.file)]} alt={picture.alt} />}
-            {block.bank && <div className="bk-bank" lang="ja"><ScriptText text={block.bank} ruby={ruby} /></div>}
-            {block.example && <div className="bk-example" lang="ja"><ScriptText text={block.example} ruby={ruby} /></div>}
-            {block.passage && <Passage text={block.passage} picks={state.picks} update={update} ruby={ruby} />}
-            {!block.passage && block.items.map(item => {
-              const value = f => state.picks?.[item.label]?.[f] ?? '';
-              const label = f => 'Câu ' + item.label + ' ô ' + (f+1);
-              const parts = item.text.split(/(〔[^〕]+〕|（　）)/u);
-              return <article className="bk-item" key={item.label}>
-                <div className="hon-inline-sentence" lang="ja">
-                  <b>{item.label}) </b>
-                  {parts.map((part, i) => {
-                    if (i % 2 === 0) return <ScriptText key={i} text={part} ruby={ruby} />;
-                    const f = (i-1)/2;
-                    const options = part.startsWith('〔') ? part.slice(1,-1).split('、') : item.options;
-                    const change = v => update(item.label, f, v);
-                    return options ?
-                      <Choices key={i} options={options} value={value(f)} label={label(f)} ruby={ruby} change={change} /> :
-                      <InlineAnswer key={i} value={value(f)} minEm={block.table ? 5 : item.fields > 1 ? 3 : 6}
-                        label={label(f)} onChange={change} />;
-                  })}
-                </div>
-                {parts.length === 1 && <div className="bk-fields">
-                  <KanaAnswer className="answer" aria-label={label(0)} value={value(0)}
-                    onValue={v => update(item.label,0,v)} placeholder="Viết câu trả lời" />
-                </div>}
-              </article>;
+        <div className={sharedIllustration ? 'bk-exercise bk-exercise-illustrated' : 'bk-exercise'}>
+          <div className="bk-stem">
+            <h3 lang="ja">{mode[0]}</h3>
+            <p className="muted">{mode[1]}</p>
+            {sharedIllustration && <Illustration src={urls[path(id, sharedIllustration.file)]} alt={sharedIllustration.alt} />}
+          </div>
+          <div className="bk-questions">
+            {section.blocks.map(block => {
+              const picture = block.illustration;
+              return <section className="bk-block" key={block.page}>
+                {picture && !sharedIllustration && <Illustration src={urls[path(id, picture.file)]} alt={picture.alt} />}
+                {block.bank && <div className="bk-bank" lang="ja"><ScriptText text={block.bank} ruby={ruby} /></div>}
+                {block.example && <div className="bk-example" lang="ja"><ScriptText text={block.example} ruby={ruby} /></div>}
+                {block.passage && <Passage text={block.passage} picks={state.picks} update={update} ruby={ruby}
+                  solutions={solutions} grade={gradeRow} />}
+                {!block.passage && block.items.map(item => {
+                  const value = f => state.picks?.[item.label]?.[f] ?? '';
+                  const reference = solutions.get(item.label);
+                  const label = f => 'Câu ' + item.label + ' ô ' + (f+1);
+                  const parts = item.text.split(/(〔[^〕]+〕|（　）)/u);
+                  return <article className="bk-item" key={item.label}>
+                    <div className="hon-inline-sentence" lang="ja">
+                      <b>{item.label}) </b>
+                      {parts.map((part, i) => {
+                        if (i % 2 === 0) return <ScriptText key={i} text={part} ruby={ruby} />;
+                        const f = (i-1)/2;
+                        const options = part.startsWith('〔') ? part.slice(1,-1).split('、') : item.options;
+                        const change = v => update(item.label, f, v);
+                        return options ?
+                          <Choices key={i} options={options} value={value(f)} label={label(f)} ruby={ruby} change={change} /> :
+                          <InlineAnswer key={i} value={value(f)} minEm={block.table ? 5 : item.fields > 1 ? 3 : 6}
+                            label={label(f)} onChange={change} />;
+                      })}
+                    </div>
+                    {parts.length === 1 && <div className="bk-fields">
+                      <KanaAnswer className="answer" aria-label={label(0)} value={value(0)}
+                        onValue={v => update(item.label,0,v)} placeholder="Viết câu trả lời" />
+                    </div>}
+                    {reference && <RowCheck label={item.label} values={Array.from({ length: item.fields }, (_, f) => value(f))}
+                      reference={reference} ruby={ruby} grade={gradeRow} />}
+                  </article>;
+                })}
+              </section>;
             })}
-          </section>;
-        })}
-        <div className="bk-controls">
-          <button className="btn primary" onClick={toggle}>{state.completed?'Làm lại bài':'Kiểm tra'}</button>
-          <span className="muted">Tự đối chiếu với đáp án trong sách.</span>
+            <div className="bk-controls">
+              <button className="btn primary" disabled={grading !== null} onClick={toggle}>
+                {grading === sectionKey ? 'Đang chấm…' : state.completed && state.checked ? 'Làm lại bài' : 'Kiểm tra'}
+              </button>
+              <span className="muted">Ô trợ từ và ô chọn đáp án được tính điểm. Câu tự viết có đáp án mẫu.</span>
+              {state.completed && state.all > 0 && <strong role="status">Điểm {state.ok}/{state.all} ô</strong>}
+            </div>
+            {check?.error && <p role="alert">{check.error}</p>}
+            {state.completed && <Solution rows={section.solutions} ruby={ruby} result={result} rowIndexes={rowIndexes} />}
+          </div>
         </div>
-        {state.completed && <Solution rows={section.solutions} ruby={ruby} />}
         <nav className="hon-footer">
           <button className="btn" disabled={n===1} onClick={() => move(n-1)}>← Mục trước</button>
           <button className="btn" disabled={n===lesson.sections.length} onClick={() => move(n+1)}>Mục tiếp theo →</button>
@@ -243,13 +334,22 @@ export default function Bunkei() {
   </div>;
 }
 
-function Solution({ rows, ruby }) {
+function FieldMarks({ marks, ruby }) {
+  return marks?.map((mark, field) => mark.right == null ? null :
+    <span className="bk-field-mark" key={field} lang="vi">
+      <strong className={mark.right ? 'bk-row-match' : undefined}>Ô {field + 1} {mark.right ? '✓ Đạt' : 'Chưa đạt'}</strong>
+      {' · '}<span lang="ja"><ScriptText text={mark.answer} ruby={ruby} /></span>
+      {mark.review?.message && <span> · {mark.review.message}</span>}
+    </span>);
+}
+
+function Solution({ rows, ruby, result, rowIndexes }) {
   return <section className="bk-key" aria-labelledby="bk-key-heading">
     <h3 id="bk-key-heading">Đáp án trong sách</h3>
     {rows?.length ? <dl className="bk-key-rows" lang="ja">
       {rows.map(({ label, text }) => <div key={label}>
         <dt>{label})</dt>
-        <dd><ScriptText text={text} ruby={ruby} /></dd>
+        <dd><ScriptText text={text} ruby={ruby} /><FieldMarks marks={result?.items[rowIndexes.get(label)]} ruby={ruby} /></dd>
       </div>)}
     </dl> : <p>Chưa tải được bản chữ của đáp án.</p>}
   </section>;

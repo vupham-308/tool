@@ -70,7 +70,7 @@ export default function Choukai() {
     setLesson(null);
     (async () => {
       const [data, fixes] = await Promise.all([mediaJson(`${dir}/${lessonId}/lesson.json`), api.loadTiming(lessonId)]);
-      const names = [...new Set(data.sections.flatMap((s) => [!s.noAudio && `${s.track}.mp3`, s.image].filter(Boolean)))];
+      const names = [...new Set(data.sections.map((s) => s.image).filter(Boolean))];
       const urls = await media(names.map((n) => `${dir}/${lessonId}/${n}`));
       const files = Object.fromEntries(names.map((n) => [n, urls[`${dir}/${lessonId}/${n}`]]));
       if (live) setLesson({ ...data, files, fixes });
@@ -111,8 +111,8 @@ export default function Choukai() {
   );
 }
 
-export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes, section, onSection, showSections = true, showQuestion = true }) {
-  const { attempts: loadAttempts, grade, loadLesson, onProgress, saveSection, saveTiming } = api;
+export function ListeningLesson({ lesson, signedIn, api, source, section, onSection, showSections = true, showQuestion = true }) {
+  const { attempts: loadAttempts, grade, loadLesson, onProgress, saveSection } = api;
   const sec = lesson.sections.find((s) => s.no === section) || lesson.sections[0];
   const fix = lesson.fixes?.[sec.no];
   const script = useMemo(() => withFixes(sec.script, fix), [sec, fix]);
@@ -183,10 +183,8 @@ export function ListeningLesson({ lesson, signedIn, api, source, admin, onFixes,
           history={!sec.open && signedIn && <History load={loadAttempts} lessonId={lesson.id} no={sec.no} version={historyVersion}
             choiceTotal={choiceCount(sec)} />} />
         <section className="panel listen" aria-label="Nghe và script">
-          {sec.noAudio && <p className="muted">Bộ file nghe đang có thiếu track {sec.cd}, bài này chỉ xem được script.</p>}
-          <Player ref={playerRef} key={sec.track} src={sec.noAudio ? undefined : lesson.files[`${sec.track}.mp3`]}
+          <Player ref={playerRef} key={sec.track}
             script={script}
-            onSaveTiming={admin && !sec.noAudio ? async (lines) => { await saveTiming(lesson.id, sec.no, lines); onFixes(sec.no, lines); } : null}
             words={lesson.words} where={`${lesson.title} · bài ${sec.no} (${source})`} />
         </section>
       </div>

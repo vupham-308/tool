@@ -260,6 +260,36 @@ class ApiIntegrationTest {
 
     @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void scoresWorkbookParticlesAndChoicesButLeavesWritingForComparison() throws Exception {
+        var source = """
+                {"id":"30","sections":[{"no":1,"blocks":[{"items":[
+                    {"label":"1","fields":2,"text":"朝は学校（　）行きます。午後は公園（　）遊びます。"},
+                    {"label":"2","fields":1,"text":"〔{赤|あか}、{青|あお}〕を選びます。"},
+                    {"label":"3","fields":1,"text":"自分のことを書いてください。"},
+                    {"label":"4","fields":2,"text":"ケーキ（　）チョコレート（　）好きです。"}
+                ]}],"solutions":[
+                    {"label":"1","text":"に、で"},
+                    {"label":"2","text":"{赤|あか}"},
+                    {"label":"3","text":"毎日勉強します。"},
+                    {"label":"4","text":"とか、とか"}
+                ]}]}
+                """;
+        when(lessonObjects.read("library/japanese/bunkei/30/lesson.json")).thenReturn(snapshot(source, "\"v1\""));
+        var result = call(post("/api/grade/bunkei/30/1"), YOU, Map.of("picks", Map.of(
+                "1", Map.of("0", "へ", "1", "で"), "2", Map.of("0", "青"),
+                "3", Map.of("0", "日本語を話します。"), "4", Map.of("0", "とか", "1", "と"))), 200);
+        assertThat(result.path("ok").asInt()).isEqualTo(3);
+        assertThat(result.path("all").asInt()).isEqualTo(5);
+        assertThat(result.at("/items/0/0/review/status").asText()).isEqualTo("ACCEPTED");
+        assertThat(result.at("/items/0/0/right").asBoolean()).isTrue();
+        assertThat(result.at("/items/1/0/right").asBoolean()).isFalse();
+        assertThat(result.at("/items/2/0/right").isNull()).isTrue();
+        assertThat(result.at("/items/3/0/right").asBoolean()).isTrue();
+        assertThat(result.at("/items/3/1/right").asBoolean()).isFalse();
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
     void reviewsTextWithoutChangingScore() throws Exception {
         keys.save(new AnswerKey("honsatsu", "33", 21, json.writeValueAsString(List.of(
                 Map.of("text", List.of(true), "answer", List.of("{走れ|はしれ}。"))))));

@@ -43,14 +43,16 @@ public class GradeService {
 
     private final Optional<TextReviewer> reviewer;
     private final HonsatsuPrompts lessonPrompts;
+    private final WorkbookGrader workbook;
     private static final Pattern PARTICLES = Pattern.compile("(?:は|が|を|に|で|へ|と|の|も|から|まで|より)(?:／(?:は|が|を|に|で|へ|と|の|も|から|まで|より))*");
 
     public GradeService(AnswerKeyRepository keys, ObjectMapper json, Optional<TextReviewer> reviewer,
-                        HonsatsuPrompts lessonPrompts) {
+                        HonsatsuPrompts lessonPrompts, WorkbookGrader workbook) {
         this.reviewer = reviewer;
         this.keys = keys;
         this.json = json;
         this.lessonPrompts = lessonPrompts;
+        this.workbook = workbook;
     }
 
     /** Empty when the exercise has no answers on the server (not imported yet). */
@@ -61,6 +63,7 @@ public class GradeService {
 
     /** Like {@link #grade(String, String, int, JsonNode)}, 404 when there is nothing to grade with. */
     public Result gradeOrFail(String course, String lesson, int section, JsonNode picks) {
+        if ("bunkei".equals(course)) return workbook.grade(lesson, section, picks);
         String profile = "honsatsu".equals(course) ? lesson + ":" + section : null;
         return keys.findById(new AnswerKey.Key(course, lesson, section))
                 .map(k -> {

@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef,
 import { plain } from './furigana.jsx';
 import { ScriptText, WordCard, speak } from './words.jsx';
 import { lineTimed, lineTime } from './playerTiming.js';
+import { synthesizeAlpha } from './alpha.js';
 
 const MODES = [
   { id: 'hide', name: 'Ẩn' },
@@ -22,7 +23,70 @@ const sec2 = (x) => x.toFixed(2);
  * script: lines with their times (from the japanese service's database; lesson.json on R2 has none).
  * onSaveTiming(lines): admins only (null for everyone else): saves { <line index>: [start, end] } for every line.
  */
-export default function Player({ ref, src, script: given, onSaveTiming, words, where, concealedSpeakers = [], showTiming = false }) {
+export default function Player({ script, ...props }) {
+  const text = JSON.stringify(script.map(line => plain(line.t || '')));
+  return <AlphaPlayer key={text} text={text} script={script} {...props} />;
+}
+
+function AlphaPlayer({ text, script, ref, words, where, concealedSpeakers }) {
+  const [track, setTrack] = useState(null);
+  const [error, setError] = useState(false);
+  const abort = useRef(null);
+  const url = useRef('');
+  const player = useRef(null);
+  const requested = useRef(null);
+  useEffect(() => () => {
+    abort.current?.abort();
+    if (url.current) URL.revokeObjectURL(url.current);
+  }, []);
+  async function load(action) {
+    requested.current = action;
+    if (track?.loading) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    setError(false);
+    setTrack({ loading: true });
+    try {
+      const {audio, timing} = await synthesizeAlpha(JSON.parse(text), controller.signal);
+      if (controller.signal.aborted) return;
+      url.current = URL.createObjectURL(audio);
+      setTrack({ src: url.current, timing });
+    } catch {
+      if (!controller.signal.aborted) {
+        setError(true);
+        setTrack(null);
+      }
+    }
+  }
+  useImperativeHandle(ref, () => ({
+    playPart(part) {
+      if (track?.src) player.current?.playPart(part);
+      else {
+        load({part});
+      }
+    },
+  }));
+  useEffect(() => {
+    if (track?.src && requested.current) {
+      const {part,line} = requested.current;
+      requested.current = null;
+      if (part != null) player.current?.playPart(part);
+      else player.current?.playLine(line ?? 0);
+    }
+  }, [track]);
+  const timedScript = useMemo(() => track?.timing ? script.map((line, index) => ({
+    ...line, start: track.timing[index][0], end: track.timing[index][1],
+  })) : script, [script, track]);
+  if (!script.length) return <p className="muted">Chưa có lời thoại để tạo bài nghe.</p>;
+  return <>
+    {track?.loading && <p role="status">Đang tạo bài nghe bằng giọng Alpha…</p>}
+    {error && <p role="alert">Chưa tải được bài nghe bằng giọng Alpha.</p>}
+    <TimedPlayer ref={player} src={track?.src} script={timedScript} words={words} where={where}
+      prepare={load} concealedSpeakers={concealedSpeakers} />
+  </>;
+}
+
+function TimedPlayer({ ref, src, script: given, onSaveTiming, words, where, prepare, concealedSpeakers = [], showTiming = false }) {
   // Time editor (admins): changes wait in draft until "Lưu"; playing and highlighting use them right away
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState(null);   // { <line index>: [start, end] } changed and not saved yet
@@ -120,6 +184,7 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
   }, []);
 
   const playLine = (i) => {
+    if (!src) { prepare({line:i}); return; }
     if (!timed || !script[i]) return;
     stopAt.current = null;
     loopLine.current = i;
@@ -127,6 +192,7 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
   };
 
   useImperativeHandle(ref, () => ({
+    playLine,
     playPart(part) {
       const idx = script.map((l, i) => (l.part === part ? i : -1)).filter((i) => i >= 0);
       if (!idx.length || !timed) return;
@@ -135,9 +201,10 @@ export default function Player({ ref, src, script: given, onSaveTiming, words, w
       seek(script[idx[0]].start);
       box.current?.closest('.listen')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     },
-  }), [script, timed, seek]);
+  }));
 
   const toggle = () => {
+    if (!src) { prepare({}); return; }
     const a = audio.current;
     if (!a) return;
     if (gapTimer.current) { cancelGap(); return; }   // pausing during the pause between repeats

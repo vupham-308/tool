@@ -220,7 +220,7 @@ function makeCourse(COURSE) {
    * npm run dev has no service: graded here from the full local lesson.json (answers.js, same rules as the server).
    */
   async function grade(lesson, sec, picks, record) {
-    if (DEV) return gradeLocal(sec, picks);
+    if (DEV && COURSE !== 'bunkei') return gradeLocal(sec, picks);
     const resp = await authFetch(`api/grade/${COURSE}/${lesson}/${sec.no}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ picks: answerPicks(picks), record }),
     });
