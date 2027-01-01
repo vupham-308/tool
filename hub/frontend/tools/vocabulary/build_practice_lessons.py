@@ -11,7 +11,8 @@ TAGGER = fugashi.Tagger()
 KANJI = re.compile(r'[一-龯々]')
 KNOWN = {'東照宮':'とうしょうぐう','左甚五郎':'ひだりじんごろう','出雲大社':'いずもたいしゃ',
          '親子どんぶり':'おやこどんぶり','4分の1':'よんぶんのいち','5年生':'ごねんせい',
-         '長崎':'ながさき','仙台':'せんだい','日光':'にっこう','志賀高原':'しがこうげん'}
+         '長崎':'ながさき','仙台':'せんだい','日光':'にっこう','志賀高原':'しがこうげん',
+         '星出':'ほしで','彰彦':'あきひこ'}
 NUMBER = dict(zip('0123456789',['ぜろ','いち','に','さん','よん','ご','ろく','なな','はち','きゅう']))
 
 def hira(text):
@@ -96,7 +97,7 @@ def variants(marked,translation):
     if spoken_recall:
         yield '友達に「'+quote+'」と言いました。','Tôi nói với bạn “'+translation.rstrip('.')+'”.'
 
-def authored_example(marked, translation):
+def authored_example(marked, translation, reading=''):
     prefix, tail = marked.split('[', 1)
     target, suffix = tail.split(']', 1)
     assert target and '[' not in suffix and ']' not in suffix
@@ -112,7 +113,12 @@ def authored_example(marked, translation):
                 if re.search(r'[ぁ-ヿ一-龯々]',tail):
                     parts=[sentence[:offset],tail]
                     break
-    return [''.join(annotate(part) for part in parts), translation, target, parts]
+    ruby=''.join(annotate(part) for part in parts)
+    if re.fullmatch(r'(田中|山田|鈴木|佐藤|高橋)様',target):
+        ruby=ruby.replace('様{よう}','様{さま}')
+    if target=='方' and reading=='かた':
+        ruby=ruby.replace('方{ほう}','方{かた}')
+    return [ruby, translation, target, parts]
 
 LESSON_MEANINGS = {
     45: {11:'số gọi cứu hỏa hoặc cấp cứu ở Nhật', 23:'tỉnh giấc, thức giấc', 28:'dù vậy, mặc dù thế'},
@@ -133,7 +139,7 @@ def main():
             head,reading=clean_head(entry,target)
             examples=[(marked,translation),*(tuple(pair.split('|')) for pair in alternates)]
             if len(examples)>=5:
-                rendered=[authored_example(*pair) for pair in examples]
+                rendered=[authored_example(*pair,reading=reading) for pair in examples]
             else:
                 assert 34<=lesson<=40, (lesson,index,'Need five authored examples')
                 examples.extend(list(variants(marked,translation))[1:])
