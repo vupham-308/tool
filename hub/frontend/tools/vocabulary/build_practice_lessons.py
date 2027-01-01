@@ -13,7 +13,8 @@ KNOWN = {'東照宮':'とうしょうぐう','左甚五郎':'ひだりじんご�
          '親子どんぶり':'おやこどんぶり','4分の1':'よんぶんのいち','5年生':'ごねんせい',
          '長崎':'ながさき','仙台':'せんだい','日光':'にっこう','志賀高原':'しがこうげん',
          '星出':'ほしで','彰彦':'あきひこ','新神戸':'しんこうべ',
-         '浦島':'うらしま','太郎':'たろう','お姫様':'おひめさま'}
+         '浦島':'うらしま','太郎':'たろう','お姫様':'おひめさま',
+         '安藤':'あんどう','百福':'ももふく'}
 NUMBER = dict(zip('0123456789',['ぜろ','いち','に','さん','よん','ご','ろく','なな','はち','きゅう']))
 
 def hira(text):
@@ -142,6 +143,10 @@ LESSON_MEANINGS = {
          27:'điều hòa, chế độ làm mát', 35:'cô, dì, bác gái (của mình)',
          36:'cô, dì, bác gái (của người khác)', 38:'hậu tố lịch sự sau tên nghề nghiệp hoặc vai trò',
          45:'truyện cổ tích, truyện dân gian', 47:'người đàn ông'},
+    42: {7:'căn hộ, nhà trọ', 9:'nhạc sĩ, người hoạt động trong lĩnh vực âm nhạc',
+         28:'phong bì đựng tiền mừng', 29:'khăn gói đồ vuông kiểu Nhật', 41:'có, được phát (tiền thưởng)',
+         44:'mì ly ăn liền', 49:'phổ biến, nhân rộng', 50:'khảo sát thị trường',
+         51:'bẻ, đập vỡ, chia ra', 52:'rót, đổ vào'},
     45: {11:'số gọi cứu hỏa hoặc cấp cứu ở Nhật', 23:'tỉnh giấc, thức giấc', 28:'dù vậy, mặc dù thế'},
     48: {8:'bìa hồ sơ, kẹp tài liệu', 14:'trước thời điểm đó', 16:'tận hưởng, thưởng thức'},
 }

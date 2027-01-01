@@ -335,13 +335,18 @@ export function exercise(q,course=lesson33) {
   const pool=q.stage===undefined?words:words.slice(0,through);
   const nearby=shuffle(pool.slice(Math.floor((q.id-1)/5)*5,Math.floor((q.id-1)/5)*5+5));
   const fallback=['meaning','translate'].includes(q.type)?previousLessonChoices:[];
+  const meaningKey = meaning => meaning.trim().toLocaleLowerCase('vi');
+  const displayedMeanings = new Set();
   for (const option of [w,...nearby,...pool,...fallback]) {
-    if(q.type==='translate'&&option!==w&&option.meaning===w.meaning)continue;
+    const key = meaningKey(option.meaning);
+    if(q.type==='translate'&&option!==w&&key===meaningKey(w.meaning))continue;
+    if(q.type==='meaning'&&displayedMeanings.has(key))continue;
     const value=pick(option), ex=exampleFor(option);
     if(choices.has(value))continue;
     const annotated=q.type==='fill'?rubySlice(ex.ruby,ex.ja.indexOf(value),value.length):
       q.type==='story'?ex.ruby:value===option.word?option.ruby:value;
     choices.set(value,annotated);
+    displayedMeanings.add(key);
     if(choices.size===4)break;
   }
   if(q.through && q.type==='context' && choices.size<4){

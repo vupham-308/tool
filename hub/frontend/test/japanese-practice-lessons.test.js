@@ -9,13 +9,14 @@ import lesson30 from '../src/japanese/practice-lessons/30.json' with {type:'json
 import lesson31 from '../src/japanese/practice-lessons/31.json' with {type:'json'};
 import lesson32 from '../src/japanese/practice-lessons/32.json' with {type:'json'};
 import lesson41 from '../src/japanese/practice-lessons/41.json' with {type:'json'};
+import lesson42 from '../src/japanese/practice-lessons/42.json' with {type:'json'};
 import lesson45 from '../src/japanese/practice-lessons/45.json' with {type:'json'};
 import lesson48 from '../src/japanese/practice-lessons/48.json' with {type:'json'};
 import {preparePracticeCourse} from '../src/japanese/practiceCourse.js';
 import {clipPath,exercise,guidedSession,matches} from '../src/japanese/practice33.js';
 import {assessSpeech} from '../src/japanese/speech33.js';
 
-for(const [lesson,count,data] of [[26,47,lesson26],[27,44,lesson27],[28,54,lesson28],[29,52,lesson29],[30,48,lesson30],[31,40,lesson31],[32,57,lesson32],[41,60,lesson41],[45,28,lesson45],[48,22,lesson48]]){
+for(const [lesson,count,data] of [[26,47,lesson26],[27,44,lesson27],[28,54,lesson28],[29,52,lesson29],[30,48,lesson30],[31,40,lesson31],[32,57,lesson32],[41,60,lesson41],[42,54,lesson42],[45,28,lesson45],[48,22,lesson48]]){
   const course=preparePracticeCourse(lesson,data);
   test(`Lesson ${lesson} preserves the textbook slots and contains five distinct validated examples per slot`,()=>{
     assert.deepEqual(course.words.map(w=>w.id),Array.from({length:count},(_,i)=>i+1));
@@ -48,7 +49,7 @@ for(const [lesson,count,data] of [[26,47,lesson26],[27,44,lesson27],[28,54,lesso
       assert.deepEqual(pairs.flatMap(q=>q.pairIds),batch.map(w=>w.id));
       for(const q of stage.filter(q=>['meaning','translate','context'].includes(q.type))){
         const {correct,options}=exercise(q,course);
-        assert.equal(new Set(options).size,4);
+        assert.equal(new Set(options.map(value=>value.trim().toLocaleLowerCase('vi'))).size,4);
         assert.ok(options.includes(correct));
       }
     }
