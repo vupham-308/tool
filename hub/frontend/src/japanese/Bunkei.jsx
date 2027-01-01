@@ -6,6 +6,7 @@ import InlineAnswer from './InlineAnswer.jsx';
 import KanaAnswer from './KanaAnswer.jsx';
 import { ScriptText } from './words.jsx';
 import { routeFor, snapshotOf } from './bunkei.js';
+import { matchesReference } from './answers.js';
 import { sentenceEnds } from './sentences.js';
 import './bunkei.css';
 
@@ -37,11 +38,14 @@ function Choices({ options, value, label, ruby, change }) {
   </span>;
 }
 
-function RowCheck({ label, values, reference, ruby, grade }) {
+function RowCheck({ label, values, reference, ruby, grade, sectionMarks, reviewed }) {
   const [check, setCheck] = useState(null);
   const current = JSON.stringify(values);
   if (check && check.answers !== current) setCheck(null);
-  const marks = check?.answers === current ? check.marks : null;
+  const marks = sectionMarks ?? (check?.answers === current ? check.marks : null);
+  const showReference = reviewed || !!marks;
+  const referenceMatch = marks?.length === values.length && marks.every((mark, f) =>
+    mark?.answer && (mark.review?.status === 'EXACT' || matchesReference(values[f], mark.answer)));
   const title = 'Kiểm tra câu ' + label;
   async function submit() {
     const request = { answers: current, busy: true };
@@ -64,7 +68,8 @@ function RowCheck({ label, values, reference, ruby, grade }) {
     <span className="bk-row-feedback" role="status">
       {check?.busy && 'Đang chấm…'}
       {check?.error && <span lang="vi">{check.error}</span>}
-      {marks && <>
+      {showReference && <>
+        {referenceMatch && <span className="hon-reference-match" role="img" aria-label="Khớp đáp án trong sách">✓</span>}
         <span lang="vi">Đáp án trong sách </span><span lang="ja"><ScriptText text={reference} ruby={ruby} /></span>
         <FieldMarks marks={marks} ruby={ruby} />
       </>}
@@ -72,7 +77,7 @@ function RowCheck({ label, values, reference, ruby, grade }) {
   </>;
 }
 
-function Passage({ text, picks, update, ruby, solutions, grade }) {
+function Passage({ text, picks, update, ruby, solutions, grade, marksFor, reviewed }) {
   const ends = sentenceEnds(text);
   return <div className="hon-passage bk-passage" lang="ja">
     {ends.map((end, i) => {
@@ -84,7 +89,8 @@ function Passage({ text, picks, update, ruby, solutions, grade }) {
           const reference = solutions.get(part);
           return <span key={part}>
             <InlineAnswer value={value} minEm={5} label={'Ô ' + part} onChange={v => update(part, 0, v)} />
-            {reference && <RowCheck label={part} values={[value]} reference={reference} ruby={ruby} grade={grade} />}
+            {reference && <RowCheck label={part} values={[value]} reference={reference} ruby={ruby} grade={grade}
+              sectionMarks={marksFor(part)} reviewed={reviewed} />}
           </span>;
         })}
       </span>;
@@ -195,11 +201,24 @@ export default function Bunkei() {
     saveSpot('bunkei', url);
   };
   useEffect(() => { saveSpot('bunkei', '#work-' + id + '-' + no); }, [id,no]);
+  const activeSection = book?.lesson.id === id ? book.lesson.sections[no-1] || book.lesson.sections[0] : null;
+  const activeState = saved[activeSection?.no];
+  useEffect(() => {
+    if (!activeSection || !activeState?.completed || !activeState.checked || activeState.result) return;
+    const key = id + '-' + activeSection.no;
+    let active = true;
+    store.grade(id, activeSection, activeState.picks, false).then(result => {
+      if (active) setSectionChecks(previous => ({ ...previous, [key]: { at: activeState.at, result } }));
+    }).catch(error => {
+      if (active) setSectionChecks(previous => ({ ...previous, [key]: { error: error.message } }));
+    });
+    return () => { active = false; };
+  }, [id, activeSection, activeState]);
   if (locked) return <p className="note">Đăng nhập để mở sách bài tập và lưu bài làm.</p>;
   if (error) return <p role="alert">Không tải được sách bài tập. <button className="btn" onClick={() => setRetry(v => v+1)}>Thử lại</button></p>;
   if (book?.lesson.id !== id) return <p>Đang mở sách…</p>;
   const { lesson, list, urls } = book;
-  const section = lesson.sections[no-1] || lesson.sections[0];
+  const section = activeSection;
   const illustratedBlocks = section.blocks.filter(block => block.illustration);
   const sharedIllustration = illustratedBlocks.length === 1 ? illustratedBlocks[0].illustration : null;
   const solutions = new Map(section.solutions?.map(({ label, text }) => [label, text]));
@@ -208,7 +227,8 @@ export default function Bunkei() {
   const n = section.no, state = saved[n] || {};
   const sectionKey = id + '-' + n;
   const check = sectionChecks[sectionKey];
-  const result = check?.at === state.at ? check?.result : null;
+  const result = state.result ?? (check?.at === state.at ? check?.result : null);
+  const marksFor = label => result?.items[rowIndexes.get(label)];
   const first = section.blocks[0].items[0];
   const mode = section.blocks[0].table ? ['表を完成させてください。','Điền các ô còn trống trong bảng theo thứ tự từ trái sang phải.']
     : first.options || first.text?.includes('〔') ? ['正しい答えを選んでください。','Chọn đáp án cho từng vị trí trong câu.']
@@ -242,9 +262,7 @@ export default function Bunkei() {
         setSectionChecks(previous => ({ ...previous, [sectionKey]: { error: 'Đáp án đã thay đổi. Hãy kiểm tra lại.' } }));
         return;
       }
-      store.saveSection(id, n, { picks: current.picks, completed: true, checked: true, ok: result.ok, all: result.all });
-      const at = store.loadLesson(id)[n]?.at;
-      setSectionChecks(previous => ({ ...previous, [sectionKey]: { at, result } }));
+      store.saveSection(id, n, { picks: current.picks, completed: true, checked: true, ok: result.ok, all: result.all, result });
     } catch (error) {
       setSectionChecks(previous => ({ ...previous, [sectionKey]: { error: error.message } }));
     } finally {
@@ -283,12 +301,12 @@ export default function Bunkei() {
                 {block.bank && <div className="bk-bank" lang="ja"><ScriptText text={block.bank} ruby={ruby} /></div>}
                 {block.example && <div className="bk-example" lang="ja"><ScriptText text={block.example} ruby={ruby} /></div>}
                 {block.passage && <Passage text={block.passage} picks={state.picks} update={update} ruby={ruby}
-                  solutions={solutions} grade={gradeRow} />}
+                  solutions={solutions} grade={gradeRow} marksFor={marksFor} reviewed={state.completed} />}
                 {!block.passage && block.items.map(item => {
                   const value = f => state.picks?.[item.label]?.[f] ?? '';
                   const reference = solutions.get(item.label);
                   const label = f => 'Câu ' + item.label + ' ô ' + (f+1);
-                  const parts = item.text.split(/(〔[^〕]+〕|（　）)/u);
+                  const parts = (item.textDisplay ?? item.text).split(/(〔[^〕]+〕|（　）)/u);
                   return <article className="bk-item" key={item.label}>
                     <div className="hon-inline-sentence" lang="ja">
                       <b>{item.label}) </b>
@@ -308,7 +326,7 @@ export default function Bunkei() {
                         onValue={v => update(item.label,0,v)} placeholder="Viết câu trả lời" />
                     </div>}
                     {reference && <RowCheck label={item.label} values={Array.from({ length: item.fields }, (_, f) => value(f))}
-                      reference={reference} ruby={ruby} grade={gradeRow} />}
+                      reference={reference} ruby={ruby} grade={gradeRow} sectionMarks={marksFor(item.label)} reviewed={state.completed} />}
                   </article>;
                 })}
               </section>;
@@ -321,7 +339,6 @@ export default function Bunkei() {
               {state.completed && state.all > 0 && <strong role="status">Điểm {state.ok}/{state.all} ô</strong>}
             </div>
             {check?.error && <p role="alert">{check.error}</p>}
-            {state.completed && <Solution rows={section.solutions} ruby={ruby} result={result} rowIndexes={rowIndexes} />}
           </div>
         </div>
         <nav className="hon-footer">
@@ -335,22 +352,10 @@ export default function Bunkei() {
 }
 
 function FieldMarks({ marks, ruby }) {
-  return marks?.map((mark, field) => mark.right == null ? null :
+  return marks?.map((mark, field) => mark?.right == null ? null :
     <span className="bk-field-mark" key={field} lang="vi">
       <strong className={mark.right ? 'bk-row-match' : undefined}>Ô {field + 1} {mark.right ? '✓ Đạt' : 'Chưa đạt'}</strong>
       {' · '}<span lang="ja"><ScriptText text={mark.answer} ruby={ruby} /></span>
       {mark.review?.message && <span> · {mark.review.message}</span>}
     </span>);
-}
-
-function Solution({ rows, ruby, result, rowIndexes }) {
-  return <section className="bk-key" aria-labelledby="bk-key-heading">
-    <h3 id="bk-key-heading">Đáp án trong sách</h3>
-    {rows?.length ? <dl className="bk-key-rows" lang="ja">
-      {rows.map(({ label, text }) => <div key={label}>
-        <dt>{label})</dt>
-        <dd><ScriptText text={text} ruby={ruby} /><FieldMarks marks={result?.items[rowIndexes.get(label)]} ruby={ruby} /></dd>
-      </div>)}
-    </dl> : <p>Chưa tải được bản chữ của đáp án.</p>}
-  </section>;
 }

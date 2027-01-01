@@ -19,6 +19,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from japanese_spacing import spaced_prompt
 DATA = HERE.parents[1] / 'japanese' / 'data' / 'honsatsu'
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location('choukai_prepare', HERE.parent / 'choukai' / 'prepare.py')
@@ -58,45 +60,6 @@ def mark_lesson_words(lesson):
     lesson['words'] = ck.mark_words(lines, lesson['id'], [f"hon{lesson['id']}:", f"{lesson['id']}:"], HERE / 'vocab-todo.json')
     for section, line in passages:
         section['passageWords'] = line.get('w', [])
-
-
-def spaced_prompt(prompt, tagger):
-    """Add soft phrase breaks without altering the original prompt or splitting ruby markup."""
-    boundaries = {}
-    plain = []
-    pos = 0
-    for chunk in re.split(r'(\{[^|{}]+\|[^{}]+\})', prompt):
-        ruby = ck.FURI.fullmatch(chunk)
-        if ruby:
-            plain.append(ruby[1])
-            pos += len(ruby[1])
-            boundaries[pos] = boundaries.get(pos - len(ruby[1]), 0) + len(chunk)
-        else:
-            start = boundaries.get(pos, 0)
-            plain.append(chunk)
-            for offset in range(1, len(chunk) + 1):
-                boundaries[pos + offset] = start + offset
-            pos += len(chunk)
-    text = ''.join(plain)
-    ends = []
-    cursor = 0
-    for word in tagger(text):
-        start = text.index(word.surface, cursor)
-        cursor = start + len(word.surface)
-        ends.append((word, start, cursor))
-    breaks = []
-    for (word, _, end), (following, start, _) in zip(ends, ends[1:]):
-        if end != start or end not in boundaries:
-            continue
-        if following.feature.pos1 in {'助詞', '助動詞', '接尾辞', '補助記号'} and following.surface not in '「『（':
-            continue
-        particle = word.feature.pos1 == '助詞' and (
-            word.feature.pos2 in {'格助詞', '係助詞', '接続助詞', '副助詞'} or word.surface in {'は', 'も', 'の'})
-        if particle or word.surface in '。、・→⇒／？！':
-            breaks.append(boundaries[end])
-    for index in reversed(breaks):
-        prompt = prompt[:index] + ' ' + prompt[index:]
-    return prompt
 
 
 def space_task_prompts(lesson):

@@ -1,11 +1,13 @@
 """Build the private Bunkei exercise library from scan.py output and verified layout landmarks."""
-import json, re
+import json, re, sys
 from fugashi import Tagger
 from pathlib import Path
 from PIL import Image
 import numpy as np
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parent))
+from japanese_spacing import spaced_workbook_prompt
 data=here.parents[1]/'japanese/data'
 src=data/'.bunkei'
 dest=data/'bunkei'
@@ -120,8 +122,9 @@ for p,line in enumerate(lines('layout.txt'),1):
             fields=max(text.count('_')+text.count('〔'),1)
             assert text.count('〔')==text.count('〕') and text.count('（')==text.count('）'),(data_key,k,text)
             cut=bottom if table else cuts[k+1]
+            prompt = ruby(text).replace('_','（　）')
             item=dict(label=str(start+k+1),cut=cut,fields=fields,
-                      text=ruby(text).replace('_','（　）'))
+                      text=prompt,textDisplay=spaced_workbook_prompt(prompt, tagger))
             if (p,g) in ((24,2),(26,2),(66,1)):item['options']=['○','×']
             if (p,g)==(66,0):item['options']=list('acdefghijk')
             if not table:

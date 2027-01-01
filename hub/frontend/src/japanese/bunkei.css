@@ -5,7 +5,7 @@
 }
 .bk-controls,.bk-fields { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
 .bk-controls select { background:var(--surface); color:var(--text); padding:9px 14px; border:1px solid var(--line-strong); border-radius:10px; font:inherit; }
-.bk-block,.bk-key { display:grid; gap:16px; margin:18px 0; min-width:0; }
+.bk-block { display:grid; gap:16px; margin:18px 0; min-width:0; }
 .bk-questions { min-width:0; }
 .bk-exercise:not(.bk-exercise-illustrated),
 .bk-exercise:not(.bk-exercise-illustrated) > div { display:contents; }
@@ -72,16 +72,9 @@
 .bk-bank { background:var(--surface); border:1px solid var(--line-strong); }
 .bk-example { background:color-mix(in srgb,var(--accent) 12%,transparent); border-left:3px solid var(--accent); }
 .bk-item p { margin:0 0 14px; }
-.bk-item .hon-inline-sentence { line-height:2.6; overflow-wrap:anywhere; }
+.bk-item .hon-inline-sentence { line-height:2.6; overflow-wrap:anywhere; word-spacing:.25em; }
 
 .bk-options .btn { font-size:inherit; font-weight:500; line-height:1.75; white-space:normal; text-align:start; }
 .bk-options button[aria-pressed=true] { background:var(--accent); color:#161a2e; }
 .bk-item .hon-inline-answer { margin-inline:.25em; }
 .bk-fields { margin-top:10px; }
-
-.bk-key h3 { margin:0; }
-.bk-key-rows { margin:0; min-width:0; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
-.bk-key-rows > div { display:grid; grid-template-columns:3ch minmax(0,1fr); gap:12px; padding:9px 14px; font-size:19px; line-height:2; }
-.bk-key-rows > div + div { border-top:1px solid var(--line); }
-.bk-key-rows dt { font-weight:650; color:var(--muted); }
-.bk-key-rows dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
