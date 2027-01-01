@@ -12,7 +12,7 @@ KANJI = re.compile(r'[一-龯々]')
 KNOWN = {'東照宮':'とうしょうぐう','左甚五郎':'ひだりじんごろう','出雲大社':'いずもたいしゃ',
          '親子どんぶり':'おやこどんぶり','4分の1':'よんぶんのいち','5年生':'ごねんせい',
          '長崎':'ながさき','仙台':'せんだい','日光':'にっこう','志賀高原':'しがこうげん',
-         '星出':'ほしで','彰彦':'あきひこ'}
+         '星出':'ほしで','彰彦':'あきひこ','新神戸':'しんこうべ'}
 NUMBER = dict(zip('0123456789',['ぜろ','いち','に','さん','よん','ご','ろく','なな','はち','きゅう']))
 
 def hira(text):
@@ -120,6 +120,8 @@ def authored_example(marked, translation, reading=''):
         ruby=ruby.replace('方{ほう}','方{かた}')
     ruby=ruby.replace('四{よん}日{か}','四{よっ}日{か}')
     ruby=ruby.replace('非常{ひじょう}袋{ふくろ}','非常{ひじょう}袋{ぶくろ}')
+    ruby=ruby.replace('日本{にっぽん}語{ご}','日本{にほん}語{ご}')
+    ruby=re.sub(r'(曜\{[^{}]+\})日\{ひ\}',r'\1日{び}',ruby)
     return [ruby, translation, target, parts]
 
 LESSON_MEANINGS = {
@@ -128,6 +130,9 @@ LESSON_MEANINGS = {
          41:'ôi, may quá (thể hiện sự an tâm)', 48:'đổ, ngã'},
     30: {6:'đưa về chỗ cũ, trả lại', 30:'ao, hồ', 37:'túi đựng vật dụng khẩn cấp',
          40:'đèn pin', 41:'như là…, chẳng hạn như…', 43:'một… nọ', 46:'khó chịu, không thích'},
+    31: {2:'tìm thấy, tìm ra', 3:'xin nghỉ', 4:'dự thi', 7:'những ngày nghỉ liên tiếp',
+         15:'chi nhánh', 20:'lúc về, trên đường về', 27:'Nozomi (tên dịch vụ tàu Shinkansen)',
+         35:'khó chịu, không thích'},
     45: {11:'số gọi cứu hỏa hoặc cấp cứu ở Nhật', 23:'tỉnh giấc, thức giấc', 28:'dù vậy, mặc dù thế'},
     48: {8:'bìa hồ sơ, kẹp tài liệu', 14:'trước thời điểm đó', 16:'tận hưởng, thưởng thức'},
 }

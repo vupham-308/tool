@@ -53,6 +53,7 @@ const previousLessonChoices = [
   {word:'探します',ruby:'探{さが}します',meaning:'Tìm kiếm'},
   {word:'戻します',ruby:'戻{もど}します',meaning:'Đặt lại chỗ cũ'},
   {word:'続けます',ruby:'続{つづ}けます',meaning:'Tiếp tục'},
+  {word:'起きます',ruby:'起{お}きます',meaning:'Thức dậy'},
 ];
 const guidedVersion=3;
 export const isStudyCard = type => ['intro','example'].includes(type);
