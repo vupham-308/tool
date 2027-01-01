@@ -118,9 +118,11 @@ def authored_example(marked, translation, reading=''):
         ruby=ruby.replace('様{よう}','様{さま}')
     if target=='方' and reading=='かた':
         ruby=ruby.replace('方{ほう}','方{かた}')
+    ruby=ruby.replace('四{よん}日{か}','四{よっ}日{か}')
     return [ruby, translation, target, parts]
 
 LESSON_MEANINGS = {
+    28: {9:'đáng khen, giỏi', 16:'được yêu thích, được ưa chuộng', 51:'nhà thi đấu, nhà tập thể thao'},
     45: {11:'số gọi cứu hỏa hoặc cấp cứu ở Nhật', 23:'tỉnh giấc, thức giấc', 28:'dù vậy, mặc dù thế'},
     48: {8:'bìa hồ sơ, kẹp tài liệu', 14:'trước thời điểm đó', 16:'tận hưởng, thưởng thức'},
 }

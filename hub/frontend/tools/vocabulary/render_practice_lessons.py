@@ -33,7 +33,11 @@ for lesson in lessons:
         reading=re.sub(r'[～－～、].*$', '', word['reading']).strip()
         if not reading:
             reading=word['reading'].strip('～－')
-        sentences=[reading]+[re.sub(r'\{[^}]*\}', '', ex[0].replace('方{かた}','かた')) for ex in word['examples']]
+        sentences=[reading]
+        for ruby, *_ in word['examples']:
+            for written,spoken in [('方{かた}','かた'),('土{ど}','ど'),('四{よっ}日{か}','よっか')]:
+                ruby=ruby.replace(written,spoken)
+            sentences.append(re.sub(r'\{[^}]*\}', '', ruby))
         for clip,text in enumerate(sentences):
             count+=1
             variant='natural/' if re.search(r'(ます|です)か?[。？]?$',text) else ''
