@@ -1,7 +1,6 @@
 package com.kai.japanese.service;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -127,7 +126,7 @@ public class GradeService {
         var answers = item.path("answer");
         var parts = lessonPrompts.parts(prompts, row, answers.size());
         if (parts.isEmpty()) return Map.of();
-        var references = particleReferences(item);
+        var references = particleReferences(item, pick);
         if (references.isEmpty()) return Map.of();
         var typed = new ArrayList<String>();
         for (int f = 0; f < answers.size(); f++) {
@@ -154,13 +153,14 @@ public class GradeService {
         return false;
     }
 
-    private static Map<Integer, String> particleReferences(JsonNode item) {
+    private static Map<Integer, String> particleReferences(JsonNode item, JsonNode picks) {
         var references = new LinkedHashMap<Integer, String>();
         var answers = item.path("answer");
         for (int f = 0; f < answers.size(); f++) {
             if (!item.path("text").path(f).asBoolean(false)) continue;
             String reference = referenceOf(answers.get(f)).replaceAll("[\\s\\p{Z}]+", "");
-            if (Arrays.stream(reference.split("／", -1)).allMatch(p -> TextReviewer.PARTICLE.matcher(p).matches()))
+            JsonNode pick = at(picks, f);
+            if (TextReviewer.possibleParticle(reference, pick == null ? "" : pick.asText()))
                 references.put(f, reference);
         }
         return references;

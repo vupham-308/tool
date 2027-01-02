@@ -424,6 +424,69 @@ class ApiIntegrationTest {
 
     @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void acceptsSensoryCauseInTextbookAndWorkbook() throws Exception {
+        String prompt = "ここは{車|くるま}の{音|おと}（　）うるさいです。";
+        var workbook = """
+                {"sections":[{"no":1,"blocks":[{"items":[{"label":"2","fields":1,"text":"%s"}]}],
+                "solutions":[{"label":"2","text":"が"}]}]}
+                """.formatted(prompt);
+        var textbook = """
+                {"id":"32","sections":[{"no":1,"items":[{"prompt":"%s"}]}]}
+                """.formatted(prompt);
+        when(lessonObjects.read("library/japanese/bunkei/32/lesson.json")).thenReturn(snapshot(workbook, "\"v1\""));
+        when(lessonObjects.read("library/japanese/honsatsu/32/lesson.json")).thenReturn(snapshot(textbook, "\"v1\""));
+        keys.save(new AnswerKey("honsatsu", "32", 1, """
+                [{"text":[true],"answer":["が"]}]
+                """));
+
+        var picks = Map.of("0", "で");
+        var item = call(post("/api/grade/bunkei/32/1/items/2"), YOU, Map.of("picks", picks), 200);
+        var section = call(post("/api/grade/bunkei/32/1"), YOU, Map.of("picks", Map.of("2", picks)), 200);
+        var grade = call(post("/api/grade/honsatsu/32/1"), YOU,
+                Map.of("picks", Map.of("0", picks), "record", false), 200);
+        assertThat(section.at("/items/0")).isEqualTo(item);
+        assertThat(item.at("/0/right").asBoolean()).isTrue();
+        assertThat(item.at("/0/review/status").asText()).isEqualTo("ACCEPTED");
+        assertThat(item.at("/0/review/evidence/phrase").asText()).isEqualTo("車の音");
+        assertThat(item.at("/0/review/explanation").asText()).contains("車の音がうるさい");
+        assertThat(grade.at("/items/0/0/review")).isEqualTo(item.at("/0/review"));
+        assertThat(grade.at("/items/0/0/answer").asText()).isEqualTo("が");
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void reviewsMonetaryFormAndFlagsSuspectReferenceInBothCourses() throws Exception {
+        String prompt = "外国旅行のとき、お金は現金（　）持って行かないほうがいいですよ。";
+        var workbook = """
+                {"sections":[{"no":1,"blocks":[{"items":[{"label":"4","fields":1,"text":"%s"}]}],
+                "solutions":[{"label":"4","text":"で"}]}]}
+                """.formatted(prompt);
+        var textbook = """
+                {"id":"32","sections":[{"no":1,"items":[{"prompt":"%s"}]}]}
+                """.formatted(prompt);
+        var workbookKey = "library/japanese/bunkei/32/lesson.json";
+        when(lessonObjects.read(workbookKey)).thenReturn(snapshot(workbook, "\"v1\""));
+        when(lessonObjects.read("library/japanese/honsatsu/32/lesson.json")).thenReturn(snapshot(textbook, "\"v1\""));
+        var picks = Map.of("0", "を");
+        var itemPath = "/api/grade/bunkei/32/1/items/4";
+        var item = call(post(itemPath), YOU, Map.of("picks", picks), 200);
+        var section = call(post("/api/grade/bunkei/32/1"), YOU, Map.of("picks", Map.of("4", picks)), 200);
+        assertThat(section.at("/items/0")).isEqualTo(item);
+        assertThat(item.at("/0/right").isNull()).isTrue();
+        assertThat(item.at("/0/review/status").asText()).isEqualTo("PARTIAL");
+        assertThat(item.at("/0/review/evidence/suggestedSentence").asText()).isEqualTo(prompt.replace("（　）", "で"));
+        keys.save(new AnswerKey("honsatsu", "32", 1, "[{\"text\":[true],\"answer\":[\"て\"]}]"));
+        when(lessonObjects.read(workbookKey)).thenReturn(snapshot(workbook.replace("\"text\":\"で\"", "\"text\":\"て\""), "\"v2\""));
+        var staleItem = call(post(itemPath), YOU, Map.of("picks", picks), 200);
+        var grade = call(post("/api/grade/honsatsu/32/1"), YOU,
+                Map.of("picks", Map.of("0", picks), "record", false), 200);
+        assertThat(staleItem.at("/0/review/status").asText()).isEqualTo("CONTEXT_DEPENDENT");
+        assertThat(staleItem.at("/0/review/evidence/unverifiedReference").asText()).isEqualTo("true");
+        assertThat(grade.at("/items/0/0/review")).isEqualTo(staleItem.at("/0/review"));
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
     void reviewsTextWithoutChangingScore() throws Exception {
         keys.save(new AnswerKey("honsatsu", "33", 21, json.writeValueAsString(List.of(
                 Map.of("text", List.of(true), "answer", List.of("{走れ|はしれ}。"))))));

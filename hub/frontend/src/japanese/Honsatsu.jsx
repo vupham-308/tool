@@ -776,7 +776,9 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                         {label && <strong>{label}{review.message && ' · '}</strong>}
                         {review.message}
                         {review.explanation && review.explanation !== review.message && <span> {review.explanation}</span>}
-                        {review.suggestion && review.explanation && <div lang="ja">{review.suggestion}</div>}
+                        {review.evidence?.unverifiedReference && <span> · Cần kiểm tra lại đáp án số hóa.</span>}
+                        {review.suggestion && (review.explanation || review.evidence?.suggestedSentence) &&
+                          <div lang="ja">{review.evidence?.suggestedSentence ?? review.suggestion}</div>}
                         {start >= 0 && end > start && end <= typed.length && (
                           <div lang="ja">{typed.slice(0, start)}<u className={status === 'INCORRECT' ? 'bad-text' : undefined} style={{ textDecorationThickness: '2px', textUnderlineOffset: '0.2em' }}>{typed.slice(start, end)}</u>{typed.slice(end)}</div>
                         )}

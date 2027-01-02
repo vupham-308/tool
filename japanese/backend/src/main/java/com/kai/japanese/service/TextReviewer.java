@@ -10,6 +10,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 public interface TextReviewer {
     Pattern PARTICLE = Pattern.compile("(?:は|が|を|に|で|へ|と|の|も|から|まで|より|とか|や|か|だけ|しか|など|ほど|くらい|ぐらい|ずつ|×)");
 
+    static boolean possibleParticle(String reference, String input) {
+        return java.util.Arrays.stream(reference.split("／", -1)).allMatch(p -> PARTICLE.matcher(p.strip()).matches())
+                || reference.matches("\\p{IsHiragana}") && PARTICLE.matcher(input.strip()).matches();
+    }
+
     record Review(String status, String message, String suggestion, int start, int end,
                   @JsonInclude(JsonInclude.Include.NON_EMPTY) String ruleId,
                   @JsonInclude(JsonInclude.Include.NON_EMPTY) String explanation,

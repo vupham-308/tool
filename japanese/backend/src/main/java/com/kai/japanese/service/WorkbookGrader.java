@@ -130,14 +130,16 @@ final class WorkbookGrader {
             String answer = answers[f].replaceFirst("^「+", "").strip();
             boolean hasOptions = f < choices.size() && !choices.get(f).isEmpty();
             if (!hasOptions && parts.size() == count + 1 && !block.hasNonNull("table")
-                    && Arrays.stream(answer.split("／", -1)).allMatch(p -> TextReviewer.PARTICLE.matcher(p.strip()).matches())) {
+                    && TextReviewer.possibleParticle(answer, typed.getLast())) {
                 particles.put(f, answer);
             }
         }
         var particleReviews = Map.<Integer, TextReviewer.Review>of();
         if (particles.keySet().stream().anyMatch(f -> !typed.get(f).isBlank())) {
-            var engine = reviewer.orElseThrow(WorkbookGrader::unavailable);
-            particleReviews = engine.reviewParticles(parts, particles, typed, TextReviewer.Context.fromPrompt(item, "", prompt));
+            boolean knownReference = particles.values().stream().anyMatch(answer -> TextReviewer.possibleParticle(answer, ""));
+            if (knownReference && reviewer.isEmpty()) throw unavailable();
+            var context = TextReviewer.Context.fromPrompt(item, "", prompt);
+            if (reviewer.isPresent()) particleReviews = reviewer.get().reviewParticles(parts, particles, typed, context);
         }
 
         var marks = new ArrayList<Mark>();
@@ -153,7 +155,7 @@ final class WorkbookGrader {
                 var review = input.isBlank()
                         ? new TextReviewer.Review("UNANSWERED", "", "", -1, -1)
                         : particleReviews.get(f);
-                if (review == null) throw unavailable();
+                if (review == null && TextReviewer.possibleParticle(particles.get(f), "")) throw unavailable();
                 marks.add(new Mark(particleScore(review), particles.get(f), review));
             } else {
                 marks.add(new Mark(null, answer, null));
@@ -163,6 +165,7 @@ final class WorkbookGrader {
     }
 
     private static Boolean particleScore(TextReviewer.Review review) {
+        if (review == null) return null;
         return switch (review.status()) {
             case "EXACT", "ACCEPTED" -> true;
             case "UNANSWERED" -> false;

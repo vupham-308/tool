@@ -458,7 +458,10 @@ function FieldMarks({ marks, ruby }) {
       {' · '}<span lang="ja"><ScriptText text={mark.answer} ruby={ruby} /></span>
       {review?.message && <span> · {review.message}</span>}
       {review?.explanation && review.explanation !== review.message && <span> {review.explanation}</span>}
-      {review?.suggestion && review.suggestion !== mark.answer && <span> Gợi ý <span lang="ja">{review.suggestion}</span></span>}
+      {review?.evidence?.unverifiedReference && <span> · Cần kiểm tra lại đáp án số hóa.</span>}
+      {review?.evidence?.suggestedSentence
+        ? <span> Gợi ý <span lang="ja">{review.evidence.suggestedSentence}</span></span>
+        : review?.suggestion && review.suggestion !== mark.answer && <span> Gợi ý <span lang="ja">{review.suggestion}</span></span>}
     </span>;
   });
 }
