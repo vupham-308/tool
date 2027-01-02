@@ -26,19 +26,19 @@ function pieces(text) {
 }
 
 /** A script line: furigana (or not) + underlined words; clicking a word calls onWord(mark, element). */
-export function ScriptText({ text, ruby, marks, onWord, sentences = false }) {
+export function ScriptText({ text, ruby, marks, onWord, sentences = false, focusWords = false }) {
   const ps = pieces(text);
-  if (!sentences) return renderPieces(ps, ruby, marks, onWord);
+  if (!sentences) return renderPieces(ps, ruby, marks, onWord, focusWords);
   let i = 0;
   return sentenceEnds(ps.map(p => p.text).join('')).map(end => {
     const first = i;
     while (i < ps.length && ps[i].s < end) i++;
     const group = marks?.filter(([s]) => s >= ps[first]?.s && s < end);
-    return <span key={end} className="jp-reading-sentence">{renderPieces(ps.slice(first, i), ruby, group, onWord)}</span>;
+    return <span key={end} className="jp-reading-sentence">{renderPieces(ps.slice(first, i), ruby, group, onWord, focusWords)}</span>;
   });
 }
 
-function renderPieces(ps, ruby, marks, onWord) {
+function renderPieces(ps, ruby, marks, onWord, focusWords) {
   const render = (p, k) => (p.ruby && ruby ? <ruby key={k}>{p.text}<rt>{p.ruby}</rt></ruby> : <span key={k}>{p.text}</span>);
   if (!marks?.length || !onWord) return <>{ps.map(render)}</>;
   const out = [];
@@ -50,7 +50,14 @@ function renderPieces(ps, ruby, marks, onWord) {
     while (i < ps.length && ps[i].s < e) inner.push(render(ps[i], i++));
     if (!inner.length) continue;
     out.push(
-      <span key={'w' + s} className="w" role="button" tabIndex={-1} data-lemma={m[2]}
+      <span key={'w' + s} className="w" role="button" tabIndex={focusWords ? 0 : -1} data-lemma={m[2]}
+        onKeyDown={(ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            onWord(m, ev.currentTarget);
+          }
+        }}
         onClick={(ev) => { ev.stopPropagation(); onWord(m, ev.currentTarget); }}>
         {inner}
       </span>,
@@ -71,12 +78,17 @@ export { canSpeak, speak };
  * (last lines), and the box scrolls if it fits neither way.
  * word: { lemma, r, pos, vi }; sentence / where: shown on the flashcard.
  */
-export function WordCard({ word, top, above, left, sentence, where, onClose }) {
+export function WordCard({ word, top, above, left, sentence, where, onClose, viewport = false }) {
   const ref = useRef(null);
   const [y, setY] = useState(top);
 
   useLayoutEffect(() => {
     const el = ref.current;
+    if (viewport && el) {
+      const height = el.offsetHeight;
+      setY(top + height + 8 <= window.innerHeight ? top : Math.max(8, (above ?? top) - height));
+      return;
+    }
     const box = el?.offsetParent;
     if (!box) return;
     const h = el.offsetHeight;
@@ -86,7 +98,7 @@ export function WordCard({ word, top, above, left, sentence, where, onClose }) {
     if (above != null && above - h >= viewTop) { setY(above - h); return; }  // fits above it
     setY(top);                                                               // neither: bring it into view
     box.scrollTo({ top: top + h - box.clientHeight + 8, behavior: 'smooth' });
-  }, [top, above]);
+  }, [top, above, viewport]);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
@@ -99,7 +111,7 @@ export function WordCard({ word, top, above, left, sentence, where, onClose }) {
 
   return (
     <>
-      <div ref={ref} className="wcard" style={{ top: y, left }} role="dialog" aria-label={`Nghĩa của ${word.lemma}`}>
+      <div ref={ref} className={'wcard' + (viewport ? ' wcard-viewport' : '')} style={{ top: y, left }} role="dialog" aria-label={`Nghĩa của ${word.lemma}`}>
         <div className="wcard-head">
           <span className="wlemma" lang="ja">{word.lemma}</span>
           {word.r && word.r !== word.lemma && <span className="wread" lang="ja">{word.r}</span>}

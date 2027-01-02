@@ -326,6 +326,7 @@ html[data-theme="dark"] .ex-img { filter: brightness(.92); }
   box-shadow: 0 10px 30px rgb(0 0 0 / .28); text-align: left; cursor: default;
 }
 .wcard-head { display: flex; align-items: baseline; gap: 8px; }
+.wcard-viewport { position: fixed; z-index: 30; max-height: calc(100dvh - 16px); overflow: auto; }
 .wlemma { font-family: var(--jp), var(--font); font-size: 20px; font-weight: 700; }
 .wread { font-family: var(--jp), var(--font); color: var(--muted); font-size: 14px; }
 .wbtn { margin-left: auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;

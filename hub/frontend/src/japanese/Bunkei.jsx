@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { course, gradeWorkbookItem, media, mediaJson } from './api.js';
 import { useUser } from './Choukai.jsx';
 import { saveSpot } from './spot.js';
 import InlineAnswer from './InlineAnswer.jsx';
 import KanaAnswer from './KanaAnswer.jsx';
-import { ScriptText } from './words.jsx';
+import { ScriptText, WordCard, speak } from './words.jsx';
+import { plain } from './furigana.jsx';
 import { checkedMarks, checksFromResult, completedWorkbookResult, routeFor, rowAnswers, snapshotOf } from './bunkei.js';
 import { matchesReference } from './answers.js';
 import { sentenceEnds } from './sentences.js';
@@ -14,6 +16,14 @@ import './bunkei.css';
 
 const store = course('bunkei');
 const path = (id, file) => 'bunkei/' + id + '/' + file;
+
+function wordPosition(anchor) {
+  const rect = anchor.getBoundingClientRect();
+  const right = document.documentElement.clientWidth;
+  const width = Math.min(300, right - 16);
+  return { top: rect.bottom + 6, above: rect.top - 6,
+    left: Math.max(8, Math.min(rect.left, right - width - 8)) };
+}
 
 function Illustration({ src, alt }) {
   const dialog = useRef(null);
@@ -81,14 +91,23 @@ function RowCheck({ label, values, reference, ruby, grade, marks, reviewed, chec
   </>;
 }
 
-function Passage({ text, picks, update, ruby, solutions, grade, marksFor, reviewed, checkingSection }) {
+function Passage({ text, picks, update, solutions, grade, marksFor, reviewed, checkingSection, ruby, passageWords, renderWords }) {
   const ends = sentenceEnds(text);
   return <div className="hon-passage bk-passage" lang="ja">
     {ends.map((end, i) => {
-      const parts = text.slice(ends[i-1] || 0, end).split(/\[([a-z])\]/);
+      const start = ends[i-1] || 0;
+      const parts = text.slice(start, end).split(/\[([a-z])\]/);
+      let offset = plain(text.slice(0, start)).length;
       return <span key={end} className="jp-reading-sentence">
         {parts.map((part, j) => {
-          if (j % 2 === 0) return <ScriptText key={j} text={part} ruby={ruby} />;
+          if (j % 2 === 0) {
+            const from = offset;
+            offset += plain(part).length;
+            const marks = passageWords?.filter(([s, e]) => s >= from && e <= offset)
+              .map(([s, e, ...word]) => [s - from, e - from, ...word]);
+            return renderWords(part, marks, j);
+          }
+          offset += part.length + 2;
           const value = picks?.[part]?.[0] ?? '';
           const reference = solutions.get(part);
           return <span key={part}>
@@ -170,6 +189,7 @@ export default function Bunkei() {
   const [retry, setRetry] = useState(0);
   const [grading, setGrading] = useState(null);
   const [sectionChecks, setSectionChecks] = useState({});
+  const [wordCard, setWordCard] = useState(null);
   const view = useRef(null);
   useLayoutEffect(() => {
     view.current = { rowRequests: new Map() };
@@ -210,6 +230,23 @@ export default function Bunkei() {
     saveSpot('bunkei', url);
   };
   useEffect(() => { saveSpot('bunkei', '#work-' + id + '-' + no); }, [id,no]);
+  useEffect(() => { setWordCard(null); }, [id, no, ruby]);
+  useEffect(() => {
+    if (!wordCard) return;
+    const update = () => setWordCard(current => {
+      if (!current?.anchor.isConnected) return null;
+      const position = wordPosition(current.anchor);
+      if (position.top < 0 || position.above > window.innerHeight) return null;
+      if (position.top === current.top && position.left === current.left && position.above === current.above) return current;
+      return { ...current, ...position };
+    });
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [wordCard]);
   const activeSection = book?.lesson.id === id ? book.lesson.sections[no-1] || book.lesson.sections[0] : null;
   const activeState = saved[activeSection?.no];
   useEffect(() => {
@@ -228,6 +265,14 @@ export default function Bunkei() {
   if (book?.lesson.id !== id) return <p>Đang mở sách…</p>;
   const { lesson, list, urls } = book;
   const section = activeSection;
+  const renderWords = (text, marks, key, sentence = text) => <ScriptText key={key} text={text} ruby={ruby}
+    marks={marks} focusWords onWord={(mark, anchor) => {
+      if (wordCard?.anchor === anchor) { setWordCard(null); return; }
+      const word = lesson.words?.[mark[2]];
+      if (!word?.vi) return;
+      setWordCard({ anchor, word: { lemma: mark[2], ...word }, ...wordPosition(anchor), sentence: plain(sentence) });
+      speak(word.r || mark[2]);
+    }} />;
   const illustratedBlocks = section.blocks.filter(block => block.illustration);
   const sharedIllustration = illustratedBlocks.length === 1 ? illustratedBlocks[0].illustration : null;
   const solutions = new Map(section.solutions?.map(({ label, text }) => [label, text]));
@@ -341,10 +386,11 @@ export default function Bunkei() {
               const picture = block.illustration;
               return <section className="bk-block" key={block.page}>
                 {picture && !sharedIllustration && <Illustration src={urls[path(id, picture.file)]} alt={picture.alt} />}
-                {block.bank && <div className="bk-bank" lang="ja"><ScriptText text={block.bank} ruby={ruby} /></div>}
-                {block.example && <div className="bk-example" lang="ja"><ScriptText text={block.example} ruby={ruby} /></div>}
+                {block.bank && <div className="bk-bank" lang="ja">{renderWords(block.bank, block.bankWords)}</div>}
+                {block.example && <div className="bk-example" lang="ja">{renderWords(block.example, block.exampleWords)}</div>}
                 {block.passage && <Passage text={block.passage} picks={state.picks} update={update} ruby={ruby}
-                  solutions={solutions} grade={gradeRow} marksFor={marksFor} reviewed={state.completed} checkingSection={grading !== null} />}
+                  solutions={solutions} grade={gradeRow} marksFor={marksFor} reviewed={state.completed} checkingSection={grading !== null}
+                  passageWords={block.passageWords} renderWords={renderWords} />}
                 {!block.passage && block.items.map(item => {
                   const value = f => state.picks?.[item.label]?.[f] ?? '';
                   const reference = solutions.get(item.label);
@@ -354,7 +400,7 @@ export default function Bunkei() {
                     <div className="hon-inline-sentence" lang="ja">
                       <b>{item.label}) </b>
                       {parts.map((part, i) => {
-                        if (i % 2 === 0) return <ScriptText key={i} text={part} ruby={ruby} />;
+                        if (i % 2 === 0) return renderWords(part, item.promptWords?.[i], i, item.textDisplay ?? item.text);
                         const f = (i-1)/2;
                         const options = part.startsWith('〔') ? part.slice(1,-1).split('、') : item.options;
                         const change = v => update(item.label, f, v);
@@ -396,6 +442,8 @@ export default function Bunkei() {
       </div>
     </div>
     {preview && <ExportDialog lesson={lesson} no={n} close={() => setPreview(false)} />}
+    {wordCard && createPortal(<WordCard key={`${wordCard.word.lemma}-${wordCard.top}-${wordCard.left}`} {...wordCard} viewport
+      where={`${lesson.title} · 問題 ${n}`} onClose={() => setWordCard(null)} />, document.body)}
   </div>;
 }
 

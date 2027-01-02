@@ -534,7 +534,7 @@ def step_words(lesson):
     lesson['words'] = mark_words(lines, lesson['id'], [f"{lesson['id']}:"], HERE / 'vocab-todo.json')
 
 
-def mark_words(lines, lid, scopes, todo_file):
+def mark_words(lines, lid, scopes, todo_file, *, join_known_nouns=False):
     """Underlines the words of each line ({"t": text with furigana}): line "w" = [[start, end, lemma, said], ...].
     Meanings come from vocab-vi.json (beside this file): the first of "<scope>lemma" for each scope, then "lemma".
     Returns { lemma: { r, pos, vi } }; words with no meaning go to todo_file (tagged with lid), not underlined.
@@ -568,6 +568,14 @@ def mark_words(lines, lid, scopes, todo_file):
                 del toks[i + 1]
             else:
                 i += 1
+        if join_known_nouns:
+            for i in range(len(toks) - 2, -1, -1):
+                a, b = toks[i], toks[i + 1]
+                compound = plain[a[0]:b[1]]
+                if (a[1] == b[0] and vocab.get(compound) not in (None, '', '-')
+                        and all(n.feature.pos1 == '名詞' and n.feature.pos2 != '数詞' for n in a[2] + b[2])):
+                    toks[i] = [a[0], b[1], a[2] + b[2]]
+                    del toks[i + 1]
         marks = []
         for s0, e0, nodes in toks:
             if not content(nodes):
@@ -594,6 +602,8 @@ def mark_words(lines, lid, scopes, todo_file):
             line['w'] = marks
         else:
             line.pop('w', None)
+    if todo_file is None:
+        return words
     old = json.loads(todo_file.read_text('utf-8')) if todo_file.exists() else {}
     old = {k: v for k, v in old.items() if v.get('lesson') != lid and k not in vocab}
     old.update(todo)
