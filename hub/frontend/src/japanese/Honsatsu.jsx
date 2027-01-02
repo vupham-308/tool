@@ -6,7 +6,7 @@ import { Furi, kana, plain } from './furigana.jsx';
 import { History } from './exercise.jsx';
 import { canSpeak, ScriptText, speak, WordCard } from './words.jsx';
 import { saveSpot } from './spot.js';
-import { reviewLabel } from './gradeFeedback.js';
+import { reviewDetails, reviewLabel } from './gradeFeedback.js';
 import Player from './Player.jsx';
 import { withLineTiming } from './playerTiming.js';
 import InlineAnswer from './InlineAnswer.jsx';
@@ -765,7 +765,14 @@ function Task({ lesson, unit, api, state, update, ruby, user }) {
                       </span>
                     </p>
                   )}
-                  {textMarks.map(({ review, f }) => {
+                  {textMarks.map(({ review: rawReview, f }) => {
+                    if (rawReview?.status === 'EXACT' && (rawReview.explanation || rawReview.message)) return (
+                      <details className="hon-correction" key={f}>
+                        <summary>{fields.length > 1 ? `Vì sao ô ${f + 1} đúng?` : 'Vì sao?'}</summary>
+                        <p>{rawReview.explanation || rawReview.message}</p>
+                      </details>
+                    );
+                    const review = reviewDetails(rawReview);
                     if (!review || (!review.message && !review.explanation && !reviewLabel(review))) return null;
                     const typed = String(state.picks?.[i]?.[f] ?? '');
                     const { status, start, end } = review;

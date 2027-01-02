@@ -30,7 +30,12 @@ public class GradeService {
     /** A null right value indicates an unscored field. The review gives the reason when available. */
     public record Mark(Boolean right, String answer,
             @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-            TextReviewer.Review review) {
+            TextReviewer.Review review,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+            boolean advisory) {
+        public Mark(Boolean right, String answer, TextReviewer.Review review) {
+            this(right, answer, review, false);
+        }
     }
 
     /** items: one entry per item (null for examples), each one Mark per field (null = not graded). */
@@ -135,7 +140,8 @@ public class GradeService {
             JsonNode value = at(pick, f);
             typed.add(value != null && value.isTextual() ? value.asText() : "");
         }
-        var context = lessonPrompts.context(prompts, row, references.keySet().iterator().next());
+        var context = lessonPrompts.context(prompts, row, references.keySet().iterator().next())
+                .withParticleNotes(item.path("particleNotes"));
         return reviewer.map(engine -> engine.reviewParticles(parts, references, typed, context)).orElse(Map.of());
     }
 

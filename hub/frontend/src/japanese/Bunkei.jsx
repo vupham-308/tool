@@ -10,7 +10,7 @@ import { plain } from './furigana.jsx';
 import { applyWorkbookRowCheck, checkedMarks, checksFromResult, routeFor, rowAnswers, snapshotOf } from './bunkei.js';
 import { matchesReference } from './answers.js';
 import { sentenceEnds } from './sentences.js';
-import { fieldScore, reviewLabel, workbookScore } from './gradeFeedback.js';
+import { fieldScore, reviewDetails, reviewLabel, workbookScore } from './gradeFeedback.js';
 import { SettingsExport, SettingsItems } from './StudySettings.jsx';
 import './bunkei.css';
 
@@ -447,12 +447,22 @@ export default function Bunkei() {
 function FieldMarks({ marks, ruby }) {
   return marks?.map((mark, field) => {
     const right = fieldScore(mark);
-    const review = mark?.review;
+    const review = reviewDetails(mark?.review);
+    const exact = mark?.review?.status === 'EXACT' || (right === true && !review);
+    if (exact) return <span className="bk-field-mark" key={field} lang="vi">
+      <strong className="bk-row-match">{marks.length > 1 && `Ô ${field + 1} `}✓ Đạt</strong>
+      {(mark.review?.explanation || mark.review?.message) && <details>
+        <summary>Vì sao?</summary>
+        <span>{mark.review.explanation || mark.review.message}</span>
+      </details>}
+    </span>;
     if (right == null && !review) return null;
     const label = reviewLabel(review) || (right ? 'Đạt' : right === false ? 'Chưa đạt' : 'Cần đối chiếu');
     return <span className="bk-field-mark" key={field} lang="vi">
-      <strong className={right ? 'bk-row-match' : undefined}>Ô {field + 1} {right && '✓ '}{label}</strong>
-      {' · '}<span lang="ja"><ScriptText text={mark.answer} ruby={ruby} /></span>
+      <strong className={right || review?.status === 'ACCEPTED' ? 'bk-row-match' : undefined}>
+        {marks.length > 1 && `Ô ${field + 1} `}{right && '✓ '}{label}
+      </strong>
+      {' · Đáp án trong sách '}<span lang="ja"><ScriptText text={mark.answer} ruby={ruby} /></span>
       {review?.message && <span> · {review.message}</span>}
       {review?.explanation && review.explanation !== review.message && <span> {review.explanation}</span>}
       {review?.evidence?.unverifiedReference && <span> · Cần kiểm tra lại đáp án số hóa.</span>}

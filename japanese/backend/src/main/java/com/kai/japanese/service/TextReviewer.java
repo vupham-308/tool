@@ -8,7 +8,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 
 public interface TextReviewer {
-    Pattern PARTICLE = Pattern.compile("(?:は|が|を|に|で|へ|と|の|も|から|まで|より|とか|や|か|だけ|しか|など|ほど|くらい|ぐらい|ずつ|×)");
+    Pattern PARTICLE = Pattern.compile("(?:は|が|を|に|で|へ|と|の|も|から|まで|より|とか|や|か|だけ|しか|など|ほど|くらい|ぐらい|ずつ"
+            + "|ばかり|でも|こそ|さえ|ので|のに|ながら|には|では|にも|とは|からは|までは|×)");
 
     static boolean possibleParticle(String reference, String input) {
         return java.util.Arrays.stream(reference.split("／", -1)).allMatch(p -> PARTICLE.matcher(p.strip()).matches())
@@ -26,8 +27,9 @@ public interface TextReviewer {
     }
     Review review(String reference, String typed, String profile);
 
-    record Context(String instruction, String prompt, List<String> turns, String referent) {
-        static final Context EMPTY = new Context("", "", List.of(), "UNSPECIFIED");
+    record Context(String instruction, String prompt, List<String> turns, String referent,
+                   Map<Integer, String> particleNotes) {
+        static final Context EMPTY = new Context("", "", List.of(), "UNSPECIFIED", Map.of());
 
         static Context fromPrompt(JsonNode item, String instruction, String prompt) {
             var turns = new ArrayList<String>();
@@ -36,7 +38,18 @@ public interface TextReviewer {
                 turns.add(turn.asText());
             }
             if (instruction.length() > 1024 || prompt.length() > 2048) return EMPTY;
-            return new Context(instruction, prompt, List.copyOf(turns), item.path("referent").asText("UNSPECIFIED"));
+            return new Context(instruction, prompt, List.copyOf(turns), item.path("referent").asText("UNSPECIFIED"), Map.of())
+                    .withParticleNotes(item.path("particleNotes"));
+        }
+
+        Context withParticleNotes(JsonNode source) {
+            var notes = new java.util.LinkedHashMap<>(particleNotes);
+            for (var field : source.properties()) {
+                if (field.getKey().matches("[0-9]{1,2}") && field.getValue().isTextual()
+                        && field.getValue().asText().length() <= 420 && !field.getValue().asText().isBlank())
+                    notes.put(Integer.parseInt(field.getKey()), field.getValue().asText());
+            }
+            return new Context(instruction, prompt, turns, referent, Map.copyOf(notes));
         }
     }
 

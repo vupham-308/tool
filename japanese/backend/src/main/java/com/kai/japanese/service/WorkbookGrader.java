@@ -112,6 +112,10 @@ final class WorkbookGrader {
             choices.add(gaps.group(1) == null ? shared : List.of(gaps.group(1).split("、")));
         }
         parts.add(prompt.substring(start));
+        if (item.path("gradingPrompt").isTextual()) {
+            var gradingParts = GAP.split(item.path("gradingPrompt").asText(), -1);
+            if (gradingParts.length == count + 1) parts = new ArrayList<>(Arrays.asList(gradingParts));
+        }
         if (count == 1 && block.hasNonNull("passage")) {
             String marker = "[" + item.path("label").asText() + "]";
             String passage = block.path("passage").asText();
@@ -158,7 +162,12 @@ final class WorkbookGrader {
                 if (review == null && TextReviewer.possibleParticle(particles.get(f), "")) throw unavailable();
                 marks.add(new Mark(particleScore(review), particles.get(f), review));
             } else {
-                marks.add(new Mark(null, answer, null));
+                var review = input.isBlank() || answer.isBlank() || block.hasNonNull("table")
+                        || block.hasNonNull("passage") ? null
+                        : reviewer.map(engine -> engine.review(answer, input, "bunkei",
+                                TextReviewer.Context.fromPrompt(item, block.path("instruction").asText(""), prompt)))
+                            .filter(feedback -> !"UNKNOWN".equals(feedback.status()) || !feedback.message().isBlank()).orElse(null);
+                marks.add(new Mark(null, answer, review, review != null));
             }
         }
         return marks;

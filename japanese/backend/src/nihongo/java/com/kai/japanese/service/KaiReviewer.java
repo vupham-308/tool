@@ -63,7 +63,7 @@ final class KaiReviewer implements TextReviewer, AutoCloseable {
         ReportedSpeech.Referent referent;
         try { referent = ReportedSpeech.Referent.valueOf(context.referent()); }
         catch (IllegalArgumentException ignored) { referent = ReportedSpeech.Referent.UNSPECIFIED; }
-        return new ExerciseContext(context.instruction(), context.prompt(), context.turns(), referent);
+        return new ExerciseContext(context.instruction(), context.prompt(), context.turns(), referent, context.particleNotes());
     }
 
     private static Review view(KaiNihongo.Result result) {

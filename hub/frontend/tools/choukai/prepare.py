@@ -635,6 +635,8 @@ def public_lesson(lesson) -> dict:
     out = json.loads(json.dumps(lesson))
     for sec in out['sections']:
         for it in sec['items']:
+            if 'particleNotes' in it:
+                del it['particleNotes']
             if not it.get('example'):
                 it['graded'] = [a is not None for a in it.pop('answer', [])]
         for line in sec.get('script', []):
@@ -653,7 +655,10 @@ def db_rows(lesson):
                 items.append(None)
                 continue
             fields = it.get('fields') or sec['fields']
-            items.append({'text': [f.get('type') == 'text' for f in fields], 'answer': it['answer']})
+            item = {'text': [f.get('type') == 'text' for f in fields], 'answer': it['answer']}
+            if it.get('particleNotes'):
+                item['particleNotes'] = it['particleNotes']
+            items.append(item)
         lines = {str(i): [round(l['start'], 3), round(l['end'], 3)] for i, l in enumerate(sec.get('script', []))
                  if isinstance(l.get('start'), (int, float)) and isinstance(l.get('end'), (int, float))}
         yield sec['no'], items, (lines if lines and not sec.get('noAudio') else None)

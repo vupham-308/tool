@@ -50,12 +50,12 @@ final class HonsatsuPrompts {
         var item = unit.path("items").path(row);
         var fields = item.has("fields") ? item.path("fields") : unit.path("fields");
         String instruction = fields.path(field).path("label").asText("") + " " + unit.path("instructionJa").asText("");
-        return TextReviewer.Context.fromPrompt(item, instruction, item.path("prompt").asText(""));
+        return TextReviewer.Context.fromPrompt(item, instruction, item.path("gradingPrompt").asText(item.path("prompt").asText("")));
     }
 
     List<String> parts(JsonNode prompts, int row, int fields) {
         JsonNode item = prompts.path("items").path(row);
-        String prompt = item.path("prompt").asText("");
+        String prompt = item.path("gradingPrompt").asText(item.path("prompt").asText(""));
         if (prompt.isBlank() || prompt.length() > 2048) return List.of();
         String[] parts = GAP.split(prompt, -1);
         return parts.length == fields + 1 ? Arrays.asList(parts) : List.of();

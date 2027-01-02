@@ -424,6 +424,24 @@ class ApiIntegrationTest {
 
     @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void usesPrivateTextbookNotesWithTranscribedPrompt() throws Exception {
+        var textbook = """
+                {"id":"32","sections":[{"no":2,"items":[{"prompt":"","gradingPrompt":"ニュース（　）見ません。"}]}]}
+                """;
+        when(lessonObjects.read("library/japanese/honsatsu/32/lesson.json")).thenReturn(snapshot(textbook, "\"notes\""));
+        keys.save(new AnswerKey("honsatsu", "32", 2, """
+                [{"text":[true],"answer":["しか"],"particleNotes":{"0":"ニュースしか đi với phủ định 見ません để nói chỉ xem tin tức."}}]
+                """));
+        var result = call(post("/api/grade/honsatsu/32/2"), YOU,
+                Map.of("picks", Map.of("0", Map.of("0", "も")), "record", false), 200);
+        var review = result.at("/items/0/0/review");
+        assertThat(review.path("source").asText()).isEqualTo("reviewed_context");
+        assertThat(review.path("status").asText()).isEqualTo("UNKNOWN");
+        assertThat(review.path("explanation").asText()).contains("見ません", "“cũng”");
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
     void acceptsSensoryCauseInTextbookAndWorkbook() throws Exception {
         String prompt = "ここは{車|くるま}の{音|おと}（　）うるさいです。";
         var workbook = """
@@ -451,6 +469,14 @@ class ApiIntegrationTest {
         assertThat(item.at("/0/review/explanation").asText()).contains("車の音がうるさい");
         assertThat(grade.at("/items/0/0/review")).isEqualTo(item.at("/0/review"));
         assertThat(grade.at("/items/0/0/answer").asText()).isEqualTo("が");
+        var wrong = call(post("/api/grade/bunkei/32/1/items/2"), YOU,
+                Map.of("picks", Map.of("0", "に")), 200);
+        assertThat(wrong.at("/0/review/status").asText()).isEqualTo("INCORRECT");
+        assertThat(wrong.at("/0/review/evidence/suggestedSentence").asText()).isEqualTo("ここは車の音がうるさいです。");
+        var exact = call(post("/api/grade/honsatsu/32/1"), YOU,
+                Map.of("picks", Map.of("0", Map.of("0", "が")), "record", false), 200);
+        assertThat(exact.at("/items/0/0/review/status").asText()).isEqualTo("EXACT");
+        assertThat(exact.at("/items/0/0/review/explanation").asText()).contains("車の音");
     }
 
     @Test
@@ -483,6 +509,24 @@ class ApiIntegrationTest {
         assertThat(staleItem.at("/0/review/status").asText()).isEqualTo("CONTEXT_DEPENDENT");
         assertThat(staleItem.at("/0/review/evidence/unverifiedReference").asText()).isEqualTo("true");
         assertThat(grade.at("/items/0/0/review")).isEqualTo(staleItem.at("/0/review"));
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "KAI_DICTIONARY", matches = ".+")
+    void workbookWritingExplainsKnownGrammarMismatchWithoutScoring() throws Exception {
+        var source = """
+                {"sections":[{"no":1,"blocks":[{"instruction":"命令形にしてください。","items":[
+                  {"label":"1","fields":1,"text":"走ります"}
+                ]}],"solutions":[{"label":"1","text":"走れ"}]}]}
+                """;
+        when(lessonObjects.read("library/japanese/bunkei/33/lesson.json")).thenReturn(snapshot(source, "\"v1\""));
+        var result = call(post("/api/grade/bunkei/33/1"), YOU,
+                Map.of("picks", Map.of("1", Map.of("0", "走る"))), 200);
+        assertThat(result.path("all").asInt()).isZero();
+        var mark = result.at("/items/0/0");
+        assertThat(mark.path("advisory").asBoolean()).isTrue();
+        assertThat(mark.at("/review/message").asText()).contains("mệnh lệnh");
+        assertThat(mark.at("/review/suggestion").asText()).isEqualTo("走れ");
     }
 
     @Test
@@ -562,7 +606,7 @@ class ApiIntegrationTest {
         assertThat(result.at("/items/1/0/answer").asText()).isEqualTo("に");
         assertThat(result.at("/items/1/1/review/status").asText()).isEqualTo("EXACT");
         assertThat(result.at("/items/2/0/review/status").asText()).isEqualTo("EXACT");
-        assertThat(result.at("/items/2/0/review/message").asText()).isEmpty();
+        assertThat(result.at("/items/2/0/review/message").asText()).contains("Cần câu đề đầy đủ");
         assertThat(result.at("/items/3/0/review/message").asText()).contains("vị trí quan sát");
         assertThat(result.at("/items/3/1/review/message").asText()).contains("thứ nhìn thấy");
         assertThat(result.path("all").asInt()).isZero();

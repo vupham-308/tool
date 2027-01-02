@@ -12,6 +12,18 @@ spec.loader.exec_module(prepare)
 
 
 class PrepareTest(unittest.TestCase):
+    def test_transcribed_prompt_is_public_but_grading_notes_stay_in_db_key(self):
+        notes = {'0': 'Private explanation for the reference answer.'}
+        lesson = {'sections': [{'no': 1, 'fields': [{'type': 'text'}],
+                               'items': [{'prompt': '', 'gradingPrompt': 'ニュース（　）見ません。',
+                                          'answer': ['しか'], 'particleNotes': notes}]}]}
+        public_item = prepare.ck.public_lesson(lesson)['sections'][0]['items'][0]
+        self.assertEqual(public_item['gradingPrompt'], 'ニュース（　）見ません。')
+        self.assertNotIn('answer', public_item)
+        self.assertNotIn('particleNotes', public_item)
+        _, items, _ = next(prepare.ck.db_rows(lesson))
+        self.assertEqual(items[0]['particleNotes'], notes)
+
     def test_workbook_coordinates_are_applied_idempotently_and_published(self):
         lesson = {'id': '26', 'sections': []}
         self.assertTrue(prepare.workbook_layout(lesson))

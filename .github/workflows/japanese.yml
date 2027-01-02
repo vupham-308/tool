@@ -60,11 +60,11 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
-      - name: Checkout Kai Nihongo v3.2.0
+      - name: Checkout Kai Nihongo v4.0.0
         uses: actions/checkout@v4
         with:
           repository: vupham-308/kai-nihongo
-          ref: refs/tags/v3.2.0
+          ref: refs/tags/v4.0.0
           ssh-key: ${{ secrets.KAI_NIHONGO_DEPLOY_KEY }}
           persist-credentials: false
           path: .ci/kai-nihongo

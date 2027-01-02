@@ -11,6 +11,10 @@ const labels = {
 
 export const reviewLabel = review => labels[review?.status] ?? '';
 
+export function reviewDetails(review) {
+  return review?.status === 'EXACT' ? null : review;
+}
+
 export function fieldScore(mark) {
   if (['UNKNOWN', 'PARTIAL', 'CONTEXT_DEPENDENT'].includes(mark?.review?.status)) return null;
   return mark?.right ?? null;
@@ -25,7 +29,7 @@ export function workbookScore(result, saved) {
       if (right != null) {
         all++;
         if (right) ok++;
-      } else if (mark?.review) pending++;
+      } else if (mark?.review && !mark.advisory) pending++;
     }
   }
   return { ok, all, pending };
