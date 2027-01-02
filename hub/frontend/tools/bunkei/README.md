@@ -15,6 +15,8 @@ npm run dev
 Nếu chỉ cần thêm hoặc cập nhật gạch chân từ vựng trong các file lesson.json hiện có, chạy
 `python -B -X utf8 tools/bunkei/words.py`. Công cụ dùng chung từ điển nghĩa tiếng Việt với Đọc hiểu.
 
+Cần SciPy để nhận diện khoảng trống trên ảnh trang gốc. Chạy `python -B -X utf8 tools/bunkei/export_slots.py` để cập nhật tọa độ xuất trong các file lesson.json hiện có.
+
 Mở /japanese/#work-26-1. Khi phát hành, chạy `python -B -X utf8 tools/bunkei/upload.py` để đưa dữ liệu lên `library/japanese/bunkei/` trong kho R2 riêng. Công cụ dùng cấu hình R2 của file-transfer và giữ nguyên các object ngoài danh sách xuất bản. Ảnh trang sách dùng cho bản xuất. Giao diện làm bài lấy đề và đáp án sách bằng chữ từ lesson.json và dùng ảnh minh họa riêng khi bài yêu cầu quan sát tranh.
 
 ## Hiệu đính

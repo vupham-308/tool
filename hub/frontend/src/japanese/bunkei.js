@@ -46,11 +46,15 @@ export function snapshotOf(lesson, saved, only) {
         const row = saved[section.no]?.picks?.[item.label];
         const text = Array.from({ length: item.fields || 1 }, (_, i) => row?.[i]?.trim() || '');
         if (!text.some(Boolean)) continue;
-        if (item.slots) {
-          item.slots.forEach((slot, f) => {
-            if (text[f]) entries.push({ ...slot, section: section.no, item: item.label,
-              text: text[f], mode: 'overlay', align: 'center', fallbackY: item.cut / 415.25,
-              fallbackLabel: section.no + '.' + item.label + (text.length > 1 ? ' [' + (f + 1) + ']' : '') });
+        if (item.slots?.some(Boolean)) {
+          text.forEach((value, f) => {
+            if (!value) return;
+            const slot = item.slots[f];
+            const label = section.no + '.' + item.label + (text.length > 1 ? ' [' + (f + 1) + ']' : '');
+            if (slot) entries.push({ ...slot, section: section.no, item: item.label, text: value,
+              mode: 'overlay', align: 'center', fallbackY: item.cut / 415.25, fallbackLabel: label });
+            else entries.push({ y: item.cut / 415.25, x: .08, width: .78, section: section.no, item: item.label,
+              text: value, prefix: label + '   ' });
           });
           continue;
         }

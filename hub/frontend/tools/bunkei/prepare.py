@@ -8,6 +8,7 @@ import numpy as np
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parent))
 from japanese_spacing import spaced_workbook_prompt
+from export_slots import annotate as annotate_export_slots
 from words import annotate
 data=here.parents[1]/'japanese/data'
 src=data/'.bunkei'
@@ -144,7 +145,7 @@ for id,lesson in lessons.items():
         assert set(answer_rows)==set(labels),(key,labels,list(answer_rows))
         assert all(answer_rows[label].strip() for label in labels),key
         section['solutions']=[dict(label=label,text=ruby(answer_rows[label])) for label in labels]
-    save(dest/id/'lesson.json',annotate(lesson))
+    save(dest/id/'lesson.json',annotate(annotate_export_slots(lesson)))
 assert not answers,answers.keys()
 assert not texts,texts.keys()
 print(len(lessons),'units',sum(len(lesson['sections']) for lesson in lessons.values()),'sections')
