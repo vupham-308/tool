@@ -124,7 +124,7 @@ for p,line in enumerate(lines('layout.txt'),1):
             cut=bottom if table else cuts[k+1]
             prompt = ruby(text).replace('_','（　）')
             item=dict(label=str(start+k+1),cut=cut,fields=fields,
-                      text=prompt,textDisplay=spaced_workbook_prompt(prompt, tagger))
+                      text=prompt.replace('\n',''),textDisplay=spaced_workbook_prompt(prompt, tagger))
             if (p,g) in ((24,2),(26,2),(66,1)):item['options']=['○','×']
             if (p,g)==(66,0):item['options']=list('acdefghijk')
             if not table:

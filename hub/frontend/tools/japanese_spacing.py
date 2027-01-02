@@ -7,7 +7,9 @@ WORKBOOK_FIELDS = re.compile(r"(〔[^〕]+〕|（　）)")
 def spaced_workbook_prompt(text, tagger):
     """Keep each fill-in marker and its choice labels byte-for-byte intact."""
     return ''.join(
-        chunk if index % 2 else spaced_prompt(chunk, tagger, break_after_no=False)
+        chunk if index % 2 else '\n'.join(
+            spaced_prompt(line, tagger, break_after_no=False) for line in chunk.split('\n')
+        )
         for index, chunk in enumerate(WORKBOOK_FIELDS.split(text))
     )
 
