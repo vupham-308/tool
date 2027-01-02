@@ -46,10 +46,11 @@ export function snapshotOf(lesson, saved, only) {
         const row = saved[section.no]?.picks?.[item.label];
         const text = Array.from({ length: item.fields || 1 }, (_, i) => row?.[i]?.trim() || '');
         if (!text.some(Boolean)) continue;
-        if (item.slots?.some(Boolean)) {
+        const slots = item.slots ?? item.partialSlots;
+        if (slots?.some(Boolean)) {
           text.forEach((value, f) => {
             if (!value) return;
-            const slot = item.slots[f];
+            const slot = slots[f];
             const label = section.no + '.' + item.label + (text.length > 1 ? ' [' + (f + 1) + ']' : '');
             if (slot) entries.push({ ...slot, section: section.no, item: item.label, text: value,
               mode: 'overlay', align: 'center', fallbackY: item.cut / 415.25, fallbackLabel: label });

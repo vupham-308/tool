@@ -43,7 +43,7 @@ test('export uses only answered pages, preserving blank positions and section sc
 
 test('export keeps mapped answers inline when another field has no mapped slot', () => {
   const lesson = {id:'26',sections:[{no:1,blocks:[{page:1,items:[
-    {label:'1',fields:2,cut:110,slots:[{x:.25,y:.2,width:.1},null]}
+    {label:'1',fields:2,cut:110,partialSlots:[{x:.25,y:.2,width:.1},null]}
   ]}]}]};
   const saved = {1:{picks:{1:{0:'に',1:'答え'}}}};
   const {entries} = snapshotOf(lesson,saved,1).pages[0];
