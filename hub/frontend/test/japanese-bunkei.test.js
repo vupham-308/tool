@@ -1,7 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { checksFromResult, completedWorkbookResult, routeFor, snapshotOf } from '../src/japanese/bunkei.js';
+import { applyWorkbookRowCheck, checksFromResult, completedWorkbookResult, routeFor, snapshotOf } from '../src/japanese/bunkei.js';
+
+test('rechecking a row replaces stale feedback in a completed workbook section', () => {
+  const items = [{ label: '1' }, { label: '2' }, { label: '3' }];
+  const old = [[{ right: true }], [{ right: null, review: { status: 'UNKNOWN' } }], [{ right: false }]];
+  const state = { picks: { '1': { 0: 'に' }, '2': { 0: 'で' } }, completed: true, checked: true, result: { items: old } };
+  const marks = [{ right: true, review: { status: 'ACCEPTED', message: 'で nêu nguyên nhân.' } }];
+  const next = applyWorkbookRowCheck(items, state, '2', marks);
+  assert.equal(next.completed, true);
+  assert.equal(next.picks, state.picks);
+  assert.deepEqual(next.result.items, [old[0], marks, old[2]]);
+  assert.equal(next.ok, 2);
+  assert.equal(next.all, 3);
+  const syncedState = { ...state, result: undefined };
+  assert.deepEqual(applyWorkbookRowCheck(items, syncedState, '2', marks, state.result), next);
+});
 import { sentenceEnds } from '../src/japanese/sentences.js';
 import { bookPageGeometry } from '../src/japanese/workbookRender.js';
 

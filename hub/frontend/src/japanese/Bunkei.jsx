@@ -7,7 +7,7 @@ import InlineAnswer from './InlineAnswer.jsx';
 import KanaAnswer from './KanaAnswer.jsx';
 import { ScriptText, WordCard, speak } from './words.jsx';
 import { plain } from './furigana.jsx';
-import { checkedMarks, checksFromResult, completedWorkbookResult, routeFor, rowAnswers, snapshotOf } from './bunkei.js';
+import { applyWorkbookRowCheck, checkedMarks, checksFromResult, routeFor, rowAnswers, snapshotOf } from './bunkei.js';
 import { matchesReference } from './answers.js';
 import { sentenceEnds } from './sentences.js';
 import { fieldScore, reviewLabel, workbookScore } from './gradeFeedback.js';
@@ -285,7 +285,7 @@ export default function Bunkei() {
   const score = workbookScore(result, state);
   const marksFor = label => {
     const index = rowIndexes.get(label);
-    return result?.items?.[index] ?? (items[index] && checkedMarks(items[index], state.picks, state.rowChecks));
+    return (items[index] && checkedMarks(items[index], state.picks, state.rowChecks)) ?? result?.items?.[index];
   };
   const first = section.blocks[0].items[0];
   const mode = section.blocks[0].table ? ['表を完成させてください。','Điền các ô còn trống trong bảng theo thứ tự từ trái sang phải.']
@@ -319,13 +319,10 @@ export default function Bunkei() {
       const marks = await gradeWorkbookItem(id, n, label, picks[label]);
       if (view.current !== activeView || activeView.rowRequests.get(label) !== request) return;
       const latest = store.loadLesson(id)[n] || {};
-      if (latest.completed || JSON.stringify(values) !== JSON.stringify(rowAnswers(item, latest.picks))) return;
+      if (JSON.stringify(values) !== JSON.stringify(rowAnswers(item, latest.picks))) return;
       if (!Array.isArray(marks) || !marks.length) throw new Error('Chưa nhận được kết quả. Hãy kiểm tra lại.');
-      const rowChecks = { ...latest.rowChecks, [label]: { values, marks } };
-      const result = completedWorkbookResult(items, latest.picks, rowChecks);
-      const next = { picks: latest.picks, rowChecks, completed: Boolean(result) };
-      if (result) Object.assign(next, { checked: true, ok: result.ok, all: result.all, result });
-      store.saveSection(id, n, next);
+      const previousResult = latest.result ?? (check?.at === latest.at ? check?.result : null);
+      store.saveSection(id, n, applyWorkbookRowCheck(items, latest, label, marks, previousResult));
     } finally {
       if (activeView.rowRequests.get(label) === request) activeView.rowRequests.delete(label);
     }

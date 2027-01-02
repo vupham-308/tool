@@ -31,6 +31,19 @@ export function completedWorkbookResult(items, picks, checks) {
   return { ...result, ok, all };
 }
 
+export function applyWorkbookRowCheck(items, state, label, marks, previousResult = state.result) {
+  const index = items.findIndex(item => item.label === label);
+  const picks = state.picks;
+  const rowChecks = { ...state.rowChecks, [label]: { values: rowAnswers(items[index], picks), marks } };
+  const next = { picks, rowChecks, completed: !!state.completed, checked: !!state.checked, ok: state.ok, all: state.all };
+  const result = previousResult?.items?.length === items.length && state.completed
+    ? { items: previousResult.items.map((row, i) => i === index ? marks : row) }
+    : completedWorkbookResult(items, picks, rowChecks);
+  if (!result) return next;
+  const { ok, all } = workbookScore(result, {});
+  return { ...next, completed: true, checked: true, ok, all, result: { ...result, ok, all } };
+}
+
 export function routeFor(hash) {
   const m = /^#work-(2[6-9]|[34]\d|50|r[1-4])(?:-(\d+))?$/.exec(hash);
   return { id: m?.[1] || '26', no: Number(m?.[2]) || 1 };
